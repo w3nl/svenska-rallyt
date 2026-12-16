@@ -308,6 +308,10 @@ function uiAction(a, from) {
   }
 }
 
+// The field of view at rest, and how much wider it gets at full speed (about 200 km/h). Kept here, beside render(),
+// its only user: an old cached world.js next to this main.js (the service worker falls back file by file) still works.
+const FOV = 52, FOV_FAST = 16;
+
 // ---------- physics ----------
 // The engine: dv/dt = a·gas − b·v on tarmac. Full gas settles at the top speed (a/b), and from standstill
 // v(t) = top·(1 − e^(−b·t)), so b follows from the 0-100 time and a from the top speed.

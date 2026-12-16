@@ -11,8 +11,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
 scene.fog = new THREE.Fog(0, 100, 300);
-const FOV = 52, FOV_FAST = 16; // the field of view at rest, and how much wider it gets at full speed (about 200 km/h)
-const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 900);
+const camera = new THREE.PerspectiveCamera(52, 1, 1, 900); // render() in main.js widens it with speed (FOV, FOV_FAST)
 const hemi = new THREE.HemisphereLight();
 scene.add(hemi);
 const sun = new THREE.DirectionalLight();
