@@ -1,0 +1,51 @@
+# Ideas for Svenska Rallyt
+
+Saved ideas for later, and the lessons from Timmy that fit this game. Built ones are marked *(built)*.
+
+## Lessons from Timmy
+
+What worked in Timmy (`w3nl/timmy`), and how it applies here:
+
+- **A fixed time step** with drawing in between, so the game plays the same on every device and tests can play exact steps. *(built: `step()`, `render()`, `run(n)`)*
+- **Automatic tests on every pull request** with Playwright: every test fails on a console error; tests play exact steps instead of waiting. *(built: `tests/`, `.github/workflows/tests.yml`)*
+- **Installable and offline**: a manifest, icons and a network-first service worker that skips GitHub Pages' 10-minute HTTP cache, with `CACHE` and `GAME_VERSION` raised together. No runtime dependencies from a CDN for the game itself. *(built: `sw.js`, `manifest.webmanifest`, `vendor/three.min.js`)*
+- **Settings for sound and picture**, all usable with only a keyboard or a controller, and an FPS counter. *(built: `js/settings.js`)*
+- **A controls screen** with the device you used last first. *(built: `js/help.js`)*
+- **Pause and silence when the page is hidden.** *(built)*
+- **A blueprint and a checklist for every PR**, screenshots in `docs/screenshots/`, never pushing straight to `main`, and treating AI reviews as hypotheses. *(built: `docs/blueprint.md`)*
+- **Recording inputs and playing them back exactly** (Timmy's walkthrough videos) → a ghost car of your best lap, see below.
+- **Game feel**: short, deterministic feedback (dust, a tiny freeze on a hit, a flash), never holding the game, plus a setting for less shaking and flashing.
+- **Touch buttons that grow with the screen**, with a hit area a little outside the circle, and a thumb that can roll from ◀ to ▶ without lifting.
+- **Held keys survive menus**: after a menu, buttons still held count again without repeating one-shot presses.
+- **The same files as apps**: Android (a WebView around `_site/`), a Chrome and Firefox extension, a Linux snap, itch.io; with `privacy.html` for the stores and links to the source and licence in the game.
+- **A demo that plays itself** after a while on the title screen, and **the maker's notes**: small optional secrets.
+
+## Driving
+
+- **Natural collisions** (next PR): the car should react to what it hits instead of bouncing off a circle. A tree or a post stops you hard and spins the car round its corner; a house is a wall you slide along; a snowman or a hay bale gives way (it topples or scatters, and slows you less); another car is pushed with you, both cars sharing the momentum, with a spin when you hit a corner. Use the car's real shape (a box, not a circle), impulse with mass and spin, a small bounce, and sounds and dust that fit what you hit.
+
+- **A ghost car of your best lap**: record the inputs per step (run-length coded) and play them back with the fixed time step; race against it, or share it in a room.
+- **Damage that shows**: dents and a cracked window after hard bumps; mud on the car in summer, snow in winter.
+- **Gear changes you can hear**, a turbo whistle for Varg and Falk, and tyre noise on gravel and snow.
+- **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
+- **Lights at night**: a night stage with headlights and the car's rally lights lighting the road.
+
+## Tracks
+
+- **More stages**: a Gotland coast road along the sea, a mountain pass in Jämtland, a forest stage with jumps.
+- **Height on the road itself**: crests and jumps, not only hills beside the road.
+- **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps.
+- **Weather**: rain and puddles in summer, fog, a sunset.
+
+## Racing together
+
+- **A chat or quick emotes** in the room (👍 🚗💨 ❄️).
+- **Season and car votes** before a race.
+- **A local test transport** (two tabs talking through `BroadcastChannel`), so racing together can be tested without the internet.
+- **Spectators can pick who to follow** *(built: ◀ ▶ while watching)*, and later a free camera.
+
+## The game around it
+
+- **A championship**: several stages in a row, points per stage, a table at the end.
+- **Statistics**: total distance, best laps per car and season.
+- **Save codes**: copy your best times to another device.

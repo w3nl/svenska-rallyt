@@ -33,7 +33,8 @@ function carInfo() {
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = 0; st.y = 0; st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = 0; st.y = 0; st.idx = i;
+  st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
 // starting grid: two side by side, three rows; alone you start in the middle of the road
 function gridSlot(n, alone) { return { i: [10, 10, 5, 5, 1, 1][n], side: alone ? 0 : n % 2 ? -3.2 : 3.2 }; }
@@ -70,6 +71,16 @@ $("copy").onclick = async () => {
 $("resume").onclick = () => resume();
 $("quit").onclick = () => toMenu();
 $("pauseBtn").onclick = () => pause();
+$("settingsBtn").onclick = () => openSettings("choose");
+$("watchBtn").onclick = () => startWatch();
+$("watchBack").onclick = () => stopWatch();
+// while in a room, check now and then whether a race started or ended (the Start and Watch buttons follow)
+setInterval(() => { if (netOn() && mode === "menu") onNetChange(); }, 1000);
+$("helpBtn").onclick = () => openHelp("choose");
+$("pSettings").onclick = () => openSettings("pauseCard");
+$("pHelp").onclick = () => openHelp("pauseCard");
+$("settingsBack").onclick = () => closeSettings();
+$("helpBack").onclick = () => closeHelp();
 $("reset").onclick = () => resetCar();
 
 function onNetChange() {
@@ -80,27 +91,25 @@ function onNetChange() {
   const list = [`<li><b>${esc(playerName())}</b> · ${esc(C.name)} (${t("you")})</li>`]
     .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b> · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
   $("peers").innerHTML = list.join("");
-  const ready = canStart();
+  const ready = canStart(), busy = on && !!roomRace();
   $("go").disabled = !ready;
-  $("go").textContent = !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
+  $("go").textContent = busy ? t("raceBusy") : !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
+  $("watchBtn").hidden = !busy;
   if (mode === "result") showResult();
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-function showPanel(id) { ["choose", "pauseCard", "result"].forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
+const PANELS = ["choose", "pauseCard", "result", "settings", "help"];
+function showPanel(id) { PANELS.forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
 
 // Which race the room is in. Every race has a key "epoch:starter": an epoch (a counter) and the id of the player
-// who started it. A new start takes an epoch one higher than any this player has seen, so it outranks every race
-// so far. Every player keeps the start with the highest key (epoch first, then the starter's id) and ignores lower
-// ones, so whatever order starts arrive in, and whatever the players' clocks say, everyone ends up in the same
-// race: two Starts pressed at once settle on the higher key, and a late, stale start never replaces a newer race.
-// Three more rules keep newcomers in step (see "Racing together" in AGENTS.md):
-// - Start for everyone waits until every connected player's hello has arrived (canStart()), so the newcomer's
-//   counter already knows the room's epoch;
-// - a player who is racing answers a lower start with its own race, so the sender joins that race;
-// - a player racing a lower race who hears (hello) of someone racing a higher one joins that one.
-// A start is only joined when it is the highest race this player has seen (NET.top), so a late start never
-// pulls anyone back. One parser checks every race id, wherever it comes from; epochs stay below EPOCH_MAX.
+// who started it. A new start takes an epoch one higher than any this player has seen (in start, hello or pos), so
+// it outranks every race so far. Every player remembers the highest race seen anywhere (NET.top) and joins a start
+// only when it is that race and they are on its grid (order). So two Starts pressed at once settle on the higher
+// key, and a late start never pulls anyone back, whatever order messages arrive in and whatever the clocks say.
+// Start for everyone works only while nobody in the room is racing, after every hello has arrived (canStart() in
+// net.js); a player who joins during a race can only watch it (mode "watch"). One parser checks every race id,
+// wherever it comes from; epochs stay below EPOCH_MAX.
 const EPOCH_MAX = 999999999;
 function raceKey(id) {
   const m = /^(\d{1,9}):([A-Za-z0-9_-]{1,40})$/.exec(String(id || ""));
@@ -111,13 +120,13 @@ function raceAfter(a, b) {
   if (!A) return false; if (!B) return true;
   return A.e !== B.e ? A.e > B.e : A.who > B.who;
 }
-// NET.top: the highest race this player has seen anywhere (start, hello or pos), joined or not
+// NET.top: the highest race this player has seen anywhere, joined or not
 function seeRace(id) {
   const k = raceKey(id); if (!k) return;
   if (k.e > NET.epoch) NET.epoch = Math.min(k.e, EPOCH_MAX);
   if (raceAfter(id, NET.top)) NET.top = id;
 }
-function racingNow() { return !!NET.race && !st.finished && mode !== "menu" && mode !== "result"; }
+function racingNow() { return !!NET.race && !st.finished && mode !== "menu" && mode !== "result" && mode !== "watch"; }
 function startRace(broadcast) {
   if (!canStart()) return;
   let order = [NET.selfId || "me"];
@@ -127,17 +136,29 @@ function startRace(broadcast) {
   if (broadcast && netOn()) netSend("start", { theme, order, id });
   beginRace(theme, order, id);
 }
-function remoteStart(th, order, id, from) {
+function remoteStart(th, order, id) {
   seeRace(id);
-  if (id !== NET.top || id === NET.race) {
-    // not the highest race we know of (or the one we are in): if we are racing, tell the sender which one
-    if (from && racingNow() && id !== NET.race) netSendTo("start", { theme: NET.raceTheme, order: NET.raceOrder, id: NET.race }, from);
-    return;
-  }
+  if (id !== NET.top || id === NET.race) return; // not the newest race we know of, or already in it
+  if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
   beginRace(th, order, id);
 }
+
+// ---------- watching a race you are not in ----------
+let watchI = 0;
+function watchable() { return Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.watch && p.mesh); }
+function startWatch() {
+  const r = roomRace(); if (!r) return;
+  NET.watch = r; watchI = 0; mode = "watch";
+  document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
+}
+function stopWatch() { NET.watch = ""; document.body.classList.remove("watching"); toMenu(); }
+function watchInfo() {
+  const list = watchable(); if (!list.length) return null;
+  const p = list[((watchI % list.length) + list.length) % list.length];
+  return { p, n: list.length };
+}
 function beginRace(th, order, id) {
-  NET.race = id || ""; NET.raceTheme = th; NET.raceOrder = order;
+  NET.race = id || "";
   if (th !== theme) setTheme(th, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
@@ -145,23 +166,29 @@ function beginRace(th, order, id) {
   NET.results = {};
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; }
   mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
-  if (!osc) startSound();
-  countdown = 3.99;
+  countdown = 3.99; lastCount = 4;
 }
 function pause() {
   if (mode !== "race") return;
   mode = "pause"; showPanel("pauseCard");
   $("pauseNote").hidden = !netOn();
+  $("resume").focus();
 }
 function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
+// a race on your own pauses when the page is hidden (another tab, another app on the phone)
+document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "race" && !netOn()) pause(); });
 function toMenu() {
+  const wasRacing = racingNow() || mode === "result";
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = "";
+  document.body.classList.remove("watching"); NET.watch = "";
+  if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
   document.body.classList.add("inmenu"); showPanel("choose"); place(10); onNetChange();
 }
 function finish() {
   st.running = false; st.finished = true;
   const total = st.laps.reduce((a, b) => a + b, 0), best = Math.min(...st.laps);
   netSend("done", { total, best, r: NET.race });
+  sfx("finish");
   st.total = total;
   mode = "result"; document.body.classList.add("inmenu"); showResult();
 }
@@ -179,37 +206,58 @@ function showResult() {
 }
 $("back").onclick = () => toMenu();
 
-// menu and pause actions from the keyboard and the controller (input.js)
+// Menu actions from the keyboard and the controller (input.js). In the settings, controls, pause and result
+// screens ↑ ↓ move the focus, ← → change a slider or move along a row, OK presses, back closes.
+function focusables() {
+  const panel = PANELS.map($).find((p) => !p.hidden);
+  return panel ? [...panel.querySelectorAll("button, input, summary, a[href]")].filter((e) => e.offsetParent !== null && !e.disabled) : [];
+}
+function moveFocus(d) {
+  const list = focusables(); if (!list.length) return;
+  const i = list.indexOf(document.activeElement);
+  const next = list[i < 0 ? 0 : (i + d + list.length) % list.length];
+  next.focus(); if (next.scrollIntoView) next.scrollIntoView({ block: "nearest" });
+  sfx("tick");
+}
+function panelAction(a, from) {
+  const el = document.activeElement;
+  if (a === "up") moveFocus(-1);
+  else if (a === "down") moveFocus(1);
+  else if (a === "left" || a === "right") {
+    if (el && el.type === "range") {
+      if (from === "keys") return; // the browser moves a focused slider itself
+      el.value = +el.value + (a === "right" ? 1 : -1) * (+el.step || 1) * 2; el.dispatchEvent(new Event("input"));
+    } else moveFocus(a === "right" ? 1 : -1);
+  } else if (a === "ok" && from !== "keys" && el && el.click) el.click();
+  else return false;
+  return true;
+}
 function uiAction(a, from) {
   if (mode === "menu") {
     if (document.activeElement && /^(INPUT)$/.test(document.activeElement.tagName)) return;
-    if (from === "stick" || from === "pad" || from === "keys") {
+    if (a === "pause" && from !== "keys") openSettings("choose");
+    else if (a === "select") openHelp("choose");
+    else if (from === "stick" || from === "pad" || from === "keys") {
       if (a === "left") setCar(carI - 1);
       else if (a === "right") setCar(carI + 1);
       else if (a === "up" || a === "down") setTheme(theme === "sommar" ? "vinter" : "sommar");
       else if (a === "ok" && from !== "keys") startRace(true);
     }
+  } else if (mode === "watch") {
+    if (a === "left") watchI--; else if (a === "right") watchI++;
+    else if (a === "back" || a === "pause") stopWatch();
   } else if (mode === "race") {
     if (a === "pause") pause();
     else if (a === "reset") resetCar();
+  } else if (mode === "settings") {
+    if (a === "back" || a === "pause") closeSettings(); else panelAction(a, from);
+  } else if (mode === "help") {
+    if (a === "back" || a === "pause" || a === "select") closeHelp(); else panelAction(a, from);
   } else if (mode === "pause") {
-    if (a === "ok" || a === "pause") resume();
-    else if (a === "back") toMenu();
+    if (a === "pause" || a === "back") resume(); else panelAction(a, from);
   } else if (mode === "result") {
-    if (a === "ok" || a === "back" || a === "pause") toMenu();
+    if (a === "back" || a === "pause") toMenu(); else panelAction(a, from);
   }
-}
-
-// ---------- sound ----------
-let ac, osc, filt;
-function startSound() {
-  try {
-    ac = ac || new AudioContext();
-    osc = ac.createOscillator(); osc.type = "sawtooth";
-    filt = ac.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 600;
-    const g = ac.createGain(); g.gain.value = 0.035;
-    osc.connect(filt).connect(g).connect(ac.destination); osc.start();
-  } catch (_) {}
 }
 
 // ---------- physics ----------
@@ -220,6 +268,7 @@ function carEngine(c) {
   return { a: b * top, b };
 }
 function stepCar(dt) {
+  st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
   const ctl = st.running && mode === "race";
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
@@ -271,7 +320,7 @@ function stepCar(dt) {
   };
   for (const o of obstacles) bump(o.x, o.z, o.r + 1.3, 0.5);
   for (const id in NET.peers) { const g = NET.peers[id].mesh && NET.peers[id].mesh.group; if (g && g.visible) bump(g.position.x, g.position.z, 2.6, 0.2); }
-  if (hit > 4) rumble(Math.min(1, hit / 20), 140);
+  if (hit > 4) { rumble(Math.min(1, hit / 20), 140); thud(Math.min(1, hit / 20)); }
 
   // laps: half way round, then over the line
   const prev = st.idx, ni = nearest(st.x, st.z, st.idx, 40);
@@ -280,7 +329,7 @@ function stepCar(dt) {
     const lt = now - st.lapStart; st.laps.push(lt); st.lapStart = now; st.half = false;
     if (st.best == null || lt < st.best) { st.best = lt; store.set("best-" + T.key, lt); }
     $("best").textContent = fmt(st.best);
-    if (st.lap >= LAPS) finish(); else st.lap++;
+    if (st.lap >= LAPS) finish(); else { st.lap++; sfx("lap"); }
   }
   if (prev < M * 0.2 && ni > M * 0.8) st.half = false;
   st.idx = ni;
@@ -291,14 +340,11 @@ function stepCar(dt) {
     for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8);
   }
 
-  // draw the car
+  // the body leans in corners and pitches under braking, gas and slopes
   st.y += (gy - st.y) * Math.min(1, dt * 12);
-  me.group.position.set(st.x, st.y, st.z); me.group.rotation.y = st.h;
   me.body.rotation.z += ((-vl * 0.012) - me.body.rotation.z) * Math.min(1, dt * 8);
   me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope)) - me.body.rotation.x) * Math.min(1, dt * 6);
-  me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
-  me.wheels.forEach((w) => { w.children[0].rotation.x += vf * dt / 0.42; });
-  return { vf, gas };
+  st.vf = vf; st.gas = gas;
 }
 
 // where everyone is in the race: laps done plus the way round this lap
@@ -308,52 +354,90 @@ function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + 
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize);
 
-let last = performance.now();
-function tick(ts) {
-  // physics takes at most 50 ms per frame; the race clock and the countdown follow real time, also after the tab
-  // was in the background, so lap times and shared starts stay true
-  const real = Math.max(0, (ts - last) / 1000), dt = Math.min(0.05, real); last = ts;
-  pollInput();
-  const frozen = mode === "pause" && !netOn();
-  if (!frozen) now += real;
-  if (countdown > 0 && !frozen) {
+// A fixed time step: the race is worked out 60 times a second, whatever the screen does, so the car drives the
+// same on every device and a test can play exact steps (run()). Drawing happens in between and only reads.
+// The race clock and the countdown follow real time, also after the tab was in the background.
+const STEP = 1 / 60;
+let last = performance.now(), acc = 0, lastCount = 0, watchLost = 0;
+
+// a race on your own stands still while paused, also in the settings or controls opened from the pause card;
+// a shared race keeps going
+function frozen() {
+  const paused = mode === "pause" || (mode === "settings" && settingsFrom === "pauseCard") || (mode === "help" && helpFrom === "pauseCard");
+  return paused && !netOn();
+}
+
+function clock(real) {
+  if (frozen()) return;
+  now += real;
+  if (countdown > 0) {
     countdown -= real;
     const n = Math.floor(countdown);
     $("big").textContent = n > 0 ? n : t("go");
+    if (n !== lastCount && countdown > 0) { lastCount = n; sfx(n > 0 ? "count" : "go"); }
     // the race starts at the moment the countdown passed 1, also when a long frame jumped over it
     if (countdown <= 1 && !st.running) { st.running = true; st.lapStart = now - (1 - countdown); }
     if (countdown <= 0) $("big").textContent = "";
   }
-  const { vf, gas } = frozen ? { vf: 0, gas: 0 } : stepCar(dt);
-  if (!frozen) { stepDust(dt); stepSnow(dt, now, st.x, st.z); }
-  stepGhosts(dt);
+}
 
+function step() {
+  if (frozen()) return;
+  stepCar(STEP);
+  stepDust(STEP);
+  stepSnow(STEP, now, st.x, st.z);
   // send our position to the others
-  if (netOn() && (mode === "race" || mode === "pause" || mode === "result")) {
-    sendTimer -= dt;
+  if (netOn() && (mode === "race" || mode === "pause" || mode === "result" || mode === "settings" || mode === "help")) {
+    sendTimer -= STEP;
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(vf), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race });
+      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race });
     }
   }
+}
+
+// for the tests: play n steps (with the clock), calling fn(i) before each one
+function run(n, fn) { for (let i = 0; i < n; i++) { if (fn) fn(i); clock(STEP); step(); } }
+
+function render(alpha, real) {
+  const dt = Math.min(0.1, real);
+  // the car, between the last two steps
+  const lerp = (a, b) => a + (b - a) * alpha;
+  let dh = st.h - st.ph; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+  const cx = lerp(st.px, st.x), cz = lerp(st.pz, st.z), cy = lerp(st.py, st.y), ch = st.ph + dh * alpha;
+  me.group.position.set(cx, cy, cz); me.group.rotation.y = ch;
+  me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
+  me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / 0.42; });
+  stepGhosts(dt);
 
   // camera
   const port = innerHeight > innerWidth;
-  if (mode === "menu") {
-    const a = now * 0.25, D = port ? 11 : 9;
-    camera.position.set(st.x + Math.sin(a) * D, st.y + (port ? 5.5 : 4), st.z + Math.cos(a) * D);
-    camera.lookAt(port ? st.x : st.x - Math.cos(a) * 2.2, st.y + (port ? 1.8 : 1.2), port ? st.z : st.z + Math.sin(a) * 2.2);
+  const w = mode === "watch" ? watchInfo() : null;
+  if (mode === "watch") {
+    if (w) {
+      watchLost = 0;
+      const g = w.p.mesh.group, gh = g.rotation.y;
+      let d2 = gh - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
+      const D = port ? 24 : 17, H = port ? 30 : 19;
+      camera.position.lerp(new V3(g.position.x - Math.sin(camH) * D, g.position.y + H, g.position.z - Math.cos(camH) * D), Math.min(1, dt * 4));
+      camera.lookAt(g.position.x, g.position.y, g.position.z);
+      $("watchBar").textContent = t("watching", { name: w.p.name || t("player"), lap: Math.min(w.p.cur.l, LAPS) + " / " + LAPS }) + (w.n > 1 ? "  ·  ◀ ▶" : "");
+    } else if ((watchLost += dt) > 4 && !roomRace()) stopWatch(); // the race is over
+  } else if (mode === "menu" || (mode !== "race" && !st.running && countdown <= 0)) {
+    const a = performance.now() / 4000, D = port ? 11 : 9;
+    camera.position.set(cx + Math.sin(a) * D, cy + (port ? 5.5 : 4), cz + Math.cos(a) * D);
+    camera.lookAt(port ? cx : cx - Math.cos(a) * 2.2, cy + (port ? 1.8 : 1.2), port ? cz : cz + Math.sin(a) * 2.2);
   } else {
-    let dh = st.h - camH; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); camH += dh * Math.min(1, dt * 2.2);
+    let d2 = ch - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
     const D = port ? 24 : 17, H = port ? 30 : 19;
-    camera.position.lerp(new V3(st.x - Math.sin(camH) * D, st.y + H, st.z - Math.cos(camH) * D), Math.min(1, dt * 6));
-    camera.lookAt(st.x + Math.sin(st.h) * 5, st.y, st.z + Math.cos(st.h) * 5);
+    camera.position.lerp(new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D), Math.min(1, dt * 6));
+    camera.lookAt(cx + Math.sin(ch) * 5, cy, cz + Math.cos(ch) * 5);
   }
-  sun.position.set(st.x - 40, 70, st.z - 30); sun.target.position.set(st.x, 0, st.z);
+  sun.position.set(cx - 40, 70, cz - 30); sun.target.position.set(cx, 0, cz);
 
   // HUD and engine
-  const kmh = Math.round(Math.abs(vf) * 3.6);
+  const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
   const gears = [0, 40, 70, 105, 145, 185], g = Math.max(1, gears.filter((v) => kmh >= v).length);
   const lo = gears[g - 1], hi = gears[g] || 240, rpm = Math.min(1, (kmh - lo) / (hi - lo)), dots = Math.round(rpm * 7);
   $("spd").textContent = kmh + " " + t("kmh");
@@ -367,9 +451,18 @@ function tick(ts) {
     const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length;
     $("pos").textContent = ahead + 1 + " / " + (racers.length + 1);
   }
-  if (osc) { osc.frequency.setTargetAtTime(55 + rpm * 110 + g * 8 + (gas ? 10 : 0), ac.currentTime, 0.05); filt.frequency.setTargetAtTime(400 + rpm * 900 + (gas ? 400 : 0), ac.currentTime, 0.05); }
-
+  engineSound(rpm, g, st.gas, mode === "race" && st.running);
+  countFps(real);
   renderer.render(scene, camera);
+}
+
+function tick(ts) {
+  const real = Math.max(0, (ts - last) / 1000); last = ts;
+  pollInput();
+  clock(real);
+  acc = Math.min(acc + real, 0.25); // after a long pause, do not try to catch up more than a quarter second
+  while (acc >= STEP) { step(); acc -= STEP; }
+  render(acc / STEP, real);
   requestAnimationFrame(tick);
 }
 
@@ -377,13 +470,16 @@ function tick(ts) {
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
   carInfo(); onNetChange();
+  if (mode === "help") buildHelp();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
 }
-resize();
 applyLang();
+applyQuality(false);
+applyFps();
 buildMyCar();
 setTheme(theme, true);
+st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 showPanel("choose");
 onNetChange();
 const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");

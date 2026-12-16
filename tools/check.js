@@ -1,12 +1,33 @@
-// `npm run check`: every script parses, and each one keeps its GNU LibreJS licence lines.
+// `npm run check`: every script parses and keeps its GNU LibreJS licence lines; CACHE in sw.js matches GAME_VERSION;
+// every script in index.html, and every file the app needs offline, is in CORE and copied by the site build.
 const fs = require("fs"), path = require("path"), vm = require("vm");
-const dir = path.join(__dirname, "..", "js");
+const ROOT = path.join(__dirname, "..");
+const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 let bad = 0;
-for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".js"))) {
-  const src = fs.readFileSync(path.join(dir, f), "utf8");
-  try { new vm.Script(src, { filename: f }); } catch (e) { console.error(`${f}: ${e.message}`); bad++; }
+const fail = (msg) => { console.error(msg); bad++; };
+
+const scripts = fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => "js/" + f).concat(["sw.js"]);
+for (const f of scripts) {
+  const src = read(f);
+  try { new vm.Script(src, { filename: f }); } catch (e) { fail(`${f}: ${e.message}`); }
   const lines = src.trim().split("\n");
-  if (!lines[0].startsWith("// @license magnet:") || lines[lines.length - 1] !== "// @license-end") { console.error(`${f}: missing the LibreJS licence lines`); bad++; }
+  if (!lines[0].startsWith("// @license magnet:") || lines[lines.length - 1] !== "// @license-end") fail(`${f}: missing the LibreJS licence lines`);
 }
+
+const version = (read("js/settings.js").match(/const GAME_VERSION = (\d+);/) || [])[1];
+const cache = (read("sw.js").match(/const CACHE = "rallyt-v(\d+)";/) || [])[1];
+if (!version || version !== cache) fail(`sw.js CACHE (rallyt-v${cache}) and GAME_VERSION (${version}) must match`);
+
+const core = JSON.parse("[" + (read("sw.js").match(/const CORE = \[([\s\S]*?)\];/) || [, ""])[1].replace(/\n/g, " ") + "]");
+const html = read("index.html");
+const used = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u));
+used.push(...[...html.matchAll(/<link rel="(?:stylesheet|manifest|icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u)));
+for (const u of used) if (!core.includes(u)) fail(`index.html uses ${u}, but it is not in CORE in sw.js`);
+for (const u of core) if (u !== "./" && !fs.existsSync(path.join(ROOT, u))) fail(`CORE lists ${u}, which does not exist`);
+const { FILES } = require("./build-site.js");
+for (const u of core) if (u !== "./" && !FILES.some((f) => u === f || u.startsWith(f + "/"))) fail(`${u} is in CORE but not copied by tools/build-site.js`);
+const manifest = JSON.parse(read("manifest.webmanifest"));
+for (const i of manifest.icons) if (!core.includes(i.src)) fail(`manifest icon ${i.src} is not in CORE`);
+
 if (bad) process.exit(1);
-console.log("All scripts are fine.");
+console.log("All scripts are fine, and the offline list is complete.");

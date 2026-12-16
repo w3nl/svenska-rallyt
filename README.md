@@ -9,8 +9,11 @@ The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follow
 - **Drifting:** the car's speed is split into forward and sideways parts; grip eats the sideways part, so the car slides through corners. The handbrake lets the back step out. Gravel, grass and ice have less grip and throw up dust or snow.
 - **3 laps** with lap times; the best lap per track is kept in `localStorage`.
 - **Keyboard, controller and touch.** Keyboard: arrows or WASD, Space handbrake, R back on the road, Esc pause. Controller (standard mapping): left stick or d-pad steers (analogue), RT or A gas, LT or X brake (analogue), B handbrake, Y back on the road, Start pause; in the menu ◀ ▶ (or LB/RB) choose a car, ▲ ▼ the season, A starts. It rumbles when you hit something. Touch: buttons for steering, gas, brake and handbrake (hold the phone sideways). The menu explains the controls of the device you last used.
-- **Racing together, peer to peer:** under *Samen racen* you make a room (a short code) and share the code or the invitation link (`?room=CODE`; the older `?kamer=CODE` works too). Whoever presses Start starts the race for everyone on their track, on a starting grid. You see the others' cars with their names, your position in the race, and everyone's times at the finish.
-- Plain HTML, CSS and JavaScript, no build. 3D with [three.js](https://threejs.org/) r128 from cdnjs.
+- **Racing together, peer to peer:** under *Samen racen* you make a room (a short code) and share the code or the invitation link (`?room=CODE`; the older `?kamer=CODE` works too). Whoever presses Start starts the race for everyone on their track, on a starting grid. Whoever joins while a race is on can watch it, and races in the next one. You see the others' cars with their names, your position in the race, and everyone's times at the finish.
+- **Settings** (⚙ in the menu and the pause card): sound on or off, volume, engine and effects; picture quality (low, medium, high: shadows, sharpness, grass and lupins) and an FPS counter; the language; installing as an app. Everything works with only a keyboard or a controller.
+- **A controls screen** (🎮) for keyboard, controller and touch, with the device you used last first.
+- **Install it as an app** and play offline (racing together needs the internet): from the settings, or the browser's own install button.
+- Plain HTML, CSS and JavaScript, no build. 3D with [three.js](https://threejs.org/) r128, kept in `vendor/`.
 
 ## How racing together works (no server)
 
@@ -24,10 +27,14 @@ Trystero is loaded from jsDelivr only when you join a room. Some networks (stric
 npm start
 ```
 
-Then open http://127.0.0.1:4191/. `npm run check` checks the scripts.
+Then open http://127.0.0.1:4191/. `npm run check` checks the scripts, the offline list and the race-start rules; `npm test` plays the game with Playwright (`npm ci` and `npx playwright install chromium` once).
 
 **Online:** after every push to `main` the workflow *Publish the game* puts the game on GitHub Pages (`npm run build` makes the site in `_site/`). For that, set *Settings → Pages → Source* to *GitHub Actions* once.
 
+## Working on it
+
+See `docs/blueprint.md` for what the game stands for and the pull-request agreements, `AGENTS.md` for how the code fits together, and `docs/ideas.md` for saved ideas and the lessons from Timmy.
+
 ## Licence
 
-GPL-3.0-or-later (`LICENSE`), copyright © 2026 Pieter Wigboldus. three.js and Trystero are MIT-licensed and loaded from CDNs.
+GPL-3.0-or-later (`LICENSE`), copyright © 2026 Pieter Wigboldus. three.js (in `vendor/`) and Trystero (loaded from jsDelivr when joining a room) are MIT-licensed.

@@ -4,7 +4,8 @@
 // relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
 //
 // Messages (Trystero action names are at most 12 bytes):
-//   hello {name, car, theme, r}    who you are and your current race; sent on joining, to every newcomer, and when you change car
+//   hello {name, car, theme, r, rr} who you are, and the race you are racing (rr) if any; sent on joining, to every
+//                                  newcomer, when you change car and when you go back to the menu
 //   pos   {x, z, h, v, s, l, i, f} 15 times a second while racing
 //   start {theme, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r)
@@ -12,9 +13,11 @@
 const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
 const APP_ID = "nl.w3nl.svenska-rallyt";
 
-const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0 };
+const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
+// A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
+const RACE_STALE = 5000;
 
 function netStatus(text) { NET.status = text; if (typeof onNetChange === "function") onNetChange(); }
 
@@ -24,17 +27,24 @@ function newRoomCode() {
   return s;
 }
 
-// hello also tells which race you are in, and whether you are racing it (with its season and grid)
-function myHello() {
-  const h = { name: playerName(), car: carI, theme, r: NET.race };
-  if (racingNow()) { h.rr = true; h.rt = NET.raceTheme; h.ro = NET.raceOrder; }
-  return h;
+// hello also tells whether you are racing, and which race
+function myHello() { return { name: playerName(), car: carI, theme, r: NET.race, rr: racingNow() }; }
+
+// The race running in the room: the highest race that another player is still driving (not finished, and heard
+// from lately). While there is one, nobody can start a new race; newcomers can watch it.
+function roomRace() {
+  const now = performance.now();
+  let r = "";
+  for (const p of Object.values(NET.peers)) if (p.racing && now - p.seenAt < RACE_STALE && raceAfter(p.racing, r)) r = p.racing;
+  return r;
 }
+// Start for everyone works when every connected player has said hello, the room has settled after the last join,
+// and nobody is racing. So a start always goes out to players who are all in the menu and know the room's epoch.
 function canStart() {
   if (!netOn()) return true;
   const now = performance.now();
   if (now - NET.joinedAt < SYNC_WAIT || now - NET.peerAt < SYNC_WAIT) return false;
-  return Object.values(NET.peers).every((p) => p.hello);
+  return Object.values(NET.peers).every((p) => p.hello) && !roomRace();
 }
 
 async function netJoin(code) {
@@ -69,13 +79,10 @@ async function netJoin(code) {
     const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
     const name = String(d.name || t("player")).slice(0, 16);
     if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
-    p.theme = d.theme; p.hello = true;
-    const r = typeof d.r === "string" ? d.r : "";
+    p.theme = d.theme; p.hello = true; p.seenAt = performance.now();
+    const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
-    // they are racing a newer race than ours, while we race an older one: join theirs
-    if (d.rr === true && racingNow() && raceAfter(r, NET.race) && Object.prototype.hasOwnProperty.call(THEMES, d.rt) && Array.isArray(d.ro) && d.ro.length <= 32) {
-      remoteStart(d.rt, d.ro.map(String), r);
-    }
+    p.racing = d.rr === true ? r : "";
     netStatus("");
   });
   // Everything from other players is checked before it touches the game: only finite numbers within reach,
@@ -86,14 +93,16 @@ async function netJoin(code) {
     if (!fin(d.x, 5000) || !fin(d.z, 5000) || !fin(d.h, 1e6) || !fin(d.v, 200) || !fin(d.s, 2)) return;
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
+    p.racing = d.f ? "" : r; p.seenAt = performance.now();
     p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, t: performance.now() };
   });
-  getStart((d, from) => {
+  getStart((d) => {
     if (!d || !Object.prototype.hasOwnProperty.call(THEMES, d.theme) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
-    remoteStart(d.theme, d.order.map(String), d.id, from);
+    remoteStart(d.theme, d.order.map(String), d.id);
   });
   getDone((d, id) => {
-    const p = NET.peers[id]; if (!p || !d || String(d.r || "") !== NET.race) return;
+    const r = String(d.r || "");
+    const p = NET.peers[id]; if (!p || !d || !r || (r !== NET.race && r !== NET.watch)) return;
     if (!fin(d.total, 1e6) || !fin(d.best, 1e6) || d.total <= 0) return;
     NET.results[id] = { name: p.name, total: d.total, best: d.best };
     if (typeof onNetChange === "function") onNetChange();
@@ -113,7 +122,6 @@ function netLeave() {
 function netOn() { return !!NET.room; }
 function peerCount() { return Object.keys(NET.peers).length; }
 function netSend(name, data) { if (NET.room && NET.send[name]) { try { NET.send[name](data); } catch (_) {} } }
-function netSendTo(name, data, peer) { if (NET.room && NET.send[name]) { try { NET.send[name](data, peer); } catch (_) {} } }
 
 function removePeer(id) {
   const p = NET.peers[id];
@@ -134,7 +142,7 @@ function stepGhosts(dt) {
   for (const id in NET.peers) {
     const p = NET.peers[id], c = p.cur, g = p.mesh && p.mesh.group;
     if (!g) continue;
-    const show = !!c && c.r === NET.race && mode !== "menu" && now - c.t < 3000;
+    const show = !!c && mode !== "menu" && c.r === (mode === "watch" ? NET.watch : NET.race) && now - c.t < 3000;
     g.visible = show;
     if (!show) continue;
     const age = Math.min(0.25, (now - c.t) / 1000);

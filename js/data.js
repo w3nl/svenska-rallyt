@@ -4,14 +4,14 @@
 // grip / max are per surface: 0 road, 1 verge, 2 terrain, 3 ice (a frozen lake in winter)
 const THEMES = {
   sommar: {
-    sky: 0xa8d8f0, fog: [120, 380], hemi: [0xffffff, 0x5d7f3e, 0.75], sun: [0xfff0d0, 1.05],
+    sky: 0xa8d8f0, fog: [120, 380], hemi: [0xffffff, 0x5d7f3e, 0.5], sun: [0xfff0d0, 0.72],
     ground: 0x78b04f, berm: 0xcdb489, road: 0x6f6d72, mark: 0xf5f2ea, dust: 0xd8c39a,
     grip: [7, 4.5, 3, 1], max: [1, 0.78, 0.55, 0.5], seed: 11, winter: false,
     track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14
   },
   vinter: {
-    sky: 0xd3dde8, fog: [70, 260], hemi: [0xeef4ff, 0x9aa6b4, 0.85], sun: [0xfff2e0, 0.75],
-    ground: 0xeef3f8, berm: 0xffffff, road: 0xbab2a8, mark: 0x968c82, dust: 0xffffff,
+    sky: 0xd3dde8, fog: [70, 260], hemi: [0xeef4ff, 0x9aa6b4, 0.48], sun: [0xfff2e0, 0.5],
+    ground: 0xe6ecf3, berm: 0xf6f8fb, road: 0xa39a90, mark: 0x7d7369, dust: 0xffffff,
     grip: [3.6, 2.8, 2.2, 0.7], max: [0.95, 0.75, 0.55, 0.9], seed: 29, winter: true,
     track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10
   }

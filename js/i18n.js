@@ -67,9 +67,9 @@ const STR = {
     sv: "Piltangenter eller WASD · mellanslag = handbroms · R = tillbaka på vägen · Esc = paus"
   },
   ctlPad: {
-    nl: "Stuur met de stick · RT = gas · LT = rem · B = handrem · Y = terug op de weg · ◀ ▶ kies auto · ▲ ▼ seizoen · A = start",
-    en: "Steer with the stick · RT = gas · LT = brake · B = handbrake · Y = back on the road · ◀ ▶ choose a car · ▲ ▼ season · A = start",
-    sv: "Styr med spaken · RT = gas · LT = broms · B = handbroms · Y = tillbaka på vägen · ◀ ▶ välj bil · ▲ ▼ årstid · A = starta"
+    nl: "◀ ▶ kies auto · ▲ ▼ seizoen · A = start · Start = instellingen · Select = besturing",
+    en: "◀ ▶ choose a car · ▲ ▼ season · A = start · Start = settings · Select = controls",
+    sv: "◀ ▶ välj bil · ▲ ▼ årstid · A = starta · Start = inställningar · Select = kontroller"
   },
   ctlTouch: { nl: "Houd je telefoon liggend en gebruik de knoppen.", en: "Hold your phone sideways and use the buttons.", sv: "Håll telefonen på tvären och använd knapparna." },
   paused: { nl: "Pauze", en: "Paused", sv: "Paus" },
@@ -85,7 +85,89 @@ const STR = {
   noLib: { nl: "Kan de P2P-bibliotheek niet laden (geen internet?)", en: "Cannot load the P2P library (no internet?)", sv: "Kan inte ladda P2P-biblioteket (inget internet?)" },
   noRtc: { nl: "Deze browser kan geen WebRTC", en: "This browser cannot do WebRTC", sv: "Den här webbläsaren klarar inte WebRTC" },
   joinFailed: { nl: "Verbinden mislukt", en: "Could not connect", sv: "Anslutningen misslyckades" },
-  language: { nl: "Taal", en: "Language", sv: "Språk" }
+  language: { nl: "Taal", en: "Language", sv: "Språk" },
+  raceBusy: { nl: "Er loopt een race", en: "A race is on", sv: "Ett lopp pågår" },
+  watch: { nl: "👀 Meekijken", en: "👀 Watch", sv: "👀 Titta på" },
+  watching: { nl: "👀 Je kijkt mee: {name} · ronde {lap}", en: "👀 Watching {name} · lap {lap}", sv: "👀 Du tittar på {name} · varv {lap}" },
+  watchHelp: { nl: "Je kwam binnen tijdens een race. Kijk mee; na de finish kun je meedoen.", en: "You joined during a race. Watch it; after the finish you can join in.", sv: "Du kom in under ett lopp. Titta på; efter målgången kan du vara med." },
+  settings: { nl: "⚙ Instellingen", en: "⚙ Settings", sv: "⚙ Inställningar" },
+  controls: { nl: "🎮 Besturing", en: "🎮 Controls", sv: "🎮 Kontroller" },
+  back: { nl: "Terug", en: "Back", sv: "Tillbaka" },
+  on: { nl: "Aan", en: "On", sv: "På" },
+  off: { nl: "Uit", en: "Off", sv: "Av" },
+  sound: { nl: "Geluid", en: "Sound", sv: "Ljud" },
+  soundAll: { nl: "Geluid", en: "Sound", sv: "Ljud" },
+  volume: { nl: "Volume", en: "Volume", sv: "Volym" },
+  engineSound: { nl: "Motorgeluid", en: "Engine", sv: "Motorljud" },
+  effectsSound: { nl: "Effecten", en: "Effects", sv: "Effekter" },
+  picture: { nl: "Beeld", en: "Picture", sv: "Bild" },
+  quality: { nl: "Kwaliteit", en: "Quality", sv: "Kvalitet" },
+  q_low: { nl: "Laag", en: "Low", sv: "Låg" },
+  q_mid: { nl: "Midden", en: "Medium", sv: "Mellan" },
+  q_high: { nl: "Hoog", en: "High", sv: "Hög" },
+  qualityHelp: {
+    nl: "Laag: geen schaduwen, gras of lupines, voor oudere telefoons. Hoog: scherpste beeld en schaduwen.",
+    en: "Low: no shadows, grass or lupins, for older phones. High: the sharpest picture and shadows.",
+    sv: "Låg: inga skuggor, gräs eller lupiner, för äldre telefoner. Hög: skarpast bild och skuggor."
+  },
+  showFps: { nl: "FPS tonen", en: "Show FPS", sv: "Visa FPS" },
+  app: { nl: "App", en: "App", sv: "App" },
+  install: { nl: "📲 Installeren als app", en: "📲 Install as an app", sv: "📲 Installera som app" },
+  installedAlready: { nl: "✓ Je speelt al als app", en: "✓ You are already playing as an app", sv: "✓ Du spelar redan som app" },
+  installEmbedded: {
+    nl: "Open het spel op w3nl.github.io/svenska-rallyt om het als app te installeren.",
+    en: "Open the game at w3nl.github.io/svenska-rallyt to install it as an app.",
+    sv: "Öppna spelet på w3nl.github.io/svenska-rallyt för att installera det som app."
+  },
+  installIos: {
+    nl: "Tik in Safari op Delen (het vierkantje met de pijl omhoog) en kies ‘Zet op beginscherm’.",
+    en: "In Safari, tap Share (the square with the arrow up) and choose ‘Add to Home Screen’.",
+    sv: "Tryck på Dela (fyrkanten med pilen uppåt) i Safari och välj ‘Lägg till på hemskärmen’."
+  },
+  installAndroid: {
+    nl: "Open het menu ⋮ van je browser en kies ‘App installeren’ of ‘Toevoegen aan startscherm’.",
+    en: "Open your browser's ⋮ menu and choose ‘Install app’ or ‘Add to Home screen’.",
+    sv: "Öppna webbläsarens meny ⋮ och välj ‘Installera app’ eller ‘Lägg till på startskärmen’."
+  },
+  installAndroidFirefox: {
+    nl: "Open het menu ⋮ van Firefox en kies ‘Installeren’ of ‘Toevoegen aan startscherm’.",
+    en: "Open Firefox's ⋮ menu and choose ‘Install’ or ‘Add to Home screen’.",
+    sv: "Öppna Firefox meny ⋮ och välj ‘Installera’ eller ‘Lägg till på startskärmen’."
+  },
+  installFirefox: {
+    nl: "Firefox op de computer kan geen webapps installeren. Gebruik Chrome of Edge, of Firefox op Android.",
+    en: "Firefox on a computer cannot install web apps. Use Chrome or Edge, or Firefox on Android.",
+    sv: "Firefox på datorn kan inte installera webbappar. Använd Chrome eller Edge, eller Firefox på Android."
+  },
+  installMacSafari: {
+    nl: "Kies in Safari in de menubalk Archief → Voeg toe aan Dock.",
+    en: "In Safari, choose File → Add to Dock in the menu bar.",
+    sv: "Välj Arkiv → Lägg till i Dock i Safaris menyrad."
+  },
+  installDesktop: {
+    nl: "Klik op het installatie-icoon rechts in de adresbalk, of kies in het menu ⋮ ‘Svenska Rallyt installeren’.",
+    en: "Click the install icon at the right of the address bar, or choose ‘Install Svenska Rallyt’ in the ⋮ menu.",
+    sv: "Klicka på installationsikonen till höger i adressfältet, eller välj ‘Installera Svenska Rallyt’ i menyn ⋮."
+  },
+  version: { nl: "Versie {v}", en: "Version {v}", sv: "Version {v}" },
+  source: { nl: "Broncode", en: "Source code", sv: "Källkod" },
+  helpKeyboard: { nl: "Toetsenbord", en: "Keyboard", sv: "Tangentbord" },
+  helpController: { nl: "Controller", en: "Controller", sv: "Handkontroll" },
+  helpTouch: { nl: "Touchscreen", en: "Touch screen", sv: "Pekskärm" },
+  helpKeySteer: { nl: "Sturen", en: "Steer", sv: "Styra" },
+  helpGas: { nl: "Gas", en: "Gas", sv: "Gas" },
+  helpBrake: { nl: "Remmen en achteruit", en: "Brake and reverse", sv: "Bromsa och backa" },
+  helpHand: { nl: "Handrem (driften)", en: "Handbrake (drift)", sv: "Handbroms (drifta)" },
+  helpReset: { nl: "Terug op de weg", en: "Back on the road", sv: "Tillbaka på vägen" },
+  helpPause: { nl: "Pauze", en: "Pause", sv: "Paus" },
+  helpMenuMove: { nl: "Door de menu's", en: "Move through the menus", sv: "Gå igenom menyerna" },
+  helpPadMenu: { nl: "Menu: kiezen, bevestigen, terug", en: "Menus: choose, confirm, back", sv: "Menyer: välja, bekräfta, tillbaka" },
+  helpPadSettings: { nl: "In het menu: instellingen, besturing", en: "In the menu: settings, controls", sv: "I menyn: inställningar, kontroller" },
+  helpTips: { nl: "Tips", en: "Tips", sv: "Tips" },
+  tip1: { nl: "Rem vóór de bocht, geef gas in de bocht.", en: "Brake before the corner, accelerate through it.", sv: "Bromsa före kurvan, gasa genom den." },
+  tip2: { nl: "Een tik op de handrem laat de achterkant uitbreken: zo drift je door haarspeldbochten.", en: "A tap on the handbrake lets the rear step out: that is how you drift through hairpins.", sv: "Ett tryck på handbromsen får bakvagnen att släppa: så driftar du genom hårnålskurvor." },
+  tip3: { nl: "Op grind, gras, sneeuw en ijs heb je minder grip. In de winter kun je over de bevroren meren.", en: "Gravel, grass, snow and ice have less grip. In winter you can cross the frozen lakes.", sv: "Grus, gräs, snö och is ger mindre grepp. På vintern kan du köra över de frusna sjöarna." },
+  tip4: { nl: "Een ronde telt alleen als je de hele baan rondrijdt.", en: "A lap only counts if you drive all the way round.", sv: "Ett varv räknas bara om du kör hela vägen runt." }
 };
 
 // a car's or a season's own text: an object with nl/en/sv
