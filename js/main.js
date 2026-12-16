@@ -87,17 +87,18 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 function showPanel(id) { ["choose", "pauseCard", "result"].forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
 
+// Every start, local or from another player, starts a new race for everyone in the room, whatever they are doing,
+// so all players always share one race. The race id ties positions and results to that race.
 function startRace(broadcast) {
   let order = [NET.selfId || "me"];
   if (netOn()) order = [NET.selfId, ...Object.keys(NET.peers)].sort();
-  if (broadcast && netOn()) netSend("start", { theme, order });
-  beginRace(theme, order);
+  const id = Math.random().toString(36).slice(2, 10);
+  if (broadcast && netOn()) netSend("start", { theme, order, id });
+  beginRace(theme, order, id);
 }
-function remoteStart(th, order) {
-  if (mode === "race" && !st.finished && st.running) return; // already racing
-  beginRace(th, order);
-}
-function beginRace(th, order) {
+function remoteStart(th, order, id) { beginRace(th, order, id); }
+function beginRace(th, order, id) {
+  NET.race = id || "";
   if (th !== theme) setTheme(th, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
@@ -121,7 +122,7 @@ function toMenu() {
 function finish() {
   st.running = false; st.finished = true;
   const total = st.laps.reduce((a, b) => a + b, 0), best = Math.min(...st.laps);
-  netSend("done", { total, best });
+  netSend("done", { total, best, r: NET.race });
   st.total = total;
   mode = "result"; document.body.classList.add("inmenu"); showResult();
 }
@@ -194,7 +195,7 @@ function stepCar(dt) {
   const target = ctl ? input.steer : 0;
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
-  if (gas && vf >= -1) vf += eng.a * T.max[surf] * gas * dt;
+  if (gas) vf += vf < -0.5 ? 38 * gas * dt : eng.a * T.max[surf] * gas * dt; // gas while rolling backwards brakes first
   if (brk) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
   if (hand) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + [0, 0.25, 0.8, 0][surf]) * dt; // air and rolling drag, more on gravel and grass
@@ -204,9 +205,18 @@ function stepCar(dt) {
   const slope = gy > 0.01 ? (groundY(st.x + fx * 2, st.z + fz * 2) - gy) / 2 : 0;
   vf -= 9.8 * Math.sin(Math.atan(slope)) * dt;
 
+  // Steering turns the car, not its momentum: the velocity stays where it was in the world, so after a turn
+  // part of it points sideways (slip). The tyres' grip then wears that sideways part down; on tarmac most of it
+  // is turned into forward speed, on snow, ice or with the handbrake much less is, so the car slides.
+  st.vx = fx * vf + rx * vl; st.vz = fz * vf + rz * vl;
   st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * dt;
-  vl *= Math.exp(-(hand ? gripBase * 0.18 : gripBase) * dt);
   const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
+  vf = st.vx * fx2 + st.vz * fz2; vl = st.vx * rx2 + st.vz * rz2;
+  const grip = hand ? gripBase * 0.18 : gripBase, before = Math.hypot(vf, vl);
+  vl *= Math.exp(-grip * dt);
+  // of the speed the sideways damping took away, give back a share as forward speed (never more than before)
+  const after = Math.hypot(vf, vl), keep = after + (before - after) * Math.min(0.85, grip / 8);
+  if (Math.abs(vf) > 0.5) vf = Math.sign(vf) * Math.sqrt(Math.max(0, keep * keep - vl * vl));
   st.vx = fx2 * vf + rx2 * vl; st.vz = fz2 * vf + rz2 * vl;
   st.x += st.vx * dt; st.z += st.vz * dt;
 
@@ -261,12 +271,14 @@ addEventListener("resize", resize);
 
 let last = performance.now();
 function tick(ts) {
-  const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+  // physics takes at most 50 ms per frame; the race clock and the countdown follow real time, also after the tab
+  // was in the background, so lap times and shared starts stay true
+  const real = Math.max(0, (ts - last) / 1000), dt = Math.min(0.05, real); last = ts;
   pollInput();
   const frozen = mode === "pause" && !netOn();
-  if (!frozen) now += dt;
+  if (!frozen) now += real;
   if (countdown > 0 && !frozen) {
-    countdown -= dt;
+    countdown -= real;
     const n = Math.floor(countdown);
     $("big").textContent = n > 0 ? n : t("go");
     if (countdown <= 1 && !st.running) { st.running = true; st.lapStart = now; }
@@ -282,7 +294,7 @@ function tick(ts) {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(vf), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished });
+      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(vf), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race });
     }
   }
 
@@ -308,7 +320,7 @@ function tick(ts) {
   $("gear").textContent = g + " " + "●".repeat(dots) + "○".repeat(7 - dots);
   $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;
   $("time").textContent = fmt(st.running ? now - st.lapStart : 0);
-  const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur) : [];
+  const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
   $("posBox").hidden = !racers.length;
   if (racers.length) {
     const mine = progress(st.lap, st.idx, st.finished);

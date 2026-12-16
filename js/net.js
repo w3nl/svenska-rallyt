@@ -6,13 +6,13 @@
 // Messages (Trystero action names are at most 12 bytes):
 //   hello {name, car, theme}       who you are; sent on joining, to every newcomer, and when you change car
 //   pos   {x, z, h, v, s, l, i, f} 15 times a second while racing
-//   start {theme, order}           someone pressed Start: everyone starts the countdown on that track
-//   done  {total, best}            finished all laps
+//   start {theme, order, id}       someone pressed Start: everyone starts race `id` on that track, at once
+//   done  {total, best, r}         finished all laps of race r (pos also carries r)
 
 const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
 const APP_ID = "nl.w3nl.svenska-rallyt";
 
-const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {} };
+const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "" };
 
 function netStatus(text) { NET.status = text; if (typeof onNetChange === "function") onNetChange(); }
 
@@ -52,14 +52,22 @@ async function netJoin(code) {
     p.theme = d.theme;
     netStatus("");
   });
+  // Everything from other players is checked before it touches the game: only finite numbers within reach,
+  // only real season names, only results for the race we are in.
+  const fin = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
   getPos((d, id) => {
     const p = NET.peers[id]; if (!p || !d) return;
-    p.cur = { x: +d.x || 0, z: +d.z || 0, h: +d.h || 0, v: +d.v || 0, s: +d.s || 0, l: d.l | 0, i: d.i | 0, f: !!d.f, t: performance.now() };
+    if (!fin(d.x, 5000) || !fin(d.z, 5000) || !fin(d.h, 1e6) || !fin(d.v, 200) || !fin(d.s, 2)) return;
+    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r: String(d.r || ""), t: performance.now() };
   });
-  getStart((d) => { if (d && THEMES[d.theme] && Array.isArray(d.order)) remoteStart(d.theme, d.order.map(String)); });
+  getStart((d) => {
+    if (!d || !Object.prototype.hasOwnProperty.call(THEMES, d.theme) || !Array.isArray(d.order) || d.order.length > 32) return;
+    remoteStart(d.theme, d.order.map(String), String(d.id || "").slice(0, 16));
+  });
   getDone((d, id) => {
-    const p = NET.peers[id]; if (!p || !d) return;
-    NET.results[id] = { name: p.name, total: +d.total || 0, best: +d.best || 0 };
+    const p = NET.peers[id]; if (!p || !d || String(d.r || "") !== NET.race) return;
+    if (!fin(d.total, 1e6) || !fin(d.best, 1e6) || d.total <= 0) return;
+    NET.results[id] = { name: p.name, total: d.total, best: d.best };
     if (typeof onNetChange === "function") onNetChange();
   });
   netStatus("");
@@ -97,7 +105,7 @@ function stepGhosts(dt) {
   for (const id in NET.peers) {
     const p = NET.peers[id], c = p.cur, g = p.mesh && p.mesh.group;
     if (!g) continue;
-    const show = !!c && mode !== "menu" && now - c.t < 3000;
+    const show = !!c && c.r === NET.race && mode !== "menu" && now - c.t < 3000;
     g.visible = show;
     if (!show) continue;
     const age = Math.min(0.25, (now - c.t) / 1000);
