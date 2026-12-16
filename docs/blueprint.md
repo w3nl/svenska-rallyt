@@ -35,7 +35,7 @@ All changes go through a branch and a PR; do not push straight to `main`. The ow
 ### Tests and checking by hand
 
 - `npm run check` (scripts, licence lines, versions, the offline list, the race-start model) and `npm test` (Playwright) pass. A new mechanic, screen or rule gets a test in `tests/`.
-- Play what you changed in the browser (`npm start`): a computer size and a phone held sideways (915×412), in Dutch, English and Swedish when texts change, with no errors in the console.
+- Play what you changed in the browser (`npm start`, or the Cloudflare preview that the pull request links to, `docs/cloudflare-pages.md`): a computer size and a phone held sideways (915×412), in Dutch, English and Swedish when texts change, with no errors in the console.
 - Racing together: try two browser windows in one room (also: join while a race is on, press Start in both at once).
 
 ### Screenshots

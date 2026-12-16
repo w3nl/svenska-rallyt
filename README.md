@@ -32,6 +32,8 @@ Then open http://127.0.0.1:4191/. `npm run check` checks the scripts, the offlin
 
 **Online:** after every push to `main` the workflow *Publish the game* puts the game on GitHub Pages (`npm run build` makes the site in `_site/`). For that, set *Settings → Pages → Source* to *GitHub Actions* once.
 
+**Previews:** every pull request can get its own playable preview on Cloudflare Pages, with a link on the pull request, so a change can be tried on a phone or raced together before it is merged. It is set up once in Cloudflare's dashboard; see `docs/cloudflare-pages.md`.
+
 ## Working on it
 
 See `docs/blueprint.md` for what the game stands for and the pull-request agreements, `AGENTS.md` for how the code fits together, and `docs/ideas.md` for saved ideas and the lessons from Timmy.
