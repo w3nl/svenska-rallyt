@@ -740,8 +740,8 @@ function makeCar(def, label) {
   const cabW = halfAt(belt) * 2 - 0.12, cabPinch = round ? 0.22 : 0.12;
   const cp = (y) => cabPinch * smooth((y - belt) / (roofY - belt));
   add(profileGeo(cab.concat([[cab[cab.length - 1][0], belt - 0.06], [cab[0][0], belt - 0.06]]), cabW, 0, 0, cp), glass, 0, 0, 0);
-  const top = cab.filter((q) => q[1] > roofY - 0.14), roofPts = top.concat(top.slice().reverse().map(([z, y]) => [z, y - 0.05]));
-  roofPts.forEach((q, i) => { if (i < top.length) q[1] += 0.03; });
+  // new points: the car's own profile (shared by every build of this car) must stay as it is
+  const top = cab.filter((q) => q[1] > roofY - 0.14), roofPts = top.map(([z, y]) => [z, y + 0.03]).concat(top.slice().reverse().map(([z, y]) => [z, y - 0.05]));
   add(profileGeo(roofPts, cabW * (1 - cabPinch) + 0.05, 0.02, 1), roofM, 0, 0, 0);
   const beam = (m, ax, ay, az, bx, by, bz, w) => {
     const o = add(new THREE.BoxGeometry(w, w, Math.hypot(bx - ax, by - ay, bz - az) + w), m, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
@@ -859,7 +859,7 @@ function makeCar(def, label) {
     const py = dir > 0 ? 0.56 : 0.62;
     box(0.52, 0.12, 0.03, mat(0xf6f6f2), 0, py, z + dir * 0.03); box(0.06, 0.12, 0.035, mat(0x1f4fa3), -0.23, py, z + dir * 0.03);
   }
-  for (const k of def.extra.includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 10), chrome, k * Wd * 0.3, 0.3, rz(0.32) - 0.05); ex.rotation.x = Math.PI / 2; }
+  for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 10), chrome, k * Wd * 0.3, 0.3, rz(0.32) - 0.05); ex.rotation.x = Math.PI / 2; }
   // stripe along the side, mirrors, the driver and co-driver
   const doorZ = (P.wf + P.wr) / 2 + 0.05;
   for (const k of [-1, 1]) {
@@ -882,8 +882,8 @@ function makeCar(def, label) {
   c.fillStyle = "#111"; c.font = "800 34px Rubik, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(def.num, 32, 34);
   const nm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true });
   [-1, 1].forEach((k) => { const ny = Math.max(0.74, belt - 0.24), p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), nm); p.position.set(k * (halfAt(ny) + 0.02), ny, doorZ); p.rotation.y = k * Math.PI / 2; body.add(p); });
-  // extras: rally lamps, roof rack, mud flaps, spoiler, bonnet scoop, glass tailgate
-  const ex2 = def.extra, roofF = top[0][0], roofR = top[top.length - 1][0];
+  // extras, as whole words (lights is not lights2, lip is not bootlip): rally lamps, roof rack, mud flaps, spoiler, bonnet scoop, glass tailgate
+  const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
   if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
   if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
   if (ex2.includes("flaps")) for (const k of [-1, 1]) for (const w of [P.wf, P.wr]) box(0.34, 0.34, 0.03, mat(0xc8102e), k * (Wd / 2 - 0.2), 0.2, w - R - 0.12);

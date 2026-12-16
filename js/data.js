@@ -77,6 +77,8 @@ LEVELS.abisko = {
   rise: (u) => 7 * Math.sin(u * Math.PI * 2 + 0.3) + 5 * Math.sin(u * Math.PI * 8 + 1.2),
   hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true
 };
+// the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
+const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
 // the keys before levels had their own names (stored best laps and the chosen track are carried over)
 const OLD_LEVEL = { sommar: "smaland", vinter: "varmland", fjall: "jamtland", host: "dalarna" };
 

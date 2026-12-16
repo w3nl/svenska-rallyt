@@ -75,6 +75,30 @@ test("the settings: picture quality and sound are kept", async ({ page }) => {
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).sound)).toBe(false);
 });
 
+test("building a car twice gives the same car, and each extra is a whole word", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const size = (def) => { const c = makeCar(def), b = new THREE.Box3().setFromObject(c.group); return [b.max.y, c.group]; };
+    const lamps = (def) => { let n = 0; makeCar(def).group.traverse((o) => { if (o.isMesh && o.geometry.type === "CylinderGeometry" && o.material.emissive && o.material.emissive.getHex() === 0xffe9a0) n++; }); return n; };
+    const def = CARS.find((d) => d.name === "Grönfink"), before = JSON.stringify(def.shape);
+    const a = size(def)[0], b = size(def)[0], c = size(def)[0];
+    return { same: a === b && b === c, untouched: JSON.stringify(def.shape) === before,
+      two: lamps(def), four: lamps(CARS.find((d) => d.name === "Falk")) };
+  });
+  expect(r).toEqual({ same: true, untouched: true, two: 2, four: 4 });
+});
+
+test("the chosen car is kept by its name; a number saved before the new cars still names the same car", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("rallyt-car", "6")); // Örn, in the old list of eight
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await expect(page.locator("#cName")).toHaveText("Örn");
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => localStorage.getItem("rallyt-car"))).toBe(await page.evaluate(() => CARS[carI].name));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  expect(await page.evaluate(() => CARS[carI].name)).toBe(await page.evaluate(() => localStorage.getItem("rallyt-car")));
+});
+
 test("the camera: chosen in the settings, kept, and C switches it in a race", async ({ page }) => {
   await page.click("#settingsBtn");
   await page.click('#setCamera [data-cam="low"]');
@@ -82,7 +106,8 @@ test("the camera: chosen in the settings, kept, and C switches it in a race", as
   await page.keyboard.press("Escape");
   await page.reload();
   await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
-  const height = () => page.evaluate(() => { run(1); for (let i = 0; i < 60; i++) render(1, 1 / 60); return camera.position.y - st.y; });
+  // a few frames with a long step: the camera eases all the way (60 frames are too slow on the CI machine)
+  const height = () => page.evaluate(() => { run(1); for (let i = 0; i < 8; i++) render(1, 0.1); return camera.position.y - st.y; });
   await page.evaluate(() => { startRace(true); run(4 * 60); });
   expect(await page.evaluate(() => SETTINGS.camera)).toBe("low");
   const low = await height();

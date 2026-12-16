@@ -9,7 +9,9 @@ const store = {
 const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math.floor(v / 60), s = v % 60; return m + ":" + (s < 10 ? "0" : "") + num(s, 2); };
 
 // mode: "menu" (car turns round), "race", "pause", "result"
-let mode = "menu", level = store.get("level", OLD_LEVEL[store.get("theme", "")] || "smaland"), carI = +store.get("car", 0) || 0;
+let mode = "menu", level = store.get("level", OLD_LEVEL[store.get("theme", "")] || "smaland"), carI = 0;
+// the car is saved by its name, so new cars in the list never change a saved choice; a number is from before
+{ const c = store.get("car", ""), name = /^\d+$/.test(c) ? OLD_CARS[+c] : c; carI = Math.max(0, CARS.findIndex((d) => d.name === name)); }
 if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
 // best laps stored under the old season keys carry over to their level
 for (const [o, k] of Object.entries(OLD_LEVEL)) { const b = store.get("best-" + o, null); if (b !== null && store.get("best-" + k, null) === null) store.set("best-" + k, b); }
@@ -54,7 +56,7 @@ function setLevel(k, quiet) {
   if (!quiet) netSend("hello", myHello());
 }
 function setCar(i) {
-  carI = (i + CARS.length) % CARS.length; store.set("car", carI);
+  carI = (i + CARS.length) % CARS.length; store.set("car", CARS[carI].name);
   buildMyCar(); netSend("hello", myHello());
 }
 // the level picker: name, season and a line about the landscape; ◀ ▶ (or ↑ ↓ in the menu) go round all levels
