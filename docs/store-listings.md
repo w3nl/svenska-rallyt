@@ -10,13 +10,13 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 |---|---|---|
 | App icon | [`icons/icon-512.png`](../icons/icon-512.png) | 512×512 PNG (Play rounds the corners itself) |
 | Feature graphic | `docs/store-assets/play/<lang>/feature-graphic.jpg` | 1024×500 JPEG |
-| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-6-result.jpg` | six of 1920×1080 JPEG (16:9) |
-| 7-inch tablet screenshots | the same six | 1920×1080 |
-| 10-inch tablet screenshots | the same six | 1920×1080 |
-| Chromebook screenshots | the same six | 1920×1080 |
+| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-7-result.jpg` | seven of 1920×1080 JPEG (16:9) |
+| 7-inch tablet screenshots | the same seven | 1920×1080 |
+| 10-inch tablet screenshots | the same seven | 1920×1080 |
+| Chromebook screenshots | the same seven | 1920×1080 |
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
-- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the car picker, summer road, winter road, frozen lakes in winter, forest in summer, the finish.
+- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker, Småland (summer), Värmland (winter), Jämtland (the fells, chase camera), Dalarna (autumn), Abisko (polar night, northern lights, chase camera), the finish.
 - No promo video yet (optional: a YouTube link).
 
 ## Main store listing
@@ -32,34 +32,38 @@ Svenska Rallyt
 **Short description** (at most 80 characters)
 
 ```text
-Drift classic Swedish rally cars through summer forests and over winter ice.
+Drift classic Swedish rally cars from summer lakes to the northern lights.
 ```
 
 **Full description** (at most 4000 characters)
 
 ```text
-Rally through Sweden! Drift a classic rally car along a winding forest road, past red cottages, birches, pines, lakes and the odd moose, in summer and in winter.
+Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night.
 
-☀ SUMMER: gravel verges, green meadows, blue lakes with jetties, midsummer poles, hay bales and Swedish flags.
-❄ WINTER: a snowy road with wheel tracks, snow-capped pines, falling snow, snowmen, and frozen lakes you can drift across on the ice, with much less grip.
+FIVE TRACKS, FIVE LANDSCAPES
+☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
+❄ Värmland: a snowy road and frozen lakes you can drift across on the ice, with much less grip.
+⛰ Jämtland: a gravel road over the fells, up and down, across a mountain river, past herds of reindeer.
+🍂 Dalarna: autumn colours in a river valley with steel arch bridges and a wet, slippery road.
+✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
 
-EIGHT CARS, EACH WITH ITS OWN CHARACTER
-From the small, forgiving Lodjur to the 240 km/h Falk with its five-cylinder turbo. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
+TWELVE CARS, EACH WITH ITS OWN CHARACTER
+From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
 
 REAL DRIFTING
 The car slides through corners. Brake before the bend, accelerate through it, and tap the handbrake to swing the rear out round a hairpin. Gravel, grass, snow and ice each grip differently.
 
 NATURAL COLLISIONS
-A tree stops you hard and spins you round, a cottage is a wall you scrape along, a snowbank swallows your speed, and a snowman or a hay bale is simply knocked over.
+A tree stops you hard and spins you round, a cottage is a wall you scrape along, a snowbank swallows your speed, a snowman or a hay bale is simply knocked over, and the railings keep you off the river.
 
 RACE TOGETHER
-Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. Whoever joins during a race watches it and races the next one.
+Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one.
 
 THREE LAPS AGAINST THE CLOCK
 Race alone against your best lap on each track, without internet.
 
 PLAY YOUR WAY
-Touch buttons, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Choose the picture quality for your device. In English, Dutch and Swedish.
+Touch buttons, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Three cameras, and a picture quality to suit your device. In English, Dutch and Swedish.
 
 No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 ```
@@ -75,34 +79,38 @@ Svenska Rallyt
 **Korte beschrijving**
 
 ```text
-Drift met klassieke Zweedse rallyauto's door zomerbossen en over winters ijs.
+Drift met Zweedse rallyauto's van zomermeren tot onder het noorderlicht.
 ```
 
 **Volledige beschrijving**
 
 ```text
-Rally door Zweden! Drift met een klassieke rallyauto over een kronkelende bosweg, langs rode huisjes, berken, dennen, meren en af en toe een eland, in de zomer en in de winter.
+Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht.
 
-☀ ZOMER: grindbermen, groene weides, blauwe meren met steigers, midzomerpalen, hooibalen en Zweedse vlaggen.
-❄ WINTER: een besneeuwde weg met wielsporen, dennen met sneeuw, vallende sneeuw, sneeuwpoppen, en bevroren meren waar je overheen kunt driften, met veel minder grip.
+VIJF BANEN, VIJF LANDSCHAPPEN
+☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
+❄ Värmland: een besneeuwde weg en bevroren meren waar je overheen drift, met veel minder grip.
+⛰ Jämtland: een grindweg over het fjell, bergop en bergaf, over een bergrivier, langs kuddes rendieren.
+🍂 Dalarna: herfstkleuren in een rivierdal met stalen boogbruggen en een natte, gladde weg.
+✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
 
-ACHT AUTO'S, ELK MET EEN EIGEN KARAKTER
-Van de kleine, vergevingsgezinde Lodjur tot de Falk van 240 km/u met zijn vijfcilinder turbo. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
+TWAALF AUTO'S, ELK MET EEN EIGEN KARAKTER
+Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
 
 ECHT DRIFTEN
 De auto glijdt door de bochten. Rem vóór de bocht, geef gas erdoorheen, en tik op de handrem om de achterkant om een haarspeldbocht te zwaaien. Grind, gras, sneeuw en ijs hebben elk hun eigen grip.
 
 NATUURLIJKE BOTSINGEN
-Een boom houdt je hard tegen en laat je tollen, langs een huisje schuur je als langs een muur, een sneeuwwal slokt je snelheid op, en een sneeuwpop of hooibaal gaat gewoon om.
+Een boom houdt je hard tegen en laat je tollen, langs een huisje schuur je als langs een muur, een sneeuwwal slokt je snelheid op, een sneeuwpop of hooibaal gaat gewoon om, en de vangrails houden je uit de rivier.
 
 SAMEN RACEN
-Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee.
+Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee.
 
 DRIE RONDES TEGEN DE KLOK
 Race alleen tegen je beste ronde op elke baan, zonder internet.
 
 SPEEL ZOALS JIJ WILT
-Aanraakknoppen, een gamecontroller (analoog gas en rem) of een toetsenbord op een Chromebook. Kies de beeldkwaliteit die bij je apparaat past. In het Nederlands, Engels en Zweeds.
+Aanraakknoppen, een gamecontroller (analoog gas en rem) of een toetsenbord op een Chromebook. Drie camera's, en een beeldkwaliteit die bij je apparaat past. In het Nederlands, Engels en Zweeds.
 
 Geen advertenties, geen aankopen in de app, geen account. Gratis en open source (GPL-3.0).
 ```
@@ -118,34 +126,38 @@ Svenska Rallyt
 **Kort beskrivning**
 
 ```text
-Drifta klassiska svenska rallybilar genom sommarskog och över vinteris.
+Drifta klassiska svenska rallybilar från sommarsjöar till norrskenet.
 ```
 
 **Fullständig beskrivning**
 
 ```text
-Rally genom Sverige! Drifta en klassisk rallybil längs en slingrande skogsväg, förbi röda stugor, björkar, tallar, sjöar och en och annan älg, på sommaren och på vintern.
+Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten.
 
-☀ SOMMAR: grusvägrenar, gröna ängar, blå sjöar med bryggor, midsommarstänger, höbalar och svenska flaggor.
-❄ VINTER: en snöig väg med hjulspår, snötäckta granar, fallande snö, snögubbar och frusna sjöar som du kan drifta över på isen, med mycket mindre grepp.
+FEM BANOR, FEM LANDSKAP
+☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
+❄ Värmland: en snöig väg och frusna sjöar som du driftar över på isen, med mycket mindre grepp.
+⛰ Jämtland: en grusväg över fjället, upp och ner, över en fjällälv, förbi renhjordar.
+🍂 Dalarna: höstfärger i en älvdal med bågbroar av stål och en våt, hal väg.
+✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 
-ÅTTA BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
-Från den lilla, förlåtande Lodjur till Falk med femcylindrig turbo och 240 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
+TOLV BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
+Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
 
 RIKTIG DRIFTNING
 Bilen glider genom kurvorna. Bromsa före kurvan, gasa genom den och tryck lätt på handbromsen för att svänga bakvagnen runt en hårnålskurva. Grus, gräs, snö och is har alla sitt eget grepp.
 
 NATURLIGA KROCKAR
-Ett träd stoppar dig hårt och får dig att snurra, längs en stuga skrapar du som längs en vägg, en snövall slukar farten och en snögubbe eller höbal välter helt enkelt.
+Ett träd stoppar dig hårt och får dig att snurra, längs en stuga skrapar du som längs en vägg, en snövall slukar farten, en snögubbe eller höbal välter helt enkelt och räckena håller dig borta från älven.
 
 KÖR TILLSAMMANS
-Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som kommer in under ett lopp tittar på och kör med i nästa.
+Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa.
 
 TRE VARV MOT KLOCKAN
 Kör ensam mot ditt bästa varv på varje bana, utan internet.
 
 SPELA SOM DU VILL
-Pekknappar, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Välj den bildkvalitet som passar din enhet. På svenska, engelska och nederländska.
+Pekknappar, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Tre kameror och en bildkvalitet som passar din enhet. På svenska, engelska och nederländska.
 
 Inga annonser, inga köp i appen, inget konto. Gratis och öppen källkod (GPL-3.0).
 ```
@@ -163,7 +175,7 @@ Answer every question truthfully for the version you upload; check the answers a
 - **Privacy policy:** `https://w3nl.github.io/svenska-rallyt/privacy.html` (English, Dutch and Swedish on one page).
 - **App access:** all functionality is available without special access (no login).
 - **Ads:** no, the app contains no ads.
-- **Content rating** (IARC questionnaire): category *Game*. No violence: cars bump into trees, houses, snowmen and hay bales; a car can also bump into a moose or the spectators behind the tape, who stand firm with a thud (they do not fall, nobody is shown hurt). Mention this where the questionnaire asks about harm to people or animals. No blood, no fear, no sexual content, no bad language, no drugs, no gambling. **Users can interact:** yes; players in a room see each other's typed name, car and position (racing together). No sharing of location, no purchases. The expected rating is the lowest age band (PEGI 3 / Everyone), possibly with the note *Users Interact*.
+- **Content rating** (IARC questionnaire): category *Game*. No violence: cars bump into trees, houses, snowmen and hay bales; a car can also bump into a moose, a reindeer or the spectators behind the tape, who stand firm with a thud (they do not fall, nobody is shown hurt). Mention this where the questionnaire asks about harm to people or animals. No blood, no fear, no sexual content, no bad language, no drugs, no gambling. **Users can interact:** yes; players in a room see each other's typed name, car and position (racing together). No sharing of location, no purchases. The expected rating is the lowest age band (PEGI 3 / Everyone), possibly with the note *Users Interact*.
 - **Target audience:** suggested **13 and older** (13–15, 16–17, 18+). The game is fine for children to play, but choosing ages under 13 brings the app under the **Families policy**, which asks extra care for features where strangers can meet: in *Race together* anyone with the room code joins and sees the typed name. Choose younger ages only after reading that policy.
 - **Data safety:**
   - *What leaves the device at all.* Racing alone sends nothing: the game's files, its font included (`vendor/fonts/`), are inside the app, and there are no ads, analytics or crash reporters. Only *Race together* (pressing *Join* or *New room*, or opening an invitation link, which joins at once) goes online: the Trystero library from jsDelivr (a download, no user data), the connection set-up through public Nostr relays (encrypted; the relays see the device's IP address and a coded room name), and then, directly between the players' devices, the name the player typed (or "Player"), the car, the track, the position on the track and the lap times. The developer runs no server and receives none of it.

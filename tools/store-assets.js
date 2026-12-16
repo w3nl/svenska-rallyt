@@ -12,27 +12,30 @@ const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-as
 const PORT = 4193, BASE = `http://127.0.0.1:${PORT}/`;
 const LANGS = ["en", "nl", "sv"];
 const TAGLINE = {
-  en: "Rally through a Swedish summer and winter",
-  nl: "Rally door de Zweedse zomer en winter",
-  sv: "Rally genom svensk sommar och vinter"
+  en: "Rally through Sweden, from summer lakes to the northern lights",
+  nl: "Rally door Zweden, van zomermeren tot het noorderlicht",
+  sv: "Rally genom Sverige, från sommarsjöar till norrskenet"
 };
 const font = (w) => `@font-face{font-family:Rubik;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, "vendor", "fonts", `rubik-${w}.woff2`)).toString("base64")}) format("woff2")}`;
 const FONTS = font(500) + font(800);
 const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
 
-// the scenes: a season, a car, how many seconds to drive (0: stay in the menu) and what to show
+// the scenes: a level (a key of LEVELS), a car (by name), the camera (a key of CAMS, high by default), how many seconds to drive (0: stay in the menu) and what
+// to show. Google Play takes at most eight screenshots.
 const SCENES = [
-  { name: "menu", theme: "sommar", car: 3, drive: 0 },
-  { name: "summer", theme: "sommar", car: 1, drive: 9 },
-  { name: "winter", theme: "vinter", car: 0, drive: 13 },
-  { name: "lakes", theme: "vinter", car: 5, drive: 27 },
-  { name: "forest", theme: "sommar", car: 4, drive: 22 },
-  { name: "result", theme: "sommar", car: 6, drive: 4, result: true }
+  { name: "menu", level: "smaland", car: "Räv", drive: 0 },
+  { name: "smaland", level: "smaland", car: "Varg", drive: 9 },
+  { name: "varmland", level: "varmland", car: "Lodjur", drive: 13 },
+  { name: "jamtland", level: "jamtland", car: "Gulsparv", drive: 16, camera: "chase" },
+  { name: "dalarna", level: "dalarna", car: "Falk", drive: 20 },
+  { name: "abisko", level: "abisko", car: "Järv", drive: 14, camera: "chase" },
+  { name: "result", level: "smaland", car: "Örn", drive: 4, result: true }
 ];
 
 // In the page: start a race, play the countdown, drive `secs` seconds along the road, then let the camera settle.
-function play({ theme, car, drive, result }) {
-  setTheme(theme, true); setCar(car);
+function play({ level, car, drive, result, camera = "high" }) {
+  SETTINGS.camera = camera;
+  setLevel(level, true); setCar(Math.max(0, CARS.findIndex((c) => c.name === car)));
   if (!drive) { for (let i = 0; i < 40; i++) render(1, 0.05); return; }
   startRace(true); run(4 * 60);
   run(Math.round(drive * 60), () => {
@@ -73,9 +76,9 @@ async function main() {
         await page.screenshot({ path: path.join(dir, `screenshot-${n + 1}-${scene.name}.jpg`), type: "jpeg", quality: 88 });
       }
 
-      // the feature graphic: the summer road without HUD or menu, with the icon, the name and a line of text
+      // the feature graphic: the Småland road without HUD or menu, with the icon, the name and a line of text
       await page.evaluate(() => toMenu());
-      await page.evaluate(play, { theme: "sommar", car: 1, drive: 6 });
+      await page.evaluate(play, { level: "smaland", car: "Varg", drive: 6 });
       await page.addStyleTag({ content: "#hud, #tools, #menu, .pad, #fps { display: none !important; }" });
       await page.setViewportSize({ width: 1024, height: 500 });
       await page.evaluate(() => { dispatchEvent(new Event("resize")); for (let i = 0; i < 10; i++) render(1, 0.05); });

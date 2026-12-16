@@ -40,7 +40,7 @@ In the project: *Settings* → *Builds*.
 - **Branch control:** turn *Enable automatic production branch deployments* off, so `svenska-rallyt.pages.dev` does not
   become a second live site (GitHub Pages stays the real one); set *Preview branch* to *All non-Production branches*.
 - **Build watch paths:** *Include paths*:
-  `index.html, relays.html, LICENSE, manifest.webmanifest, sw.js, css/*, js/*, vendor/*, icons/*, tools/build-site.js`.
+  `index.html, privacy.html, relays.html, LICENSE, manifest.webmanifest, sw.js, css/*, js/*, vendor/*, icons/*, tools/build-site.js`.
   That is everything the build copies (`FILES` in `tools/build-site.js`) plus the build script itself. A pull request
   that only touches `docs/`, `tests/`, the other `tools/` or the workflows then builds nothing and saves builds for the
   month. `npm run check` (`tools/check.js`) fails when this list and `FILES` drift apart: when the game gets a new
