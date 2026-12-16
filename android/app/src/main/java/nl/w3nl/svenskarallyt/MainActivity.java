@@ -54,9 +54,6 @@ public class MainActivity extends Activity {
     private final float[] keyButtons = new float[N];
     private final float[] axisButtons = new float[N];
     private final float[] buttons = new float[N];
-    // a trigger that has reported an analogue value: its axis decides, so the key that some controllers send for the
-    // same trigger cannot turn a light touch into full gas or full brake
-    private final boolean[] analogue = new boolean[N];
     private final int[] presses = new int[N];
     private final float[] axes = new float[4];
     private String lastPad = "";
@@ -66,9 +63,9 @@ public class MainActivity extends Activity {
 
     /** A controller that goes away (unplugged, switched off) leaves nothing held: no gas pedal stuck down. */
     private final InputManager.InputDeviceListener devices = new InputManager.InputDeviceListener() {
-        @Override public void onInputDeviceAdded(int id) { Arrays.fill(analogue, false); }
-        @Override public void onInputDeviceChanged(int id) { Arrays.fill(analogue, false); }
-        @Override public void onInputDeviceRemoved(int id) { Arrays.fill(analogue, false); releaseAll(); }
+        @Override public void onInputDeviceAdded(int id) { }
+        @Override public void onInputDeviceChanged(int id) { }
+        @Override public void onInputDeviceRemoved(int id) { releaseAll(); }
     };
 
     @Override
@@ -215,13 +212,10 @@ public class MainActivity extends Activity {
         sendPad();
     }
 
-    /**
-     * The buttons the game sees: a key or an axis, whichever is pressed most, except a trigger with an analogue axis,
-     * which gives its own value; a press counts when a button goes down.
-     */
+    /** The buttons the game sees: a key or an axis, whichever is pressed most; a press counts when a button goes down. */
     private void combine() {
         for (int i = 0; i < N; i++) {
-            float v = analogue[i] ? axisButtons[i] : Math.max(keyButtons[i], axisButtons[i]);
+            float v = Math.max(keyButtons[i], axisButtons[i]);
             if (v > .5f && buttons[i] <= .5f) presses[i]++;
             buttons[i] = v;
         }
@@ -299,6 +293,9 @@ public class MainActivity extends Activity {
         if (fromController(e)) {
             int b = standardButton(e.getKeyCode());
             if (b >= 0) {
+                // A controller with analogue triggers often also sends them as keys: its axis alone decides, so a light
+                // touch stays a little gas. A controller whose triggers are keys only still drives with them.
+                if ((b == 6 || b == 7) && analogueTrigger(e.getDevice(), b)) return true;
                 float v = down ? 1 : 0;
                 if (keyButtons[b] != v) { keyButtons[b] = v; combine(); sendPad(); }
                 return true;
@@ -321,13 +318,19 @@ public class MainActivity extends Activity {
             // the triggers are analogue (some controllers send them as brake and gas): a light touch is a little gas
             axisButtons[6] = clamp(Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)));
             axisButtons[7] = clamp(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)));
-            if (axisButtons[6] > 0) analogue[6] = true;
-            if (axisButtons[7] > 0) analogue[7] = true;
             combine();
             sendPad();
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
+    }
+
+    /** Whether this controller reports the trigger (6 LT, 7 RT) as an axis, which dispatchGenericMotionEvent reads. */
+    private static boolean analogueTrigger(InputDevice d, int b) {
+        if (d == null) return false;
+        return b == 6
+                ? d.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null || d.getMotionRange(MotionEvent.AXIS_BRAKE) != null
+                : d.getMotionRange(MotionEvent.AXIS_RTRIGGER) != null || d.getMotionRange(MotionEvent.AXIS_GAS) != null;
     }
 
     private static float clamp(float v) { return Float.isNaN(v) ? 0 : Math.max(0, Math.min(1, v)); }
