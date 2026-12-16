@@ -1,0 +1,36 @@
+# AGENTS.md: working on Svenska Rallyt
+
+Notes for AI agents and new helpers. The README says what the game is; this file says what you cannot see straight from the code. Repository notes are in English (en-GB); the game's texts are in Dutch.
+
+## What this is
+
+- **Plain HTML, CSS and JavaScript**, no build, no framework. three.js r128 comes from cdnjs (`index.html`), Trystero 0.21.6 from jsDelivr (`js/net.js`, loaded with `import()` only when joining a room). Everything is drawn in code; there are no images.
+- The scripts are classic scripts in **one shared scope**, loaded in this order: `data`, `world`, `input`, `net`, `main`. Every top-level name must be unique; code that runs while loading may only use earlier files (functions called later may use anything).
+- Every script starts with the GNU LibreJS line `// @license magnet:…GPL-3.0` and ends with `// @license-end`; `tools/check.js` checks it.
+- **Original work:** the cars are in the spirit of classic Swedish cars but are not copies of real models, and carry no real brand names or logos. Keep it that way.
+
+## Map
+
+| Path | What |
+|---|---|
+| `index.html` | HUD (`#hud`: lap, position `#posBox`, time, best lap, speed and gear, countdown `#big`), `#tools` (back on the road, pause), touch pads (`.pad`, buttons with `data-k`), the menu (`#menu`) with three panels: `#choose` (season `#themes`, car picker, stats, Start, *Samen racen* `#mp`), `#pauseCard` and `#result` |
+| `css/game.css` | All styles. `[hidden] { display: none !important; }` must stay. `body.inmenu` hides the HUD and pads; `body[data-dev=keys|pad|touch]` (set by `input.js`) shows the touch pads and the right controls help |
+| `js/data.js` | `THEMES` (`sommar`, `vinter`: colours, fog, light, grip and top-speed factors per surface, the track shape `track(a)` and a seed), `CARS`, `LAPS`, `W` (road width), `M` (track samples) |
+| `js/world.js` | Renderer, scene, lights. `buildWorld(key)` rebuilds everything for a season and fills `T`, `S` (track samples: position, tangent, normal), `obstacles` (circles the car bumps into), `lakes`. Decor: cottages (`house()`), moose (`elk()`), fences, pines, birches, rocks, lakes, the finish arch. `makeCar(def, label)` returns `{ group, body, wheels }` (forward is +z); `nearest()`; dust (`puff()`, `stepDust()`) and snow (`stepSnow()`) |
+| `js/input.js` | Keyboard, touch and controller merged into `input` (`steer` +1 left … −1 right, `gas`, `brake` analogue 0…1, `hand`), read by `pollInput()` every frame. Menu actions go to `uiAction(action, from)` in `main.js`. `rumble()` |
+| `js/net.js` | P2P racing (see below). `NET`, `netJoin(code)`, `netLeave()`, `netSend()`, `stepGhosts()` draws the other cars |
+| `js/main.js` | Modes (`menu`, `race`, `pause`, `result`), `st` (the car's state), `stepCar()` (physics, bumping, laps, dust), the camera (turns round the car in the menu), the HUD, the engine sound, menus and `uiAction()`, the loop `tick()` |
+| `tools/` | `serve.js` (`npm start`, port 4191), `check.js` (`npm run check`), `build-site.js` (`npm run build` → `_site/`) |
+| `.github/workflows/pages.yml` | Checks, builds and deploys to GitHub Pages on a push to `main` |
+
+## Physics in short
+
+Velocity is split into forward `vf` and sideways `vl` along the heading `st.h` (forward is `(sin h, cos h)`). Gas adds to `vf` up to a top speed that depends on the car and the surface; grip makes `vl` decay (`exp(-grip·dt)`), the handbrake almost removes grip. Steering turns the heading in proportion to speed. Surfaces: 0 road, 1 verge, 2 terrain, 3 ice (inside a lake in winter). A lap counts when the car passed the half-way samples (`st.half`) and then crosses sample 0.
+
+## Racing together
+
+- One room per code: `joinRoom({ appId: "nl.w3nl.svenska-rallyt" }, "kamer-" + code)`. Actions: `hello` (name, car, theme), `pos` (15×/s), `start` (theme, sorted peer ids = grid order), `done` (total, best). Action names must stay at most 12 bytes.
+- No host: whoever presses Start sends `start` and everyone begins the countdown on that track. The grid slot is your index in the sorted id list (`gridSlot()`).
+- Each player simulates only their own car. Others are drawn from their last `pos`, a little extrapolated and eased (`stepGhosts()`); you bump off their cars, they bump off yours on their side.
+- Pause does not stop a shared race.
+- WebRTC is blocked in some sandboxes (such as the Claude artifact preview), so test multiplayer from GitHub Pages or `npm start` in two browser windows.

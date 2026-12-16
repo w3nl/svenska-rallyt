@@ -1,0 +1,318 @@
+// @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
+// Svenska Rallyt: the race, the car's physics, the camera, the menus and the game loop.
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("rallyt-" + k); return v === null ? d : v; } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem("rallyt-" + k, v); } catch (_) {} }
+};
+const fmt = (t) => { if (t == null || !isFinite(t)) return "–"; const m = Math.floor(t / 60), s = t % 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(2); };
+
+// mode: "menu" (car turns round), "race", "pause", "result"
+let mode = "menu", theme = store.get("theme", "sommar"), carI = +store.get("car", 0) || 0;
+if (!THEMES[theme]) theme = "sommar";
+if (!CARS[carI]) carI = 0;
+const st = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
+let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
+
+function playerName() { return ($("name").value || "").trim().slice(0, 16) || "Speler"; }
+
+// ---------- the car ----------
+function buildMyCar() {
+  if (me) { scene.remove(me.group); disposeTree(me.group); }
+  C = CARS[carI]; me = makeCar(C); scene.add(me.group);
+  $("cName").textContent = C.name; $("cDesc").textContent = C.desc;
+  $("stats").innerHTML = [["Acceleratie", C.acc], ["Topsnelheid", C.top], ["Grip", C.grip], ["Sturen", C.steer]]
+    .map(([l, v]) => `<span>${l}</span><i style="--w:${Math.round(v / 1.25 * 100)}%"></i>`).join("");
+}
+function place(i, side = 0) {
+  const s = S[i];
+  st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
+  st.vx = st.vz = st.steer = 0; st.idx = i;
+}
+// starting grid: two side by side, three rows; alone you start in the middle of the road
+function gridSlot(n, alone) { return { i: [10, 10, 5, 5, 1, 1][n], side: alone ? 0 : n % 2 ? -3.2 : 3.2 }; }
+function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
+
+// ---------- menus ----------
+function setTheme(k, quiet) {
+  theme = k; store.set("theme", k);
+  document.querySelectorAll("#themes button").forEach((b) => b.classList.toggle("on", b.dataset.th === k));
+  buildWorld(k); place(10); camH = st.h;
+  st.best = +store.get("best-" + k, 0) || null;
+  $("best").textContent = fmt(st.best);
+  if (!quiet) netSend("hello", myHello());
+}
+function setCar(i) {
+  carI = (i + CARS.length) % CARS.length; store.set("car", carI);
+  buildMyCar(); netSend("hello", myHello());
+}
+document.querySelectorAll("#themes button").forEach((b) => (b.onclick = () => setTheme(b.dataset.th)));
+$("prev").onclick = () => setCar(carI - 1);
+$("next").onclick = () => setCar(carI + 1);
+$("go").onclick = () => startRace(true);
+$("name").value = store.get("name", "");
+$("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
+$("join").onclick = () => netJoin($("code").value || newRoomCode());
+$("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value); };
+$("leave").onclick = () => netLeave();
+$("copy").onclick = async () => {
+  const url = location.origin + location.pathname + "?kamer=" + NET.code;
+  try { await navigator.clipboard.writeText(url); $("copy").textContent = "Gekopieerd ✓"; }
+  catch (_) { $("copy").textContent = url; }
+  setTimeout(() => ($("copy").textContent = "Kopieer uitnodigingslink"), 2500);
+};
+$("resume").onclick = () => resume();
+$("quit").onclick = () => toMenu();
+$("pauseBtn").onclick = () => pause();
+$("reset").onclick = () => resetCar();
+
+function onNetChange() {
+  const on = netOn();
+  $("mpOff").hidden = on; $("mpOn").hidden = !on;
+  $("roomCode").textContent = NET.code;
+  $("netStatus").textContent = NET.status;
+  const list = [`<li><b>${esc(playerName())}</b> · ${esc(C.name)} (jij)</li>`]
+    .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b> · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
+  $("peers").innerHTML = list.join("");
+  $("go").textContent = on && peerCount() ? "Start de race voor iedereen" : "Start";
+  if (mode === "result") showResult();
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function showPanel(id) { ["choose", "pauseCard", "result"].forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
+
+function startRace(broadcast) {
+  let order = [NET.selfId || "me"];
+  if (netOn()) order = [NET.selfId, ...Object.keys(NET.peers)].sort();
+  if (broadcast && netOn()) netSend("start", { theme, order });
+  beginRace(theme, order);
+}
+function remoteStart(th, order) {
+  if (mode === "race" && !st.finished && st.running) return; // already racing
+  beginRace(th, order);
+}
+function beginRace(th, order) {
+  if (th !== theme) setTheme(th, true);
+  const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
+  place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
+  Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
+  NET.results = {};
+  for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; }
+  mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
+  if (!osc) startSound();
+  countdown = 3.99;
+}
+function pause() {
+  if (mode !== "race") return;
+  mode = "pause"; showPanel("pauseCard");
+  $("pauseNote").hidden = !netOn();
+}
+function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
+function toMenu() {
+  mode = "menu"; st.running = false; countdown = 0; $("big").textContent = "";
+  document.body.classList.add("inmenu"); showPanel("choose"); place(10); onNetChange();
+}
+function finish() {
+  st.running = false; st.finished = true;
+  const total = st.laps.reduce((a, b) => a + b, 0), best = Math.min(...st.laps);
+  netSend("done", { total, best });
+  st.total = total;
+  mode = "result"; document.body.classList.add("inmenu"); showResult();
+}
+function showResult() {
+  showPanel("result");
+  const rows = [{ name: playerName() + " (jij)", total: st.total, best: Math.min(...st.laps), me: true }]
+    .concat(Object.entries(NET.results).map(([, r]) => r))
+    .sort((a, b) => a.total - b.total);
+  const waiting = Object.keys(NET.peers).filter((id) => !NET.results[id]).map((id) => NET.peers[id].name);
+  $("resultBody").innerHTML =
+    `<p>${esc(C.name)} · ${THEMES[theme].name}</p>` +
+    `<ol>${rows.map((r) => `<li${r.me ? ' class="me"' : ""}><b>${esc(r.name)}</b> ${fmt(r.total)} <small>beste ronde ${fmt(r.best)}</small></li>`).join("")}</ol>` +
+    (waiting.length ? `<p class="help">Nog onderweg: ${waiting.map(esc).join(", ")}</p>` : "") +
+    `<p>Jouw rondes: ${st.laps.map(fmt).join(" · ")}</p><p>Beste ronde ooit op deze baan: <b>${fmt(st.best)}</b></p>`;
+}
+$("back").onclick = () => toMenu();
+
+// menu and pause actions from the keyboard and the controller (input.js)
+function uiAction(a, from) {
+  if (mode === "menu") {
+    if (document.activeElement && /^(INPUT)$/.test(document.activeElement.tagName)) return;
+    if (from === "stick" || from === "pad" || from === "keys") {
+      if (a === "left") setCar(carI - 1);
+      else if (a === "right") setCar(carI + 1);
+      else if (a === "up" || a === "down") setTheme(theme === "sommar" ? "vinter" : "sommar");
+      else if (a === "ok" && from !== "keys") startRace(true);
+    }
+  } else if (mode === "race") {
+    if (a === "pause") pause();
+    else if (a === "reset") resetCar();
+  } else if (mode === "pause") {
+    if (a === "ok" || a === "pause") resume();
+    else if (a === "back") toMenu();
+  } else if (mode === "result") {
+    if (a === "ok" || a === "back" || a === "pause") toMenu();
+  }
+}
+
+// ---------- sound ----------
+let ac, osc, filt;
+function startSound() {
+  try {
+    ac = ac || new AudioContext();
+    osc = ac.createOscillator(); osc.type = "sawtooth";
+    filt = ac.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 600;
+    const g = ac.createGain(); g.gain.value = 0.035;
+    osc.connect(filt).connect(g).connect(ac.destination); osc.start();
+  } catch (_) {}
+}
+
+// ---------- physics ----------
+function stepCar(dt) {
+  const ctl = st.running && mode === "race";
+  const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
+  let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
+
+  // surface: 0 road, 1 verge, 2 terrain, 3 ice
+  st.idx = nearest(st.x, st.z, st.idx, 40);
+  const s = S[st.idx], lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
+  let surf = lat < W / 2 + 0.3 ? 0 : lat < W / 2 + 3.5 ? 1 : 2;
+  if (T.winter && lakes.some((l) => (l.x - st.x) ** 2 + (l.z - st.z) ** 2 < l.r * l.r)) surf = 3;
+  const maxV = 44 * C.top * T.max[surf], gripBase = T.grip[surf] * C.grip;
+
+  const target = ctl ? input.steer : 0;
+  st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
+  const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
+  if (gas) vf += 24 * C.acc * gas * dt * Math.max(0, 1 - vf / maxV);
+  if (brk) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
+  if (hand) vf -= vf * 0.9 * dt;
+  vf -= vf * [0.12, 0.35, 0.9, 0.05][surf] * dt;
+  if (!gas && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
+  if (vf > maxV * 1.05) vf -= (vf - maxV) * 2 * dt;
+
+  st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * dt;
+  vl *= Math.exp(-(hand ? gripBase * 0.18 : gripBase) * dt);
+  const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
+  st.vx = fx2 * vf + rx2 * vl; st.vz = fz2 * vf + rz2 * vl;
+  st.x += st.vx * dt; st.z += st.vz * dt;
+
+  // bumping into trees, rocks, houses, moose and the other cars
+  let hit = 0;
+  const bump = (ox, oz, r, bounce) => {
+    const dx = st.x - ox, dz = st.z - oz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) return;
+    const d = Math.sqrt(d2) || 1, nx = dx / d, nz = dz / d;
+    st.x = ox + nx * r; st.z = oz + nz * r;
+    const vn = st.vx * nx + st.vz * nz;
+    if (vn < 0) { st.vx -= (1 + bounce) * vn * nx; st.vz -= (1 + bounce) * vn * nz; st.vx *= 0.6; st.vz *= 0.6; hit = Math.max(hit, -vn); }
+  };
+  for (const o of obstacles) bump(o.x, o.z, o.r + 1.3, 0.5);
+  for (const id in NET.peers) { const g = NET.peers[id].mesh && NET.peers[id].mesh.group; if (g && g.visible) bump(g.position.x, g.position.z, 2.6, 0.2); }
+  if (hit > 4) rumble(Math.min(1, hit / 20), 140);
+
+  // laps: half way round, then over the line
+  const prev = st.idx, ni = nearest(st.x, st.z, st.idx, 40);
+  if (ni > M * 0.45 && ni < M * 0.55) st.half = true;
+  if (prev > M * 0.8 && ni < M * 0.2 && st.half && st.running) {
+    const lt = now - st.lapStart; st.laps.push(lt); st.lapStart = now; st.half = false;
+    if (st.best == null || lt < st.best) { st.best = lt; store.set("best-" + T.key, lt); }
+    $("best").textContent = fmt(st.best);
+    if (st.lap >= LAPS) finish(); else st.lap++;
+  }
+  if (prev < M * 0.2 && ni > M * 0.8) st.half = false;
+  st.idx = ni;
+
+  // dust or snow spray
+  const speed = Math.hypot(st.vx, st.vz);
+  if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
+    for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8);
+  }
+
+  // draw the car
+  me.group.position.set(st.x, 0, st.z); me.group.rotation.y = st.h;
+  me.body.rotation.z += ((-vl * 0.012) - me.body.rotation.z) * Math.min(1, dt * 8);
+  me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0)) - me.body.rotation.x) * Math.min(1, dt * 6);
+  me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
+  me.wheels.forEach((w) => { w.children[0].rotation.x += vf * dt / 0.42; });
+  return { vf, gas };
+}
+
+// where everyone is in the race: laps done plus the way round this lap
+function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + idx; }
+
+// ---------- loop ----------
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+
+let last = performance.now();
+function tick(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  pollInput();
+  const frozen = mode === "pause" && !netOn();
+  if (!frozen) now += dt;
+  if (countdown > 0 && !frozen) {
+    countdown -= dt;
+    const n = Math.floor(countdown);
+    $("big").textContent = n > 0 ? n : "GO!";
+    if (countdown <= 1 && !st.running) { st.running = true; st.lapStart = now; }
+    if (countdown <= 0) $("big").textContent = "";
+  }
+  const { vf, gas } = frozen ? { vf: 0, gas: 0 } : stepCar(dt);
+  if (!frozen) { stepDust(dt); stepSnow(dt, now, st.x, st.z); }
+  stepGhosts(dt);
+
+  // send our position to the others
+  if (netOn() && (mode === "race" || mode === "pause" || mode === "result")) {
+    sendTimer -= dt;
+    if (sendTimer <= 0) {
+      sendTimer = 1 / 15;
+      const r = (n) => Math.round(n * 100) / 100;
+      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(vf), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished });
+    }
+  }
+
+  // camera
+  const port = innerHeight > innerWidth;
+  if (mode === "menu") {
+    const a = now * 0.25, D = port ? 11 : 9;
+    camera.position.set(st.x + Math.sin(a) * D, port ? 5.5 : 4, st.z + Math.cos(a) * D);
+    camera.lookAt(port ? st.x : st.x - Math.cos(a) * 2.2, port ? 1.8 : 1.2, port ? st.z : st.z + Math.sin(a) * 2.2);
+  } else {
+    let dh = st.h - camH; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); camH += dh * Math.min(1, dt * 2.2);
+    const D = port ? 24 : 17, H = port ? 30 : 19;
+    camera.position.lerp(new V3(st.x - Math.sin(camH) * D, H, st.z - Math.cos(camH) * D), Math.min(1, dt * 6));
+    camera.lookAt(st.x + Math.sin(st.h) * 5, 0, st.z + Math.cos(st.h) * 5);
+  }
+  sun.position.set(st.x - 40, 70, st.z - 30); sun.target.position.set(st.x, 0, st.z);
+
+  // HUD and engine
+  const kmh = Math.round(Math.abs(vf) * 3.6);
+  const gears = [0, 30, 55, 80, 105, 130], g = Math.max(1, gears.filter((v) => kmh >= v).length);
+  const lo = gears[g - 1], hi = gears[g] || 190, rpm = Math.min(1, (kmh - lo) / (hi - lo)), dots = Math.round(rpm * 7);
+  $("spd").textContent = kmh + " km/u";
+  $("gear").textContent = g + " " + "●".repeat(dots) + "○".repeat(7 - dots);
+  $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;
+  $("time").textContent = fmt(st.running ? now - st.lapStart : 0);
+  const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur) : [];
+  $("posBox").hidden = !racers.length;
+  if (racers.length) {
+    const mine = progress(st.lap, st.idx, st.finished);
+    const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length;
+    $("pos").textContent = ahead + 1 + " / " + (racers.length + 1);
+  }
+  if (osc) { osc.frequency.setTargetAtTime(55 + rpm * 110 + g * 8 + (gas ? 10 : 0), ac.currentTime, 0.05); filt.frequency.setTargetAtTime(400 + rpm * 900 + (gas ? 400 : 0), ac.currentTime, 0.05); }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+// ---------- start ----------
+resize();
+buildMyCar();
+setTheme(theme, true);
+showPanel("choose");
+onNetChange();
+const invite = new URLSearchParams(location.search).get("kamer");
+if (invite) { $("code").value = invite; $("mp").open = true; netJoin(invite); }
+requestAnimationFrame(tick);
+// @license-end
