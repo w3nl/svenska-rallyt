@@ -15,7 +15,7 @@ Notes for AI agents and new helpers. The README says what the game is; this file
 |---|---|
 | `index.html` | HUD (`#hud`: lap, position `#posBox`, time, best lap, speed and gear, countdown `#big`), `#tools` (back on the road, pause), touch pads (`.pad`, buttons with `data-k`), the menu (`#menu`) with three panels: `#choose` (season `#themes`, car picker, stats, Start, *Samen racen* `#mp`), `#pauseCard` and `#result` |
 | `css/game.css` | All styles. `[hidden] { display: none !important; }` must stay. `body.inmenu` hides the HUD and pads; `body[data-dev=keys|pad|touch]` (set by `input.js`) shows the touch pads and the right controls help |
-| `js/data.js` | `THEMES` (`sommar`, `vinter`: colours, fog, light, grip and top-speed factors per surface, the track shape `track(a)` and a seed), `CARS`, `LAPS`, `W` (road width), `M` (track samples) |
+| `js/data.js` | `THEMES` (`sommar`, `vinter`: colours, fog, light, grip and engine factors per surface, the track shape `track(a)` and a seed), `CARS` (shape, colours, `extra` words: `lights`, `rack`, `flaps`, `spoiler`, `turbo`; and `kmh` top speed, `t100` 0-100 time, `grip`, `steer`), `LAPS`, `W` (road width), `M` (track samples) |
 | `js/world.js` | Renderer, scene, lights. `buildWorld(key)` rebuilds everything for a season and fills `T`, `S` (track samples: position, tangent, normal), `obstacles` (circles the car bumps into), `lakes`. Decor: cottages (`house()`), moose (`elk()`), fences, pines, birches, rocks, lakes, the finish arch. `makeCar(def, label)` returns `{ group, body, wheels }` (forward is +z); `nearest()`; dust (`puff()`, `stepDust()`) and snow (`stepSnow()`) |
 | `js/input.js` | Keyboard, touch and controller merged into `input` (`steer` +1 left … −1 right, `gas`, `brake` analogue 0…1, `hand`), read by `pollInput()` every frame. Menu actions go to `uiAction(action, from)` in `main.js`. `rumble()` |
 | `js/net.js` | P2P racing (see below). `NET`, `netJoin(code)`, `netLeave()`, `netSend()`, `stepGhosts()` draws the other cars |
@@ -25,7 +25,7 @@ Notes for AI agents and new helpers. The README says what the game is; this file
 
 ## Physics in short
 
-Velocity is split into forward `vf` and sideways `vl` along the heading `st.h` (forward is `(sin h, cos h)`). Gas adds to `vf` up to a top speed that depends on the car and the surface; grip makes `vl` decay (`exp(-grip·dt)`), the handbrake almost removes grip. Steering turns the heading in proportion to speed. Surfaces: 0 road, 1 verge, 2 terrain, 3 ice (inside a lake in winter). A lap counts when the car passed the half-way samples (`st.half`) and then crosses sample 0.
+Velocity is split into forward `vf` and sideways `vl` along the heading `st.h` (forward is `(sin h, cos h)`). The engine is `dv/dt = a·gas − b·v` (`carEngine()`): `b` comes from the car's 0-100 time and `a` from its top speed, so on tarmac every car really reaches its `kmh` and does 0-100 in `t100` seconds; the surface scales `a` and adds drag; grip makes `vl` decay (`exp(-grip·dt)`), the handbrake almost removes grip. Steering turns the heading in proportion to speed. Surfaces: 0 road, 1 verge, 2 terrain, 3 ice (inside a lake in winter). A lap counts when the car passed the half-way samples (`st.half`) and then crosses sample 0.
 
 ## Racing together
 

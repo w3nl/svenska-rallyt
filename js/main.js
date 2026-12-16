@@ -22,8 +22,10 @@ function buildMyCar() {
   if (me) { scene.remove(me.group); disposeTree(me.group); }
   C = CARS[carI]; me = makeCar(C); scene.add(me.group);
   $("cName").textContent = C.name; $("cDesc").textContent = C.desc;
-  $("stats").innerHTML = [["Acceleratie", C.acc], ["Topsnelheid", C.top], ["Grip", C.grip], ["Sturen", C.steer]]
-    .map(([l, v]) => `<span>${l}</span><i style="--w:${Math.round(v / 1.25 * 100)}%"></i>`).join("");
+  const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
+  $("spec").textContent = C.kmh + " km/u · 0-100 in " + String(C.t100).replace(".", ",") + " s";
+  $("stats").innerHTML = [["Acceleratie", (20 - C.t100) / 12], ["Topsnelheid", (C.kmh - 100) / 130], ["Grip", C.grip / 1.25], ["Sturen", C.steer / 1.25]]
+    .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
 function place(i, side = 0) {
   const s = S[i];
@@ -168,6 +170,12 @@ function startSound() {
 }
 
 // ---------- physics ----------
+// The engine: dv/dt = a·gas − b·v on tarmac. Full gas settles at the top speed (a/b), and from standstill
+// v(t) = top·(1 − e^(−b·t)), so b follows from the 0-100 time and a from the top speed.
+function carEngine(c) {
+  const top = c.kmh / 3.6, b = -Math.log(1 - (100 / 3.6) / top) / c.t100;
+  return { a: b * top, b };
+}
 function stepCar(dt) {
   const ctl = st.running && mode === "race";
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
@@ -178,17 +186,16 @@ function stepCar(dt) {
   const s = S[st.idx], lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
   let surf = lat < W / 2 + 0.3 ? 0 : lat < W / 2 + 3.5 ? 1 : 2;
   if (T.winter && lakes.some((l) => (l.x - st.x) ** 2 + (l.z - st.z) ** 2 < l.r * l.r)) surf = 3;
-  const maxV = 44 * C.top * T.max[surf], gripBase = T.grip[surf] * C.grip;
+  const eng = carEngine(C), gripBase = T.grip[surf] * C.grip;
 
   const target = ctl ? input.steer : 0;
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
-  if (gas) vf += 24 * C.acc * gas * dt * Math.max(0, 1 - vf / maxV);
+  if (gas && vf >= -1) vf += eng.a * T.max[surf] * gas * dt;
   if (brk) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
   if (hand) vf -= vf * 0.9 * dt;
-  vf -= vf * [0.12, 0.35, 0.9, 0.05][surf] * dt;
+  vf -= vf * (eng.b + [0, 0.25, 0.8, 0][surf]) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
-  if (vf > maxV * 1.05) vf -= (vf - maxV) * 2 * dt;
 
   st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * dt;
   vl *= Math.exp(-(hand ? gripBase * 0.18 : gripBase) * dt);
@@ -287,8 +294,8 @@ function tick(t) {
 
   // HUD and engine
   const kmh = Math.round(Math.abs(vf) * 3.6);
-  const gears = [0, 30, 55, 80, 105, 130], g = Math.max(1, gears.filter((v) => kmh >= v).length);
-  const lo = gears[g - 1], hi = gears[g] || 190, rpm = Math.min(1, (kmh - lo) / (hi - lo)), dots = Math.round(rpm * 7);
+  const gears = [0, 40, 70, 105, 145, 185], g = Math.max(1, gears.filter((v) => kmh >= v).length);
+  const lo = gears[g - 1], hi = gears[g] || 240, rpm = Math.min(1, (kmh - lo) / (hi - lo)), dots = Math.round(rpm * 7);
   $("spd").textContent = kmh + " km/u";
   $("gear").textContent = g + " " + "●".repeat(dots) + "○".repeat(7 - dots);
   $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;

@@ -17,14 +17,16 @@ const THEMES = {
   }
 };
 
-// Original cars in the spirit of classic Swedish cars. Shape: len/wid/bh body, ft/rt taper at the front/rear,
-// cab = cabin (L length, h height, z offset, ft/rt taper). acc/top/grip/steer are multipliers.
+// Original cars in the spirit of classic Swedish cars (not copies of real models). Shape: len/wid/bh body,
+// ft/rt taper at the front/rear, cab = cabin (L length, h height, z offset, ft/rt taper), hub = wheel colour.
+// kmh (top speed) and t100 (0-100 km/h in seconds) set the engine (see carEngine() in main.js); grip/steer are multipliers.
 const CARS = [
-  { name: "Lodjur", num: 7, desc: "Kleine bolle tweedeurs met voorwielaandrijving. Wendbaar en vergevingsgezind.", col: 0x2e5e3e, roof: 0x2e5e3e, stripe: 0xf2f0e6, len: 3.9, wid: 1.6, bh: 0.6, ft: 0.5, rt: 0.35, cab: { L: 2.2, h: 0.62, z: -0.25, ft: 0.55, rt: 1 }, round: 1, extra: "lights", acc: 0.8, top: 0.82, grip: 1.12, steer: 1.2 },
-  { name: "Varg", num: 3, desc: "Zwarte turbo-hatchback. Trekt als een raket, maar is nerveus in de bochten.", col: 0x18181a, roof: 0x18181a, stripe: 0xc8102e, len: 4.6, wid: 1.7, bh: 0.62, ft: 0.15, rt: 0.1, cab: { L: 2.4, h: 0.6, z: -0.35, ft: 0.6, rt: 0.7 }, round: 0, extra: "flaps", acc: 1.22, top: 1.15, grip: 0.9, steer: 0.95 },
-  { name: "Älg", num: 24, desc: "Hoekige stationwagen met imperiaal. Stabiel als een huis, maar zwaar.", col: 0x9bb8cf, roof: 0x9bb8cf, stripe: 0x1d2f4a, len: 4.8, wid: 1.75, bh: 0.7, ft: 0.05, rt: 0, cab: { L: 3.1, h: 0.7, z: -0.75, ft: 0.4, rt: 0.05 }, round: 0, extra: "rack", acc: 0.85, top: 0.95, grip: 1.18, steer: 0.85 },
-  { name: "Räv", num: 18, desc: "Lage sportcoupé met lange motorkap. De hoogste topsnelheid.", col: 0xb3261e, roof: 0xf2f0e6, stripe: 0xf2f0e6, len: 4.4, wid: 1.65, bh: 0.55, ft: 0.35, rt: 0.3, cab: { L: 1.9, h: 0.5, z: -0.45, ft: 0.6, rt: 0.65 }, round: 1, extra: "", acc: 1, top: 1.2, grip: 0.95, steer: 1 },
-  { name: "Uggla", num: 44, desc: "Bolle vierdeurs uit de jaren vijftig. Een betrouwbare allrounder.", col: 0xe8dcc0, roof: 0xe8dcc0, stripe: 0x2b4c7e, len: 4.4, wid: 1.7, bh: 0.62, ft: 0.45, rt: 0.45, cab: { L: 2.4, h: 0.68, z: -0.2, ft: 0.6, rt: 0.85 }, round: 1, extra: "lights", acc: 0.9, top: 0.92, grip: 1.05, steer: 1.05 }
+  { name: "Lodjur", num: 7, desc: "Kleine bolle tweedeurs met voorwielaandrijving. Wendbaar en vergevingsgezind.", col: 0x2e5e3e, roof: 0x2e5e3e, stripe: 0xf2f0e6, len: 3.9, wid: 1.6, bh: 0.6, ft: 0.5, rt: 0.35, cab: { L: 2.2, h: 0.62, z: -0.25, ft: 0.55, rt: 1 }, round: 1, extra: "lights", kmh: 145, t100: 14.5, grip: 1.12, steer: 1.2 },
+  { name: "Varg", num: 3, desc: "Zwarte turbo-hatchback met 16 kleppen en 185 pk. Een beest op het rechte stuk, nerveus in de bochten.", col: 0x111113, roof: 0x111113, stripe: 0x2a2a2e, hub: 0xc9a227, len: 4.7, wid: 1.72, bh: 0.62, ft: 0.42, rt: 0.12, cab: { L: 2.7, h: 0.58, z: -0.45, ft: 0.75, rt: 1.05 }, round: 0, extra: "flaps spoiler turbo", kmh: 220, t100: 8.7, grip: 0.92, steer: 0.95 },
+  { name: "Älg", num: 24, desc: "Hoekige stationwagen met imperiaal. Stabiel als een huis, maar zwaar.", col: 0x9bb8cf, roof: 0x9bb8cf, stripe: 0x1d2f4a, len: 4.8, wid: 1.75, bh: 0.7, ft: 0.05, rt: 0, cab: { L: 3.1, h: 0.7, z: -0.75, ft: 0.4, rt: 0.05 }, round: 0, extra: "rack", kmh: 160, t100: 12.5, grip: 1.18, steer: 0.85 },
+  { name: "Räv", num: 18, desc: "Lage sportcoupé met lange motorkap. Snel en stabiel op hoge snelheid.", col: 0xb3261e, roof: 0xf2f0e6, stripe: 0xf2f0e6, len: 4.4, wid: 1.65, bh: 0.55, ft: 0.35, rt: 0.3, cab: { L: 1.9, h: 0.5, z: -0.45, ft: 0.6, rt: 0.65 }, round: 1, extra: "", kmh: 175, t100: 12, grip: 0.95, steer: 1 },
+  { name: "Mård", num: 97, desc: "Kleine, lichte tweezitter met spitse neus en grote achterruit. Licht, wendbaar en een plezier in de bochten.", col: 0xd9822b, roof: 0xd9822b, stripe: 0x1b1b1b, len: 3.85, wid: 1.55, bh: 0.5, ft: 0.38, rt: 0.2, cab: { L: 1.9, h: 0.5, z: -0.55, ft: 0.62, rt: 0.95 }, round: 0, extra: "", kmh: 165, t100: 12.5, grip: 1.08, steer: 1.15 },
+  { name: "Uggla", num: 44, desc: "Bolle vierdeurs uit de jaren vijftig. Een betrouwbare allrounder.", col: 0xe8dcc0, roof: 0xe8dcc0, stripe: 0x2b4c7e, len: 4.4, wid: 1.7, bh: 0.62, ft: 0.45, rt: 0.45, cab: { L: 2.4, h: 0.68, z: -0.2, ft: 0.6, rt: 0.85 }, round: 1, extra: "lights", kmh: 135, t100: 17, grip: 1.05, steer: 1.05 }
 ];
 
 const LAPS = 3;

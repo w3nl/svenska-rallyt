@@ -293,14 +293,16 @@ function makeCar(def, label) {
   c.fillStyle = "#111"; c.font = "800 34px Rubik, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(def.num, 32, 34);
   const nm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true });
   [-1, 1].forEach((k) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), nm); p.position.set(k * (Wd / 2 + 0.02), y0 + bh * 0.55, 0.1); p.rotation.y = k * Math.PI / 2; body.add(p); });
-  if (def.extra === "lights") [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 10), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x, y0 + bh + 0.05, L / 2 + 0.1); l.rotation.x = Math.PI / 2; });
-  if (def.extra === "rack") { add(new THREE.BoxGeometry(Wd * 0.75, 0.08, rl * 0.9), mat(0x2a2a2a), 0, cy + cab.h / 2 + 0.22, rz); add(new THREE.BoxGeometry(0.6, 0.35, 1.1), mat(0x2f6b3e), 0, cy + cab.h / 2 + 0.42, rz - 0.2); }
-  if (def.extra === "flaps") [-1, 1].forEach((k) => add(new THREE.BoxGeometry(0.4, 0.4, 0.04), mat(0xc8102e), k * (Wd / 2 - 0.25), 0.35, -L / 2 * 0.62 - 0.45));
+  if (def.extra.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 10), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x, y0 + bh + 0.05, L / 2 + 0.1); l.rotation.x = Math.PI / 2; });
+  if (def.extra.includes("rack")) { add(new THREE.BoxGeometry(Wd * 0.75, 0.08, rl * 0.9), mat(0x2a2a2a), 0, cy + cab.h / 2 + 0.22, rz); add(new THREE.BoxGeometry(0.6, 0.35, 1.1), mat(0x2f6b3e), 0, cy + cab.h / 2 + 0.42, rz - 0.2); }
+  if (def.extra.includes("flaps")) [-1, 1].forEach((k) => add(new THREE.BoxGeometry(0.4, 0.4, 0.04), mat(0xc8102e), k * (Wd / 2 - 0.25), 0.35, -L / 2 * 0.62 - 0.45));
+  if (def.extra.includes("spoiler")) add(new THREE.BoxGeometry(Wd * 0.8, 0.08, 0.45), mat(def.col, { roughness: 0.6 }), 0, cy - cab.h * 0.2, cab.z - cab.L / 2 + 0.1);
+  if (def.extra.includes("turbo")) add(new THREE.BoxGeometry(0.5, 0.06, 0.7), mat(0x2a2a2e), 0, y0 + bh + 0.03, L / 2 - 0.9);
   const wz = L / 2 - 0.85;
   [[-1, wz], [1, wz], [-1, -wz], [1, -wz]].forEach(([k, z]) => {
     const piv = new THREE.Group(); piv.position.set(k * (Wd / 2 - 0.05), 0.42, z);
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10), mat(0x1d1d22)); w.rotation.z = Math.PI / 2; w.castShadow = true;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 8), mat(0xd8d8d8)); hub.rotation.z = Math.PI / 2;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 8), mat(def.hub || 0xd8d8d8)); hub.rotation.z = Math.PI / 2;
     const spin = new THREE.Group(); spin.add(w, hub); piv.add(spin); group.add(piv); wheels.push(piv);
   });
   if (label) group.add(textSprite(label));
