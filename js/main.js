@@ -423,6 +423,8 @@ function render(alpha, real) {
   const port = innerHeight > innerWidth;
   const w = mode === "watch" ? watchInfo() : null;
   if (mode === "watch") {
+    // the world follows the season of the car you watch, also when its first position arrives after Watch was pressed
+    if (w && w.p.cur.th && w.p.cur.th !== theme) setTheme(w.p.cur.th, true);
     if (w) {
       watchLost = 0;
       const g = w.p.mesh.group, gh = g.rotation.y;
