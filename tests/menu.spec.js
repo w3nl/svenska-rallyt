@@ -81,3 +81,13 @@ test("installing explains how when the browser does not offer it", async ({ page
   await expect(page.locator("#installInfo")).toBeVisible();
   expect((await page.locator("#installInfo").textContent()).length).toBeGreaterThan(20);
 });
+
+test("the arrow keys change a focused slider", async ({ page }) => {
+  await page.click("#settingsBtn");
+  await page.focus("#setVolume");
+  const v0 = await page.evaluate(() => SETTINGS.volume);
+  await page.keyboard.press("ArrowLeft");
+  expect(await page.evaluate(() => SETTINGS.volume)).toBe(v0 - 10);
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => SETTINGS.volume)).toBe(v0);
+});

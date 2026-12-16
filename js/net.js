@@ -4,7 +4,7 @@
 // relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
 //
 // Messages (Trystero action names are at most 12 bytes):
-//   hello {name, car, theme, r, rr} who you are, and the race you are racing (rr) if any; sent on joining, to every
+//   hello {name, car, theme, r, rr, rt} who you are, and the race you are racing (rr, on season rt) if any; sent on joining, to every
 //                                  newcomer, when you change car and when you go back to the menu
 //   pos   {x, z, h, v, s, l, i, f} 15 times a second while racing
 //   start {theme, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
@@ -28,7 +28,7 @@ function newRoomCode() {
 }
 
 // hello also tells whether you are racing, and which race
-function myHello() { return { name: playerName(), car: carI, theme, r: NET.race, rr: racingNow() }; }
+function myHello() { const rr = racingNow(); return { name: playerName(), car: carI, theme, r: NET.race, rr, rt: rr ? T.key : undefined }; }
 
 // The race running in the room: the highest race that another player is still driving (not finished, and heard
 // from lately). While there is one, nobody can start a new race; newcomers can watch it.
@@ -56,12 +56,12 @@ async function netJoin(code) {
   netStatus(t("connecting")); // canStart() is false from here until the room is joined
   let lib;
   try { lib = await import(TRYSTERO_URL); }
-  catch (e) { netStatus(t("noLib")); NET.code = ""; return; }
+  catch (e) { NET.code = ""; netStatus(t("noLib")); return; }
   if (NET.code !== code) return; // left or joined another room meanwhile
-  if (typeof RTCPeerConnection === "undefined") { netStatus(t("noRtc")); NET.code = ""; return; }
+  if (typeof RTCPeerConnection === "undefined") { NET.code = ""; netStatus(t("noRtc")); return; }
   let room;
   try { room = lib.joinRoom({ appId: APP_ID }, "kamer-" + code); }
-  catch (e) { netStatus(t("joinFailed")); NET.code = ""; return; }
+  catch (e) { NET.code = ""; netStatus(t("joinFailed")); return; }
   NET.room = room; NET.selfId = lib.selfId; NET.peers = {}; NET.results = {};
   // a fresh room: forget the old room's races (joining only happens from the menu, where no race is on)
   if (!racingNow()) { NET.race = ""; NET.top = ""; NET.epoch = 0; }
@@ -86,6 +86,7 @@ async function netJoin(code) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.rr === true ? r : "";
+    if (p.racing && Object.prototype.hasOwnProperty.call(THEMES, d.rt)) p.raceTheme = d.rt;
     netStatus("");
   });
   // Everything from other players is checked before it touches the game: only finite numbers within reach,

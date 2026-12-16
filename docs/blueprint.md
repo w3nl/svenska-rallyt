@@ -16,7 +16,7 @@ The foundations:
 ## Technical basics
 
 - Plain HTML, CSS and JavaScript, no build and no runtime dependencies except three.js (in `vendor/`, MIT) and Trystero (loaded from jsDelivr only when joining a room).
-- The race is worked out 60 times a second (`step()`); drawing (`render()`) happens in between and only reads the state. Tests play exact steps with `run(n)`.
+- Your own car is worked out 60 times a second (`step()`); drawing (`render()`) happens in between and only reads your car's state. Tests play exact steps of your own car with `run(n)`. The other players' cars are the exception: `render()` eases them towards their last position (`stepGhosts()`), and your car bumps off those drawn positions, so in a shared race a step-only test does not move them.
 - Every text the player sees goes through `t()` in `js/i18n.js`, in all three languages. The repository's own notes (this file, the README, `AGENTS.md`, `docs/`) are in English (en-GB).
 - The website works offline through `sw.js` (network first, the cache when offline). `CACHE` in `sw.js` and `GAME_VERSION` in `js/settings.js` go up together on every change to the game; `npm run check` checks it.
 

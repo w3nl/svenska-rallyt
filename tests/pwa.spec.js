@@ -11,7 +11,11 @@ test("every file the app keeps offline loads, and the versions agree", async ({ 
   const sw = await (await request.get("/sw.js")).text();
   const core = JSON.parse("[" + sw.match(/const CORE = \[([\s\S]*?)\];/)[1] + "]");
   for (const f of core) expect((await request.get("/" + (f === "./" ? "" : f))).status(), f).toBe(200);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text()); });
   await page.goto("/");
   const version = await page.evaluate(() => GAME_VERSION);
+  expect(errors, errors.join("\n")).toEqual([]);
   expect(sw).toContain(`const CACHE = "rallyt-v${version}";`);
 });

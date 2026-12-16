@@ -105,3 +105,26 @@ test("a start from another player joins only the newest race on whose grid you a
   });
   expect(r).toEqual(["3:x", "3:x", "3:x", "4:y"]);
 });
+
+test("changing the picture quality in a race keeps the car where it is", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    run(120, () => { input.gas = 1; }); input.gas = 0;
+    const before = [st.x, st.z, st.idx, st.lap];
+    pause(); openSettings("pauseCard");
+    SETTINGS.quality = "low"; applyQuality(true);
+    return [before, [st.x, st.z, st.idx, st.lap]];
+  });
+  expect(r[1]).toEqual(r[0]);
+});
+
+test("the menu leaves the race; a new race clears watching", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    toMenu(); const afterMenu = [NET.race, racingNow()];
+    NET.watch = "5:x"; document.body.classList.add("watching");
+    startRace(true);
+    return afterMenu.concat([NET.watch, document.body.classList.contains("watching"), mode]);
+  });
+  expect(r).toEqual(["", false, "", false, "race"]);
+});

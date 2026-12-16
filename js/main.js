@@ -145,10 +145,17 @@ function remoteStart(th, order, id) {
 
 // ---------- watching a race you are not in ----------
 let watchI = 0;
-function watchable() { return Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.watch && p.mesh); }
+// the cars worth following: still racing the watched race, not finished, heard from lately
+function watchable() {
+  const now = performance.now();
+  return Object.values(NET.peers).filter((p) => p.mesh && p.cur && p.cur.r === NET.watch && !p.cur.f && now - p.cur.t < 3000);
+}
 function startWatch() {
   const r = roomRace(); if (!r) return;
-  NET.watch = r; watchI = 0; mode = "watch";
+  // the racers' season, so their cars drive on the right road
+  const racer = Object.values(NET.peers).find((p) => p.racing === r && THEMES[p.raceTheme]);
+  if (racer && racer.raceTheme !== theme) setTheme(racer.raceTheme, true);
+  NET.watch = r; watchI = 0; watchLost = 0; mode = "watch";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
 function stopWatch() { NET.watch = ""; document.body.classList.remove("watching"); toMenu(); }
@@ -158,7 +165,7 @@ function watchInfo() {
   return { p, n: list.length };
 }
 function beginRace(th, order, id) {
-  NET.race = id || "";
+  NET.race = id || ""; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (th !== theme) setTheme(th, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
@@ -181,6 +188,7 @@ function toMenu() {
   const wasRacing = racingNow() || mode === "result";
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("watching"); NET.watch = "";
+  NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
   if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
   document.body.classList.add("inmenu"); showPanel("choose"); place(10); onNetChange();
 }
@@ -225,7 +233,6 @@ function panelAction(a, from) {
   else if (a === "down") moveFocus(1);
   else if (a === "left" || a === "right") {
     if (el && el.type === "range") {
-      if (from === "keys") return; // the browser moves a focused slider itself
       el.value = +el.value + (a === "right" ? 1 : -1) * (+el.step || 1) * 2; el.dispatchEvent(new Event("input"));
     } else moveFocus(a === "right" ? 1 : -1);
   } else if (a === "ok" && from !== "keys" && el && el.click) el.click();
@@ -388,7 +395,7 @@ function step() {
   stepDust(STEP);
   stepSnow(STEP, now, st.x, st.z);
   // send our position to the others
-  if (netOn() && (mode === "race" || mode === "pause" || mode === "result" || mode === "settings" || mode === "help")) {
+  if (netOn() && NET.race && mode !== "menu" && mode !== "watch") {
     sendTimer -= STEP;
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
