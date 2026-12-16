@@ -87,27 +87,31 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 function showPanel(id) { ["choose", "pauseCard", "result"].forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
 
-// Every start, local or from another player, starts a new race for everyone in the room, whatever they are doing,
-// so all players always share one race. The race id ties positions and results to that race.
+// Which race the room is in. Every race has a key: an epoch (a counter) and the id of the player who started it.
+// A new start takes an epoch one higher than any this player has seen, so it outranks every race so far. Every
+// player keeps the start with the highest key (epoch first, then the starter's id) and ignores lower ones, so
+// whatever order starts arrive in, and whatever the players' clocks say, everyone ends up in the same race: two
+// Starts pressed at once settle on the higher key, and a late, stale start never replaces a newer race.
+// Racing, paused and menu players all follow the same rule. Epochs seen in hello and pos keep a newcomer's
+// counter up to date, so their first Start also outranks the race already running.
+function raceKey(id) { const m = /^(\d+):(.*)$/.exec(String(id || "")); return m ? { e: +m[1], who: m[2] } : { e: 0, who: "" }; }
+function raceAfter(a, b) { const A = raceKey(a), B = raceKey(b); return A.e !== B.e ? A.e > B.e : A.who > B.who; }
+function seeRace(id) { const k = raceKey(id); if (Number.isSafeInteger(k.e) && k.e > NET.epoch) NET.epoch = k.e; }
 function startRace(broadcast) {
   let order = [NET.selfId || "me"];
   if (netOn()) order = [NET.selfId, ...Object.keys(NET.peers)].sort();
-  // ids sort by start time, so when two players press Start at the same moment everyone settles on the later one
-  const id = Date.now().toString(36).padStart(9, "0") + Math.random().toString(36).slice(2, 6);
+  const id = (NET.epoch + 1) + ":" + (NET.selfId || "me");
+  seeRace(id);
   if (broadcast && netOn()) netSend("start", { theme, order, id });
   beginRace(theme, order, id);
 }
-// A start from someone else always begins a new race, except within a few seconds of the current race's start,
-// when only a later id wins. Then two Starts pressed at once end in the same race for everyone, whatever order
-// the messages arrive in.
-const START_SETTLE = 5000;
-let raceStartedAt = -1e9;
 function remoteStart(th, order, id) {
-  if (NET.race && performance.now() - raceStartedAt < START_SETTLE && id <= NET.race) return;
+  seeRace(id);
+  if (NET.race && !raceAfter(id, NET.race)) return; // an older or equal race: we are already in a newer one
   beginRace(th, order, id);
 }
 function beginRace(th, order, id) {
-  NET.race = id || ""; raceStartedAt = performance.now();
+  NET.race = id || "";
   if (th !== theme) setTheme(th, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;

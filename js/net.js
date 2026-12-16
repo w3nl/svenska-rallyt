@@ -4,15 +4,15 @@
 // relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
 //
 // Messages (Trystero action names are at most 12 bytes):
-//   hello {name, car, theme}       who you are; sent on joining, to every newcomer, and when you change car
+//   hello {name, car, theme, r}    who you are and your current race; sent on joining, to every newcomer, and when you change car
 //   pos   {x, z, h, v, s, l, i, f} 15 times a second while racing
-//   start {theme, order, id}       someone pressed Start: everyone starts race `id` on that track, at once
+//   start {theme, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r)
 
 const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
 const APP_ID = "nl.w3nl.svenska-rallyt";
 
-const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "" };
+const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", epoch: 0 };
 
 function netStatus(text) { NET.status = text; if (typeof onNetChange === "function") onNetChange(); }
 
@@ -22,7 +22,7 @@ function newRoomCode() {
   return s;
 }
 
-function myHello() { return { name: playerName(), car: carI, theme }; }
+function myHello() { return { name: playerName(), car: carI, theme, r: NET.race }; }
 
 async function netJoin(code) {
   code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
@@ -50,6 +50,7 @@ async function netJoin(code) {
     const name = String(d.name || t("player")).slice(0, 16);
     if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
     p.theme = d.theme;
+    if (typeof d.r === "string" && d.r.length <= 80) seeRace(d.r);
     netStatus("");
   });
   // Everything from other players is checked before it touches the game: only finite numbers within reach,
@@ -58,11 +59,15 @@ async function netJoin(code) {
   getPos((d, id) => {
     const p = NET.peers[id]; if (!p || !d) return;
     if (!fin(d.x, 5000) || !fin(d.z, 5000) || !fin(d.h, 1e6) || !fin(d.v, 200) || !fin(d.s, 2)) return;
-    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r: String(d.r || ""), t: performance.now() };
+    const r = String(d.r || "").slice(0, 80);
+    seeRace(r);
+    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, t: performance.now() };
   });
   getStart((d) => {
     if (!d || !Object.prototype.hasOwnProperty.call(THEMES, d.theme) || !Array.isArray(d.order) || d.order.length > 32) return;
-    remoteStart(d.theme, d.order.map(String), String(d.id || "").slice(0, 16));
+    const id = String(d.id || "").slice(0, 80);
+    if (!/^\d{1,12}:/.test(id)) return;
+    remoteStart(d.theme, d.order.map(String), id);
   });
   getDone((d, id) => {
     const p = NET.peers[id]; if (!p || !d || String(d.r || "") !== NET.race) return;
