@@ -42,6 +42,8 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **A chat or quick emotes** in the room (👍 🚗💨 ❄️).
 - **Season and car votes** before a race.
 - **A local test transport** (two tabs talking through `BroadcastChannel`), so racing together can be tested without the internet.
+- **Shared knocked-over things**: a snowman or hay bale you knock over now only falls in your own game; send it in a small action so it lies in the same place for everyone in the room.
+- **Car-to-car bumps on the simulation clock**: a bump uses the other car's drawn (eased) position, which follows the screen's frame rate; predict their position per fixed step instead, so a bump is the same on a slow and a fast screen.
 - **Spectators can pick who to follow** *(built: ◀ ▶ while watching)*, and later a free camera.
 
 ## The game around it
