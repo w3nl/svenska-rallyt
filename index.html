@@ -61,9 +61,14 @@
       </div>
       <div id="mpOn" hidden>
         <p><span data-i18n="room">Kamer</span> <b id="roomCode" class="code"></b></p>
+        <ol id="phases"><li data-i18n="phase1">Kamer open</li><li data-i18n="phase2">Race</li><li data-i18n="phase3">Uitslag</li></ol>
+        <p class="help" data-i18n="roleAsk">Hoe doe je mee?</p>
+        <div class="row2" id="roles"><button id="asRacer" class="ghost" data-i18n="asRacer" aria-pressed="true">🏁 Racen</button><button id="asWatcher" class="ghost" data-i18n="asWatcher" aria-pressed="false">👀 Kijken</button></div>
         <div id="watchBox"><p class="help" data-i18n="watchHelp"></p><button id="watchBtn" class="ghost wide" data-i18n="watch" hidden>👀 Meekijken</button></div>
         <p class="help" id="hostNote"></p>
+        <p class="help" data-i18n="players">Deelnemers</p>
         <ul id="peers"></ul>
+        <div id="lastRace" hidden></div>
         <button id="copy" class="ghost" data-i18n="copyLink">Kopieer uitnodigingslink</button>
         <button id="leave" class="ghost" data-i18n="leave">Kamer verlaten</button>
       </div>
@@ -96,7 +101,7 @@
   </div>
 
   <div class="panel" id="result" hidden>
-    <h1 data-i18n="finish">Finish!</h1>
+    <h1 id="resultTitle">Finish!</h1>
     <div id="resultBody"></div>
     <button class="start" id="back" data-i18n="resume">Verder</button>
   </div>

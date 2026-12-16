@@ -96,3 +96,84 @@ test("making a room makes you its starter, also after a reload; a joined code do
   await page.reload();
   expect(await page.evaluate(() => [roomHost("AAAAA"), roomHost("BBBBB")])).toEqual([true, false]);
 });
+
+test("the room lists everyone: racers numbered in grid order, with who is host, guest or spectator", async ({ page }) => {
+  await page.evaluate(() => {
+    NET.host = true; $("name").value = "Me";
+    peer("b", { name: "Bo" });
+    peer("c", { name: "Cy", role: "watch" });
+    peer("a", { name: "Al" });
+  });
+  const rows = page.locator("#peers li");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toHaveText(/^1Al GUEST · /i);
+  await expect(rows.nth(1)).toHaveText(/^2Bo GUEST · /i);
+  await expect(rows.nth(2)).toHaveText(/^3Me \(you\) HOST · /i);
+  await expect(rows.nth(3)).toHaveText(/^👀Cy SPECTATOR$/i);
+  await expect(page.locator("#phases li.on")).toHaveText("Room open");
+  // only the racers stand on the grid and get a place in the start
+  const order = await page.evaluate(() => { startRace(true); return sent.find(([k]) => k === "start")[1].order; });
+  expect(order).toEqual(["a", "b", "me"]);
+});
+
+test("after joining you choose to race or to watch; a spectator watches the race the host starts and sees the result", async ({ page }) => {
+  await page.evaluate(() => peer("h", { host: true, name: "Anna" }));
+  await page.locator("#mp summary").click();
+  await expect(page.locator("#asRacer")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#asWatcher").click();
+  const r = await page.evaluate(() => {
+    const hello = sent.filter(([k]) => k === "hello").pop()[1];
+    const grid = lobbyOrder();
+    remoteStart("jamtland", ["h"], "1:h");
+    frames(2);
+    const watching = [mode, NET.watch, level, me.group.visible, document.body.classList.contains("watching")];
+    // Anna drives, then finishes; her result arrives (as getDone() would store it)
+    const s = S[40];
+    NET.peers.h.racing = "1:h";
+    NET.peers.h.cur = { x: s.x, z: s.z, h: 0, v: 20, s: 0, l: 2, i: 40, f: false, r: "1:h", lv: "jamtland", t: performance.now() };
+    frames(3);
+    const bar = $("watchBar").textContent;
+    NET.peers.h.racing = ""; NET.peers.h.cur.f = true;
+    NET.results.h = { name: "Anna", total: 95.5, best: 30.1 };
+    for (let i = 0; i < 50; i++) render(1, 0.1);
+    return { role: hello.role, grid, watching, bar, after: mode };
+  });
+  expect(r.role).toBe("watch");
+  expect(r.grid).toEqual(["h"]); // Anna on the grid, the spectator not
+  expect(r.watching).toEqual(["watch", "1:h", "jamtland", false, true]);
+  expect(r.bar).toContain("Watching Anna");
+  expect(r.after).toBe("result");
+  await expect(page.locator("#resultTitle")).toHaveText("Results");
+  await expect(page.locator("#resultBody .standings li")).toHaveText([/^1Anna 1:35\.50/]);
+  // back in the room: step 3, the result of the last race
+  await page.locator("#back").click();
+  await expect(page.locator("#phases li.on")).toHaveText("Results");
+  await expect(page.locator("#lastRace")).toContainText("Anna");
+});
+
+test("a host who watches still starts the race, for the racers only; with no racers there is nothing to start", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.host = true; setRole("watch");
+    const empty = [canStart(), $("go").textContent];
+    peer("g", { name: "Bo" });
+    startRace(true);
+    const start = sent.find(([k]) => k === "start")[1];
+    return { empty, order: start.order, mode, watch: NET.watch === start.id, race: NET.race };
+  });
+  expect(r.empty).toEqual([false, "Nobody is racing yet"]);
+  expect(r).toMatchObject({ order: ["g"], mode: "watch", watch: true, race: "" });
+});
+
+test("the result shows every racer's position; who is still driving is named", async ({ page }) => {
+  await page.evaluate(() => {
+    NET.host = true;
+    peer("a", { name: "Al" }); peer("b", { name: "Bo" });
+    startRace(true);
+    st.laps = [40, 41, 39];
+    NET.results.a = { name: "Al", total: 110, best: 36 };
+    finish();
+  });
+  await expect(page.locator("#resultTitle")).toHaveText("Finish!");
+  await expect(page.locator("#resultBody .standings li")).toHaveText([/^1Al 1:50\.00/, /^2.*\(you\) 2:00\.00/]);
+  await expect(page.locator("#resultBody")).toContainText("Still racing: Bo");
+});

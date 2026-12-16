@@ -2,6 +2,7 @@
 // Four players; one of them (n) joins the room late and may start a race on their own before connecting. Players
 // start races at random moments (only when canStart allows: every hello in, nobody racing as far as they know, and
 // they lead the room: its maker, or while the maker is not there the lowest id; the maker is b or the late n, sometimes with a duplicate),
+// sometimes one player is a spectator (role "watch": never on a grid, never racing, but may still lead and start),
 // races end after a while (back to the menu, with a hello), and every message has a random delay. After every
 // history the players who raced together must have agreed: whenever two players are racing at the end of a
 // round of messages and each is on the other's grid, they are in the same race.
@@ -15,13 +16,14 @@ function sim(seed) {
   let q = [], t = 0, bad = false;
   P[rnd() < 0.5 ? "b" : "n"].host = true;
   if (rnd() < 0.25) P[rnd() < 0.5 ? "c" : "a"].host = true; // a duplicated tab: two players say they made the room
+  if (rnd() < 0.4) P[names[Math.floor(rnd() * 4)]].watch = true; // a spectator (in hello: role "watch")
   const send = (from, to, msg) => q.push({ at: t + rnd() * 4, from, to, msg });
   const see = (p, id) => { const k = key(id); if (!k) return; if (k.e > p.epoch) p.epoch = k.e; if (after(id, p.top)) p.top = id; };
-  const helloOf = (p) => ({ type: "hello", r: p.race, rr: p.racing, host: p.host });
+  const helloOf = (p) => ({ type: "hello", r: p.race, rr: p.racing, host: p.host, watch: !!p.watch });
   const begin = (p, id, order) => { p.race = id; p.order = order; p.racing = true; p.until = t + 3 + rnd() * 6; for (const o of p.conn) send(p.n, o, { type: "pos", r: id }); };
   const recv = (p, from, m) => {
-    if (m.type === "start") { see(p, m.id); if (m.id !== p.top || m.id === p.race) return; if (!m.order.includes(p.n)) return; begin(p, m.id, m.order); }
-    if (m.type === "hello") { see(p, m.r); p.hello.add(from); if (m.host) p.hosts.add(from); p.peerRacing[from] = m.rr ? m.r : ""; }
+    if (m.type === "start") { see(p, m.id); if (m.id !== p.top || m.id === p.race) return; if (p.watch || !m.order.includes(p.n)) return; begin(p, m.id, m.order); }
+    if (m.type === "hello") { see(p, m.r); p.hello.add(from); if (m.host) p.hosts.add(from); if (m.watch) (p.watchers = p.watchers || new Set()).add(from); p.peerRacing[from] = m.rr ? m.r : ""; }
     if (m.type === "pos") { see(p, m.r); p.peerRacing[from] = m.r; }
   };
   const connect = (x, y) => { P[x].conn.add(y); P[y].conn.add(x); send(x, y, helloOf(P[x])); send(y, x, helloOf(P[y])); };
@@ -34,8 +36,11 @@ function sim(seed) {
   const canStart = (p) => leads(p) && !p.racing && [...p.conn].every((o) => p.hello.has(o)) && ![...p.conn].some((o) => p.peerRacing[o]);
   const start = (p) => {
     if (!canStart(p)) return;
-    const id = (p.epoch + 1) + ":" + p.n, order = [p.n, ...p.conn].sort();
-    see(p, id); begin(p, id, order);
+    // racerOrder(): only racers stand on the grid; a spectator who leads starts the race but only watches it
+    const watchers = p.watchers || new Set(), order = [p.n, ...p.conn].filter((o) => (o === p.n ? !p.watch : !watchers.has(o))).sort();
+    if (!order.length) return;
+    const id = (p.epoch + 1) + ":" + p.n;
+    see(p, id); if (!p.watch) begin(p, id, order);
     for (const o of p.conn) send(p.n, o, { type: "start", id, order });
   };
   const flush = (until) => {

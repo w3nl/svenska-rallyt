@@ -4,9 +4,11 @@
 // relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
 //
 // Messages (Trystero action names are at most 12 bytes):
-//   hello {name, car, level, r, rr, host} who you are, the race you are racing (rr) if any, and whether you made
-//                                  the room (host: you choose the track and start the races); sent on joining, to
-//                                  every newcomer, when you change car or track and when you go back to the menu
+//   hello {name, car, level, r, rr, host, role} who you are, the race you are racing (rr) if any, whether you made
+//                                  the room (host: you choose the track and start the races) and how you take part
+//                                  (role "race" or "watch": spectators are left off the grid and watch every race);
+//                                  sent on joining, to every newcomer, when you change car, track or role and when
+//                                  you go back to the menu
 //   pos   {x, z, h, v, s, l, i, f, r, lv} 15 times a second while racing: position, lap, finished, race and its level
 //   start {level, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r)
@@ -16,9 +18,9 @@ const APP_ID = "nl.w3nl.svenska-rallyt";
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 6;
+const NET_PROTO = 7;
 
-const NET = { room: null, code: "", host: false, order: [], selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
+const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
 // A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
@@ -33,7 +35,25 @@ function newRoomCode() {
 }
 
 // hello also tells whether you are racing, and which race
-function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host }; }
+function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role }; }
+
+// How you take part in a room: "race" (on the grid, with a number) or "watch" (a spectator: no car on the grid; every
+// race the room starts is watched). Chosen after joining with the two role buttons; kept when you change rooms.
+function spectator() { return netOn() && NET.role === "watch"; }
+function setRole(r) {
+  NET.role = r === "watch" ? "watch" : "race";
+  netSend("hello", myHello());
+  if (typeof onNetChange === "function") onNetChange();
+  if (NET.role === "watch" && mode === "menu" && roomRace()) startWatch(); // a race is on: watch it right away
+}
+// The racers in the room, sorted by id: everyone computes the same list, so a racer's number (its place in this
+// list, from 1) is the same on every screen, and it is the order of the starting grid.
+function racerOrder() {
+  const ids = Object.values(NET.peers).filter((p) => p.hello && p.role !== "watch").map((p) => p.id);
+  if (NET.role !== "watch" || !netOn()) ids.push(NET.selfId);
+  return ids.sort();
+}
+function racerNumber(id) { const i = racerOrder().indexOf(id); return i < 0 ? 0 : i + 1; }
 
 // Who starts the races and picks the track: whoever made the room (host). If they are not in the room (left, or not
 // there yet), the player with the lowest id takes over, so a room never gets stuck. Should more than one say they
@@ -47,7 +67,7 @@ function leader() {
 }
 // The starting grid in the room's menu: you and every player on the same track, in the order a race would use
 function lobbyOrder() {
-  return [NET.selfId, ...Object.values(NET.peers).filter((p) => p.hello && p.level === level && !p.racing).map((p) => p.id)].sort();
+  return racerOrder().filter((id) => id === NET.selfId || (NET.peers[id].level === level && !NET.peers[id].racing));
 }
 
 // The race running in the room: the highest race that another player is still driving (not finished, and heard
@@ -65,7 +85,7 @@ function canStart() {
   if (!netOn()) return true;
   const now = performance.now();
   if (now - NET.joinedAt < SYNC_WAIT || now - NET.peerAt < SYNC_WAIT) return false;
-  return Object.values(NET.peers).every((p) => p.hello) && !roomRace() && !leader();
+  return Object.values(NET.peers).every((p) => p.hello) && !roomRace() && !leader() && racerOrder().length > 0;
 }
 
 // Did you make room `code`? Yes when you just made it (made), or made it earlier in this tab (a reload).
@@ -89,7 +109,7 @@ async function netJoin(code, host) {
   let room;
   try { room = lib.joinRoom({ appId: APP_ID }, "kamer-v" + NET_PROTO + "-" + code); }
   catch (e) { NET.code = ""; netStatus(t("joinFailed")); return; }
-  NET.room = room; NET.selfId = lib.selfId; NET.peers = {}; NET.results = {};
+  NET.room = room; NET.selfId = lib.selfId; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null;
   // a fresh room: forget the old room's races (joining only happens from the menu, where no race is on)
   if (!racingNow()) { NET.race = ""; NET.top = ""; NET.epoch = 0; }
   NET.joinedAt = performance.now();
@@ -109,7 +129,7 @@ async function netJoin(code, host) {
     const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
     const name = String(d.name || t("player")).slice(0, 16);
     if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
-    p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true;
+    p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true; p.role = d.role === "watch" ? "watch" : "race";
     p.hello = true; p.seenAt = performance.now();
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
@@ -134,7 +154,7 @@ async function netJoin(code, host) {
   });
   getDone((d, id) => {
     const r = String(d.r || "");
-    const p = NET.peers[id]; if (!p || !d || !r || (r !== NET.race && r !== NET.watch)) return;
+    const p = NET.peers[id]; if (!p || !d || !r || r !== NET.res) return; // results of the race we drove or watched last
     if (!fin(d.total, 1e6) || !fin(d.best, 1e6) || d.total <= 0) return;
     NET.results[id] = { name: p.name, total: d.total, best: d.best };
     if (typeof onNetChange === "function") onNetChange();
@@ -146,7 +166,7 @@ async function netJoin(code, host) {
 function netLeave() {
   if (NET.room) { try { NET.room.leave(); } catch (_) {} }
   for (const id in NET.peers) removePeer(id);
-  NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.race = ""; NET.top = ""; NET.epoch = 0;
+  NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.race = ""; NET.top = ""; NET.epoch = 0;
   try { history.replaceState(null, "", location.pathname); } catch (_) {}
   netStatus("");
 }
@@ -179,7 +199,8 @@ function stepGhosts(dt) {
     // no position from this race yet (the countdown, or a moment after the start): they stand in their grid slot;
     // in the room's menu everyone on your track stands on the grid beside you
     if (!live) {
-      const order = mode === "menu" ? (netOn() && !NET.watch ? lobbyOrder() : []) : mode !== "watch" && NET.race && !(c && c.r === NET.race) ? NET.order : [];
+      const cur = mode === "watch" ? NET.watch : NET.race;
+      const order = mode === "menu" ? (netOn() && !NET.watch ? lobbyOrder() : []) : cur && !(c && c.r === cur) ? NET.order : [];
       c = order.includes(id) && order.length > 1 ? gridPose(id, order) : null;
     }
     const show = !!c;
