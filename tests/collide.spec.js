@@ -34,6 +34,38 @@ test("a tree stops you hard, and hitting it off-centre spins the car", async ({ 
   expect(r[2]).toBeGreaterThan(1); // off-centre: the car turns round the tree
 });
 
+test("a straight hit on the middle of a wall does not turn the car", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const saved = obstacles, out = [];
+    for (const at of [60, 100, 200, 300, 500, 650]) { // several places, so several headings
+      place(at);
+      const h = st.h, f = [Math.sin(h), Math.cos(h)];
+      // a wide house straight ahead, square to the car's path
+      obstacles = [{ x: st.x + f[0] * 15, z: st.z + f[1] * 15, r: 6, kind: "house", hx: 6, hz: 3, rot: h }];
+      st.vx = f[0] * 20; st.vz = f[1] * 20;
+      let spin = 0; run(60, () => { spin = Math.max(spin, Math.abs(st.w)); });
+      out.push({ speed: Math.hypot(st.vx, st.vz), spin, turned: Math.abs(st.h - h) });
+    }
+    obstacles = saved;
+    return { speed: Math.max(...out.map((o) => o.speed)), spin: Math.max(...out.map((o) => o.spin)), turned: Math.max(...out.map((o) => o.turned)) };
+  });
+  expect(r.speed).toBeLessThan(2);
+  expect(r.spin).toBeLessThan(0.05);
+  expect(r.turned).toBeLessThan(0.01);
+});
+
+test("two boxes crossing are found even when no corner lies inside the other", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const c = CARS[0], a = c.len / 2, b = c.wid / 2;
+    // one car along z, the other across it, 1 m on: their corners all lie outside each other, the bodies overlap
+    const hit = contactBox(0, 0, 0, a, b, 1, 1, Math.PI / 2, a, b);
+    return { hit: !!hit, depth: hit && hit.depth, apart: contactBox(0, 0, 0, a, b, 0, a * 2 + 0.1, 0, a, b) };
+  });
+  expect(r.hit).toBe(true);
+  expect(r.depth).toBeGreaterThan(0.5);
+  expect(r.apart).toBeNull();
+});
+
 test("scraping along a wall keeps most of the speed and turns the car along it", async ({ page }) => {
   const r = await page.evaluate(() => {
     place(100);
@@ -83,8 +115,9 @@ test("two cars share the momentum by their masses", async ({ page }) => {
       g.visible = true; g.position.set(st.x + f[0] * 8, 0, st.z + f[1] * 8); g.rotation.y = h;
       const saved = obstacles; obstacles = [];
       st.vx = f[0] * 15; st.vz = f[1] * 15;
-      run(30);
-      const out = { ours: Math.hypot(st.vx, st.vz), theirs: Math.hypot(NET.peers.x.kick.vx, NET.peers.x.kick.vz) };
+      let theirs = 0; // the push they got (it fades step by step afterwards)
+      run(30, () => { const k = NET.peers.x.kick; if (k) theirs = Math.max(theirs, Math.hypot(k.vx, k.vz)); });
+      const out = { ours: Math.hypot(st.vx, st.vz), theirs };
       obstacles = saved; removePeer("x");
       return out;
     };
@@ -97,6 +130,26 @@ test("two cars share the momentum by their masses", async ({ page }) => {
   // a heavier car: we keep less, and it gets less of a push
   expect(r.heavier.ours).toBeLessThan(r.same.ours);
   expect(r.heavier.theirs).toBeLessThan(r.same.theirs);
+});
+
+test("a push given to another car fades in the fixed step and does not carry into a new race", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    place(100);
+    NET.peers.x = { id: "x", car: 0, name: "B", cur: { v: 0, r: "", t: performance.now() + 1e6 } };
+    ghostMesh(NET.peers.x);
+    NET.peers.x.mesh.group.visible = true;
+    NET.peers.x.kick = { vx: 5, vz: 0, ox: 0, oz: 0, t: performance.now() };
+    const saved = obstacles; obstacles = [];
+    run(60);
+    const after = Math.hypot(NET.peers.x.kick.vx, NET.peers.x.kick.vz);
+    startRace(true);
+    const cleared = NET.peers.x.kick === null;
+    obstacles = saved; removePeer("x");
+    return { after, cleared };
+  });
+  expect(r.after).toBeLessThan(5 * Math.exp(-3) * 1.01); // one second of fixed steps: e^-3 of the push left
+  expect(r.after).toBeGreaterThan(5 * Math.exp(-3) * 0.99);
+  expect(r.cleared).toBe(true);
 });
 
 test("a new race puts knocked things back where they stood", async ({ page }) => {

@@ -172,7 +172,7 @@ function beginRace(th, order, id) {
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
   resetDebris(); // snowmen and hay bales back where they stood
   NET.results = {};
-  for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; }
+  for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
   mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
   countdown = 3.99; lastCount = 4;
 }

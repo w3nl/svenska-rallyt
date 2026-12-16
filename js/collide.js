@@ -46,31 +46,52 @@ function contactCircle(x, z, h, a, b, cx, cz, r) {
   return { nx: ex / d, nz: ez / d, depth: r - d, px, pz };
 }
 
-// box against box: the car's corners and side midpoints inside the other box, and the other box's corners inside
-// the car; the deepest one wins
+// box against box (separating axes): the side along which the boxes overlap least gives the way out and the depth;
+// the point of contact is the middle of the area where they overlap, so a straight hit on the middle of a wall
+// pushes straight back and only an off-centre hit turns the car. Works for any overlap, also when no corner of
+// either box lies inside the other (two cars crossing).
+function boxCorners(X, Z, H, A, B) {
+  const fx = Math.sin(H), fz = Math.cos(H), rx = Math.cos(H), rz = -Math.sin(H);
+  return [[-B, -A], [B, -A], [B, A], [-B, A]].map(([u, v]) => [X + rx * u + fx * v, Z + rz * u + fz * v]);
+}
+// the part of polygon `poly` inside the convex polygon `clip` (Sutherland-Hodgman)
+function clipPolygon(poly, clip) {
+  let area = 0;
+  for (let i = 0; i < clip.length; i++) { const p = clip[i], q = clip[(i + 1) % clip.length]; area += p[0] * q[1] - q[0] * p[1]; }
+  const sg = area < 0 ? -1 : 1;
+  let out = poly;
+  for (let i = 0; i < clip.length && out.length; i++) {
+    const p = clip[i], q = clip[(i + 1) % clip.length], ex = q[0] - p[0], ez = q[1] - p[1];
+    const side = (c) => sg * (ex * (c[1] - p[1]) - ez * (c[0] - p[0]));
+    const input = out; out = [];
+    for (let k = 0; k < input.length; k++) {
+      const a = input[k], b = input[(k + 1) % input.length], sa = side(a), sb = side(b);
+      if (sa >= 0) out.push(a);
+      if ((sa >= 0) !== (sb >= 0)) { const t = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+  }
+  return out;
+}
 function contactBox(x, z, h, a, b, ox, oz, oh, oa, ob) {
+  const axes = [[Math.sin(h), Math.cos(h)], [Math.cos(h), -Math.sin(h)], [Math.sin(oh), Math.cos(oh)], [Math.cos(oh), -Math.sin(oh)]];
+  const half = (H, A, B, nx, nz) => A * Math.abs(Math.sin(H) * nx + Math.cos(H) * nz) + B * Math.abs(Math.cos(H) * nx - Math.sin(H) * nz);
+  const dx = x - ox, dz = z - oz;
   let best = null;
-  const pointsOf = (X, Z, H, A, B) => {
-    const fx = Math.sin(H), fz = Math.cos(H), rx = Math.cos(H), rz = -Math.sin(H), out = [];
-    for (const [u, v] of [[-B, -A], [B, -A], [-B, A], [B, A], [0, -A], [0, A], [-B, 0], [B, 0]]) out.push([X + rx * u + fx * v, Z + rz * u + fz * v]);
-    return out;
-  };
-  // a point inside box (X, Z, H, A, B): the way out along its nearest side, in world terms
-  const inside = (px, pz, X, Z, H, A, B) => {
-    const fx = Math.sin(H), fz = Math.cos(H), rx = Math.cos(H), rz = -Math.sin(H);
-    const dx = px - X, dz = pz - Z, u = dx * rx + dz * rz, v = dx * fx + dz * fz;
-    const su = B - Math.abs(u), sv = A - Math.abs(v);
-    if (su <= 0 || sv <= 0) return null;
-    return su < sv ? { nx: rx * Math.sign(u || 1), nz: rz * Math.sign(u || 1), depth: su } : { nx: fx * Math.sign(v || 1), nz: fz * Math.sign(v || 1), depth: sv };
-  };
-  for (const [px, pz] of pointsOf(x, z, h, a, b)) { // a car point inside the obstacle: push the car out
-    const c = inside(px, pz, ox, oz, oh, oa, ob);
-    if (c && (!best || c.depth > best.depth)) best = { nx: c.nx, nz: c.nz, depth: c.depth, px, pz };
+  for (const [nx, nz] of axes) {
+    const d = dx * nx + dz * nz, depth = half(h, a, b, nx, nz) + half(oh, oa, ob, nx, nz) - Math.abs(d);
+    if (depth <= 0) return null; // a gap along this axis: they do not touch
+    if (!best || depth < best.depth) { const s = d < 0 ? -1 : 1; best = { nx: nx * s, nz: nz * s, depth }; }
   }
-  for (const [px, pz] of pointsOf(ox, oz, oh, oa, ob)) { // an obstacle corner inside the car: push the car away from it
-    const c = inside(px, pz, x, z, h, a, b);
-    if (c && (!best || c.depth > best.depth)) best = { nx: -c.nx, nz: -c.nz, depth: c.depth, px, pz };
+  // the middle of the overlap (area centroid; the corner average when it is a sliver)
+  const poly = clipPolygon(boxCorners(x, z, h, a, b), boxCorners(ox, oz, oh, oa, ob));
+  let A2 = 0, cx = 0, cz = 0, mx = 0, mz = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], c = p[0] * q[1] - q[0] * p[1];
+    A2 += c; cx += (p[0] + q[0]) * c; cz += (p[1] + q[1]) * c; mx += p[0]; mz += p[1];
   }
+  if (!poly.length) { best.px = (x + ox) / 2; best.pz = (z + oz) / 2; }
+  else if (Math.abs(A2) > 1e-6) { best.px = cx / (3 * A2); best.pz = cz / (3 * A2); }
+  else { best.px = mx / poly.length; best.pz = mz / poly.length; }
   return best;
 }
 
@@ -146,8 +167,24 @@ function collideStep(dt) {
       p.kick = { vx: k.vx - ct.nx * j / ob.m, vz: k.vz - ct.nz * j / ob.m, ox: k.ox || 0, oz: k.oz || 0, t: performance.now() };
     }
   }
+  stepKicks(dt);
   stepDebris(dt);
   return hit;
+}
+
+// The push we gave another car (p.kick: velocity vx, vz and the offset ox, oz it has moved the drawn car) evolves
+// here, in the fixed step, because the next impulse uses it; stepGhosts() only adds the offset to the drawing.
+// It belongs to the race it happened in: when their car is not shown, it is dropped.
+function stepKicks(dt) {
+  for (const id in NET.peers) {
+    const p = NET.peers[id], k = p.kick;
+    if (!k) continue;
+    if (!p.cur || !p.mesh || !p.mesh.group.visible) { p.kick = null; continue; }
+    k.ox += k.vx * dt; k.oz += k.vz * dt;
+    const fade = Math.exp(-3 * dt); k.vx *= fade; k.vz *= fade;
+    if (p.cur.t > k.t) { const f2 = Math.exp(-4 * dt); k.ox *= f2; k.oz *= f2; } // their own position shows it now
+    if (Math.abs(k.ox) + Math.abs(k.oz) + Math.abs(k.vx) + Math.abs(k.vz) < 0.01) p.kick = null;
+  }
 }
 
 // ---------- things you knock over ----------
