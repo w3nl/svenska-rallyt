@@ -56,31 +56,90 @@ function buildWorld(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const add = (o) => { world.add(o); return o; };
 
-  // the track: a closed spline, sampled M times
+  // the track: a closed spline, sampled M times; y is the road's height (flat unless the season has rise(u))
   const ctrl = [];
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = T.track(a); ctrl.push(new V3(Math.cos(a) * r * 1.35, 0, Math.sin(a) * r)); }
   const curve = new THREE.CatmullRomCurve3(ctrl, true, "centripetal");
   S = [];
   for (let i = 0; i < M; i++) {
     const p = curve.getPointAt(i / M), t = curve.getTangentAt(i / M);
-    S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x });
+    S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x, y: T.rise ? T.rise(i / M) : 0 });
   }
-  const ribbon = (a, b, y, color) => {
-    const pos = [], idx = [];
-    S.forEach((s) => pos.push(s.x + s.nx * a, y, s.z + s.nz * a, s.x + s.nx * b, y, s.z + s.nz * b));
+  const hilly = !!T.rise;
+
+  // distance to the road; nb is then the land's base height there: the road's height carried out into the land
+  // (weighted by distance), so the land follows the road up and down
+  let nb = 0;
+  const trackDist = (x, z) => {
+    let b = 1e9, sw = 0, sy = 0;
+    for (let i = 0; i < M; i += 4) {
+      const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) b = d;
+      if (hilly) { const w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
+    }
+    nb = hilly ? sy / sw : 0;
+    return Math.sqrt(b);
+  };
+  const keep = []; // places kept free (lakes, houses, the start)
+
+  // the river: a meandering line right across the land, its water a few metres below the land
+  let river = null, rd = 1e9, ry = 0;
+  if (T.river) {
+    const R = T.river, dx = Math.cos(R.a), dz = Math.sin(R.a), pts = [];
+    for (let t = -900; t <= 900; t += 10) {
+      const off = R.off + Math.sin(t * 0.008 + R.a * 3) * 46 + Math.sin(t * 0.023 + 1) * 14;
+      const x = dx * t - dz * off, z = dz * t + dx * off;
+      if (Math.abs(x) > 790 || Math.abs(z) > 790) continue;
+      trackDist(x, z); pts.push({ x, z, y: nb - 3.2 });
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      const ys = pts.map((q) => q.y);
+      pts.forEach((q, i) => { let sum = 0, n = 0; for (let k = -3; k <= 3; k++) if (ys[i + k] !== undefined) { sum += ys[i + k]; n++; } q.y = sum / n; });
+    }
+    pts.forEach((q) => { trackDist(q.x, q.z); q.y = Math.min(q.y, nb - 2.8); });
+    river = { pts, w: R.w };
+  }
+  // distance to the middle of the river (also in rd) and the water level there (ry)
+  const riverAt = (x, z) => {
+    rd = 1e9; if (!river) return rd;
+    const P = river.pts;
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1], ex = b.x - a.x, ez = b.z - a.z;
+      let k = ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez); k = k < 0 ? 0 : k > 1 ? 1 : k;
+      const qx = a.x + ex * k - x, qz = a.z + ez * k - z, d = qx * qx + qz * qz;
+      if (d < rd) { rd = d; ry = a.y + (b.y - a.y) * k; }
+    }
+    return (rd = Math.sqrt(rd));
+  };
+  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + 5 + pad);
+
+  // road samples on a bridge: where the road or its verges come near the river
+  const wet = new Uint8Array(M);
+  if (river) {
+    for (let i = 0; i < M; i++) { const s = S[i]; for (const k of [-1, 0, 1]) if (riverAt(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < river.w + 8) wet[i] = 1; }
+    const w0 = wet.slice();
+    for (let i = 0; i < M; i++) if (w0[i]) for (let k = -2; k <= 2; k++) wet[(i + k + M) % M] = 1;
+  }
+
+  // a strip along the road from a to b metres beside it, y metres above the road (yb at b, if given)
+  // (onBridge: another colour on the bridges)
+  const ribbon = (a, b, y, color, yb = y, onBridge) => {
+    const pos = [], idx = [], col = [], c1 = new THREE.Color(color), c2 = new THREE.Color(onBridge);
+    S.forEach((s, i) => {
+      pos.push(s.x + s.nx * a, s.y + y, s.z + s.nz * a, s.x + s.nx * b, s.y + yb, s.z + s.nz * b);
+      const c = onBridge !== undefined && wet[i] ? c2 : c1; col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    });
     for (let i = 0; i < M; i++) { const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide }))).receiveShadow = true;
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, side: THREE.DoubleSide }))).receiveShadow = true;
   };
-  ribbon(-W / 2 - 3.5, W / 2 + 3.5, 0.06, T.berm);
+  ribbon(-W / 2 - 3.5, W / 2 + 3.5, 0.06, T.berm, 0.06, river ? (T.river.bridge === "arch" ? 0xa29d94 : 0x8a6a4c) : undefined);
   ribbon(-W / 2, W / 2, 0.14, T.road);
-  if (T.winter) { ribbon(-3.4, -2.4, 0.2, T.mark); ribbon(2.4, 3.4, 0.2, T.mark); }
+  if (T.winter || T.gravel) { ribbon(-3.4, -2.4, 0.2, T.mark); ribbon(2.4, 3.4, 0.2, T.mark); }
   else { ribbon(W / 2 - 0.9, W / 2 - 0.5, 0.2, T.mark); ribbon(-W / 2 + 0.5, -W / 2 + 0.9, 0.2, T.mark); }
-
-  const trackDist = (x, z) => { let b = 1e9; for (let i = 0; i < M; i += 4) { const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
-  const keep = []; // places kept free (lakes, houses, the start)
-  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2);
+  // on a road that goes up and down, a skirt from the verge down into the land hides any gap
+  if (hilly) for (const k of [-1, 1]) ribbon(k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, T.ground, -1, river ? (T.river.bridge === "arch" ? 0x8f8b84 : 0x6b5038) : undefined);
 
   // finish line and arch
   {
@@ -90,7 +149,7 @@ function buildWorld(key) {
     for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { c.fillStyle = (x + y) % 2 ? "#222" : "#fff"; c.fillRect(x * 4, y * 4, 4, 4); }
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter;
     const line = add(new THREE.Mesh(new THREE.PlaneGeometry(W, 1.8), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })));
-    line.rotation.order = "YXZ"; line.rotation.set(-Math.PI / 2, h, 0); line.position.set(s.x, 0.22, s.z);
+    line.rotation.order = "YXZ"; line.rotation.set(-Math.PI / 2, h, 0); line.position.set(s.x, s.y + 0.22, s.z);
     const arch = new THREE.Group();
     [-1, 1].forEach((k) => {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), mat(0xffffff)); p.position.set(k * (W / 2 + 1.5), 4.5, 0); p.castShadow = true; arch.add(p);
@@ -99,41 +158,63 @@ function buildWorld(key) {
     });
     const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1.4, 0.5), mat(0x006aa7)); top.position.y = 6.6; top.castShadow = true; arch.add(top);
     const yl = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 0.35, 0.55), mat(0xfecc02)); yl.position.y = 6.6; arch.add(yl);
-    arch.position.set(s.x, 0, s.z); arch.rotation.y = h; add(arch);
+    arch.position.set(s.x, s.y, s.z); arch.rotation.y = h; add(arch);
     keep.push({ x: s.x, z: s.z, r: W });
   }
 
   // lakes: water you cannot drive into in summer, ice to drift on in winter
   for (let n = 0; n < 400 && lakes.length < 5; n++) {
     const r = 16 + rnd() * 16, x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560;
-    if (trackDist(x, z) < r + W / 2 + 8 || !free(x, z, r + 6)) continue;
+    if (trackDist(x, z) < r + W / 2 + 8 || !free(x, z, r + 6) || (river && rd < r + river.w + 25)) continue;
+    const y = nb;
     const shore = add(new THREE.Mesh(new THREE.CircleGeometry(r + 2.5, 22), mat(T.winter ? 0xffffff : 0xd9c79a)));
-    shore.rotation.x = -Math.PI / 2; shore.position.set(x, 0.03, z);
+    shore.rotation.x = -Math.PI / 2; shore.position.set(x, y + 0.03, z);
     const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 22), new THREE.MeshStandardMaterial({ color: T.winter ? 0xbfdbea : 0x3d84b8, roughness: T.winter ? 0.25 : 0.35, metalness: 0.1 })));
-    water.rotation.x = -Math.PI / 2; water.position.set(x, 0.08, z); water.receiveShadow = true;
-    lakes.push({ x, z, r }); keep.push({ x, z, r: r + 3 });
+    water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.08, z); water.receiveShadow = true;
+    lakes.push({ x, z, r, y }); keep.push({ x, z, r: r + 3 });
     if (!T.winter) obstacles.push({ x, z, r: r - 1 });
   }
 
-  // terrain: flat along the road and round the lakes, rolling hills further away
+  // terrain: flat along the road and round the lakes, rolling hills further away, mountains far away (peaks),
+  // and the river's bed cut into it
   const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   const hill = (x, z) => 0.5 + 0.5 * (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.013 - 0.7) * 0.6 + Math.sin(x * 0.023 + z * 0.019 + T.seed) * 0.3 + Math.cos(x * 0.047 - z * 0.041 + 2) * 0.1);
+  const ridge = (x, z) => {
+    const a = 1 - Math.abs(Math.sin(x * 0.0061 + z * 0.0023 + T.seed)), b = 1 - Math.abs(Math.sin(z * 0.0074 - x * 0.0031 + 1.7));
+    return a * a * 0.55 + b * b * 0.35 + (0.5 + 0.5 * Math.sin(x * 0.017 + z * 0.013)) * 0.1;
+  };
+  let lastBase = 0; // the base height of the last groundY() call, for the colours
   groundY = (x, z) => {
-    let f = smooth(W / 2 + 22, W / 2 + 95, trackDist(x, z));
-    if (f <= 0) return 0;
-    for (const l of lakes) f = Math.min(f, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
-    return f * hill(x, z) * 20;
+    const d = trackDist(x, z), f = smooth(W / 2 + 22, W / 2 + 95, d);
+    let h = lastBase = nb;
+    if (f > 0) {
+      let kl = 1;
+      for (const l of lakes) kl = Math.min(kl, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
+      h += Math.min(f, kl) * hill(x, z) * (T.hills || 20);
+      if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl;
+      if (hilly) for (const l of lakes) h = l.y + (h - l.y) * smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z));
+    } else if (!river && !hilly) return 0;
+    if (river && riverAt(x, z) < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
+    if (hilly && d < W / 2 + 3.5) h -= 0.35 * (1 - smooth(W / 2 + 1, W / 2 + 3.5, d)); // just under the road
+    return h;
   };
   {
-    const N = 160, g = new THREE.PlaneGeometry(1600, 1600, N, N);
+    const N = river || T.peaks ? 200 : 160, g = new THREE.PlaneGeometry(1600, 1600, N, N);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = new THREE.Color(T.ground), c = new THREE.Color();
+    const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = groundY(x, z);
       p.setY(i, y);
       const n = Math.sin(x * 0.05 + z * 0.03) * Math.cos(z * 0.06 - x * 0.02) + (rnd() - 0.5) * 0.6;
       if (T.winter) c.copy(base).offsetHSL(0, 0, n * 0.012 - y * 0.0015);
-      else c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - y * 0.003);
+      else {
+        const above = y - lastBase;
+        c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - (T.peaks ? Math.min(above, 30) : y) * 0.003);
+        if (T.autumn) c.lerp(leaf, Math.max(0, n) * 0.3);
+        if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
+        if (river && rd < river.w + 4) c.lerp(bed, 0.7);
+      }
       col.push(c.r, c.g, c.b);
     }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -142,18 +223,44 @@ function buildWorld(key) {
     ground.receiveShadow = true;
   }
 
+  // the river's water, and bridges where the road crosses it
+  if (river) {
+    const P = river.pts, pos = [], idx = [], ww = river.w + 1.6;
+    P.forEach((q, i) => {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+      pos.push(q.x + nx * ww, q.y, q.z + nz * ww, q.x - nx * ww, q.y, q.z - nz * ww);
+      if (i) { const A = (i - 1) * 2, C = i * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: T.river.col, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide }))).receiveShadow = true;
+    // you cannot drive into the water (beside the bridges the railings stop you)
+    for (let i = 0; i < P.length - 1; i++) for (const k of [0, 0.5]) {
+      const x = P[i].x + (P[i + 1].x - P[i].x) * k, z = P[i].z + (P[i + 1].z - P[i].z) * k;
+      if (trackDist(x, z) > W / 2 + 12) obstacles.push({ x, z, r: river.w - 0.8 });
+    }
+    bridges(wet, T.river.bridge === "arch", groundY);
+  }
+
   // falu-red cottages
   [60, 190, 330, 470, 560, 700, 760].forEach((k, n) => {
     const s = S[k], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
     if (!free(x, z, 5)) return;
-    house(x, z, Math.atan2(s.tx, s.tz), n);
+    house(x, z, Math.atan2(s.tx, s.tz), n, groundY(x, z));
     keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 4.6 });
   });
 
-  // a midsummer pole in summer, a snowman in winter
+  // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn
   {
     const s = S[22], x = s.x + s.nx * (W / 2 + 9), z = s.z + s.nz * (W / 2 + 9), g = new THREE.Group();
-    if (!T.winter) {
+    if (T.autumn) {
+      const wood = mat(0x7a6048);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.4, 0.22), wood); l.position.set(a * 1.1, 3.1, b * 1.1); l.rotation.set(-b * 0.06, 0, a * 0.06); g.add(l); });
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 2.4), wood); fl.position.y = 6.1; g.add(fl);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), mat(0x5e4a36)); box.position.y = 6.7; g.add(box);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.9, 4), mat(0x3a3330)); roof.position.y = 7.9; roof.rotation.y = Math.PI / 4; g.add(roof);
+      for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.1), wood); r.position.set(0, 0.6 + k * 0.95, 1.45 + k * 0.08); g.add(r); }
+    } else if (!T.winter) {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 10, 6), mat(0x3f7a3a)); p.position.y = 5; g.add(p);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.3, 0.3), mat(0x3f7a3a)); bar.position.y = 8; g.add(bar);
       [-2, 2].forEach((dx) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.18, 6, 12), mat(0x4d8f3e)); r.position.set(dx, 6.9, 0); g.add(r); });
@@ -164,7 +271,7 @@ function buildWorld(key) {
       const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.7, 8), mat(0x006aa7)); hat.position.y = 5.2; g.add(hat);
     }
     g.traverse((o) => { o.castShadow = true; });
-    g.position.set(x, 0, z); g.rotation.y = Math.atan2(s.tx, s.tz); add(g);
+    g.position.set(x, groundY(x, z), z); g.rotation.y = Math.atan2(s.tx, s.tz); add(g);
     obstacles.push({ x, z, r: 1.2 }); keep.push({ x, z, r: 4 });
   }
 
@@ -172,12 +279,15 @@ function buildWorld(key) {
   {
     const sticks = [];
     [[90, 150, 1], [400, 450, -1], [610, 670, 1]].forEach(([a, b, side]) => {
-      for (let i = a; i < b; i++) { const s = S[i], off = (W / 2 + 6) * side; sticks.push([s.x + s.nx * off, s.z + s.nz * off, Math.atan2(s.tx, s.tz)]); }
+      for (let i = a; i < b; i++) {
+        const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
+        if (!river || riverAt(x, z) > river.w + 6) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+      }
     });
     const fm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 2.8), mat(T.winter ? 0x6e5b4b : 0x8a7058), sticks.length * 2));
-    sticks.forEach(([x, z, h], i) => {
-      dummy.position.set(x, 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
-      dummy.position.set(x, 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
+    sticks.forEach(([x, z, h, y], i) => {
+      dummy.position.set(x, y + 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
+      dummy.position.set(x, y + 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
       if (i % 3 === 0) obstacles.push({ x, z, r: 0.2 });
       keep.push({ x, z, r: 1.5 });
     });
@@ -189,7 +299,7 @@ function buildWorld(key) {
   for (let n = 0; n < 1200 && pines.length + birches.length < 560; n++) {
     const x = (rnd() - 0.5) * 760, z = (rnd() - 0.5) * 600, d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
-    (rnd() < 0.58 ? pines : birches).push({ x, z, y: groundY(x, z) - 0.3, s: 0.8 + rnd() * 0.7, r: rnd() * 6 });
+    (rnd() < (T.pines || 0.58) ? pines : birches).push({ x, z, y: groundY(x, z) - 0.3, s: 0.8 + rnd() * 0.7, r: rnd() * 6 });
     obstacles.push({ x, z, r: 1 });
   }
   const pTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 5), mat(0x6b4a3a), pines.length));
@@ -203,7 +313,7 @@ function buildWorld(key) {
   });
   const bTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.3, 7, 5), mat(0xf1ede4), birches.length));
   const bLeaf = T.winter ? null : add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2, 0), mat(0xffffff), birches.length));
-  const leafCols = [0x9ccc5a, 0x86bd4c, 0xb4d66a, 0x7fb04a].map((c) => new THREE.Color(c));
+  const leafCols = (T.autumn ? [0xe8b630, 0xd9862a, 0xf2cf4a, 0xb8442a] : [0x9ccc5a, 0x86bd4c, 0xb4d66a, 0x7fb04a]).map((c) => new THREE.Color(c));
   birches.forEach((t, i) => {
     dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); dummy.position.set(t.x, t.y + 3.5 * t.s, t.z); dummy.updateMatrix(); bTrunk.setMatrixAt(i, dummy.matrix);
     if (bLeaf) {
@@ -218,11 +328,11 @@ function buildWorld(key) {
     const list = [];
     for (let n = 0; n < 400 && list.length < 90; n++) {
       const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
-      if (d > W / 2 + 4 && d < W / 2 + 18 && free(x, z, 1)) list.push([x, z, 0.5 + rnd() * 1.2]);
+      if (d > W / 2 + 4 && d < W / 2 + 18 && free(x, z, 1)) list.push([x, z, 0.5 + rnd() * 1.2, groundY(x, z)]);
     }
     const rm = add(new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(T.winter ? 0xf7f9fc : 0x9a948c), list.length));
-    list.forEach(([x, z, s], i) => {
-      dummy.position.set(x, s * 0.3, z); dummy.rotation.set(rnd(), rnd() * 6, rnd()); dummy.scale.set(s, s * 0.7, s); dummy.updateMatrix();
+    list.forEach(([x, z, s, y], i) => {
+      dummy.position.set(x, y + s * 0.3, z); dummy.rotation.set(rnd(), rnd() * 6, rnd()); dummy.scale.set(s, s * 0.7, s); dummy.updateMatrix();
       rm.setMatrixAt(i, dummy.matrix); obstacles.push({ x, z, r: s * 0.9 });
     });
     rm.castShadow = true;
@@ -235,23 +345,57 @@ function buildWorld(key) {
     elk(x, z, rnd() * 6, groundY(x, z)); c++; keep.push({ x, z, r: 3 });
   }
 
+  // herds of reindeer in the mountains
+  if (T.reindeer) for (let n = 0, c = 0; n < 300 && c < 5; n++) {
+    const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+    if (d < W / 2 + 12 || d > 60 || !free(x, z, 6)) continue;
+    c++; keep.push({ x, z, r: 7 });
+    for (let j = 0, k = 3 + Math.floor(rnd() * 4); j < k; j++) {
+      const rx = x + (rnd() - 0.5) * 9, rz = z + (rnd() - 0.5) * 9;
+      reindeer(rx, rz, rnd() * 6, groundY(rx, rz), j);
+    }
+  }
+
+  // fly agarics in the autumn forest (small: you drive over them)
+  if (T.autumn) {
+    const list = [];
+    for (let n = 0; n < 600 && list.length < 160; n++) {
+      const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+      if (d < W / 2 + 5 || d > 70 || !free(x, z, 0)) continue;
+      for (let j = 0; j < 3; j++) { const mx = x + (rnd() - 0.5) * 1.6, mz = z + (rnd() - 0.5) * 1.6; list.push([mx, mz, 0.6 + rnd() * 0.7, groundY(mx, mz)]); }
+    }
+    const stem = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.11, 0.45, 6), mat(0xf4efe2), list.length));
+    const cap = add(new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xc8231c, { roughness: 0.6 }), list.length));
+    const dots = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.05, 0), mat(0xffffff), list.length * 3));
+    list.forEach(([x, z, sc, y], i) => {
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(sc);
+      dummy.position.set(x, y + 0.22 * sc, z); dummy.updateMatrix(); stem.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = y + 0.42 * sc; dummy.scale.set(sc, sc * 0.8, sc); dummy.updateMatrix(); cap.setMatrixAt(i, dummy.matrix);
+      for (let k = 0; k < 3; k++) {
+        const a = k * 2.1 + i, r = 0.16 * sc;
+        dummy.position.set(x + Math.cos(a) * r, y + (0.42 + 0.17) * sc, z + Math.sin(a) * r); dummy.scale.setScalar(sc); dummy.updateMatrix(); dots.setMatrixAt(i * 3 + k, dummy.matrix);
+      }
+    });
+  }
+
   // road posts in summer (white with a black band), red snow poles in winter
   {
     const list = [];
-    for (let i = 0; i < M; i += 14) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; list.push([s.x + s.nx * o, s.z + s.nz * o]); }
+    for (let i = 0; i < M; i += 14) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1;
     const post = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, h, 0.14), mat(T.winter ? 0xd8322b : 0xf4f1ea), list.length));
     const band = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, T.winter ? 0.25 : 0.22, 0.16), mat(T.winter ? 0xffffff : 0x1d1d22), list.length));
     dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
-    list.forEach(([x, z], i) => {
-      dummy.position.set(x, h / 2, z); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = h - 0.2; dummy.updateMatrix(); band.setMatrixAt(i, dummy.matrix);
+    list.forEach(([x, z, y], i) => {
+      dummy.position.set(x, y + h / 2, z); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = y + h - 0.2; dummy.updateMatrix(); band.setMatrixAt(i, dummy.matrix);
     });
     post.castShadow = true;
   }
 
   // lupins along the verge and tufts of grass (summer)
   if (!T.winter && Q().lupins) {
+    const gy = (x, z) => (hilly ? groundY(x, z) : 0);
     const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass);
     const lupCols = [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6];
     for (let n = 0; n < 70; n++) {
@@ -259,7 +403,7 @@ function buildWorld(key) {
       for (let j = 0; j < 10; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
         const x = si.x + si.nx * o + (rnd() - 0.5), z = si.z + si.nz * o + (rnd() - 0.5);
-        if (free(x, z, 0)) lup.push([x, z, col, 0.7 + rnd() * 0.6]);
+        if (free(x, z, 0) && !T.autumn) lup.push([x, z, col, 0.7 + rnd() * 0.6, gy(x, z)]);
       }
     }
     for (let n = 0; n < 2600 && grass.length < grassMax; n++) {
@@ -269,13 +413,13 @@ function buildWorld(key) {
     const spike = add(new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 1, 5), mat(0xffffff), lup.length));
     const leaf = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.35, 0), mat(0x4f8a3c), lup.length));
     const cc = new THREE.Color();
-    lup.forEach(([x, z, col, sc], i) => {
+    lup.forEach(([x, z, col, sc, y], i) => {
       dummy.rotation.set(0, rnd() * 6, 0); dummy.scale.setScalar(sc);
-      dummy.position.set(x, 0.85 * sc, z); dummy.updateMatrix(); spike.setMatrixAt(i, dummy.matrix); spike.setColorAt(i, cc.setHex(col));
-      dummy.position.y = 0.2 * sc; dummy.scale.set(sc, sc * 0.6, sc); dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, y + 0.85 * sc, z); dummy.updateMatrix(); spike.setMatrixAt(i, dummy.matrix); spike.setColorAt(i, cc.setHex(col));
+      dummy.position.y = y + 0.2 * sc; dummy.scale.set(sc, sc * 0.6, sc); dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
     const gm = add(new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.8, 4), mat(0xffffff), grass.length));
-    const gCols = [0x5e9a3f, 0x6faa48, 0x4f8a36, 0x85b856].map((c) => new THREE.Color(c));
+    const gCols = (T.autumn ? [0x9a9a48, 0xb09a4e, 0x7f8a3c, 0xc2a85a] : [0x5e9a3f, 0x6faa48, 0x4f8a36, 0x85b856]).map((c) => new THREE.Color(c));
     grass.forEach(([x, z, sc, y], i) => {
       dummy.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6, (rnd() - 0.5) * 0.3); dummy.scale.set(sc, sc * (0.7 + rnd() * 0.6), sc);
       dummy.position.set(x, y + 0.3 * sc, z); dummy.updateMatrix(); gm.setMatrixAt(i, dummy.matrix); gm.setColorAt(i, gCols[i % 4]);
@@ -311,11 +455,12 @@ function buildWorld(key) {
         if (at > 400 && k === 1) continue;
         for (let j = 0; j < 22; j += 1) {
           const s = S[(at + j) % M], o1 = (W / 2 + 4.6) * k;
-          tape.push([s.x + s.nx * o1, s.z + s.nz * o1, Math.atan2(s.tx, s.tz)]);
+          const tx1 = s.x + s.nx * o1, tz1 = s.z + s.nz * o1;
+          if (!river || riverAt(tx1, tz1) > river.w + 5) tape.push([tx1, tz1, Math.atan2(s.tx, s.tz), hilly ? groundY(tx1, tz1) : 0]);
           if (rnd() < 0.5) continue;
           const o = (W / 2 + 6 + rnd() * 2.5) * k, x = s.x + s.nx * o + (rnd() - 0.5), z = s.z + s.nz * o + (rnd() - 0.5);
           if (!free(x, z, 0)) continue;
-          people.push({ x, z, face: Math.atan2(-s.nx * k, -s.nz * k), flag: rnd() < 0.18, h: 0.9 + rnd() * 0.2 });
+          people.push({ x, z, face: Math.atan2(-s.nx * k, -s.nz * k), flag: rnd() < 0.18, h: 0.9 + rnd() * 0.2, y: hilly ? groundY(x, z) : 0 });
           obstacles.push({ x, z, r: 0.4 });
         }
       }
@@ -327,10 +472,10 @@ function buildWorld(key) {
     const flags = [];
     people.forEach((p, i) => {
       dummy.rotation.set(0, p.face, 0); dummy.scale.set(1, p.h, 1);
-      dummy.position.set(p.x, 0.42 * p.h, p.z); dummy.updateMatrix(); legs.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = 1.2 * p.h; dummy.updateMatrix(); torso.setMatrixAt(i, dummy.matrix); torso.setColorAt(i, jackets[i % jackets.length]);
-      dummy.scale.setScalar(1); dummy.position.y = 1.2 * p.h + 0.58; dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix); heads.setColorAt(i, skins[(i * 7) % skins.length]);
-      dummy.position.y = 1.2 * p.h + 0.78; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); hats.setMatrixAt(i, dummy.matrix); hats.setColorAt(i, jackets[(i + 3) % jackets.length]);
+      dummy.position.set(p.x, p.y + 0.42 * p.h, p.z); dummy.updateMatrix(); legs.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = p.y + 1.2 * p.h; dummy.updateMatrix(); torso.setMatrixAt(i, dummy.matrix); torso.setColorAt(i, jackets[i % jackets.length]);
+      dummy.scale.setScalar(1); dummy.position.y = p.y + 1.2 * p.h + 0.58; dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix); heads.setColorAt(i, skins[(i * 7) % skins.length]);
+      dummy.position.y = p.y + 1.2 * p.h + 0.78; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); hats.setMatrixAt(i, dummy.matrix); hats.setColorAt(i, jackets[(i + 3) % jackets.length]);
       if (p.flag) flags.push(p);
     });
     [legs, torso, heads].forEach((m) => { m.castShadow = true; });
@@ -339,15 +484,15 @@ function buildWorld(key) {
       const g = new THREE.Group();
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), mat(0x8a7058)); stick.position.set(0.3, 1.9 * p.h, 0); g.add(stick);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), fm); f.position.set(0.7, 2.4 * p.h, 0); f.rotation.y = 0.3; g.add(f);
-      g.position.set(p.x, 0, p.z); g.rotation.y = p.face; add(g);
+      g.position.set(p.x, p.y, p.z); g.rotation.y = p.face; add(g);
     });
     // red and white tape on little posts
     const tp = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.08, 1.9), mat(0xffffff), tape.length));
     const tpost = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 4), mat(0x8a7058), Math.ceil(tape.length / 3)));
-    tape.forEach(([x, z, h], i) => {
-      dummy.rotation.set(0, h, 0); dummy.scale.setScalar(1); dummy.position.set(x, 0.85, z); dummy.updateMatrix();
+    tape.forEach(([x, z, h, y], i) => {
+      dummy.rotation.set(0, h, 0); dummy.scale.setScalar(1); dummy.position.set(x, y + 0.85, z); dummy.updateMatrix();
       tp.setMatrixAt(i, dummy.matrix); tp.setColorAt(i, cc2.setHex(i % 2 ? 0xffffff : 0xd8322b));
-      if (i % 3 === 0) { dummy.position.y = 0.5; dummy.updateMatrix(); tpost.setMatrixAt(i / 3, dummy.matrix); }
+      if (i % 3 === 0) { dummy.position.y = y + 0.5; dummy.updateMatrix(); tpost.setMatrixAt(i / 3, dummy.matrix); }
     });
   }
 
@@ -360,14 +505,14 @@ function buildWorld(key) {
       for (const zz of [-4, -1.5, 1, 3.5]) for (const xx of [-0.8, 0.8]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 5), wood); p.position.set(xx, 0.1, zz); g.add(p); }
       const hull = new THREE.Mesh(taperBox(1.3, 0.5, 3.6, -0.25, -0.15, 1.1), mat(0xb3261e)); hull.position.set(1.9, 0.3, 2.2); hull.rotation.y = 0.15; g.add(hull);
       const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.35), mat(0xf4f1ea)); seat.position.set(1.9, 0.5, 2.2); seat.rotation.y = 0.15; g.add(seat);
-      g.position.set(l.x + dx * (l.r - 3.5), 0, l.z + dz * (l.r - 3.5)); g.rotation.y = Math.atan2(dx, dz);
+      g.position.set(l.x + dx * (l.r - 3.5), l.y, l.z + dz * (l.r - 3.5)); g.rotation.y = Math.atan2(dx, dz);
     } else {
       const hut = new THREE.Mesh(new THREE.BoxGeometry(2, 1.9, 2.4), mat(0xb3261e)); hut.position.y = 0.95; g.add(hut);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.2, 2.7), mat(0xffffff)); roof.position.y = 2; g.add(roof);
       const door = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.05), mat(0xf4f1ea)); door.position.set(0, 0.75, 1.22); g.add(door);
       const hole = new THREE.Mesh(new THREE.CircleGeometry(0.45, 12), mat(0x1d3a52)); hole.rotation.x = -Math.PI / 2; hole.position.set(1.8, 0.1, 1.4); g.add(hole);
       const px = l.x + dx * l.r * 0.45, pz = l.z + dz * l.r * 0.45;
-      g.position.set(px, 0, pz); g.rotation.y = a;
+      g.position.set(px, l.y, pz); g.rotation.y = a;
       obstacles.push({ x: px, z: pz, r: 1.5 });
     }
     g.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
@@ -378,7 +523,7 @@ function buildWorld(key) {
   snow.visible = T.winter;
 }
 
-function house(x, z, rot, n) {
+function house(x, z, rot, n, y = 0) {
   const g = new THREE.Group(), red = mat(0x9b2a22), white = mat(0xf4f1ea);
   const b = (w, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   b(8, 4.5, 6, 0, 2.25, 0, red);
@@ -395,7 +540,7 @@ function house(x, z, rot, n) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 6), white); p.position.set(6, 4.5, 3); p.castShadow = true; g.add(p);
     const f = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 })); f.position.set(7.2, 8.2, 3); g.add(f);
   }
-  g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
+  g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
 }
 
 const cc2 = new THREE.Color();
@@ -407,6 +552,79 @@ function elk(x, z, r, y = 0) {
   b(0.55, 0.9, 0.55, 0, 2.9, 1.4); b(0.45, 0.5, 1.1, 0, 3.25, 1.95);
   b(1.8, 0.12, 0.6, 0, 3.7, 1.6, mat(0xd9c7a0));
   g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 1.4 });
+}
+
+function reindeer(x, z, r, y, n) {
+  const g = new THREE.Group(), m = mat(n % 3 ? 0x7d6b58 : 0x9a8c7a), light = mat(0xe8e2d6), d = mat(0x3a2e24), horn = mat(0xcbb89a);
+  const b = (w, h, l, px, py, pz, mm = m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mm); o.position.set(px, py, pz); o.castShadow = true; g.add(o); return o; };
+  b(0.7, 0.75, 1.6, 0, 1.25, 0);
+  b(0.72, 0.25, 1.2, 0, 0.92, 0, light);
+  [[-0.22, 0.55], [0.22, 0.55], [-0.22, -0.55], [0.22, -0.55]].forEach(([lx, lz]) => b(0.16, 0.95, 0.16, lx, 0.48, lz, d));
+  b(0.4, 0.6, 0.4, 0, 1.75, 0.85, light).rotation.x = -0.4;
+  b(0.3, 0.32, 0.65, 0, 2.05, 1.15);
+  // antlers: two curved branches with a few tines
+  for (const k of [-1, 1]) {
+    b(0.06, 0.8, 0.06, k * 0.16, 2.6, 0.95, horn).rotation.set(-0.35, 0, k * 0.35);
+    b(0.06, 0.45, 0.06, k * 0.32, 2.95, 0.75, horn).rotation.set(-0.9, 0, k * 0.2);
+    b(0.05, 0.35, 0.05, k * 0.2, 2.6, 1.2, horn).rotation.set(0.6, 0, k * 0.2);
+  }
+  g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 0.9 });
+}
+
+// Bridges over the river: a deck under the road on every sample that is "wet", railings on both sides (which stop
+// the car), pillars down into the river bed, and in the arch style two steel arches with hangers overhead.
+function bridges(wet, arch, gy) {
+  const parts = {}, box = new THREE.BoxGeometry(1, 1, 1);
+  const put = (kind) => (parts[kind] = parts[kind] || []).push(dummy.matrix.clone());
+  const beam = (kind, ax, ay, az, bx, by, bz, w, h) => {
+    const len = Math.hypot(bx - ax, by - ay, bz - az);
+    dummy.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
+    dummy.lookAt(bx, by, bz); dummy.scale.set(w, h, len); dummy.updateMatrix(); put(kind);
+  };
+  const pole = (kind, x, z, y0, y1, w) => {
+    dummy.rotation.set(0, 0, 0); dummy.position.set(x, (y0 + y1) / 2, z); dummy.scale.set(w, y1 - y0, w); dummy.updateMatrix(); put(kind);
+  };
+  const side = (s, o, up = 0) => [s.x + s.nx * o, s.y + up, s.z + s.nz * o];
+  const R = W / 2 + 3.4;
+  for (let i = 0; i < M; i++) {
+    if (!wet[i]) continue;
+    const s = S[i], j = (i + 1) % M, t = S[j], last = !wet[j];
+    if (!last) {
+      // the deck, a little longer than the step so the pieces meet
+      const ex = (t.x - s.x) * 0.06, ez = (t.z - s.z) * 0.06;
+      beam("deck", s.x - ex, s.y - 0.44, s.z - ez, t.x + ex, t.y - 0.44, t.z + ez, W + 7.6, 0.8);
+      for (const k of [-1, 1]) for (const up of [0.55, 1.05]) beam("rail", ...side(s, R * k, up), ...side(t, R * k, up), 0.12, 0.14);
+    }
+    for (const k of [-1, 1]) {
+      const [x, y, z] = side(s, R * k);
+      if (i % 2 === 0 || last) pole("rail", x, z, y - 0.1, y + 1.15, 0.18);
+      obstacles.push({ x, z, r: 0.3 });
+    }
+    // pillars where the land is well below the deck
+    const [cx, , cz] = side(s, 0), low = gy(cx, cz);
+    if (i % 3 === 0 && low < s.y - 1.5) for (const o of arch ? [-1, 1] : [-W / 2 - 2.5, -2.5, 2.5, W / 2 + 2.5]) {
+      const [x, y, z] = side(s, arch ? o * (W / 2 + 1) : o);
+      pole("pillar", x, z, Math.min(low, gy(x, z)) - 0.6, y - 0.8, arch ? 1.4 : 0.4);
+    }
+  }
+  // the arches, one pair over every bridge
+  if (arch) for (let i = 0; i < M; i++) {
+    if (!wet[i] || wet[(i - 1 + M) % M]) continue;
+    let n = 0; while (wet[(i + n) % M] && n < M) n++;
+    const top = Math.min(8, 3 + n * 0.25), at = (j) => S[(i + j) % M], hgt = (j) => 0.6 + top * Math.sin(Math.PI * j / (n - 1));
+    for (let j = 0; j < n - 1; j++) for (const k of [-1, 1]) {
+      const a = side(at(j), (R + 0.25) * k, hgt(j)), b = side(at(j + 1), (R + 0.25) * k, hgt(j + 1));
+      beam("arch", ...a, ...b, 0.45, 0.6);
+      if (j % 2 === 0 && hgt(j) > 1.6) pole("arch", a[0], a[2], a[1] - hgt(j) + 1.1, a[1], 0.12);
+    }
+    for (let j = 2; j < n - 2; j += 3) if (hgt(j) > top * 0.8) beam("arch", ...side(at(j), -R - 0.25, hgt(j)), ...side(at(j), R + 0.25, hgt(j)), 0.3, 0.3);
+  }
+  const mats = arch ? { deck: 0x8f8b84, rail: 0x55705f, pillar: 0x8a857d, arch: 0x55705f } : { deck: 0x6b5038, rail: 0x7a5a3c, pillar: 0x4d3a28 };
+  for (const k in parts) {
+    const im = new THREE.InstancedMesh(box, mat(mats[k]), parts[k].length);
+    parts[k].forEach((m, i) => im.setMatrixAt(i, m));
+    im.castShadow = true; im.receiveShadow = true; world.add(im);
+  }
 }
 
 // ---------- cars ----------
@@ -499,9 +717,9 @@ for (let i = 0; i < 70; i++) {
   m.visible = false; scene.add(m); dust.push({ m, life: 0, max: 1 });
 }
 let dustI = 0;
-function puff(x, z, amt) {
+function puff(x, z, amt, y = 0) {
   const d = dust[dustI++ % dust.length];
-  d.m.position.set(x + (Math.random() - 0.5), 0.5, z + (Math.random() - 0.5));
+  d.m.position.set(x + (Math.random() - 0.5), y + 0.5, z + (Math.random() - 0.5));
   d.m.visible = true; d.life = 1; d.max = amt; d.m.scale.setScalar(0.6);
 }
 function stepDust(dt) {
@@ -535,5 +753,14 @@ function nearest(x, z, hint, range) {
   let b = 1e9, bi = hint;
   for (let k = -range; k <= range; k++) { const i = ((hint + k) % M + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; bi = i; } }
   return bi;
+}
+
+// The height of the land under (x, z): the road's own height on the road and its verges (along the samples, so a
+// car on a bridge drives over the deck), the terrain everywhere else. hint is a nearby sample index.
+function heightAt(x, z, hint = 0, range = 40) {
+  const i = nearest(x, z, hint, range), s = S[i];
+  if (Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz) >= W / 2 + 3.5) return groundY(x, z);
+  const along = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[(i + (along >= 0 ? 1 : M - 1)) % M];
+  return s.y + (o.y - s.y) * Math.min(1, Math.abs(along) / (Math.hypot(o.x - s.x, o.z - s.z) || 1));
 }
 // @license-end

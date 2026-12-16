@@ -42,6 +42,8 @@ body[data-dev="touch"]:not(.inmenu) .pad { display: flex; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
 .seg button { border: 0; border-radius: 10px; padding: 10px; background: #ffffff1c; color: #fff; font-weight: 800; font-size: 16px; min-height: 44px; }
 .seg button.on { background: var(--yellow); color: #0b1d33; }
+#themes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+#themes button { white-space: pre-line; padding: 5px 2px; font-size: 13px; line-height: 1.25; }
 .pick { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .pick button { height: 44px; border: 0; border-radius: 10px; background: #ffffff1c; color: #fff; font-size: 18px; }
 .pick b { display: block; font-size: 22px; font-weight: 800; }

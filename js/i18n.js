@@ -32,10 +32,14 @@ const STR = {
   hand: { nl: "HAND", en: "HAND", sv: "HAND" },
   brake: { nl: "REM", en: "BRAKE", sv: "BROMS" },
   gas: { nl: "GAS", en: "GAS", sv: "GAS" },
-  summer: { nl: "☀ Zomer", en: "☀ Summer", sv: "☀ Sommar" },
-  winter: { nl: "❄ Winter", en: "❄ Winter", sv: "❄ Vinter" },
+  summer: { nl: "☀\nZomer", en: "☀\nSummer", sv: "☀\nSommar" },
+  winter: { nl: "❄\nWinter", en: "❄\nWinter", sv: "❄\nVinter" },
+  mountain: { nl: "⛰\nBergen", en: "⛰\nMountains", sv: "⛰\nFjäll" },
+  autumn: { nl: "🍂\nHerfst", en: "🍂\nAutumn", sv: "🍂\nHöst" },
   sommar: { nl: "Zomer", en: "Summer", sv: "Sommar" },
   vinter: { nl: "Winter", en: "Winter", sv: "Vinter" },
+  fjall: { nl: "Bergen", en: "Mountains", sv: "Fjäll" },
+  host: { nl: "Herfst", en: "Autumn", sv: "Höst" },
   prevCar: { nl: "Vorige auto", en: "Previous car", sv: "Föregående bil" },
   nextCar: { nl: "Volgende auto", en: "Next car", sv: "Nästa bil" },
   statAcc: { nl: "Acceleratie", en: "Acceleration", sv: "Acceleration" },
@@ -167,7 +171,8 @@ const STR = {
   tip1: { nl: "Rem vóór de bocht, geef gas in de bocht.", en: "Brake before the corner, accelerate through it.", sv: "Bromsa före kurvan, gasa genom den." },
   tip2: { nl: "Een tik op de handrem laat de achterkant uitbreken: zo drift je door haarspeldbochten.", en: "A tap on the handbrake lets the rear step out: that is how you drift through hairpins.", sv: "Ett tryck på handbromsen får bakvagnen att släppa: så driftar du genom hårnålskurvor." },
   tip3: { nl: "Op grind, gras, sneeuw en ijs heb je minder grip. In de winter kun je over de bevroren meren.", en: "Gravel, grass, snow and ice have less grip. In winter you can cross the frozen lakes.", sv: "Grus, gräs, snö och is ger mindre grepp. På vintern kan du köra över de frusna sjöarna." },
-  tip4: { nl: "Een ronde telt alleen als je de hele baan rondrijdt.", en: "A lap only counts if you drive all the way round.", sv: "Ett varv räknas bara om du kör hela vägen runt." }
+  tip4: { nl: "Een ronde telt alleen als je de hele baan rondrijdt.", en: "A lap only counts if you drive all the way round.", sv: "Ett varv räknas bara om du kör hela vägen runt." },
+  tip5: { nl: "In de bergen en de herfst gaat de weg heuvel op en af: bergop kost snelheid, bergaf gaat het vanzelf. De rivier steek je over via de bruggen.", en: "In the mountains and in autumn the road goes up and down: uphill costs speed, downhill it comes by itself. Cross the river by the bridges.", sv: "I fjällen och på hösten går vägen upp och ner: uppför kostar fart, nedför går det av sig självt. Över älven kommer du på broarna." }
 };
 
 // a car's or a season's own text: an object with nl/en/sv

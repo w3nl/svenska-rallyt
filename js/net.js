@@ -15,7 +15,7 @@ const APP_ID = "nl.w3nl.svenska-rallyt";
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and seasons) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 2;
+const NET_PROTO = 3;
 
 const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
@@ -154,10 +154,10 @@ function stepGhosts(dt) {
     if (!show) continue;
     const age = Math.min(0.25, (now - c.t) / 1000);
     const tx = c.x + Math.sin(c.h) * c.v * age, tz = c.z + Math.cos(c.h) * c.v * age;
-    if (!p.shown || Math.hypot(tx - g.position.x, tz - g.position.z) > 25) { g.position.set(tx, 0, tz); g.rotation.y = c.h; p.shown = true; }
+    if (!p.shown || Math.hypot(tx - g.position.x, tz - g.position.z) > 25) { g.position.set(tx, heightAt(tx, tz, c.i), tz); g.rotation.y = c.h; p.shown = true; }
     const k = Math.min(1, dt * 12);
     g.position.x += (tx - g.position.x) * k; g.position.z += (tz - g.position.z) * k;
-    g.position.y += (groundY(g.position.x, g.position.z) - g.position.y) * k;
+    g.position.y += (heightAt(g.position.x, g.position.z, c.i) - g.position.y) * k;
     let dh = c.h - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.rotation.y += dh * k;
     p.mesh.wheels[0].rotation.y = p.mesh.wheels[1].rotation.y = c.s * 0.45;
     p.mesh.wheels.forEach((w) => { w.children[0].rotation.x += c.v * dt / 0.42; });

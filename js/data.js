@@ -1,5 +1,5 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
-// Kronkel Rally: the seasons (tracks) and the cars.
+// Svenska Rallyt: the seasons (tracks) and the cars.
 
 // grip / max are per surface: 0 road, 1 verge, 2 terrain, 3 ice (a frozen lake in winter)
 const THEMES = {
@@ -14,6 +14,30 @@ const THEMES = {
     ground: 0xe6ecf3, berm: 0xf6f8fb, road: 0xa39a90, mark: 0x7d7369, dust: 0xffffff,
     grip: [3.6, 2.8, 2.2, 0.7], max: [0.95, 0.75, 0.55, 0.9], seed: 29, winter: true,
     track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10
+  },
+  // The mountains (Jämtland, late summer): a gravel road that climbs and drops, snow-capped fells all round,
+  // a mountain river under two wooden bridges, mountain birches and reindeer.
+  fjall: {
+    sky: 0x96c8ee, fog: [220, 820], hemi: [0xffffff, 0x63774a, 0.52], sun: [0xfff4dc, 0.78],
+    ground: 0x7b9a4e, berm: 0xb5a586, road: 0x9c8b72, mark: 0x7f6f58, dust: 0xcdbb95,
+    grip: [5.6, 4.2, 3, 1], max: [0.97, 0.78, 0.55, 0.5], seed: 47, winter: false,
+    track: (a) => 165 + Math.sin(a * 2 + 1.2) * 44 + Math.cos(a * 3 + 0.4) * 30 + Math.sin(a * 5 + 2) * 14,
+    // extras: rise(u) is the road's height in metres along the lap (u 0…1), hills the height of the hills beside
+    // the road, peaks of the mountains far away, river { a angle, off offset, w half-width, bridge style }
+    rise: (u) => 11 * Math.sin(u * Math.PI * 4 + 0.6) + 6 * Math.sin(u * Math.PI * 6 + 2.1),
+    hills: 26, peaks: 150, river: { a: 0.7, off: 30, w: 7, col: 0x4aa3bd, bridge: "wood" },
+    gravel: true, pines: 0.25, reindeer: true
+  },
+  // Autumn in the river valley (Dalarna): rolling hills, birches in yellow, orange and red, a wide river under two
+  // steel arch bridges, fly agarics in the forest and a moose-hunting tower; wet tarmac grips a little less.
+  host: {
+    sky: 0xc4d2dc, fog: [140, 520], hemi: [0xfff4e6, 0x7a6a3a, 0.5], sun: [0xffd6a0, 0.66],
+    ground: 0x8c9a48, berm: 0xa48d68, road: 0x5c5a60, mark: 0xf0ece0, dust: 0xb89c72,
+    grip: [6.2, 4, 2.6, 1], max: [1, 0.76, 0.52, 0.5], seed: 63, winter: false,
+    track: (a) => 155 + Math.sin(a * 3 + 2) * 40 + Math.cos(a * 2) * 38 + Math.sin(a * 4 + 1) * 12,
+    rise: (u) => 6 * Math.sin(u * Math.PI * 6 + 1) + 4 * Math.sin(u * Math.PI * 10),
+    hills: 32, river: { a: 2.2, off: -20, w: 10, col: 0x3f7896, bridge: "arch" },
+    autumn: true
   }
 };
 

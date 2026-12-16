@@ -33,7 +33,7 @@ function carInfo() {
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = st.vf = 0; st.y = 0; st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = 0; st.y = heightAt(st.x, st.z, i); st.idx = i;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
 // starting grid: two side by side, three rows; alone you start in the middle of the road
@@ -248,7 +248,7 @@ function uiAction(a, from) {
     else if (from === "stick" || from === "pad" || from === "keys") {
       if (a === "left") setCar(carI - 1);
       else if (a === "right") setCar(carI + 1);
-      else if (a === "up" || a === "down") setTheme(theme === "sommar" ? "vinter" : "sommar");
+      else if (a === "up" || a === "down") { const k = Object.keys(THEMES), i = k.indexOf(theme); setTheme(k[(i + (a === "down" ? 1 : k.length - 1)) % k.length]); }
       else if (a === "ok" && from !== "keys") startRace(true);
     }
   } else if (mode === "watch") {
@@ -296,9 +296,9 @@ function stepCar(dt) {
   if (hand) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + [0, 0.25, 0.8, 0][surf]) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
-  // hills off the road: uphill slows you down, downhill speeds you up
-  const gy = surf === 2 ? groundY(st.x, st.z) : 0;
-  const slope = gy > 0.01 ? (groundY(st.x + fx * 2, st.z + fz * 2) - gy) / 2 : 0;
+  // hills, on the road and off it: uphill slows you down, downhill speeds you up
+  const gy = heightAt(st.x, st.z, st.idx);
+  const slope = (heightAt(st.x + fx * 2, st.z + fz * 2, st.idx) - gy) / 2;
   vf -= 9.8 * Math.sin(Math.atan(slope)) * dt;
 
   // Steering turns the car, not its momentum: the velocity stays where it was in the world, so after a turn
@@ -345,7 +345,7 @@ function stepCar(dt) {
   // dust or snow spray
   const speed = Math.hypot(st.vx, st.vz);
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
-    for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8);
+    for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, st.y);
   }
 
   // the body leans in corners and pitches under braking, gas and slopes
@@ -444,7 +444,7 @@ function render(alpha, real) {
     camera.position.lerp(new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D), Math.min(1, dt * 6));
     camera.lookAt(cx + Math.sin(ch) * 5, cy, cz + Math.cos(ch) * 5);
   }
-  sun.position.set(cx - 40, 70, cz - 30); sun.target.position.set(cx, 0, cz);
+  sun.position.set(cx - 40, cy + 70, cz - 30); sun.target.position.set(cx, cy, cz);
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);

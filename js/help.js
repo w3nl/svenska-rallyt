@@ -16,7 +16,7 @@ function buildHelp() {
   HELP.touch[2][1] = t("brake");
   $("helpBody").innerHTML = order.map((d) =>
     `<section data-dev-help="${d}"><h2>${t(title[d])}</h2><dl>${HELP[d].map(([what, key]) => `<dt>${esc(key)}</dt><dd>${t(what)}</dd>`).join("")}</dl></section>`
-  ).join("") + `<h2>${t("helpTips")}</h2><ul>${["tip1", "tip2", "tip3", "tip4"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
+  ).join("") + `<h2>${t("helpTips")}</h2><ul>${["tip1", "tip2", "tip3", "tip4", "tip5"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
 }
 function openHelp(from) {
   helpFrom = from; buildHelp(); showPanel("help"); mode = "help";
