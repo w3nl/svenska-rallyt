@@ -80,3 +80,28 @@ test("the finish shows the result", async ({ page }) => {
   await page.click("#back");
   expect(await page.evaluate(() => mode)).toBe("menu");
 });
+
+test("Start waits while joining a room, and while someone in the room is racing", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = [];
+    NET.code = "ABCDE"; NET.room = null; out.push(canStart());          // still joining
+    NET.room = {}; NET.joinedAt = -1e9; NET.peerAt = -1e9;
+    NET.peers.x = { id: "x", hello: true, racing: "5:x", seenAt: performance.now() };
+    out.push(canStart(), !!roomRace());                                   // someone is racing: watch instead
+    NET.peers.x.racing = ""; out.push(canStart());                        // they finished: start for everyone
+    NET.peers = {}; NET.room = null; NET.code = "";
+    return out;
+  });
+  expect(r).toEqual([false, false, true, true]);
+});
+
+test("a start from another player joins only the newest race on whose grid you are", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.selfId = "me"; NET.top = ""; NET.race = "";
+    remoteStart("sommar", ["me", "x"], "3:x"); const a = NET.race;           // joined
+    remoteStart("sommar", ["me", "y"], "2:y"); const b = NET.race;           // older: ignored
+    remoteStart("sommar", ["x", "y"], "4:y"); const c = NET.race;            // newer, but not on its grid: ignored
+    return [a, b, c, NET.top];
+  });
+  expect(r).toEqual(["3:x", "3:x", "3:x", "4:y"]);
+});

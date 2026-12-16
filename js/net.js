@@ -41,6 +41,7 @@ function roomRace() {
 // Start for everyone works when every connected player has said hello, the room has settled after the last join,
 // and nobody is racing. So a start always goes out to players who are all in the menu and know the room's epoch.
 function canStart() {
+  if (NET.code && !NET.room) return false; // still joining a room (loading the library, connecting)
   if (!netOn()) return true;
   const now = performance.now();
   if (now - NET.joinedAt < SYNC_WAIT || now - NET.peerAt < SYNC_WAIT) return false;
@@ -52,7 +53,7 @@ async function netJoin(code) {
   if (!code) return;
   netLeave();
   NET.code = code;
-  netStatus(t("connecting"));
+  netStatus(t("connecting")); // canStart() is false from here until the room is joined
   let lib;
   try { lib = await import(TRYSTERO_URL); }
   catch (e) { netStatus(t("noLib")); NET.code = ""; return; }
@@ -62,7 +63,9 @@ async function netJoin(code) {
   try { room = lib.joinRoom({ appId: APP_ID }, "kamer-" + code); }
   catch (e) { netStatus(t("joinFailed")); NET.code = ""; return; }
   NET.room = room; NET.selfId = lib.selfId; NET.peers = {}; NET.results = {};
-  NET.race = ""; NET.top = ""; NET.epoch = 0; NET.joinedAt = performance.now();
+  // a fresh room: forget the old room's races (joining only happens from the menu, where no race is on)
+  if (!racingNow()) { NET.race = ""; NET.top = ""; NET.epoch = 0; }
+  NET.joinedAt = performance.now();
   setTimeout(() => netStatus(""), SYNC_WAIT + 50);
   const act = (name) => { const [send, get] = room.makeAction(name); NET.send[name] = send; return get; };
   const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done");
