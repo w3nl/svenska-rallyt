@@ -197,7 +197,10 @@ function startRace(broadcast) {
 function remoteStart(lv, order, id) {
   seeRace(id);
   if (id !== NET.top || id === NET.race || id === NET.watch) return; // not the newest race we know of, or already in it
-  // a spectator watches every race the room starts (from the menu or the last result)
+  // a spectator watches every race the room starts (from the menu, the last result, or still watching the race
+  // before it); someone watching who is not on the new grid follows the new race too
+  const off = spectator() || !order.includes(NET.selfId);
+  if (off && mode === "watch") { watchRace(id, lv, order); return; }
   if (spectator()) { if (mode === "menu" || mode === "result") watchRace(id, lv, order); return; }
   if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
   beginRace(lv, order, id);

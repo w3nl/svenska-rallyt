@@ -177,3 +177,19 @@ test("the result shows every racer's position; who is still driving is named", a
   await expect(page.locator("#resultBody .standings li")).toHaveText([/^1Al 1:50\.00/, /^2.*\(you\) 2:00\.00/]);
   await expect(page.locator("#resultBody")).toContainText("Still racing: Bo");
 });
+
+test("a spectator still watching the last race moves on to a newer start, and ignores an old or repeated one", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    peer("h", { host: true, name: "Anna" }); setRole("watch");
+    remoteStart("smaland", ["h"], "1:h");
+    const first = [mode, NET.watch];
+    remoteStart("jamtland", ["h"], "2:h");        // the host started again before the watch of race 1 ended
+    const next = [mode, NET.watch, NET.res, level];
+    remoteStart("smaland", ["h"], "1:h");         // a late copy of the old start
+    remoteStart("jamtland", ["h"], "2:h");        // the same start again
+    return { first, next, after: [NET.watch, level] };
+  });
+  expect(r.first).toEqual(["watch", "1:h"]);
+  expect(r.next).toEqual(["watch", "2:h", "2:h", "jamtland"]);
+  expect(r.after).toEqual(["2:h", "jamtland"]);
+});
