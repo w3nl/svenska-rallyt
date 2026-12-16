@@ -1,34 +1,109 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
-// Kronkel Rally: the seasons (tracks) and the cars.
+// Svenska Rallyt: the seasons, the levels (tracks) and the cars.
 
+// Seasons give the light, the colours and the grip; levels (below) pick one and add their own track and landscape.
 // grip / max are per surface: 0 road, 1 verge, 2 terrain, 3 ice (a frozen lake in winter)
-const THEMES = {
+const SEASONS = {
   sommar: {
-    sky: 0xa8d8f0, fog: [120, 380], hemi: [0xffffff, 0x5d7f3e, 0.5], sun: [0xfff0d0, 0.72],
+    icon: "☀", sky: 0xa8d8f0, fog: [120, 380], hemi: [0xffffff, 0x5d7f3e, 0.5], sun: [0xfff0d0, 0.72],
     ground: 0x78b04f, berm: 0xcdb489, road: 0x6f6d72, mark: 0xf5f2ea, dust: 0xd8c39a,
-    grip: [7, 4.5, 3, 1], max: [1, 0.78, 0.55, 0.5], seed: 11, winter: false,
-    track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14
+    grip: [7, 4.5, 3, 1], max: [1, 0.78, 0.55, 0.5], winter: false
   },
   vinter: {
-    sky: 0xd3dde8, fog: [70, 260], hemi: [0xeef4ff, 0x9aa6b4, 0.48], sun: [0xfff2e0, 0.5],
+    icon: "❄", sky: 0xd3dde8, fog: [70, 260], hemi: [0xeef4ff, 0x9aa6b4, 0.48], sun: [0xfff2e0, 0.5],
     ground: 0xe6ecf3, berm: 0xf6f8fb, road: 0xa39a90, mark: 0x7d7369, dust: 0xffffff,
-    grip: [3.6, 2.8, 2.2, 0.7], max: [0.95, 0.75, 0.55, 0.9], seed: 29, winter: true,
-    track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10
+    grip: [3.6, 2.8, 2.2, 0.7], max: [0.95, 0.75, 0.55, 0.9], winter: true
+  },
+  // wet tarmac grips a little less; birches in yellow, orange and red, fly agarics and a moose-hunting tower
+  host: {
+    icon: "🍂", sky: 0xc4d2dc, fog: [140, 520], hemi: [0xfff4e6, 0x7a6a3a, 0.5], sun: [0xffd6a0, 0.66],
+    ground: 0x8c9a48, berm: 0xa48d68, road: 0x5c5a60, mark: 0xf0ece0, dust: 0xb89c72,
+    grip: [6.2, 4, 2.6, 1], max: [1, 0.76, 0.52, 0.5], winter: false, autumn: true
   }
 };
 
-// Original cars in the spirit of classic Swedish cars (not copies of real models). Shape: len/wid/bh body,
-// ft/rt taper at the front/rear, cab = cabin (L length, h height, z offset, ft/rt taper), hub = wheel colour.
+// The time of day: the light over the season. lamps is how strongly the car's headlights light the road (0 none),
+// sunAt where the sun (or moon) stands relative to the car, stars a starry sky with the moon.
+const TIMES = {
+  dag: {},
+  schemer: { icon: "🌇", sky: 0xe9a27a, hemi: [0xffd2b0, 0x4a4060, 0.42], sun: [0xff9c5a, 0.62], sunAt: [-95, 24, -40], lamps: 0.6 },
+  nacht: { icon: "🌙", sky: 0x0a1428, hemi: [0x5872ad, 0x121826, 0.34], sun: [0xa8bcff, 0.3], lamps: 1, stars: true }
+};
+
+// The levels, each a real Swedish landscape with its own name. The menu and ↑ ↓ follow this order; the key is
+// what is stored (best laps) and sent to other players, so never rename one. A level takes everything from its
+// season and may override any of it. Its own fields: name (a place name, the same in every language), desc,
+// season, time (a key of TIMES, "dag" if left out), seed (the decor's random numbers), track(a) (the road's distance from the centre at angle a), and
+// optionally rise(u) the road's height in metres along the lap (u 0…1), hills the height of the hills beside the
+// road, peaks of the mountains far away, river { a angle, off offset, w half-width, col, bridge: "wood" | "arch" },
+// gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights).
+const LEVELS = {
+  smaland: {
+    name: "Småland", season: "sommar", seed: 11,
+    desc: { nl: "Bossen, blauwe meren en rode huisjes", en: "Forests, blue lakes and red cottages", sv: "Skogar, blå sjöar och röda stugor" },
+    track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14
+  },
+  varmland: {
+    name: "Värmland", season: "vinter", seed: 29,
+    desc: { nl: "Sneeuw, ijs en bevroren meren", en: "Snow, ice and frozen lakes", sv: "Snö, is och frusna sjöar" },
+    track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10
+  },
+  // the fells in late summer: a gravel road that climbs and drops, a mountain river under two wooden bridges
+  jamtland: {
+    name: "Jämtland", season: "sommar", seed: 47,
+    desc: { nl: "Fjellen, grindweg en rendieren", en: "Fells, a gravel road and reindeer", sv: "Fjäll, grusväg och renar" },
+    sky: 0x96c8ee, fog: [220, 820], hemi: [0xffffff, 0x63774a, 0.52], sun: [0xfff4dc, 0.78],
+    ground: 0x7b9a4e, berm: 0xb5a586, road: 0x9c8b72, mark: 0x7f6f58, dust: 0xcdbb95,
+    grip: [5.6, 4.2, 3, 1], max: [0.97, 0.78, 0.55, 0.5],
+    track: (a) => 165 + Math.sin(a * 2 + 1.2) * 44 + Math.cos(a * 3 + 0.4) * 30 + Math.sin(a * 5 + 2) * 14,
+    rise: (u) => 11 * Math.sin(u * Math.PI * 4 + 0.6) + 6 * Math.sin(u * Math.PI * 6 + 2.1),
+    hills: 26, peaks: 150, river: { a: 0.7, off: 30, w: 7, col: 0x4aa3bd, bridge: "wood" },
+    gravel: true, pines: 0.25, reindeer: true
+  },
+  // the river valley: rolling hills and a wide river under two steel arch bridges
+  dalarna: {
+    name: "Dalarna", season: "host", seed: 63,
+    desc: { nl: "Rivierdal met stalen bruggen", en: "A river valley with steel bridges", sv: "Älvdal med stålbroar" },
+    track: (a) => 155 + Math.sin(a * 3 + 2) * 40 + Math.cos(a * 2) * 38 + Math.sin(a * 4 + 1) * 12,
+    rise: (u) => 6 * Math.sin(u * Math.PI * 6 + 1) + 4 * Math.sin(u * Math.PI * 10),
+    hills: 32, river: { a: 2.2, off: -20, w: 10, col: 0x3f7896, bridge: "arch" }
+  }
+};
+// polar night far up north: a winding road over the fells under the northern lights, reindeer by the road
+LEVELS.abisko = {
+  name: "Abisko", season: "vinter", time: "nacht", seed: 83,
+  desc: { nl: "Poolnacht onder het noorderlicht", en: "Polar night under the northern lights", sv: "Polarnatt under norrskenet" },
+  track: (a) => 170 + Math.sin(a * 2 + 2.4) * 50 + Math.cos(a * 4 + 0.3) * 20 + Math.sin(a * 3 + 1) * 22,
+  rise: (u) => 7 * Math.sin(u * Math.PI * 2 + 0.3) + 5 * Math.sin(u * Math.PI * 8 + 1.2),
+  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true
+};
+// the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
+const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
+// the keys before levels had their own names (stored best laps and the chosen track are carried over)
+const OLD_LEVEL = { sommar: "smaland", vinter: "varmland", fjall: "jamtland", host: "dalarna" };
+
+// Cars in the spirit of classic Swedish cars, recognisable by their real characteristic features (shape, lamps,
+// grille, tail lights, colours), but with names of their own and no brand names, badges or logos.
+// len/wid: the car's footprint (collisions). shape: the side profile in metres as [z forward, y up]: body from the
+// front bottom over the bonnet and boot to the rear bottom (makeCar() adds the floor and wheel arches), cab the
+// glasshouse from the windscreen's foot over the roof to the rear window's foot; wf/wr the wheels' z, r their
+// radius, round rounds the edges; ly the headlights' height and the styling words lamps, grille, bumper, tail
+// (see makeCar() in world.js). col body (a colour the real car came in, typical for it), roof roof colour, stripe the side stripe, hub the wheels, spokes five-spoke
+// wheels in that colour, pillar the window pillars' colour, trim the mirror caps and grille frame (else chrome).
 // kg (mass, for collisions), kmh (top speed) and t100 (0-100 km/h in seconds) set the engine (see carEngine() in main.js); grip/steer are multipliers.
 const CARS = [
-  { name: "Lodjur", num: 7, desc: { nl: "Kleine bolle tweedeurs met voorwielaandrijving. Wendbaar en vergevingsgezind.", en: "Small round two-door with front-wheel drive. Nimble and forgiving.", sv: "Liten rund tvådörrars med framhjulsdrift. Lättkörd och förlåtande." }, col: 0x2e5e3e, roof: 0x2e5e3e, stripe: 0xf2f0e6, len: 3.9, wid: 1.6, bh: 0.6, ft: 0.5, rt: 0.35, cab: { L: 2.2, h: 0.62, z: -0.25, ft: 0.55, rt: 1 }, round: 1, extra: "lights", kg: 820, kmh: 145, t100: 14.5, grip: 1.12, steer: 1.2 },
-  { name: "Varg", num: 3, desc: { nl: "Zwarte turbo-hatchback met 16 kleppen en 185 pk. Een beest op het rechte stuk, nerveus in de bochten.", en: "Black 16-valve turbo hatchback with 185 hp. A beast on the straights, nervous in the corners.", sv: "Svart turbo-halvkombi med 16 ventiler och 185 hk. Ett odjur på rakorna, nervös i kurvorna." }, col: 0x111113, roof: 0x111113, stripe: 0x2a2a2e, hub: 0xc9a227, len: 4.7, wid: 1.72, bh: 0.62, ft: 0.42, rt: 0.12, cab: { L: 2.7, h: 0.58, z: -0.45, ft: 0.75, rt: 1.05 }, round: 0, extra: "flaps spoiler turbo", kg: 1250, kmh: 220, t100: 8.7, grip: 0.92, steer: 0.95 },
-  { name: "Älg", num: 24, desc: { nl: "Hoekige stationwagen met imperiaal. Stabiel als een huis, maar zwaar.", en: "Boxy estate with a roof rack. Steady as a house, but heavy.", sv: "Kantig kombi med takräcke. Stabil som ett hus, men tung." }, col: 0x9bb8cf, roof: 0x9bb8cf, stripe: 0x1d2f4a, len: 4.8, wid: 1.75, bh: 0.7, ft: 0.05, rt: 0, cab: { L: 3.1, h: 0.7, z: -0.75, ft: 0.4, rt: 0.05 }, round: 0, extra: "rack", kg: 1350, kmh: 160, t100: 12.5, grip: 1.18, steer: 0.85 },
-  { name: "Räv", num: 18, desc: { nl: "Lage sportcoupé met lange motorkap. Snel en stabiel op hoge snelheid.", en: "Low sports coupé with a long bonnet. Fast and steady at high speed.", sv: "Låg sportkupé med lång motorhuv. Snabb och stabil i höga farter." }, col: 0xb3261e, roof: 0xf2f0e6, stripe: 0xf2f0e6, len: 4.4, wid: 1.65, bh: 0.55, ft: 0.35, rt: 0.3, cab: { L: 1.9, h: 0.5, z: -0.45, ft: 0.6, rt: 0.65 }, round: 1, extra: "", kg: 1050, kmh: 175, t100: 12, grip: 0.95, steer: 1 },
-  { name: "Mård", num: 97, desc: { nl: "Kleine, lichte tweezitter met spitse neus en grote achterruit. Licht, wendbaar en een plezier in de bochten.", en: "Small, light two-seater with a pointed nose and a big rear window. Light, nimble and a joy in the corners.", sv: "Liten, lätt tvåsitsig bil med spetsig nos och stor bakruta. Lätt, kvick och en fröjd i kurvorna." }, col: 0xd9822b, roof: 0xd9822b, stripe: 0x1b1b1b, len: 3.85, wid: 1.55, bh: 0.5, ft: 0.38, rt: 0.2, cab: { L: 1.9, h: 0.5, z: -0.55, ft: 0.62, rt: 0.95 }, round: 0, extra: "", kg: 800, kmh: 165, t100: 12.5, grip: 1.08, steer: 1.15 },
-  { name: "Falk", num: 12, desc: { nl: "Moderne driedeurs met een glazen achterklep en een vijfcilinder turbo van 230 pk. De snelste van allemaal.", en: "Modern three-door with a glass tailgate and a 230 hp five-cylinder turbo. The fastest of them all.", sv: "Modern tredörrars med glasbaklucka och en femcylindrig turbo på 230 hk. Snabbast av alla." }, col: 0x2b5fa8, roof: 0x2b5fa8, stripe: 0x1a1d22, hub: 0x3a3d42, len: 4.25, wid: 1.78, bh: 0.62, ft: 0.35, rt: 0.15, cab: { L: 2.6, h: 0.6, z: -0.35, ft: 0.85, rt: 0.55 }, round: 0, extra: "spoiler glasstail", kg: 1400, kmh: 240, t100: 6.7, grip: 1.02, steer: 1 },
-  { name: "Örn", num: 88, desc: { nl: "Spitse coupé uit de jaren tachtig met een glazen achterklep en een turbo. Scherp ingesneden en snel.", en: "Pointed eighties coupé with a glass tailgate and a turbo. Sharply styled and quick.", sv: "Spetsig åttiotalskupé med glasbaklucka och turbo. Skarpt skuren och snabb." }, col: 0xb9bec4, roof: 0xb9bec4, stripe: 0x1b1b1b, len: 4.25, wid: 1.71, bh: 0.52, ft: 0.55, rt: 0.05, cab: { L: 2.4, h: 0.5, z: -0.55, ft: 0.75, rt: 0.15 }, round: 0, extra: "turbo glasstail flaps", kg: 1050, kmh: 200, t100: 9.5, grip: 0.98, steer: 1.05 },
-  { name: "Uggla", num: 44, desc: { nl: "Bolle vierdeurs uit de jaren vijftig. Een betrouwbare allrounder.", en: "Round four-door from the fifties. A trusty all-rounder.", sv: "Rund fyradörrars från femtiotalet. En pålitlig allroundbil." }, col: 0xe8dcc0, roof: 0xe8dcc0, stripe: 0x2b4c7e, len: 4.4, wid: 1.7, bh: 0.62, ft: 0.45, rt: 0.45, cab: { L: 2.4, h: 0.68, z: -0.2, ft: 0.6, rt: 0.85 }, round: 1, extra: "lights", kg: 1100, kmh: 135, t100: 17, grip: 1.05, steer: 1.05 }
+  { name: "Lodjur", num: 7, desc: { nl: "Kleine bolle tweedeurs met voorwielaandrijving. Wendbaar en vergevingsgezind.", en: "Small round two-door with front-wheel drive. Nimble and forgiving.", sv: "Liten rund tvådörrars med framhjulsdrift. Lättkörd och förlåtande." }, col: 0xa8231c, roof: 0xa8231c, stripe: null, len: 4.1, wid: 1.58, shape: { body: [[1.98, 0.32], [2.05, 0.5], [2.02, 0.66], [1.85, 0.8], [1.5, 0.9], [1.0, 0.96], [0.62, 0.98], [-0.6, 0.98], [-1.4, 0.95], [-1.8, 0.86], [-2.0, 0.7], [-2.05, 0.5], [-2.0, 0.32]], cab: [[0.62, 0.97], [0.32, 1.28], [0.0, 1.42], [-0.45, 1.45], [-0.9, 1.37], [-1.3, 1.15], [-1.62, 0.9]], wf: 1.22, wr: -1.28, r: 0.39, round: 1, ly: 0.66, lamps: "round", grille: "wide", bumper: "chrome", tail: "round" }, extra: "lights", kg: 820, kmh: 145, t100: 14.5, grip: 1.12, steer: 1.2 },
+  { name: "Varg", num: 3, desc: { nl: "Zwarte turbo-hatchback met 16 kleppen en 185 pk. Een beest op het rechte stuk, nerveus in de bochten.", en: "Black 16-valve turbo hatchback with 185 hp. A beast on the straights, nervous in the corners.", sv: "Svart turbo-halvkombi med 16 ventiler och 185 hk. Ett odjur på rakorna, nervös i kurvorna." }, col: 0x111113, roof: 0x111113, stripe: 0x2a2a2e, hub: 0xc9a227, len: 4.74, wid: 1.69, shape: { body: [[2.3, 0.3], [2.37, 0.45], [2.36, 0.72], [2.15, 0.84], [1.5, 0.92], [0.8, 0.99], [-1.0, 1.0], [-1.95, 1.0], [-2.3, 0.96], [-2.37, 0.6], [-2.32, 0.3]], cab: [[0.8, 0.98], [0.55, 1.2], [0.28, 1.39], [-0.9, 1.44], [-1.55, 1.22], [-1.95, 1.0]], wf: 1.42, wr: -1.28, ly: 0.66, lamps: "wide", grille: "slats", bumper: "black", tail: "band" }, extra: "flaps spoiler turbo", kg: 1250, kmh: 220, t100: 8.7, grip: 0.92, steer: 0.95 },
+  { name: "Älg", num: 24, desc: { nl: "Hoekige stationwagen met imperiaal. Stabiel als een huis, maar zwaar.", en: "Boxy estate with a roof rack. Steady as a house, but heavy.", sv: "Kantig kombi med takräcke. Stabil som ett hus, men tung." }, col: 0x9bb8cf, roof: 0x9bb8cf, stripe: 0x1d2f4a, len: 4.84, wid: 1.71, shape: { body: [[2.36, 0.32], [2.42, 0.45], [2.42, 0.86], [2.3, 0.92], [0.95, 0.97], [-2.35, 0.99], [-2.42, 0.95], [-2.42, 0.45], [-2.36, 0.32]], cab: [[0.95, 0.97], [0.5, 1.45], [-2.25, 1.48], [-2.37, 0.99]], wf: 1.38, wr: -1.27, ly: 0.7, lamps: "rect", grille: "box", bumper: "big", tail: "tall" }, extra: "rack", kg: 1350, kmh: 160, t100: 12.5, grip: 1.18, steer: 0.85 },
+  { name: "Räv", num: 18, desc: { nl: "Lage sportcoupé met lange motorkap. Snel en stabiel op hoge snelheid.", en: "Low sports coupé with a long bonnet. Fast and steady at high speed.", sv: "Låg sportkupé med lång motorhuv. Snabb och stabil i höga farter." }, col: 0xf2f0ea, roof: 0xf2f0ea, stripe: null, len: 4.4, wid: 1.7, shape: { body: [[2.12, 0.32], [2.2, 0.48], [2.17, 0.64], [2.0, 0.76], [1.3, 0.85], [0.35, 0.9], [-1.0, 0.9], [-1.6, 0.94], [-2.05, 1.0], [-2.2, 0.96], [-2.2, 0.5], [-2.12, 0.32]], cab: [[0.35, 0.89], [-0.1, 1.22], [-0.95, 1.26], [-1.45, 1.02], [-1.6, 0.94]], wf: 1.25, wr: -1.2, r: 0.4, round: 1, ly: 0.64, lamps: "round", grille: "oval", bumper: "chrome", tail: "fin" }, extra: "", kg: 1050, kmh: 175, t100: 12, grip: 0.95, steer: 1 },
+  { name: "Mård", num: 97, desc: { nl: "Kleine, lichte tweezitter met spitse neus en grote achterruit. Licht, wendbaar en een plezier in de bochten.", en: "Small, light two-seater with a pointed nose and a big rear window. Light, nimble and a joy in the corners.", sv: "Liten, lätt tvåsitsig bil med spetsig nos och stor bakruta. Lätt, kvick och en fröjd i kurvorna." }, col: 0xd9822b, roof: 0xd9822b, stripe: 0x1b1b1b, len: 3.94, wid: 1.52, shape: { body: [[1.9, 0.3], [1.97, 0.42], [1.9, 0.53], [1.5, 0.68], [0.9, 0.78], [0.45, 0.8], [-1.2, 0.84], [-1.75, 0.86], [-1.95, 0.8], [-1.97, 0.5], [-1.92, 0.3]], cab: [[0.45, 0.79], [-0.2, 1.15], [-0.65, 1.18], [-1.2, 1.0], [-1.7, 0.86]], wf: 1.15, wr: -1.12, r: 0.37, ly: 0.45, lamps: "popup", grille: "slim", bumper: "black", tail: "wide" }, extra: "", kg: 800, kmh: 165, t100: 12.5, grip: 1.08, steer: 1.15 },
+  { name: "Falk", num: 12, desc: { nl: "Moderne driedeurs met een glazen achterklep, in felblauw en in rally-uitvoering: extra lampen, een dikke achtervleugel en een vijfcilinder turbo van 230 pk. De snelste van allemaal.", en: "Modern three-door with a glass tailgate, in bright blue and rally trim: extra lamps, a big rear wing and a 230 hp five-cylinder turbo. The fastest of them all.", sv: "Modern tredörrars med glasbaklucka, i klarblått och rallyutförande: extraljus, en rejäl bakvinge och en femcylindrig turbo på 230 hk. Snabbast av alla." }, col: 0x1c9bd8, roof: 0x1c9bd8, stripe: null, hub: 0x26282c, spokes: 0x3a3d42, len: 4.28, wid: 1.78, shape: { body: [[2.08, 0.3], [2.13, 0.5], [2.12, 0.72], [1.95, 0.86], [1.3, 0.97], [0.75, 1.02], [-1.2, 1.1], [-1.65, 1.15], [-1.98, 1.08], [-2.12, 0.86], [-2.14, 0.5], [-2.06, 0.3]], cab: [[0.75, 1.01], [0.2, 1.36], [-0.1, 1.44], [-1.2, 1.45], [-1.62, 1.32], [-1.8, 1.14]], wf: 1.33, wr: -1.3, r: 0.46, round: 1, ly: 0.76, lamps: "c30", grille: "c30", bumper: "none", tail: "c30" }, extra: "lights wing flaps", kg: 1400, kmh: 240, t100: 6.7, grip: 1.02, steer: 1 },
+  { name: "Grönfink", num: 30, desc: { nl: "Dezelfde moderne driedeurs met glazen achterklep, in olijfgroen metallic met zwarte wielkastranden en grafiet vijfspaaks velgen. In rally-uitvoering met twee grote verstralers en een dikke achtervleugel. Vlot en vergevingsgezind.", en: "The same modern three-door with a glass tailgate, in olive green metallic with black wheel-arch trims and graphite five-spoke wheels. In rally trim with two big spotlights and a big rear wing. Quick and forgiving.", sv: "Samma moderna tredörrars med glasbaklucka, i olivgrön metallic med svarta hjulhuslister och grafitfärgade femekrade fälgar. I rallyutförande med två stora extraljus och en rejäl bakvinge. Kvick och förlåtande." }, col: 0x8e9a52, roof: 0x8e9a52, stripe: null, hub: 0x2e3034, spokes: 0x8d9198, len: 4.28, wid: 1.78, shape: { body: [[2.08, 0.3], [2.13, 0.5], [2.12, 0.72], [1.95, 0.86], [1.3, 0.97], [0.75, 1.02], [-1.2, 1.1], [-1.65, 1.15], [-1.98, 1.08], [-2.12, 0.86], [-2.14, 0.5], [-2.06, 0.3]], cab: [[0.75, 1.01], [0.2, 1.36], [-0.1, 1.44], [-1.2, 1.45], [-1.62, 1.32], [-1.8, 1.14]], wf: 1.33, wr: -1.3, r: 0.46, round: 1, ly: 0.76, lamps: "c30", grille: "c30", bumper: "none", tail: "c30", clad: 1 }, extra: "lights2 wing flaps", kg: 1350, kmh: 210, t100: 8.9, grip: 1.08, steer: 1.08 },
+  { name: "Örn", num: 88, desc: { nl: "Spitse coupé uit de jaren tachtig met een glazen achterklep en een turbo. Scherp ingesneden en snel.", en: "Pointed eighties coupé with a glass tailgate and a turbo. Sharply styled and quick.", sv: "Spetsig åttiotalskupé med glasbaklucka och turbo. Skarpt skuren och snabb." }, col: 0xb9bec4, roof: 0xb9bec4, stripe: 0x1b1b1b, len: 4.26, wid: 1.71, shape: { body: [[2.08, 0.3], [2.13, 0.42], [2.1, 0.55], [1.5, 0.71], [0.6, 0.86], [-1.6, 0.98], [-2.08, 0.98], [-2.13, 0.7], [-2.1, 0.3]], cab: [[0.6, 0.85], [0.0, 1.24], [-0.9, 1.3], [-1.85, 1.05], [-2.0, 0.98]], wf: 1.32, wr: -1.2, r: 0.4, ly: 0.48, lamps: "popup", grille: "slim", bumper: "black", tail: "band" }, extra: "turbo glasstail flaps", kg: 1050, kmh: 200, t100: 9.5, grip: 0.98, steer: 1.05 },
+  { name: "Uggla", num: 44, desc: { nl: "Bolle vierdeurs uit de jaren vijftig. Een betrouwbare allrounder.", en: "Round four-door from the fifties. A trusty all-rounder.", sv: "Rund fyradörrars från femtiotalet. En pålitlig allroundbil." }, col: 0xe8dcc0, roof: 0xe8dcc0, stripe: null, len: 4.44, wid: 1.62, shape: { body: [[2.15, 0.32], [2.22, 0.5], [2.2, 0.7], [2.05, 0.84], [1.6, 0.92], [0.85, 0.96], [-1.2, 0.96], [-1.35, 0.97], [-2.05, 0.92], [-2.2, 0.78], [-2.22, 0.5], [-2.15, 0.32]], cab: [[0.85, 0.95], [0.5, 1.35], [0.25, 1.46], [-0.55, 1.47], [-0.9, 1.32], [-1.3, 0.97]], wf: 1.3, wr: -1.3, r: 0.4, round: 1, ly: 0.7, lamps: "round", grille: "chrome", bumper: "chrome", tail: "round" }, extra: "lights", kg: 1100, kmh: 135, t100: 17, grip: 1.05, steer: 1.05 },
+  { name: "Järv", num: 93, trim: 0x8a8d90, desc: { nl: "Zwarte turbo-stationwagen met vierwielaandrijving en 280 pk. Snel, stabiel en onverstoorbaar.", en: "Black four-wheel-drive turbo estate with 280 hp. Fast, steady and unflappable.", sv: "Svart fyrhjulsdriven turbokombi med 280 hk. Snabb, stabil och orubblig." }, col: 0x16171a, roof: 0x16171a, stripe: null, hub: 0x2a2b2e, spokes: 0x8a8d90, len: 4.67, wid: 1.8, shape: { body: [[2.3, 0.32], [2.36, 0.5], [2.33, 0.7], [2.12, 0.86], [1.4, 0.97], [0.85, 1.02], [-1.9, 1.06], [-2.25, 1.04], [-2.35, 0.9], [-2.37, 0.5], [-2.3, 0.32]], cab: [[0.85, 1.01], [0.2, 1.42], [-0.2, 1.47], [-1.9, 1.45], [-2.18, 1.3], [-2.25, 1.04]], wf: 1.4, wr: -1.28, r: 0.44, round: 1, ly: 0.74, lamps: "swept", grille: "wing", bumper: "none", tail: "pillar", ice: 1 }, extra: "spoiler twin lip", kg: 1650, kmh: 250, t100: 5.9, grip: 1.14, steer: 0.95 },
+  { name: "Björn", num: 95, pillar: 0x111214, desc: { nl: "Grote turbo-sedan, opgevoerd tot ruim 300 pk. Brute kracht op het rechte stuk, zwaar in de bocht.", en: "Large turbo saloon, tuned to over 300 hp. Brute force on the straights, heavy in the corners.", sv: "Stor turbosedan, trimmad till över 300 hk. Rå kraft på rakorna, tung i kurvorna." }, col: 0x4a4f56, roof: 0x4a4f56, stripe: null, hub: 0x2c2e31, spokes: 0xb9bcc0, len: 4.83, wid: 1.79, shape: { body: [[2.35, 0.32], [2.42, 0.5], [2.4, 0.7], [2.2, 0.84], [1.5, 0.95], [0.9, 1.0], [-1.4, 1.03], [-1.75, 1.04], [-2.3, 1.0], [-2.42, 0.8], [-2.42, 0.5], [-2.35, 0.32]], cab: [[0.9, 0.99], [0.3, 1.36], [-0.1, 1.44], [-0.95, 1.44], [-1.45, 1.24], [-1.75, 1.04]], wf: 1.45, wr: -1.25, r: 0.43, round: 1, ly: 0.72, lamps: "swept", grille: "wing", bumper: "none", tail: "band" }, extra: "bootlip twin lip", kg: 1600, kmh: 250, t100: 6.2, grip: 0.98, steer: 0.92 },
+  { name: "Gulsparv", num: 85, desc: { nl: "Felgele vijfcilinder turbo-stationwagen uit de jaren negentig. Een hoekige gezinsauto die racet.", en: "Bright yellow five-cylinder turbo estate from the nineties. A boxy family car that races.", sv: "Knallgul femcylindrig turbokombi från nittiotalet. En kantig familjebil som tävlar." }, col: 0xe8c547, roof: 0xe8c547, stripe: null, hub: 0x8d9197, spokes: 0xc4c8cc, len: 4.71, wid: 1.76, shape: { body: [[2.3, 0.3], [2.36, 0.42], [2.36, 0.78], [2.25, 0.86], [0.95, 0.96], [-2.3, 1.0], [-2.36, 0.95], [-2.36, 0.42], [-2.3, 0.3]], cab: [[0.95, 0.96], [0.45, 1.42], [-2.15, 1.45], [-2.3, 1.0]], wf: 1.33, wr: -1.33, r: 0.42, ly: 0.7, lamps: "wide", grille: "chrome", bumper: "none", tail: "pillar" }, extra: "spoiler twin lip fogs", kg: 1480, kmh: 250, t100: 6.9, grip: 1.02, steer: 0.98 }
 ];
 
 const LAPS = 3;

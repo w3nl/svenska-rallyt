@@ -32,10 +32,17 @@ const STR = {
   hand: { nl: "HAND", en: "HAND", sv: "HAND" },
   brake: { nl: "REM", en: "BRAKE", sv: "BROMS" },
   gas: { nl: "GAS", en: "GAS", sv: "GAS" },
-  summer: { nl: "☀ Zomer", en: "☀ Summer", sv: "☀ Sommar" },
-  winter: { nl: "❄ Winter", en: "❄ Winter", sv: "❄ Vinter" },
+  inWater: { nl: "💦 Plons! In het water", en: "💦 Splash! Into the water", sv: "💦 Plask! I vattnet" },
+  backSoon: { nl: "Je wordt zo weer op de weg gezet…", en: "You will be put back on the road in a moment…", sv: "Du sätts strax tillbaka på vägen…" },
+  // the seasons (the keys of SEASONS)
   sommar: { nl: "Zomer", en: "Summer", sv: "Sommar" },
   vinter: { nl: "Winter", en: "Winter", sv: "Vinter" },
+  host: { nl: "Herfst", en: "Autumn", sv: "Höst" },
+  // the times of day (the keys of TIMES but dag, which is not shown)
+  schemer: { nl: "Schemer", en: "Dusk", sv: "Skymning" },
+  nacht: { nl: "Nacht", en: "Night", sv: "Natt" },
+  prevLevel: { nl: "Vorige baan", en: "Previous track", sv: "Föregående bana" },
+  nextLevel: { nl: "Volgende baan", en: "Next track", sv: "Nästa bana" },
   prevCar: { nl: "Vorige auto", en: "Previous car", sv: "Föregående bil" },
   nextCar: { nl: "Volgende auto", en: "Next car", sv: "Nästa bil" },
   statAcc: { nl: "Acceleratie", en: "Acceleration", sv: "Acceleration" },
@@ -44,6 +51,9 @@ const STR = {
   statSteer: { nl: "Sturen", en: "Steering", sv: "Styrning" },
   spec: { nl: "{kmh} km/u · 0-100 in {t} s", en: "{kmh} km/h · 0-100 in {t} s", sv: "{kmh} km/h · 0–100 på {t} s" },
   start: { nl: "Start", en: "Start", sv: "Starta" },
+  waitHost: { nl: "Wachten tot {name} start…", en: "Waiting for {name} to start…", sv: "Väntar på att {name} startar…" },
+  hostNote: { nl: "🏁 {name} kiest de baan en start de race. Iedereen telt dan samen af vanaf 3.", en: "🏁 {name} picks the track and starts the race. Then everyone counts down from 3 together.", sv: "🏁 {name} väljer banan och startar loppet. Sedan räknar alla ner från 3 tillsammans." },
+  youStart: { nl: "🏁 Jij kiest de baan en start de race; de anderen staan naast je op de startlijn.", en: "🏁 You pick the track and start the race; the others stand beside you on the grid.", sv: "🏁 Du väljer banan och startar loppet; de andra står bredvid dig på startlinjen." },
   startAll: { nl: "Start de race voor iedereen", en: "Start the race for everyone", sv: "Starta loppet för alla" },
   together: { nl: "Samen racen", en: "Race together", sv: "Kör tillsammans" },
   yourName: { nl: "Jouw naam", en: "Your name", sv: "Ditt namn" },
@@ -62,14 +72,14 @@ const STR = {
   leave: { nl: "Kamer verlaten", en: "Leave room", sv: "Lämna rummet" },
   you: { nl: "jij", en: "you", sv: "du" },
   ctlKeys: {
-    nl: "Pijltjes of WASD · spatie = handrem · R = terug op de weg · Esc = pauze",
-    en: "Arrows or WASD · Space = handbrake · R = back on the road · Esc = pause",
-    sv: "Piltangenter eller WASD · mellanslag = handbroms · R = tillbaka på vägen · Esc = paus"
+    nl: "Pijltjes of WASD · spatie = handrem · R = terug op de weg · C = camera · Esc = pauze",
+    en: "Arrows or WASD · Space = handbrake · R = back on the road · C = camera · Esc = pause",
+    sv: "Piltangenter eller WASD · mellanslag = handbroms · R = tillbaka på vägen · C = kamera · Esc = paus"
   },
   ctlPad: {
-    nl: "◀ ▶ kies auto · ▲ ▼ seizoen · A = start · Start = instellingen · Select = besturing",
-    en: "◀ ▶ choose a car · ▲ ▼ season · A = start · Start = settings · Select = controls",
-    sv: "◀ ▶ välj bil · ▲ ▼ årstid · A = starta · Start = inställningar · Select = kontroller"
+    nl: "◀ ▶ kies auto · ▲ ▼ baan · A = start · Start = instellingen · Select = besturing",
+    en: "◀ ▶ choose a car · ▲ ▼ track · A = start · Start = settings · Select = controls",
+    sv: "◀ ▶ välj bil · ▲ ▼ bana · A = starta · Start = inställningar · Select = kontroller"
   },
   ctlTouch: { nl: "Houd je telefoon liggend en gebruik de knoppen.", en: "Hold your phone sideways and use the buttons.", sv: "Håll telefonen på tvären och använd knapparna." },
   paused: { nl: "Pauze", en: "Paused", sv: "Paus" },
@@ -110,6 +120,12 @@ const STR = {
     en: "Low: no shadows, grass or lupins, for older phones. High: the sharpest picture and shadows.",
     sv: "Låg: inga skuggor, gräs eller lupiner, för äldre telefoner. Hög: skarpast bild och skuggor."
   },
+  camera: { nl: "Camera", en: "Camera", sv: "Kamera" },
+  cam_high: { nl: "Hoog", en: "High", sv: "Hög" },
+  cam_chase: { nl: "Achter", en: "Behind", sv: "Bakom" },
+  cam_low: { nl: "Laag", en: "Low", sv: "Låg" },
+  cameraHelp: { nl: "Hoog overziet de bochten; Achter en Laag rijden mee, met de lucht in beeld. In de race wissel je met C.", en: "High shows the corners ahead; Behind and Low ride along, with the sky in view. Press C in a race to switch.", sv: "Hög visar kurvorna framför; Bakom och Låg följer med, med himlen i bild. Tryck C i loppet för att byta." },
+  helpCamera: { nl: "Camerastand", en: "Camera view", sv: "Kameravy" },
   showFps: { nl: "FPS tonen", en: "Show FPS", sv: "Visa FPS" },
   app: { nl: "App", en: "App", sv: "App" },
   install: { nl: "📲 Installeren als app", en: "📲 Install as an app", sv: "📲 Installera som app" },
@@ -167,10 +183,11 @@ const STR = {
   tip1: { nl: "Rem vóór de bocht, geef gas in de bocht.", en: "Brake before the corner, accelerate through it.", sv: "Bromsa före kurvan, gasa genom den." },
   tip2: { nl: "Een tik op de handrem laat de achterkant uitbreken: zo drift je door haarspeldbochten.", en: "A tap on the handbrake lets the rear step out: that is how you drift through hairpins.", sv: "Ett tryck på handbromsen får bakvagnen att släppa: så driftar du genom hårnålskurvor." },
   tip3: { nl: "Op grind, gras, sneeuw en ijs heb je minder grip. In de winter kun je over de bevroren meren.", en: "Gravel, grass, snow and ice have less grip. In winter you can cross the frozen lakes.", sv: "Grus, gräs, snö och is ger mindre grepp. På vintern kan du köra över de frusna sjöarna." },
-  tip4: { nl: "Een ronde telt alleen als je de hele baan rondrijdt.", en: "A lap only counts if you drive all the way round.", sv: "Ett varv räknas bara om du kör hela vägen runt." }
+  tip4: { nl: "Een ronde telt alleen als je de hele baan rondrijdt.", en: "A lap only counts if you drive all the way round.", sv: "Ett varv räknas bara om du kör hela vägen runt." },
+  tip5: { nl: "In Jämtland en Dalarna gaat de weg heuvel op en af: bergop kost snelheid, bergaf gaat het vanzelf. De rivier steek je over via de bruggen.", en: "In Jämtland and Dalarna the road goes up and down: uphill costs speed, downhill it comes by itself. Cross the river by the bridges.", sv: "I Jämtland och Dalarna går vägen upp och ner: uppför kostar fart, nedför går det av sig självt. Över älven kommer du på broarna." }
 };
 
-// a car's or a season's own text: an object with nl/en/sv
+// a car's or a level's own text: an object with nl/en/sv
 const tx = (o) => (o && typeof o === "object" ? o[LANG] || o.en : String(o || ""));
 
 function t(key, vars) {

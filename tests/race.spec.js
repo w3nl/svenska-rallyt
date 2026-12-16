@@ -98,9 +98,9 @@ test("Start waits while joining a room, and while someone in the room is racing"
 test("a start from another player joins only the newest race on whose grid you are", async ({ page }) => {
   const r = await page.evaluate(() => {
     NET.selfId = "me"; NET.top = ""; NET.race = "";
-    remoteStart("sommar", ["me", "x"], "3:x"); const a = NET.race;           // joined
-    remoteStart("sommar", ["me", "y"], "2:y"); const b = NET.race;           // older: ignored
-    remoteStart("sommar", ["x", "y"], "4:y"); const c = NET.race;            // newer, but not on its grid: ignored
+    remoteStart("smaland", ["me", "x"], "3:x"); const a = NET.race;           // joined
+    remoteStart("smaland", ["me", "y"], "2:y"); const b = NET.race;           // older: ignored
+    remoteStart("smaland", ["x", "y"], "4:y"); const c = NET.race;            // newer, but not on its grid: ignored
     return [a, b, c, NET.top];
   });
   expect(r).toEqual(["3:x", "3:x", "3:x", "4:y"]);

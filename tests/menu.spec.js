@@ -5,7 +5,7 @@ const { seed, noErrors } = require("./helpers");
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
-test("← → choose a car and ↑ ↓ the season", async ({ page }) => {
+test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
   await expect(page.locator("#cName")).toHaveText("Lodjur");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#cName")).toHaveText("Varg");
@@ -13,8 +13,28 @@ test("← → choose a car and ↑ ↓ the season", async ({ page }) => {
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator("#cName")).toHaveText("Lodjur");
   await page.keyboard.press("ArrowDown");
-  expect(await page.evaluate(() => theme)).toBe("vinter");
-  await expect(page.locator('#themes [data-th="vinter"]')).toHaveClass(/on/);
+  expect(await page.evaluate(() => level)).toBe("varmland");
+  await expect(page.locator("#lName")).toHaveText("Värmland");
+});
+
+test("every car builds: a shaped body, four wheels on the ground, and its description in three languages", async ({ page }) => {
+  const cars = await page.evaluate(() => CARS.map((def) => {
+    const c = makeCar(def), box = new THREE.Box3().setFromObject(c.group), size = box.getSize(new THREE.Vector3());
+    const wheelY = c.wheels.map((w) => w.getWorldPosition(new THREE.Vector3()).y);
+    return { name: def.name, wheels: c.wheels.length, len: size.z, wid: size.x, low: Math.min(...wheelY),
+      shape: !!(def.shape && def.shape.body.length > 3 && def.shape.cab.length > 2), desc: ["nl", "en", "sv"].every((l) => def.desc && def.desc[l]) };
+  }));
+  expect(cars.length).toBeGreaterThanOrEqual(9);
+  expect(new Set(cars.map((c) => c.name)).size).toBe(cars.length);
+  for (const c of cars) {
+    expect(c.wheels, c.name).toBe(4);
+    expect(c.shape, c.name).toBe(true);
+    expect(c.desc, c.name).toBe(true);
+    expect(c.len, c.name).toBeGreaterThan(3.4);
+    expect(c.len, c.name).toBeLessThan(5.6);
+    expect(c.wid, c.name).toBeLessThan(2.6);
+    expect(c.low, c.name).toBeGreaterThan(0.2);
+  }
 });
 
 for (const [lang, start, settings, spec] of [
@@ -53,6 +73,49 @@ test("the settings: picture quality and sound are kept", async ({ page }) => {
   await page.click("#setSound");
   await expect(page.locator("#setSound")).toHaveAttribute("aria-checked", "false");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).sound)).toBe(false);
+});
+
+test("building a car twice gives the same car, and each extra is a whole word", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const size = (def) => { const c = makeCar(def), b = new THREE.Box3().setFromObject(c.group); return [b.max.y, c.group]; };
+    const lamps = (def) => { let n = 0; makeCar(def).group.traverse((o) => { if (o.isMesh && o.geometry.type === "CylinderGeometry" && o.material.emissive && o.material.emissive.getHex() === 0xffe9a0) n++; }); return n; };
+    const def = CARS.find((d) => d.name === "Grönfink"), before = JSON.stringify(def.shape);
+    const a = size(def)[0], b = size(def)[0], c = size(def)[0];
+    return { same: a === b && b === c, untouched: JSON.stringify(def.shape) === before,
+      two: lamps(def), four: lamps(CARS.find((d) => d.name === "Falk")) };
+  });
+  expect(r).toEqual({ same: true, untouched: true, two: 2, four: 4 });
+});
+
+test("the chosen car is kept by its name; a number saved before the new cars still names the same car", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("rallyt-car", "6")); // Örn, in the old list of eight
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await expect(page.locator("#cName")).toHaveText("Örn");
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => localStorage.getItem("rallyt-car"))).toBe(await page.evaluate(() => CARS[carI].name));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  expect(await page.evaluate(() => CARS[carI].name)).toBe(await page.evaluate(() => localStorage.getItem("rallyt-car")));
+});
+
+test("the camera: chosen in the settings, kept, and C switches it in a race", async ({ page }) => {
+  await page.click("#settingsBtn");
+  await page.click('#setCamera [data-cam="low"]');
+  await expect(page.locator('#setCamera [data-cam="low"]')).toHaveClass(/on/);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  // a few frames with a long step: the camera eases all the way (60 frames are too slow on the CI machine)
+  const height = () => page.evaluate(() => { run(1); for (let i = 0; i < 8; i++) render(1, 0.1); return camera.position.y - st.y; });
+  await page.evaluate(() => { startRace(true); run(4 * 60); });
+  expect(await page.evaluate(() => SETTINGS.camera)).toBe("low");
+  const low = await height();
+  await page.keyboard.press("KeyC");
+  expect(await page.evaluate(() => SETTINGS.camera)).toBe("high");
+  const high = await height();
+  expect(low).toBeLessThan(4);
+  expect(high).toBeGreaterThan(15);
 });
 
 test("the settings work with only the keyboard, and Escape goes back", async ({ page }) => {

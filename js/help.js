@@ -3,7 +3,7 @@
 // with the device you used last first. A new button goes in here too.
 
 const HELP = {
-  keys: [["helpKeySteer", "←  →  /  A  D"], ["helpGas", "↑  /  W"], ["helpBrake", "↓  /  S"], ["helpHand", "Space"], ["helpReset", "R"], ["helpPause", "Esc  /  P"], ["helpMenuMove", "Tab  /  Enter"]],
+  keys: [["helpKeySteer", "←  →  /  A  D"], ["helpGas", "↑  /  W"], ["helpBrake", "↓  /  S"], ["helpHand", "Space"], ["helpReset", "R"], ["helpCamera", "C"], ["helpPause", "Esc  /  P"], ["helpMenuMove", "Tab  /  Enter"]],
   pad: [["helpKeySteer", "🕹 L  /  ✚"], ["helpGas", "RT  /  A"], ["helpBrake", "LT  /  X"], ["helpHand", "B"], ["helpReset", "Y"], ["helpPause", "Start"], ["helpPadMenu", "✚  /  A  /  B"], ["helpPadSettings", "Start  /  Select"]],
   touch: [["helpKeySteer", "◀  ▶"], ["helpGas", "GAS"], ["helpBrake", t("brake")], ["helpHand", "HAND"], ["helpReset", "↺"], ["helpPause", "⏸"]]
 };
@@ -16,7 +16,7 @@ function buildHelp() {
   HELP.touch[2][1] = t("brake");
   $("helpBody").innerHTML = order.map((d) =>
     `<section data-dev-help="${d}"><h2>${t(title[d])}</h2><dl>${HELP[d].map(([what, key]) => `<dt>${esc(key)}</dt><dd>${t(what)}</dd>`).join("")}</dl></section>`
-  ).join("") + `<h2>${t("helpTips")}</h2><ul>${["tip1", "tip2", "tip3", "tip4"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
+  ).join("") + `<h2>${t("helpTips")}</h2><ul>${["tip1", "tip2", "tip3", "tip4", "tip5"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
 }
 function openHelp(from) {
   helpFrom = from; buildHelp(); showPanel("help"); mode = "help";

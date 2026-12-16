@@ -9,8 +9,12 @@ const store = {
 const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math.floor(v / 60), s = v % 60; return m + ":" + (s < 10 ? "0" : "") + num(s, 2); };
 
 // mode: "menu" (car turns round), "race", "pause", "result"
-let mode = "menu", theme = store.get("theme", "sommar"), carI = +store.get("car", 0) || 0;
-if (!THEMES[theme]) theme = "sommar";
+let mode = "menu", level = store.get("level", OLD_LEVEL[store.get("theme", "")] || "smaland"), carI = 0;
+// the car is saved by its name, so new cars in the list never change a saved choice; a number is from before
+{ const c = store.get("car", ""), name = /^\d+$/.test(c) ? OLD_CARS[+c] : c; carI = Math.max(0, CARS.findIndex((d) => d.name === name)); }
+if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
+// best laps stored under the old season keys carry over to their level
+for (const [o, k] of Object.entries(OLD_LEVEL)) { const b = store.get("best-" + o, null); if (b !== null && store.get("best-" + k, null) === null) store.set("best-" + k, b); }
 if (!CARS[carI]) carI = 0;
 const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, w: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
 let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
@@ -33,34 +37,63 @@ function carInfo() {
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.y = 0; st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.y = heightAt(st.x, st.z, i); st.idx = i;
+  st.sunk = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
 // starting grid: two side by side, three rows; alone you start in the middle of the road
 function gridSlot(n, alone) { return { i: [10, 10, 5, 5, 1, 1][n], side: alone ? 0 : n % 2 ? -3.2 : 3.2 }; }
+const SUNK_TIME = 2.5; // seconds in the water before you are put back on the road
 function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 
 // ---------- menus ----------
-function setTheme(k, quiet) {
-  theme = k; store.set("theme", k);
-  document.querySelectorAll("#themes button").forEach((b) => b.classList.toggle("on", b.dataset.th === k));
-  buildWorld(k); place(10); camH = st.h;
+function setLevel(k, quiet) {
+  level = k; store.set("level", k);
+  levelInfo();
+  buildWorld(k); menuPlace(true); camH = st.h;
   st.best = +store.get("best-" + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
 }
 function setCar(i) {
-  carI = (i + CARS.length) % CARS.length; store.set("car", carI);
+  carI = (i + CARS.length) % CARS.length; store.set("car", CARS[carI].name);
   buildMyCar(); netSend("hello", myHello());
 }
-document.querySelectorAll("#themes button").forEach((b) => (b.onclick = () => setTheme(b.dataset.th)));
+// the level picker: name, season and a line about the landscape; ◀ ▶ (or ↑ ↓ in the menu) go round all levels
+function levelInfo() {
+  const L = LEVELS[level], ks = Object.keys(LEVELS);
+  $("lName").textContent = L.name;
+  const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
+  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
+  $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
+}
+function stepLevel(d) {
+  if (netOn() && leader()) return; // in a room the player who starts the races picks the track
+  const k = Object.keys(LEVELS), i = k.indexOf(level); setLevel(k[(i + d + k.length) % k.length]);
+}
+// in a room's menu: take the track the race starter picked
+function followLeader() {
+  const L = netOn() && leader();
+  if (L && L.level && L.level !== level && mode === "menu") setLevel(L.level);
+}
+// in the menu your car stands in its grid slot when there are others in the room, else in the middle of the road
+let menuSlot = "";
+function menuPlace(force) {
+  const order = netOn() ? lobbyOrder() : [];
+  const slot = order.length > 1 ? gridSlot(order.indexOf(NET.selfId) % 6, false) : { i: 10, side: 0 }, key = level + ":" + slot.i + ":" + slot.side;
+  if (!force && key === menuSlot) return;
+  menuSlot = key; place(slot.i, slot.side);
+}
+$("lPrev").onclick = () => stepLevel(-1);
+$("lNext").onclick = () => stepLevel(1);
 $("prev").onclick = () => setCar(carI - 1);
 $("next").onclick = () => setCar(carI + 1);
 $("go").onclick = () => startRace(true);
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
-$("join").onclick = () => netJoin($("code").value || newRoomCode());
-$("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value); };
+// a typed code joins that room; an empty one, or New room, makes a room of your own, whose races you start
+$("join").onclick = () => { const c = $("code").value; netJoin(c || newRoomCode(), !c); };
+$("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value, true); };
 $("leave").onclick = () => netLeave();
 $("copy").onclick = async () => {
   const url = location.origin + location.pathname + "?room=" + NET.code;
@@ -88,12 +121,16 @@ function onNetChange() {
   $("mpOff").hidden = on; $("mpOn").hidden = !on;
   $("roomCode").textContent = NET.code;
   $("netStatus").textContent = NET.status;
-  const list = [`<li><b>${esc(playerName())}</b> · ${esc(C.name)} (${t("you")})</li>`]
-    .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b> · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
+  const L = on ? leader() : null, flag = (me) => (me ? " 🏁" : "");
+  const list = [`<li><b>${esc(playerName())}</b>${flag(on && !L)} · ${esc(C.name)} (${t("you")})</li>`]
+    .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b>${flag(L === p)} · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
   $("peers").innerHTML = list.join("");
+  $("hostNote").textContent = !on ? "" : L ? t("hostNote", { name: L.name || t("player") }) : peerCount() ? t("youStart") : "";
   const ready = canStart(), busy = on && !!roomRace();
   $("go").disabled = !ready;
-  $("go").textContent = busy ? t("raceBusy") : !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
+  $("go").textContent = busy ? t("raceBusy") : L && !busy ? t("waitHost", { name: L.name || t("player") }) : !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
+  $("lPrev").disabled = $("lNext").disabled = !!L;
+  if (mode === "menu") { followLeader(); menuPlace(); }
   $("watchBtn").hidden = !busy;
   if (mode === "result") showResult();
 }
@@ -133,14 +170,14 @@ function startRace(broadcast) {
   if (netOn()) order = [NET.selfId, ...Object.keys(NET.peers)].sort();
   const id = Math.min(NET.epoch + 1, EPOCH_MAX) + ":" + (NET.selfId || "me");
   seeRace(id);
-  if (broadcast && netOn()) netSend("start", { theme, order, id });
-  beginRace(theme, order, id);
+  if (broadcast && netOn()) netSend("start", { level, order, id });
+  beginRace(level, order, id);
 }
-function remoteStart(th, order, id) {
+function remoteStart(lv, order, id) {
   seeRace(id);
   if (id !== NET.top || id === NET.race) return; // not the newest race we know of, or already in it
   if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
-  beginRace(th, order, id);
+  beginRace(lv, order, id);
 }
 
 // ---------- watching a race you are not in ----------
@@ -152,9 +189,9 @@ function watchable() {
 }
 function startWatch() {
   const r = roomRace(); if (!r) return;
-  // the racers' season, as they send it with every position of this race, so their cars drive on the right road
-  const racer = Object.values(NET.peers).find((p) => p.racing === r && p.cur && p.cur.r === r && p.cur.th);
-  if (racer && racer.cur.th !== theme) setTheme(racer.cur.th, true);
+  // the racers' level, as they send it with every position of this race, so their cars drive on the right road
+  const racer = Object.values(NET.peers).find((p) => p.racing === r && p.cur && p.cur.r === r && p.cur.lv);
+  if (racer && racer.cur.lv !== level) setLevel(racer.cur.lv, true);
   NET.watch = r; watchI = 0; watchLost = 0; mode = "watch";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
@@ -164,9 +201,9 @@ function watchInfo() {
   const p = list[((watchI % list.length) + list.length) % list.length];
   return { p, n: list.length };
 }
-function beginRace(th, order, id) {
-  NET.race = id || ""; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
-  if (th !== theme) setTheme(th, true);
+function beginRace(lv, order, id) {
+  NET.race = id || ""; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
+  if (lv !== level) setLevel(lv, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
@@ -191,7 +228,7 @@ function toMenu() {
   document.body.classList.remove("watching"); NET.watch = "";
   NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
   if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
-  document.body.classList.add("inmenu"); showPanel("choose"); place(10); onNetChange();
+  document.body.classList.add("inmenu"); showPanel("choose"); menuPlace(true); onNetChange();
 }
 function finish() {
   st.running = false; st.finished = true;
@@ -208,7 +245,7 @@ function showResult() {
     .sort((a, b) => a.total - b.total);
   const waiting = Object.keys(NET.peers).filter((id) => !NET.results[id]).map((id) => NET.peers[id].name);
   $("resultBody").innerHTML =
-    `<p>${esc(C.name)} · ${t(theme)}</p>` +
+    `<p>${esc(C.name)} · ${esc(LEVELS[level].name)}</p>` +
     `<ol>${rows.map((r) => `<li${r.me ? ' class="me"' : ""}><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>` +
     (waiting.length ? `<p class="help">${esc(t("stillRacing", { names: waiting.join(", ") }))}</p>` : "") +
     `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p><p>${t("bestEver")} <b>${fmt(st.best)}</b></p>`;
@@ -249,15 +286,17 @@ function uiAction(a, from) {
     else if (from === "stick" || from === "pad" || from === "keys") {
       if (a === "left") setCar(carI - 1);
       else if (a === "right") setCar(carI + 1);
-      else if (a === "up" || a === "down") setTheme(theme === "sommar" ? "vinter" : "sommar");
+      else if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1);
       else if (a === "ok" && from !== "keys") startRace(true);
     }
   } else if (mode === "watch") {
     if (a === "left") watchI--; else if (a === "right") watchI++;
+    else if (a === "camera") nextCamera();
     else if (a === "back" || a === "pause") stopWatch();
   } else if (mode === "race") {
     if (a === "pause") pause();
     else if (a === "reset") resetCar();
+    else if (a === "camera") nextCamera();
   } else if (mode === "settings") {
     if (a === "back" || a === "pause") closeSettings(); else panelAction(a, from);
   } else if (mode === "help") {
@@ -278,7 +317,7 @@ function carEngine(c) {
 }
 function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
-  const ctl = st.running && mode === "race";
+  const ctl = st.running && mode === "race" && !st.sunk;
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
 
@@ -297,9 +336,9 @@ function stepCar(dt) {
   if (hand) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + [0, 0.25, 0.8, 0][surf]) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
-  // hills off the road: uphill slows you down, downhill speeds you up
-  const gy = surf === 2 ? groundY(st.x, st.z) : 0;
-  const slope = gy > 0.01 ? (groundY(st.x + fx * 2, st.z + fz * 2) - gy) / 2 : 0;
+  // hills, on the road and off it: uphill slows you down, downhill speeds you up
+  const gy = heightAt(st.x, st.z, st.idx);
+  const slope = (heightAt(st.x + fx * 2, st.z + fz * 2, st.idx) - gy) / 2;
   vf -= 9.8 * Math.sin(Math.atan(slope)) * dt;
 
   // Steering turns the car, not its momentum: the velocity stays where it was in the world, so after a turn
@@ -340,7 +379,24 @@ function stepCar(dt) {
   // dust or snow spray
   const speed = Math.hypot(st.vx, st.vz);
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
-    for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8);
+    for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, undefined, st.y);
+  }
+
+  // into the water (off the road): a splash, a message, the car sinks and stops, and after SUNK_TIME seconds it is
+  // put back on the road where it went in (the race clock keeps running: that is the penalty)
+  const water = surf === 2 && mode === "race" && !st.finished ? waterAt(st.x, st.z) : null;
+  if (water !== null && !st.sunk) {
+    st.sunk = SUNK_TIME; st.sunkY = water; $("splash").hidden = false;
+    hitSound("splash", 1); rumble(0.6, 300);
+    for (let i = 0; i < 10; i++) puff(st.x + (Math.random() - 0.5) * 3, st.z + (Math.random() - 0.5) * 3, 1.4, 0xd6ecf7, water);
+  }
+  if (st.sunk) {
+    const k = Math.exp(-3 * dt); st.vx *= k; st.vz *= k; st.w = 0;
+    st.y += (st.sunkY - 1.1 - st.y) * Math.min(1, dt * 3);
+    st.sunk = Math.max(0, st.sunk - dt);
+    st.vf = (st.vf || 0) * k; st.gas = 0;
+    if (!st.sunk) resetCar();
+    return;
   }
 
   // the body leans in corners and pitches under braking, gas and slopes
@@ -395,7 +451,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, th: T.key });
+      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key });
     }
   }
 }
@@ -411,15 +467,15 @@ function render(alpha, real) {
   const cx = lerp(st.px, st.x), cz = lerp(st.pz, st.z), cy = lerp(st.py, st.y), ch = st.ph + dh * alpha;
   me.group.position.set(cx, cy, cz); me.group.rotation.y = ch;
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
-  me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / 0.42; });
+  me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   stepGhosts(dt);
 
   // camera
   const port = innerHeight > innerWidth;
   const w = mode === "watch" ? watchInfo() : null;
   if (mode === "watch") {
-    // the world follows the season of the car you watch, also when its first position arrives after Watch was pressed
-    if (w && w.p.cur.th && w.p.cur.th !== theme) setTheme(w.p.cur.th, true);
+    // the world follows the level of the car you watch, also when its first position arrives after Watch was pressed
+    if (w && w.p.cur.lv && w.p.cur.lv !== level) setLevel(w.p.cur.lv, true);
     if (w) {
       watchLost = 0;
       const g = w.p.mesh.group, gh = g.rotation.y;
@@ -435,11 +491,23 @@ function render(alpha, real) {
     camera.lookAt(port ? cx : cx - Math.cos(a) * 2.2, cy + (port ? 1.8 : 1.2), port ? cz : cz + Math.sin(a) * 2.2);
   } else {
     let d2 = ch - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
-    const D = port ? 24 : 17, H = port ? 30 : 19;
-    camera.position.lerp(new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D), Math.min(1, dt * 6));
-    camera.lookAt(cx + Math.sin(ch) * 5, cy, cz + Math.cos(ch) * 5);
+    const cv = CAMS[SETTINGS.camera], D = port ? cv.port[0] : cv.D, H = port ? cv.port[1] : cv.H;
+    const want = new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D);
+    want.y = Math.max(want.y, groundY(want.x, want.z) + 1.2); // a low camera never dips into a hill behind the car
+    camera.position.lerp(want, Math.min(1, dt * 6));
+    camera.lookAt(cx + Math.sin(ch) * cv.ahead, cy + cv.up, cz + Math.cos(ch) * cv.ahead);
   }
-  sun.position.set(cx - 40, 70, cz - 30); sun.target.position.set(cx, 0, cz);
+  const sa = T.sunAt || [-40, 70, -30];
+  sun.position.set(cx + sa[0], cy + sa[1], cz + sa[2]); sun.target.position.set(cx, cy, cz);
+  // headlights in the dusk and at night, on the car you drive or watch
+  const lit = mode === "watch" ? w && w.p.mesh && w.p.mesh.group : me.group;
+  headLight.intensity = T.lamps && lit ? 2.6 * T.lamps : 0;
+  if (headLight.intensity) {
+    const h = lit.rotation.y, p = lit.position;
+    headLight.position.set(p.x + Math.sin(h) * 1.6, p.y + 0.9, p.z + Math.cos(h) * 1.6);
+    headLight.target.position.set(p.x + Math.sin(h) * 24, p.y - 0.5, p.z + Math.cos(h) * 24);
+  }
+  stepSky(performance.now() / 1000);
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
@@ -474,7 +542,7 @@ function tick(ts) {
 // ---------- start ----------
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
-  carInfo(); onNetChange();
+  carInfo(); levelInfo(); onNetChange();
   if (mode === "help") buildHelp();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
@@ -483,7 +551,7 @@ applyLang();
 applyQuality(false);
 applyFps();
 buildMyCar();
-setTheme(theme, true);
+setLevel(level, true);
 st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 showPanel("choose");
 onNetChange();

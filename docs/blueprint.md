@@ -10,7 +10,7 @@ The foundations:
 - **Fair and clear.** The same inputs always drive the same way (a fixed time step), on every device. Lap times are true, also when a tab was in the background.
 - **Play anywhere.** Keyboard, controller and touch, on a computer, a phone held sideways and a tablet; installable as an app and playable offline (racing together needs the internet).
 - **Together without a server.** Rooms with a code; the cars go straight from browser to browser over WebRTC. A race that has started is not joined halfway: newcomers watch it and race the next one.
-- **Our own work.** The cars are original designs in the spirit of classic Swedish cars, with no real brand names, logos or copied designs; everything is drawn in code.
+- **Our own work.** The cars are our own low-poly designs in the spirit of classic Swedish cars, recognisable by the real models' characteristic features, but with names of their own and no real brand names, badges or logos; everything is drawn in code.
 - **Three languages:** Dutch (nl-NL), English (en-GB) and Swedish (sv-SE).
 
 ## Technical basics

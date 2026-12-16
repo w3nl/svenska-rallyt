@@ -8,8 +8,8 @@
 <head>
 <meta charset="utf-8">
 <title>Svenska Rallyt</title>
-<meta name="claude:search" content="Een 3D rally-racespel in de browser in low-poly stijl met een Zweeds thema. Kies een zomer- of winterbaan en een van vijf klassieke Zweedse rallyauto's en drift langs rode houten huisjes, berken, dennen, meren en elanden. Speelbaar met toetsenbord, controller of aanraakknoppen, en samen te racen via P2P.">
-<meta name="description" content="A 3D rally game in the browser with classic Swedish-style cars, a summer and a winter track, and peer-to-peer racing. In Dutch, English and Swedish.">
+<meta name="claude:search" content="Een 3D rally-racespel in de browser in low-poly stijl met een Zweeds thema. Kies een baan door Zweden, van Småland in de zomer tot een poolnacht onder het noorderlicht in Abisko, en een van twaalf klassieke Zweedse rallyauto's en drift langs rode houten huisjes, berken, dennen, meren, rivieren met bruggen, bergen, elanden en rendieren. Speelbaar met toetsenbord, controller of aanraakknoppen, en samen te racen via P2P.">
+<meta name="description" content="A 3D rally game in the browser with classic Swedish-style cars, five tracks across Sweden (Småland, Värmland, Jämtland, Dalarna and a polar night in Abisko), and peer-to-peer racing. In Dutch, English and Swedish.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#006aa7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,6 +33,7 @@
   </div>
   <div class="gauge"><span id="spd">0 km/u</span><span id="gear">1 ●○○○○○○</span></div>
   <div id="big"></div>
+  <div id="splash" hidden><b data-i18n="inWater">Plons! In het water</b><small data-i18n="backSoon">Je wordt zo weer op de weg gezet…</small></div>
   <div id="watchBar"></div>
   <button id="watchBack" data-i18n="back">Terug</button>
 </div>
@@ -43,7 +44,7 @@
 <div id="menu">
   <div class="panel" id="choose">
     <div class="head"><h1>Svenska Rallyt</h1><div id="langs" role="group" data-i18n-aria="language" aria-label="Taal"><button data-lang="nl" lang="nl">NL</button><button data-lang="en" lang="en">EN</button><button data-lang="sv" lang="sv">SV</button></div></div>
-    <div class="seg" id="themes"><button data-th="sommar" data-i18n="summer">☀ Zomer</button><button data-th="vinter" data-i18n="winter">❄ Winter</button></div>
+    <div class="pick lv" id="levels"><button id="lPrev" data-i18n-aria="prevLevel" aria-label="Vorige baan">◀</button><div><b><span id="lName">–</span> <i id="lNum"></i></b><small id="lDesc"></small></div><button id="lNext" data-i18n-aria="nextLevel" aria-label="Volgende baan">▶</button></div>
     <div class="pick"><button id="prev" data-i18n-aria="prevCar" aria-label="Vorige auto">◀</button><div><b id="cName">–</b><small id="cDesc"></small></div><button id="next" data-i18n-aria="nextCar" aria-label="Volgende auto">▶</button></div>
     <p id="spec"></p>
     <div id="stats"></div>
@@ -61,6 +62,7 @@
       <div id="mpOn" hidden>
         <p><span data-i18n="room">Kamer</span> <b id="roomCode" class="code"></b></p>
         <div id="watchBox"><p class="help" data-i18n="watchHelp"></p><button id="watchBtn" class="ghost wide" data-i18n="watch" hidden>👀 Meekijken</button></div>
+        <p class="help" id="hostNote"></p>
         <ul id="peers"></ul>
         <button id="copy" class="ghost" data-i18n="copyLink">Kopieer uitnodigingslink</button>
         <button id="leave" class="ghost" data-i18n="leave">Kamer verlaten</button>
@@ -69,7 +71,7 @@
     </details>
 
     <p class="help ctl-keys" data-i18n="ctlKeys">Pijltjes of WASD · spatie = handrem · R = terug op de weg · Esc = pauze</p>
-    <p class="help ctl-pad" data-i18n="ctlPad">Stuur met de stick · RT = gas · LT = rem · B = handrem · Y = terug op de weg · ◀ ▶ kies auto · ▲ ▼ seizoen · A = start</p>
+    <p class="help ctl-pad" data-i18n="ctlPad">Stuur met de stick · RT = gas · LT = rem · B = handrem · Y = terug op de weg · ◀ ▶ kies auto · ▲ ▼ baan · A = start</p>
     <p class="help ctl-touch" data-i18n="ctlTouch">Houd je telefoon liggend en gebruik de knoppen.</p>
   </div>
 

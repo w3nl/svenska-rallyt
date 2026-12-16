@@ -232,7 +232,7 @@ function hitEffects(hit, carMass) {
   if (dv < 1.2) return;
   const s = Math.min(1, dv / 15);
   const col = FX_COLOUR[hit.fx] || 0xffffff, n = 2 + Math.round(s * 8);
-  for (let i = 0; i < n; i++) puff(hit.x + (Math.random() - 0.5) * 1.2, hit.z + (Math.random() - 0.5) * 1.2, 0.8 + s, col);
+  for (let i = 0; i < n; i++) puff(hit.x + (Math.random() - 0.5) * 1.2, hit.z + (Math.random() - 0.5) * 1.2, 0.8 + s, col, st.y);
   hitSound(hit.fx, s);
   rumble(Math.min(1, 0.25 + s), 80 + s * 160);
 }

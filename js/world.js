@@ -19,6 +19,9 @@ sun.shadow.mapSize.setScalar(Q().shadow || 1024);
 sun.castShadow = Q().shadow > 0;
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
 scene.add(sun, sun.target);
+// the car's headlights, on in the dusk and at night (render() puts them in front of the car you follow)
+const headLight = new THREE.SpotLight(0xfff0cc, 0, 80, 0.6, 0.55, 1);
+scene.add(headLight, headLight.target);
 
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 1, flatShading: true }, o));
 const dummy = new THREE.Object3D();
@@ -42,13 +45,16 @@ function disposeTree(o) {
 }
 
 // ---------- the world ----------
-let T, world, S = [], obstacles = [], lakes = [];
+let T, world, sky = null, S = [], obstacles = [], lakes = [];
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
+let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
 
+// buildWorld(key): the level LEVELS[key]; T is its season, then its time of day, then the level itself (later wins)
 function buildWorld(key) {
   if (world) { scene.remove(world); disposeTree(world); }
-  T = THEMES[key]; T.key = key;
+  const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
   world = new THREE.Group(); scene.add(world);
+  sky = buildSky(); if (sky) world.add(sky);
   scene.background.setHex(T.sky); scene.fog.color.setHex(T.sky);
   [scene.fog.near, scene.fog.far] = T.fog;
   hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
@@ -56,31 +62,90 @@ function buildWorld(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const add = (o) => { world.add(o); return o; };
 
-  // the track: a closed spline, sampled M times
+  // the track: a closed spline, sampled M times; y is the road's height (flat unless the season has rise(u))
   const ctrl = [];
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = T.track(a); ctrl.push(new V3(Math.cos(a) * r * 1.35, 0, Math.sin(a) * r)); }
   const curve = new THREE.CatmullRomCurve3(ctrl, true, "centripetal");
   S = [];
   for (let i = 0; i < M; i++) {
     const p = curve.getPointAt(i / M), t = curve.getTangentAt(i / M);
-    S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x });
+    S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x, y: T.rise ? T.rise(i / M) : 0 });
   }
-  const ribbon = (a, b, y, color) => {
-    const pos = [], idx = [];
-    S.forEach((s) => pos.push(s.x + s.nx * a, y, s.z + s.nz * a, s.x + s.nx * b, y, s.z + s.nz * b));
+  const hilly = !!T.rise;
+
+  // distance to the road; nb is then the land's base height there: the road's height carried out into the land
+  // (weighted by distance), so the land follows the road up and down
+  let nb = 0;
+  const trackDist = (x, z) => {
+    let b = 1e9, sw = 0, sy = 0;
+    for (let i = 0; i < M; i += 4) {
+      const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) b = d;
+      if (hilly) { const w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
+    }
+    nb = hilly ? sy / sw : 0;
+    return Math.sqrt(b);
+  };
+  const keep = []; // places kept free (lakes, houses, the start)
+
+  // the river: a meandering line right across the land, its water a few metres below the land
+  let river = null, rd = 1e9, ry = 0;
+  if (T.river) {
+    const R = T.river, dx = Math.cos(R.a), dz = Math.sin(R.a), pts = [];
+    for (let t = -900; t <= 900; t += 10) {
+      const off = R.off + Math.sin(t * 0.008 + R.a * 3) * 46 + Math.sin(t * 0.023 + 1) * 14;
+      const x = dx * t - dz * off, z = dz * t + dx * off;
+      if (Math.abs(x) > 790 || Math.abs(z) > 790) continue;
+      trackDist(x, z); pts.push({ x, z, y: nb - 3.2 });
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      const ys = pts.map((q) => q.y);
+      pts.forEach((q, i) => { let sum = 0, n = 0; for (let k = -3; k <= 3; k++) if (ys[i + k] !== undefined) { sum += ys[i + k]; n++; } q.y = sum / n; });
+    }
+    pts.forEach((q) => { trackDist(q.x, q.z); q.y = Math.min(q.y, nb - 2.8); });
+    river = { pts, w: R.w };
+  }
+  // distance to the middle of the river (also in rd) and the water level there (ry)
+  const riverAt = (x, z) => {
+    rd = 1e9; if (!river) return rd;
+    const P = river.pts;
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1], ex = b.x - a.x, ez = b.z - a.z;
+      let k = ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez); k = k < 0 ? 0 : k > 1 ? 1 : k;
+      const qx = a.x + ex * k - x, qz = a.z + ez * k - z, d = qx * qx + qz * qz;
+      if (d < rd) { rd = d; ry = a.y + (b.y - a.y) * k; }
+    }
+    return (rd = Math.sqrt(rd));
+  };
+  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + 5 + pad);
+
+  // road samples on a bridge: where the road or its verges come near the river
+  const wet = new Uint8Array(M);
+  if (river) {
+    for (let i = 0; i < M; i++) { const s = S[i]; for (const k of [-1, 0, 1]) if (riverAt(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < river.w + 8) wet[i] = 1; }
+    const w0 = wet.slice();
+    for (let i = 0; i < M; i++) if (w0[i]) for (let k = -2; k <= 2; k++) wet[(i + k + M) % M] = 1;
+  }
+
+  // a strip along the road from a to b metres beside it, y metres above the road (yb at b, if given)
+  // (onBridge: another colour on the bridges)
+  const ribbon = (a, b, y, color, yb = y, onBridge) => {
+    const pos = [], idx = [], col = [], c1 = new THREE.Color(color), c2 = new THREE.Color(onBridge);
+    S.forEach((s, i) => {
+      pos.push(s.x + s.nx * a, s.y + y, s.z + s.nz * a, s.x + s.nx * b, s.y + yb, s.z + s.nz * b);
+      const c = onBridge !== undefined && wet[i] ? c2 : c1; col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    });
     for (let i = 0; i < M; i++) { const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide }))).receiveShadow = true;
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, side: THREE.DoubleSide }))).receiveShadow = true;
   };
-  ribbon(-W / 2 - 3.5, W / 2 + 3.5, 0.06, T.berm);
+  ribbon(-W / 2 - 3.5, W / 2 + 3.5, 0.06, T.berm, 0.06, river ? (T.river.bridge === "arch" ? 0xa29d94 : 0x8a6a4c) : undefined);
   ribbon(-W / 2, W / 2, 0.14, T.road);
-  if (T.winter) { ribbon(-3.4, -2.4, 0.2, T.mark); ribbon(2.4, 3.4, 0.2, T.mark); }
+  if (T.winter || T.gravel) { ribbon(-3.4, -2.4, 0.2, T.mark); ribbon(2.4, 3.4, 0.2, T.mark); }
   else { ribbon(W / 2 - 0.9, W / 2 - 0.5, 0.2, T.mark); ribbon(-W / 2 + 0.5, -W / 2 + 0.9, 0.2, T.mark); }
-
-  const trackDist = (x, z) => { let b = 1e9; for (let i = 0; i < M; i += 4) { const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
-  const keep = []; // places kept free (lakes, houses, the start)
-  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2);
+  // on a road that goes up and down, a skirt from the verge down into the land hides any gap
+  if (hilly) for (const k of [-1, 1]) ribbon(k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, T.ground, -1, river ? (T.river.bridge === "arch" ? 0x8f8b84 : 0x6b5038) : undefined);
 
   // finish line and arch
   {
@@ -90,7 +155,7 @@ function buildWorld(key) {
     for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { c.fillStyle = (x + y) % 2 ? "#222" : "#fff"; c.fillRect(x * 4, y * 4, 4, 4); }
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter;
     const line = add(new THREE.Mesh(new THREE.PlaneGeometry(W, 1.8), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })));
-    line.rotation.order = "YXZ"; line.rotation.set(-Math.PI / 2, h, 0); line.position.set(s.x, 0.22, s.z);
+    line.rotation.order = "YXZ"; line.rotation.set(-Math.PI / 2, h, 0); line.position.set(s.x, s.y + 0.22, s.z);
     const arch = new THREE.Group();
     [-1, 1].forEach((k) => {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), mat(0xffffff)); p.position.set(k * (W / 2 + 1.5), 4.5, 0); p.castShadow = true; arch.add(p);
@@ -99,41 +164,69 @@ function buildWorld(key) {
     });
     const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1.4, 0.5), mat(0x006aa7)); top.position.y = 6.6; top.castShadow = true; arch.add(top);
     const yl = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 0.35, 0.55), mat(0xfecc02)); yl.position.y = 6.6; arch.add(yl);
-    arch.position.set(s.x, 0, s.z); arch.rotation.y = h; add(arch);
+    arch.position.set(s.x, s.y, s.z); arch.rotation.y = h; add(arch);
     keep.push({ x: s.x, z: s.z, r: W });
   }
 
   // lakes: water you cannot drive into in summer, ice to drift on in winter
   for (let n = 0; n < 400 && lakes.length < 5; n++) {
     const r = 16 + rnd() * 16, x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560;
-    if (trackDist(x, z) < r + W / 2 + 8 || !free(x, z, r + 6)) continue;
+    if (trackDist(x, z) < r + W / 2 + 8 || !free(x, z, r + 6) || (river && rd < r + river.w + 25)) continue;
+    const y = nb;
     const shore = add(new THREE.Mesh(new THREE.CircleGeometry(r + 2.5, 22), mat(T.winter ? 0xffffff : 0xd9c79a)));
-    shore.rotation.x = -Math.PI / 2; shore.position.set(x, 0.03, z);
+    shore.rotation.x = -Math.PI / 2; shore.position.set(x, y + 0.03, z);
     const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 22), new THREE.MeshStandardMaterial({ color: T.winter ? 0xbfdbea : 0x3d84b8, roughness: T.winter ? 0.25 : 0.35, metalness: 0.1 })));
-    water.rotation.x = -Math.PI / 2; water.position.set(x, 0.08, z); water.receiveShadow = true;
-    lakes.push({ x, z, r }); keep.push({ x, z, r: r + 3 });
-    if (!T.winter) obstacles.push({ x, z, r: r - 1, kind: "water" });
+    water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.08, z); water.receiveShadow = true;
+    lakes.push({ x, z, r, y }); keep.push({ x, z, r: r + 3 });
   }
 
-  // terrain: flat along the road and round the lakes, rolling hills further away
+  // open water: drive into it and you are put back on the road (main.js); the railings keep you off it on a bridge
+  waterAt = (x, z) => {
+    if (!T.winter) for (const l of lakes) if ((l.x - x) ** 2 + (l.z - z) ** 2 < (l.r - 0.8) ** 2) return l.y + 0.08;
+    if (river && riverAt(x, z) < river.w + 0.5) return ry;
+    return null;
+  };
+
+  // terrain: flat along the road and round the lakes, rolling hills further away, mountains far away (peaks),
+  // and the river's bed cut into it
   const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   const hill = (x, z) => 0.5 + 0.5 * (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.013 - 0.7) * 0.6 + Math.sin(x * 0.023 + z * 0.019 + T.seed) * 0.3 + Math.cos(x * 0.047 - z * 0.041 + 2) * 0.1);
+  const ridge = (x, z) => {
+    const a = 1 - Math.abs(Math.sin(x * 0.0061 + z * 0.0023 + T.seed)), b = 1 - Math.abs(Math.sin(z * 0.0074 - x * 0.0031 + 1.7));
+    return a * a * 0.55 + b * b * 0.35 + (0.5 + 0.5 * Math.sin(x * 0.017 + z * 0.013)) * 0.1;
+  };
+  let lastBase = 0; // the base height of the last groundY() call, for the colours
   groundY = (x, z) => {
-    let f = smooth(W / 2 + 22, W / 2 + 95, trackDist(x, z));
-    if (f <= 0) return 0;
-    for (const l of lakes) f = Math.min(f, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
-    return f * hill(x, z) * 20;
+    const d = trackDist(x, z), f = smooth(W / 2 + 22, W / 2 + 95, d);
+    let h = lastBase = nb;
+    if (f > 0) {
+      let kl = 1;
+      for (const l of lakes) kl = Math.min(kl, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
+      h += Math.min(f, kl) * hill(x, z) * (T.hills || 20);
+      if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl;
+      if (hilly) for (const l of lakes) h = l.y + (h - l.y) * smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z));
+    } else if (!river && !hilly) return 0;
+    if (river && riverAt(x, z) < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
+    if (hilly && d < W / 2 + 3.5) h -= 0.35 * (1 - smooth(W / 2 + 1, W / 2 + 3.5, d)); // just under the road
+    return h;
   };
   {
-    const N = 160, g = new THREE.PlaneGeometry(1600, 1600, N, N);
+    const N = river || T.peaks ? 200 : 160, g = new THREE.PlaneGeometry(1600, 1600, N, N);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = new THREE.Color(T.ground), c = new THREE.Color();
+    const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = groundY(x, z);
       p.setY(i, y);
       const n = Math.sin(x * 0.05 + z * 0.03) * Math.cos(z * 0.06 - x * 0.02) + (rnd() - 0.5) * 0.6;
       if (T.winter) c.copy(base).offsetHSL(0, 0, n * 0.012 - y * 0.0015);
-      else c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - y * 0.003);
+      else {
+        const above = y - lastBase;
+        c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - (T.peaks ? Math.min(above, 30) : y) * 0.003);
+        if (T.autumn) c.lerp(leaf, Math.max(0, n) * 0.3);
+        if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
+        if (river && rd < river.w + 4) c.lerp(bed, 0.7);
+      }
       col.push(c.r, c.g, c.b);
     }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -142,20 +235,41 @@ function buildWorld(key) {
     ground.receiveShadow = true;
   }
 
+  // the river's water, and bridges where the road crosses it
+  if (river) {
+    const P = river.pts, pos = [], idx = [], ww = river.w + 1.6;
+    P.forEach((q, i) => {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+      pos.push(q.x + nx * ww, q.y, q.z + nz * ww, q.x - nx * ww, q.y, q.z - nz * ww);
+      if (i) { const A = (i - 1) * 2, C = i * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: T.river.col, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide }))).receiveShadow = true;
+    bridges(wet, T.river.bridge === "arch", groundY);
+  }
+
   // falu-red cottages
   [60, 190, 330, 470, 560, 700, 760].forEach((k, n) => {
     const s = S[k], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
     if (!free(x, z, 5)) return;
     const rot = Math.atan2(s.tx, s.tz);
-    house(x, z, rot, n);
+    house(x, z, rot, n, groundY(x, z));
     // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
     keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 5.3, kind: "house", hx: 4.2, hz: 3.2, rot });
   });
 
-  // a midsummer pole in summer, a snowman in winter
+  // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn
   {
     const s = S[22], x = s.x + s.nx * (W / 2 + 9), z = s.z + s.nz * (W / 2 + 9), g = new THREE.Group();
-    if (!T.winter) {
+    if (T.autumn) {
+      const wood = mat(0x7a6048);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.4, 0.22), wood); l.position.set(a * 1.1, 3.1, b * 1.1); l.rotation.set(-b * 0.06, 0, a * 0.06); g.add(l); });
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 2.4), wood); fl.position.y = 6.1; g.add(fl);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), mat(0x5e4a36)); box.position.y = 6.7; g.add(box);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.9, 4), mat(0x3a3330)); roof.position.y = 7.9; roof.rotation.y = Math.PI / 4; g.add(roof);
+      for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.1), wood); r.position.set(0, 0.6 + k * 0.95, 1.45 + k * 0.08); g.add(r); }
+    } else if (!T.winter) {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 10, 6), mat(0x3f7a3a)); p.position.y = 5; g.add(p);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.3, 0.3), mat(0x3f7a3a)); bar.position.y = 8; g.add(bar);
       [-2, 2].forEach((dx) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.18, 6, 12), mat(0x4d8f3e)); r.position.set(dx, 6.9, 0); g.add(r); });
@@ -166,9 +280,10 @@ function buildWorld(key) {
       const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.7, 8), mat(0x006aa7)); hat.position.y = 5.2; g.add(hat);
     }
     g.traverse((o) => { o.castShadow = true; });
-    g.position.set(x, 0, z); g.rotation.y = Math.atan2(s.tx, s.tz); add(g);
+    g.position.set(x, groundY(x, z), z); g.rotation.y = Math.atan2(s.tx, s.tz); add(g);
     // the midsummer pole stands firm; the snowman is knocked over
-    if (T.winter) obstacles.push(movable({ x, z, r: 1.2, kind: "snowman" }, g)); else obstacles.push({ x, z, r: 0.4, kind: "post" });
+    if (T.winter) obstacles.push(movable({ x, z, r: 1.2, kind: "snowman" }, g)); else if (T.autumn) obstacles.push({ x, z, r: 1.7, kind: "house", hx: 1.25, hz: 1.25, rot: Math.atan2(s.tx, s.tz) }); // the tower's legs
+    else obstacles.push({ x, z, r: 0.4, kind: "post" });
     keep.push({ x, z, r: 4 });
   }
 
@@ -176,12 +291,15 @@ function buildWorld(key) {
   {
     const sticks = [];
     [[90, 150, 1], [400, 450, -1], [610, 670, 1]].forEach(([a, b, side]) => {
-      for (let i = a; i < b; i++) { const s = S[i], off = (W / 2 + 6) * side; sticks.push([s.x + s.nx * off, s.z + s.nz * off, Math.atan2(s.tx, s.tz)]); }
+      for (let i = a; i < b; i++) {
+        const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
+        if (!river || riverAt(x, z) > river.w + 6) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+      }
     });
     const fm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 2.8), mat(T.winter ? 0x6e5b4b : 0x8a7058), sticks.length * 2));
-    sticks.forEach(([x, z, h], i) => {
-      dummy.position.set(x, 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
-      dummy.position.set(x, 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
+    sticks.forEach(([x, z, h, y], i) => {
+      dummy.position.set(x, y + 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
+      dummy.position.set(x, y + 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
       if (i % 3 === 0) obstacles.push({ x, z, r: 0.2, kind: "post" });
       keep.push({ x, z, r: 1.5 });
     });
@@ -193,7 +311,7 @@ function buildWorld(key) {
   for (let n = 0; n < 1200 && pines.length + birches.length < 560; n++) {
     const x = (rnd() - 0.5) * 760, z = (rnd() - 0.5) * 600, d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
-    (rnd() < 0.58 ? pines : birches).push({ x, z, y: groundY(x, z) - 0.3, s: 0.8 + rnd() * 0.7, r: rnd() * 6 });
+    (rnd() < (T.pines || 0.58) ? pines : birches).push({ x, z, y: groundY(x, z) - 0.3, s: 0.8 + rnd() * 0.7, r: rnd() * 6 });
     obstacles.push({ x, z, r: 0.45, kind: "tree" }); // the trunk: branches and needles give way
   }
   const pTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 5), mat(0x6b4a3a), pines.length));
@@ -207,7 +325,7 @@ function buildWorld(key) {
   });
   const bTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.3, 7, 5), mat(0xf1ede4), birches.length));
   const bLeaf = T.winter ? null : add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2, 0), mat(0xffffff), birches.length));
-  const leafCols = [0x9ccc5a, 0x86bd4c, 0xb4d66a, 0x7fb04a].map((c) => new THREE.Color(c));
+  const leafCols = (T.autumn ? [0xe8b630, 0xd9862a, 0xf2cf4a, 0xb8442a] : [0x9ccc5a, 0x86bd4c, 0xb4d66a, 0x7fb04a]).map((c) => new THREE.Color(c));
   birches.forEach((t, i) => {
     dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); dummy.position.set(t.x, t.y + 3.5 * t.s, t.z); dummy.updateMatrix(); bTrunk.setMatrixAt(i, dummy.matrix);
     if (bLeaf) {
@@ -222,11 +340,11 @@ function buildWorld(key) {
     const list = [];
     for (let n = 0; n < 400 && list.length < 90; n++) {
       const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
-      if (d > W / 2 + 4 && d < W / 2 + 18 && free(x, z, 1)) list.push([x, z, 0.5 + rnd() * 1.2]);
+      if (d > W / 2 + 4 && d < W / 2 + 18 && free(x, z, 1)) list.push([x, z, 0.5 + rnd() * 1.2, groundY(x, z)]);
     }
     const rm = add(new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(T.winter ? 0xf7f9fc : 0x9a948c), list.length));
-    list.forEach(([x, z, s], i) => {
-      dummy.position.set(x, s * 0.3, z); dummy.rotation.set(rnd(), rnd() * 6, rnd()); dummy.scale.set(s, s * 0.7, s); dummy.updateMatrix();
+    list.forEach(([x, z, s, y], i) => {
+      dummy.position.set(x, y + s * 0.3, z); dummy.rotation.set(rnd(), rnd() * 6, rnd()); dummy.scale.set(s, s * 0.7, s); dummy.updateMatrix();
       rm.setMatrixAt(i, dummy.matrix); obstacles.push({ x, z, r: s * 0.9, kind: T.winter ? "snowbank" : "rock" });
     });
     rm.castShadow = true;
@@ -239,23 +357,57 @@ function buildWorld(key) {
     elk(x, z, rnd() * 6, groundY(x, z)); c++; keep.push({ x, z, r: 3 });
   }
 
+  // herds of reindeer in the mountains
+  if (T.reindeer) for (let n = 0, c = 0; n < 300 && c < 5; n++) {
+    const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+    if (d < W / 2 + 12 || d > 60 || !free(x, z, 6)) continue;
+    c++; keep.push({ x, z, r: 7 });
+    for (let j = 0, k = 3 + Math.floor(rnd() * 4); j < k; j++) {
+      const rx = x + (rnd() - 0.5) * 9, rz = z + (rnd() - 0.5) * 9;
+      reindeer(rx, rz, rnd() * 6, groundY(rx, rz), j);
+    }
+  }
+
+  // fly agarics in the autumn forest (small: you drive over them)
+  if (T.autumn) {
+    const list = [];
+    for (let n = 0; n < 600 && list.length < 160; n++) {
+      const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+      if (d < W / 2 + 5 || d > 70 || !free(x, z, 0)) continue;
+      for (let j = 0; j < 3; j++) { const mx = x + (rnd() - 0.5) * 1.6, mz = z + (rnd() - 0.5) * 1.6; list.push([mx, mz, 0.6 + rnd() * 0.7, groundY(mx, mz)]); }
+    }
+    const stem = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.11, 0.45, 6), mat(0xf4efe2), list.length));
+    const cap = add(new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xc8231c, { roughness: 0.6 }), list.length));
+    const dots = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.05, 0), mat(0xffffff), list.length * 3));
+    list.forEach(([x, z, sc, y], i) => {
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(sc);
+      dummy.position.set(x, y + 0.22 * sc, z); dummy.updateMatrix(); stem.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = y + 0.42 * sc; dummy.scale.set(sc, sc * 0.8, sc); dummy.updateMatrix(); cap.setMatrixAt(i, dummy.matrix);
+      for (let k = 0; k < 3; k++) {
+        const a = k * 2.1 + i, r = 0.16 * sc;
+        dummy.position.set(x + Math.cos(a) * r, y + (0.42 + 0.17) * sc, z + Math.sin(a) * r); dummy.scale.setScalar(sc); dummy.updateMatrix(); dots.setMatrixAt(i * 3 + k, dummy.matrix);
+      }
+    });
+  }
+
   // road posts in summer (white with a black band), red snow poles in winter
   {
     const list = [];
-    for (let i = 0; i < M; i += 14) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; list.push([s.x + s.nx * o, s.z + s.nz * o]); }
+    for (let i = 0; i < M; i += 14) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1;
     const post = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, h, 0.14), mat(T.winter ? 0xd8322b : 0xf4f1ea), list.length));
     const band = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, T.winter ? 0.25 : 0.22, 0.16), mat(T.winter ? 0xffffff : 0x1d1d22), list.length));
     dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
-    list.forEach(([x, z], i) => {
-      dummy.position.set(x, h / 2, z); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = h - 0.2; dummy.updateMatrix(); band.setMatrixAt(i, dummy.matrix);
+    list.forEach(([x, z, y], i) => {
+      dummy.position.set(x, y + h / 2, z); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = y + h - 0.2; dummy.updateMatrix(); band.setMatrixAt(i, dummy.matrix);
     });
     post.castShadow = true;
   }
 
   // lupins along the verge and tufts of grass (summer)
   if (!T.winter && Q().lupins) {
+    const gy = (x, z) => (hilly ? groundY(x, z) : 0);
     const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass);
     const lupCols = [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6];
     for (let n = 0; n < 70; n++) {
@@ -263,7 +415,7 @@ function buildWorld(key) {
       for (let j = 0; j < 10; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
         const x = si.x + si.nx * o + (rnd() - 0.5), z = si.z + si.nz * o + (rnd() - 0.5);
-        if (free(x, z, 0)) lup.push([x, z, col, 0.7 + rnd() * 0.6]);
+        if (free(x, z, 0) && !T.autumn) lup.push([x, z, col, 0.7 + rnd() * 0.6, gy(x, z)]);
       }
     }
     for (let n = 0; n < 2600 && grass.length < grassMax; n++) {
@@ -273,13 +425,13 @@ function buildWorld(key) {
     const spike = add(new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 1, 5), mat(0xffffff), lup.length));
     const leaf = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.35, 0), mat(0x4f8a3c), lup.length));
     const cc = new THREE.Color();
-    lup.forEach(([x, z, col, sc], i) => {
+    lup.forEach(([x, z, col, sc, y], i) => {
       dummy.rotation.set(0, rnd() * 6, 0); dummy.scale.setScalar(sc);
-      dummy.position.set(x, 0.85 * sc, z); dummy.updateMatrix(); spike.setMatrixAt(i, dummy.matrix); spike.setColorAt(i, cc.setHex(col));
-      dummy.position.y = 0.2 * sc; dummy.scale.set(sc, sc * 0.6, sc); dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, y + 0.85 * sc, z); dummy.updateMatrix(); spike.setMatrixAt(i, dummy.matrix); spike.setColorAt(i, cc.setHex(col));
+      dummy.position.y = y + 0.2 * sc; dummy.scale.set(sc, sc * 0.6, sc); dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
     const gm = add(new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.8, 4), mat(0xffffff), grass.length));
-    const gCols = [0x5e9a3f, 0x6faa48, 0x4f8a36, 0x85b856].map((c) => new THREE.Color(c));
+    const gCols = (T.autumn ? [0x9a9a48, 0xb09a4e, 0x7f8a3c, 0xc2a85a] : [0x5e9a3f, 0x6faa48, 0x4f8a36, 0x85b856]).map((c) => new THREE.Color(c));
     grass.forEach(([x, z, sc, y], i) => {
       dummy.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6, (rnd() - 0.5) * 0.3); dummy.scale.set(sc, sc * (0.7 + rnd() * 0.6), sc);
       dummy.position.set(x, y + 0.3 * sc, z); dummy.updateMatrix(); gm.setMatrixAt(i, dummy.matrix); gm.setColorAt(i, gCols[i % 4]);
@@ -315,11 +467,12 @@ function buildWorld(key) {
         if (at > 400 && k === 1) continue;
         for (let j = 0; j < 22; j += 1) {
           const s = S[(at + j) % M], o1 = (W / 2 + 4.6) * k;
-          tape.push([s.x + s.nx * o1, s.z + s.nz * o1, Math.atan2(s.tx, s.tz)]);
+          const tx1 = s.x + s.nx * o1, tz1 = s.z + s.nz * o1;
+          if (!river || riverAt(tx1, tz1) > river.w + 5) tape.push([tx1, tz1, Math.atan2(s.tx, s.tz), hilly ? groundY(tx1, tz1) : 0]);
           if (rnd() < 0.5) continue;
           const o = (W / 2 + 6 + rnd() * 2.5) * k, x = s.x + s.nx * o + (rnd() - 0.5), z = s.z + s.nz * o + (rnd() - 0.5);
           if (!free(x, z, 0)) continue;
-          people.push({ x, z, face: Math.atan2(-s.nx * k, -s.nz * k), flag: rnd() < 0.18, h: 0.9 + rnd() * 0.2 });
+          people.push({ x, z, face: Math.atan2(-s.nx * k, -s.nz * k), flag: rnd() < 0.18, h: 0.9 + rnd() * 0.2, y: hilly ? groundY(x, z) : 0 });
           obstacles.push({ x, z, r: 0.4, kind: "person" });
         }
       }
@@ -331,10 +484,10 @@ function buildWorld(key) {
     const flags = [];
     people.forEach((p, i) => {
       dummy.rotation.set(0, p.face, 0); dummy.scale.set(1, p.h, 1);
-      dummy.position.set(p.x, 0.42 * p.h, p.z); dummy.updateMatrix(); legs.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = 1.2 * p.h; dummy.updateMatrix(); torso.setMatrixAt(i, dummy.matrix); torso.setColorAt(i, jackets[i % jackets.length]);
-      dummy.scale.setScalar(1); dummy.position.y = 1.2 * p.h + 0.58; dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix); heads.setColorAt(i, skins[(i * 7) % skins.length]);
-      dummy.position.y = 1.2 * p.h + 0.78; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); hats.setMatrixAt(i, dummy.matrix); hats.setColorAt(i, jackets[(i + 3) % jackets.length]);
+      dummy.position.set(p.x, p.y + 0.42 * p.h, p.z); dummy.updateMatrix(); legs.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = p.y + 1.2 * p.h; dummy.updateMatrix(); torso.setMatrixAt(i, dummy.matrix); torso.setColorAt(i, jackets[i % jackets.length]);
+      dummy.scale.setScalar(1); dummy.position.y = p.y + 1.2 * p.h + 0.58; dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix); heads.setColorAt(i, skins[(i * 7) % skins.length]);
+      dummy.position.y = p.y + 1.2 * p.h + 0.78; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); hats.setMatrixAt(i, dummy.matrix); hats.setColorAt(i, jackets[(i + 3) % jackets.length]);
       if (p.flag) flags.push(p);
     });
     [legs, torso, heads].forEach((m) => { m.castShadow = true; });
@@ -343,15 +496,15 @@ function buildWorld(key) {
       const g = new THREE.Group();
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), mat(0x8a7058)); stick.position.set(0.3, 1.9 * p.h, 0); g.add(stick);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), fm); f.position.set(0.7, 2.4 * p.h, 0); f.rotation.y = 0.3; g.add(f);
-      g.position.set(p.x, 0, p.z); g.rotation.y = p.face; add(g);
+      g.position.set(p.x, p.y, p.z); g.rotation.y = p.face; add(g);
     });
     // red and white tape on little posts
     const tp = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.08, 1.9), mat(0xffffff), tape.length));
     const tpost = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 4), mat(0x8a7058), Math.ceil(tape.length / 3)));
-    tape.forEach(([x, z, h], i) => {
-      dummy.rotation.set(0, h, 0); dummy.scale.setScalar(1); dummy.position.set(x, 0.85, z); dummy.updateMatrix();
+    tape.forEach(([x, z, h, y], i) => {
+      dummy.rotation.set(0, h, 0); dummy.scale.setScalar(1); dummy.position.set(x, y + 0.85, z); dummy.updateMatrix();
       tp.setMatrixAt(i, dummy.matrix); tp.setColorAt(i, cc2.setHex(i % 2 ? 0xffffff : 0xd8322b));
-      if (i % 3 === 0) { dummy.position.y = 0.5; dummy.updateMatrix(); tpost.setMatrixAt(i / 3, dummy.matrix); }
+      if (i % 3 === 0) { dummy.position.y = y + 0.5; dummy.updateMatrix(); tpost.setMatrixAt(i / 3, dummy.matrix); }
     });
   }
 
@@ -364,14 +517,14 @@ function buildWorld(key) {
       for (const zz of [-4, -1.5, 1, 3.5]) for (const xx of [-0.8, 0.8]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 5), wood); p.position.set(xx, 0.1, zz); g.add(p); }
       const hull = new THREE.Mesh(taperBox(1.3, 0.5, 3.6, -0.25, -0.15, 1.1), mat(0xb3261e)); hull.position.set(1.9, 0.3, 2.2); hull.rotation.y = 0.15; g.add(hull);
       const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.35), mat(0xf4f1ea)); seat.position.set(1.9, 0.5, 2.2); seat.rotation.y = 0.15; g.add(seat);
-      g.position.set(l.x + dx * (l.r - 3.5), 0, l.z + dz * (l.r - 3.5)); g.rotation.y = Math.atan2(dx, dz);
+      g.position.set(l.x + dx * (l.r - 3.5), l.y, l.z + dz * (l.r - 3.5)); g.rotation.y = Math.atan2(dx, dz);
     } else {
       const hut = new THREE.Mesh(new THREE.BoxGeometry(2, 1.9, 2.4), mat(0xb3261e)); hut.position.y = 0.95; g.add(hut);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.2, 2.7), mat(0xffffff)); roof.position.y = 2; g.add(roof);
       const door = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.05), mat(0xf4f1ea)); door.position.set(0, 0.75, 1.22); g.add(door);
       const hole = new THREE.Mesh(new THREE.CircleGeometry(0.45, 12), mat(0x1d3a52)); hole.rotation.x = -Math.PI / 2; hole.position.set(1.8, 0.1, 1.4); g.add(hole);
       const px = l.x + dx * l.r * 0.45, pz = l.z + dz * l.r * 0.45;
-      g.position.set(px, 0, pz); g.rotation.y = a;
+      g.position.set(px, l.y, pz); g.rotation.y = a;
       obstacles.push({ x: px, z: pz, r: 1.6, kind: "house", hx: 1.05, hz: 1.25, rot: a }); // the ice-fishing hut
     }
     g.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
@@ -382,7 +535,7 @@ function buildWorld(key) {
   snow.visible = T.winter;
 }
 
-function house(x, z, rot, n) {
+function house(x, z, rot, n, y = 0) {
   const g = new THREE.Group(), red = mat(0x9b2a22), white = mat(0xf4f1ea);
   const b = (w, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   b(8, 4.5, 6, 0, 2.25, 0, red);
@@ -399,7 +552,7 @@ function house(x, z, rot, n) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 6), white); p.position.set(6, 4.5, 3); p.castShadow = true; g.add(p);
     const f = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 })); f.position.set(7.2, 8.2, 3); g.add(f);
   }
-  g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
+  g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
 }
 
 const cc2 = new THREE.Color();
@@ -411,6 +564,79 @@ function elk(x, z, r, y = 0) {
   b(0.55, 0.9, 0.55, 0, 2.9, 1.4); b(0.45, 0.5, 1.1, 0, 3.25, 1.95);
   b(1.8, 0.12, 0.6, 0, 3.7, 1.6, mat(0xd9c7a0));
   g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 1.4, kind: "elk" });
+}
+
+function reindeer(x, z, r, y, n) {
+  const g = new THREE.Group(), m = mat(n % 3 ? 0x7d6b58 : 0x9a8c7a), light = mat(0xe8e2d6), d = mat(0x3a2e24), horn = mat(0xcbb89a);
+  const b = (w, h, l, px, py, pz, mm = m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mm); o.position.set(px, py, pz); o.castShadow = true; g.add(o); return o; };
+  b(0.7, 0.75, 1.6, 0, 1.25, 0);
+  b(0.72, 0.25, 1.2, 0, 0.92, 0, light);
+  [[-0.22, 0.55], [0.22, 0.55], [-0.22, -0.55], [0.22, -0.55]].forEach(([lx, lz]) => b(0.16, 0.95, 0.16, lx, 0.48, lz, d));
+  b(0.4, 0.6, 0.4, 0, 1.75, 0.85, light).rotation.x = -0.4;
+  b(0.3, 0.32, 0.65, 0, 2.05, 1.15);
+  // antlers: two curved branches with a few tines
+  for (const k of [-1, 1]) {
+    b(0.06, 0.8, 0.06, k * 0.16, 2.6, 0.95, horn).rotation.set(-0.35, 0, k * 0.35);
+    b(0.06, 0.45, 0.06, k * 0.32, 2.95, 0.75, horn).rotation.set(-0.9, 0, k * 0.2);
+    b(0.05, 0.35, 0.05, k * 0.2, 2.6, 1.2, horn).rotation.set(0.6, 0, k * 0.2);
+  }
+  g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 0.9, kind: "elk" });
+}
+
+// Bridges over the river: a deck under the road on every sample that is "wet", railings on both sides (which stop
+// the car), pillars down into the river bed, and in the arch style two steel arches with hangers overhead.
+function bridges(wet, arch, gy) {
+  const parts = {}, box = new THREE.BoxGeometry(1, 1, 1);
+  const put = (kind) => (parts[kind] = parts[kind] || []).push(dummy.matrix.clone());
+  const beam = (kind, ax, ay, az, bx, by, bz, w, h) => {
+    const len = Math.hypot(bx - ax, by - ay, bz - az);
+    dummy.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
+    dummy.lookAt(bx, by, bz); dummy.scale.set(w, h, len); dummy.updateMatrix(); put(kind);
+  };
+  const pole = (kind, x, z, y0, y1, w) => {
+    dummy.rotation.set(0, 0, 0); dummy.position.set(x, (y0 + y1) / 2, z); dummy.scale.set(w, y1 - y0, w); dummy.updateMatrix(); put(kind);
+  };
+  const side = (s, o, up = 0) => [s.x + s.nx * o, s.y + up, s.z + s.nz * o];
+  const R = W / 2 + 3.4;
+  for (let i = 0; i < M; i++) {
+    if (!wet[i]) continue;
+    const s = S[i], j = (i + 1) % M, t = S[j], last = !wet[j];
+    if (!last) {
+      // the deck, a little longer than the step so the pieces meet
+      const ex = (t.x - s.x) * 0.06, ez = (t.z - s.z) * 0.06;
+      beam("deck", s.x - ex, s.y - 0.44, s.z - ez, t.x + ex, t.y - 0.44, t.z + ez, W + 7.6, 0.8);
+      for (const k of [-1, 1]) for (const up of [0.55, 1.05]) beam("rail", ...side(s, R * k, up), ...side(t, R * k, up), 0.12, 0.14);
+    }
+    for (const k of [-1, 1]) {
+      const [x, y, z] = side(s, R * k);
+      if (i % 2 === 0 || last) pole("rail", x, z, y - 0.1, y + 1.15, 0.18);
+      obstacles.push({ x, z, r: 0.3, kind: "post" }); // the railing
+    }
+    // pillars where the land is well below the deck
+    const [cx, , cz] = side(s, 0), low = gy(cx, cz);
+    if (i % 3 === 0 && low < s.y - 1.5) for (const o of arch ? [-1, 1] : [-W / 2 - 2.5, -2.5, 2.5, W / 2 + 2.5]) {
+      const [x, y, z] = side(s, arch ? o * (W / 2 + 1) : o);
+      pole("pillar", x, z, Math.min(low, gy(x, z)) - 0.6, y - 0.8, arch ? 1.4 : 0.4);
+    }
+  }
+  // the arches, one pair over every bridge
+  if (arch) for (let i = 0; i < M; i++) {
+    if (!wet[i] || wet[(i - 1 + M) % M]) continue;
+    let n = 0; while (wet[(i + n) % M] && n < M) n++;
+    const top = Math.min(8, 3 + n * 0.25), at = (j) => S[(i + j) % M], hgt = (j) => 0.6 + top * Math.sin(Math.PI * j / (n - 1));
+    for (let j = 0; j < n - 1; j++) for (const k of [-1, 1]) {
+      const a = side(at(j), (R + 0.25) * k, hgt(j)), b = side(at(j + 1), (R + 0.25) * k, hgt(j + 1));
+      beam("arch", ...a, ...b, 0.45, 0.6);
+      if (j % 2 === 0 && hgt(j) > 1.6) pole("arch", a[0], a[2], a[1] - hgt(j) + 1.1, a[1], 0.12);
+    }
+    for (let j = 2; j < n - 2; j += 3) if (hgt(j) > top * 0.8) beam("arch", ...side(at(j), -R - 0.25, hgt(j)), ...side(at(j), R + 0.25, hgt(j)), 0.3, 0.3);
+  }
+  const mats = arch ? { deck: 0x8f8b84, rail: 0x55705f, pillar: 0x8a857d, arch: 0x55705f } : { deck: 0x6b5038, rail: 0x7a5a3c, pillar: 0x4d3a28 };
+  for (const k in parts) {
+    const im = new THREE.InstancedMesh(box, mat(mats[k]), parts[k].length);
+    parts[k].forEach((m, i) => im.setMatrixAt(i, m));
+    im.castShadow = true; im.receiveShadow = true; world.add(im);
+  }
 }
 
 // ---------- cars ----------
@@ -435,42 +661,219 @@ function textSprite(text) {
   return s;
 }
 
+// ---- car shapes: a side profile extruded across the car's width ----
+// where a horizontal line at height y crosses the outline (front: the largest z, else the smallest)
+function profileZ(pts, y, front) {
+  let best = front ? -1e9 : 1e9;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [z1, y1] = pts[i], [z2, y2] = pts[i + 1];
+    if ((y1 - y) * (y2 - y) > 0 || y1 === y2) continue;
+    const z = z1 + (z2 - z1) * (y - y1) / (y2 - y1);
+    best = front ? Math.max(best, z) : Math.min(best, z);
+  }
+  return best;
+}
+// the outline's top at z
+function profileTop(pts, z) {
+  let best = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [z1, y1] = pts[i], [z2, y2] = pts[i + 1];
+    if ((z1 - z) * (z2 - z) > 0 || z1 === z2) continue;
+    best = Math.max(best, y1 + (y2 - y1) * (z - z1) / (z2 - z1));
+  }
+  return best;
+}
+// extrude an outline of [z, y] points across the width (x), centred; pinch(y) narrows it with height (0…1)
+function profileGeo(pts, width, bevel, segs, pinch) {
+  const sh = new THREE.Shape();
+  pts.forEach(([z, y], i) => (i ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: segs, curveSegments: 4 });
+  g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-Math.PI / 2);
+  if (pinch) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - pinch(p.getY(i)))); }
+  g.computeVertexNormals();
+  return g;
+}
+
+// a honeycomb grille mesh, drawn once
+function honeycomb() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 32;
+  const x = c.getContext("2d");
+  x.fillStyle = "#121315"; x.fillRect(0, 0, 64, 32); x.strokeStyle = "#4a4d52"; x.lineWidth = 1.5;
+  for (let r = 0; r < 5; r++) for (let q = 0; q < 9; q++) {
+    const cx = q * 8 + (r % 2) * 4, cy = r * 7 + 2; x.beginPath();
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; x.lineTo(cx + Math.cos(a) * 3.6, cy + Math.sin(a) * 3.6); }
+    x.closePath(); x.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 // Builds a car; returns { group, body, wheels }. Forward is +z.
 function makeCar(def, label) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body);
-  const paint = mat(def.col, { roughness: 0.55 }), glass = mat(0x2a3a4c, { roughness: 0.15, transparent: true, opacity: 0.62 });
-  const chrome = mat(0xd9dde2, { roughness: 0.25, metalness: 0.6 }), black = mat(0x18191c);
+  const paint = mat(def.col, { roughness: 0.5 }), roofM = mat(def.roof, { roughness: 0.5 }), glass = mat(0x24323f, { roughness: 0.1, transparent: true, opacity: 0.6 });
+  const chrome = mat(0xd9dde2, { roughness: 0.25, metalness: 0.6 }), black = mat(0x18191c), rubber = mat(0x2a2b2e);
+  const lampM = mat(0xfff3b0, { emissive: 0xffe08a, emissiveIntensity: 0.8 }), tailM = mat(0xff3030, { emissive: 0xaa0000 }), amber = mat(0xffa531, { emissive: 0x884400 });
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; body.add(o); return o; };
-  const { len: L, wid: Wd, bh, cab } = def, y0 = 0.42;
-  add(taperBox(Wd, bh, L, def.ft, def.rt, def.round ? 0.92 : 0.98), paint, 0, y0 + bh / 2, 0);
-  add(new THREE.BoxGeometry(Wd + 0.02, 0.16, L - 0.3), mat(def.stripe), 0, y0 + bh * 0.35, 0);
-  const cy = y0 + bh + cab.h / 2;
-  add(taperBox(Wd * 0.9, cab.h, cab.L, cab.ft, cab.rt, def.round ? 0.85 : 0.94), glass, 0, cy, cab.z);
-  const rl = cab.L - cab.ft - cab.rt, rz = cab.z + (cab.rt - cab.ft) / 2;
-  add(new THREE.BoxGeometry(Wd * 0.9 * (def.round ? 0.85 : 0.94) + 0.02, 0.1, rl + 0.05), mat(def.roof, { roughness: 0.6 }), 0, cy + cab.h / 2, rz);
-  [L / 2, -L / 2].forEach((z) => add(new THREE.BoxGeometry(Wd + 0.05, 0.16, 0.18), mat(0xc9ccd1, { roughness: 0.4 }), 0, y0 + 0.08, z));
-  const lampG = def.round ? new THREE.CylinderGeometry(0.17, 0.17, 0.08, 10) : new THREE.BoxGeometry(0.4, 0.2, 0.08);
-  [-1, 1].forEach((k) => {
-    const l = add(lampG, mat(0xfff3b0, { emissive: 0xffe08a, emissiveIntensity: 0.8 }), k * Wd * 0.32, y0 + bh * 0.6, L / 2 - def.ft * 0.4 + 0.02);
-    if (def.round) l.rotation.x = Math.PI / 2;
-  });
-  [-1, 1].forEach((k) => add(new THREE.BoxGeometry(0.32, 0.16, 0.06), mat(0xff3030, { emissive: 0xaa0000 }), k * Wd * 0.35, y0 + bh * 0.6, -L / 2 + def.rt * 0.4 - 0.02));
-  // details: flared wheel arches, grille, number plates, mirrors, exhaust, chrome belt line, a driver and co-driver
-  const wzA = L / 2 - 0.85;
-  for (const z of [wzA, -wzA]) add(new THREE.BoxGeometry(Wd + 0.14, 0.13, 1.1), paint, 0, 0.84, z);
-  add(new THREE.BoxGeometry(Wd * 0.52, bh * 0.32, 0.06), black, 0, y0 + bh * 0.45, L / 2 - def.ft * 0.45 + 0.03);
-  add(new THREE.BoxGeometry(Wd * 0.52, 0.04, 0.07), chrome, 0, y0 + bh * 0.45, L / 2 - def.ft * 0.45 + 0.04);
-  for (const k of [1, -1]) {
-    add(new THREE.BoxGeometry(0.52, 0.12, 0.03), mat(0xf6f6f2), 0, y0 + 0.24, k * (L / 2 + 0.1));
-    add(new THREE.BoxGeometry(0.06, 0.12, 0.035), mat(0x1f4fa3), -0.23, y0 + 0.24, k * (L / 2 + 0.1));
-    add(new THREE.BoxGeometry(0.16, 0.11, 0.08), paint, k * (Wd * 0.45 + 0.08), y0 + bh + 0.1, cab.z + cab.L / 2 - cab.ft * 0.6);
+  const box = (w, h, l, m, x, y, z) => add(new THREE.BoxGeometry(w, h, l), m, x, y, z);
+  const P = def.shape, Wd = def.wid, R = P.r || 0.42, round = !!P.round;
+  const cab = P.cab, belt = cab[0][1], roofY = Math.max(...cab.map((q) => q[1]));
+  const smooth = (v) => Math.max(0, Math.min(1, v));
+
+  // the body: the profile, with the floor and the wheel arches added underneath
+  const out = P.body.slice(), yb = P.body[P.body.length - 1][1], rear = out.pop();
+  const floor = [rear];
+  for (const wz of [P.wr, P.wf]) {
+    const ar = R + 0.08, ah = Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.1));
+    floor.push([wz - ar, yb], [wz - ar, R]);
+    for (let k = 1; k < 8; k++) { const a = Math.PI - k * Math.PI / 8; floor.push([wz + Math.cos(a) * ar, R + Math.sin(a) * ah]); }
+    floor.push([wz + ar, R], [wz + ar, yb]);
   }
-  const ex = add(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 8), chrome, Wd * 0.3, y0 + 0.04, -L / 2 - 0.08); ex.rotation.x = Math.PI / 2;
-  add(new THREE.BoxGeometry(Wd * 0.9 + 0.03, 0.04, cab.L - 0.05), chrome, 0, y0 + bh + 0.02, cab.z);
-  [[-0.36, 0xf4f1ea], [0.36, 0xfecc02]].forEach(([x, c]) => {
-    add(new THREE.IcosahedronGeometry(0.19, 1), mat(c, { roughness: 0.4 }), x, y0 + bh + cab.h * 0.45, cab.z + 0.15);
-    add(new THREE.BoxGeometry(0.4, 0.35, 0.3), mat(0x2b3242), x, y0 + bh + 0.1, cab.z + 0.05);
+  const bodyPts = out.concat(floor);
+  const bodyTop = Math.max(...P.body.map((q) => q[1]));
+  const bodyPinch = (y) => (round ? 0.1 : 0.03) * smooth((y - 0.6) / (bodyTop - 0.6)) ** 2;
+  const bev = round ? 0.09 : 0.04; // the rounded edge stands this far outside the profile
+  add(profileGeo(bodyPts, Wd, bev, round ? 3 : 1, bodyPinch), paint, 0, 0, 0);
+  const halfAt = (y) => Wd / 2 * (1 - bodyPinch(y));
+
+  // the glasshouse, the roof on top and the pillars round the windows
+  const cabW = halfAt(belt) * 2 - 0.12, cabPinch = round ? 0.22 : 0.12;
+  const cp = (y) => cabPinch * smooth((y - belt) / (roofY - belt));
+  add(profileGeo(cab.concat([[cab[cab.length - 1][0], belt - 0.06], [cab[0][0], belt - 0.06]]), cabW, 0, 0, cp), glass, 0, 0, 0);
+  // new points: the car's own profile (shared by every build of this car) must stay as it is
+  const top = cab.filter((q) => q[1] > roofY - 0.14), roofPts = top.map(([z, y]) => [z, y + 0.03]).concat(top.slice().reverse().map(([z, y]) => [z, y - 0.05]));
+  add(profileGeo(roofPts, cabW * (1 - cabPinch) + 0.05, 0.02, 1), roofM, 0, 0, 0);
+  const beam = (m, ax, ay, az, bx, by, bz, w) => {
+    const o = add(new THREE.BoxGeometry(w, w, Math.hypot(bx - ax, by - ay, bz - az) + w), m, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    o.lookAt(body.localToWorld(new V3(bx, by, bz))); return o;
+  };
+  const gx = (y) => cabW / 2 * (1 - cp(y)) + 0.01;
+  // pillar: the colour of the window pillars (black on some cars); trim: mirror caps and grille frame (otherwise chrome)
+  const pillarM = def.pillar != null ? mat(def.pillar, { roughness: 0.4 }) : roofM, trimM = def.trim != null ? mat(def.trim, { roughness: 0.35, metalness: 0.6 }) : chrome;
+  for (const k of [-1, 1]) {
+    for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; beam(pillarM, k * gx(y1), y1, z1, k * gx(y2), y2, z2, 0.07); }
+    const bz = top[0][0] + (top[top.length - 1][0] - top[0][0]) * 0.48, by = profileTop(cab, bz);
+    beam(pillarM, k * gx(belt), belt, bz, k * gx(by), by, bz, 0.08);
+    box(0.05, 0.04, cab[0][0] - cab[cab.length - 1][0], chrome, k * (halfAt(belt) + 0.005), belt - 0.03, (cab[0][0] + cab[cab.length - 1][0]) / 2); // the belt line
+  }
+
+  // the front: headlights, grille and bumper; the rear: lights, plate and bumper
+  const fz = (y) => profileZ(P.body, y, true) + bev, rz = (y) => profileZ(P.body, y, false) - bev, ly = P.ly, topAt = (z) => profileTop(P.body, z) + bev;
+  const zf = fz(ly);
+  if (P.lamps === "round") for (const k of [-1, 1]) {
+    const x = k * (round ? Wd * 0.33 : Wd * 0.35);
+    const ring = add(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 14), chrome, x, ly, zf - 0.02); ring.rotation.x = Math.PI / 2;
+    const l = add(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 14), lampM, x, ly, zf); l.rotation.x = Math.PI / 2;
+  } else if (P.lamps === "rect") for (const k of [-1, 1]) { box(0.42, 0.28, 0.06, chrome, k * Wd * 0.33, ly, zf - 0.01); box(0.36, 0.22, 0.06, lampM, k * Wd * 0.33, ly, zf + 0.01); box(0.12, 0.22, 0.06, amber, k * Wd * 0.45, ly, zf - 0.02); }
+  else if (P.lamps === "wide") for (const k of [-1, 1]) { box(0.5, 0.17, 0.06, lampM, k * Wd * 0.3, ly, zf); box(0.13, 0.17, 0.06, amber, k * Wd * 0.44, ly, zf - 0.03); }
+  else if (P.lamps === "c30") for (const k of [-1, 1]) {
+    // big swept-back headlights that wrap round onto the wings, with a projector inside
+    const l = box(0.56, 0.2, 0.34, mat(0xe9eef2, { roughness: 0.15, metalness: 0.3 }), k * Wd * 0.34, ly, zf - 0.2); l.rotation.set(0.08, k * 0.5, 0);
+    const pj = add(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), lampM, k * Wd * 0.28, ly, zf - 0.03); pj.rotation.x = Math.PI / 2;
+  } else if (P.lamps === "swept") for (const k of [-1, 1]) { const l = box(0.5, 0.16, 0.1, lampM, k * Wd * 0.33, ly, zf - 0.07); l.rotation.y = k * 0.4; }
+  else if (P.lamps === "popup") {
+    // closed pop-up lights: lids in the bonnet, with small lamps in the bumper
+    const lz = zf - 0.4, lyT = topAt(lz), lidM = mat(new THREE.Color(def.col).multiplyScalar(0.75).getHex(), { roughness: 0.5 });
+    for (const k of [-1, 1]) { const lid = box(0.4, 0.025, 0.26, lidM, k * Wd * 0.3, lyT + 0.005, lz); lid.rotation.x = -0.2; box(0.28, 0.08, 0.05, lampM, k * Wd * 0.3, ly - 0.05, fz(ly - 0.05)); }
+  }
+  const gw = { wide: Wd * 0.42, slats: Wd * 0.28, box: Wd * 0.38, oval: Wd * 0.4, slim: Wd * 0.55, modern: Wd * 0.3, chrome: Wd * 0.48, wing: Wd * 0.26 }[P.grille] || Wd * 0.4;
+  const gy = P.grille === "slim" ? 0.38 : P.grille === "oval" ? ly - 0.12 : ly - (P.grille === "modern" ? 0.12 : 0.02);
+  const gh = { slim: 0.1, slats: 0.16, box: 0.3, oval: 0.2, modern: 0.14, chrome: 0.26, wide: 0.2, wing: 0.2 }[P.grille] || 0.2;
+  const gz = fz(gy);
+  if (P.grille !== "c30") box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
+  if (P.grille === "box" || P.grille === "chrome" || P.grille === "oval" || P.grille === "wide") {
+    box(gw + 0.06, 0.035, 0.07, chrome, 0, gy + gh / 2, gz); box(gw + 0.06, 0.035, 0.07, chrome, 0, gy - gh / 2, gz);
+    const bars = P.grille === "chrome" ? 7 : 3;
+    for (let i = 0; i < bars; i++) box(P.grille === "chrome" ? 0.025 : gw, P.grille === "chrome" ? gh : 0.02, 0.07, chrome, P.grille === "chrome" ? (i - (bars - 1) / 2) * gw / bars : 0, P.grille === "chrome" ? gy : gy + (i - 1) * gh / 4, gz);
+  } else if (P.grille === "slats") for (let i = -1; i <= 1; i++) box(gw, 0.02, 0.07, mat(0x3a3b40), 0, gy + i * 0.05, gz);
+  if (P.grille === "c30") {
+    // a trapezium grille with a honeycomb mesh and a bright surround, a wide intake below and fog lamps in the corners
+    const gT = Wd * 0.5, gH = 0.22, gY = ly - 0.08, z0 = fz(gY);
+    const g = new THREE.BoxGeometry(gT, gH, 0.06), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) if (q.getY(i) < 0) q.setX(i, q.getX(i) * 0.8);
+    add(g, mat(0xffffff, { map: honeycomb(), roughness: 0.6 }), 0, gY, z0 + 0.01);
+    box(gT + 0.04, 0.035, 0.07, chrome, 0, gY + gH / 2, z0 + 0.02); box(gT * 0.8 + 0.04, 0.035, 0.07, chrome, 0, gY - gH / 2, z0 + 0.02);
+    for (const k of [-1, 1]) { const sd = box(0.035, gH + 0.03, 0.07, chrome, k * gT * 0.45, gY, z0 + 0.02); sd.rotation.z = k * 0.2; }
+    box(Wd * 0.55, 0.12, 0.06, mat(0xffffff, { map: honeycomb(), roughness: 0.6 }), 0, 0.42, fz(0.42) + 0.0);
+    for (const k of [-1, 1]) {
+      const fy = 0.45, f = box(0.32, 0.17, 0.08, black, k * Wd * 0.36, fy, fz(fy) - 0.04); f.rotation.y = k * 0.3;
+      const fl = add(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), lampM, k * Wd * 0.36, fy, fz(fy) + 0.01); fl.rotation.x = Math.PI / 2;
+    }
+  }
+  if (P.grille === "modern") box(Wd * 0.62, 0.16, 0.06, black, 0, 0.42, fz(0.42) - 0.01); // the lower air intake
+  if (P.grille === "wing") {
+    // a narrow centre grille in a chrome frame with a chrome wing across its top, a wide air intake below it and fog lamps
+    const z = gz - 0.015;
+    box(gw + 0.06, 0.035, 0.07, trimM, 0, gy + gh / 2 + 0.01, z); box(gw + 0.02, 0.03, 0.07, trimM, 0, gy - gh / 2 - 0.01, z);
+    for (const k of [-1, 1]) { box(0.03, gh + 0.03, 0.07, trimM, k * (gw / 2 + 0.02), gy, z); box(Wd * 0.16, 0.03, 0.07, trimM, k * (gw / 2 + Wd * 0.08), gy + gh / 2 - 0.02, z + 0.01); }
+    for (let i = -1; i <= 1; i++) box(gw - 0.04, 0.015, 0.07, mat(0x3a3b40), 0, gy + i * 0.055, z + 0.005);
+    box(Wd * 0.66, 0.15, 0.06, black, 0, 0.42, fz(0.42) - 0.01);
+    for (const k of [-1, 1]) { const f = add(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10), lampM, k * Wd * 0.38, 0.42, fz(0.42) - 0.02); f.rotation.x = Math.PI / 2; }
+  }
+  const bump = (z, dir) => {
+    if (P.bumper === "chrome") { box(Wd + 0.04, 0.12, 0.12, chrome, 0, 0.44, z + dir * 0.04); for (const k of [-1, 1]) box(0.08, 0.2, 0.08, chrome, k * Wd * 0.22, 0.52, z + dir * 0.06); }
+    else if (P.bumper === "big") { box(Wd + 0.06, 0.2, 0.22, mat(0x8c9096, { roughness: 0.4, metalness: 0.3 }), 0, 0.45, z + dir * 0.09); box(Wd + 0.08, 0.06, 0.24, black, 0, 0.45, z + dir * 0.1); }
+    else if (P.bumper === "black") box(Wd + 0.03, 0.18, 0.14, rubber, 0, 0.4, z + dir * 0.04);
+  };
+  bump(fz(0.44), 1); bump(rz(0.44), -1);
+  if (P.clad) { box(Wd * 0.9, 0.12, 0.1, black, 0, 0.34, fz(0.34) - 0.02); box(Wd * 0.94, 0.16, 0.1, black, 0, 0.36, rz(0.36) + 0.02); }
+  // a thin panel from height y1 to y2 that follows the surface zAt(y), and the rear of the glasshouse
+  const slab = (w, m, x, y1, y2, zAt, th = 0.04) => {
+    const za = zAt(y1), zb = zAt(y2), o = box(w, Math.hypot(y2 - y1, zb - za), th, m, x, (y1 + y2) / 2, (za + zb) / 2);
+    o.rotation.x = Math.atan2(zb - za, y2 - y1); return o;
+  };
+  const rearCab = (y) => profileZ(cab, y, false) - 0.025, foot = cab[cab.length - 1][1];
+  const bodyTopR = Math.min(foot - 0.02, profileTop(P.body, cab[cab.length - 1][0] - 0.12));
+  const tz = (y) => rz(y) - 0.02, ty = P.tail === "tall" ? belt - 0.05 : P.tail === "fin" ? topAt(rz(0.7) + 0.15) - 0.25 : ly;
+  if (P.tail === "round") for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), tailM, k * Wd * 0.38, ty, tz(ty)); l.rotation.x = Math.PI / 2; }
+  else if (P.tail === "tall") for (const k of [-1, 1]) box(0.16, 0.5, 0.06, tailM, k * (Wd / 2 - 0.12), ty, tz(ty));
+  else if (P.tail === "fin") for (const k of [-1, 1]) box(0.12, 0.34, 0.08, tailM, k * (Wd / 2 - 0.1), ty, tz(ty) + 0.04);
+  else if (P.tail === "band") { box(Wd * 0.92, 0.18, 0.06, tailM, 0, ty, tz(ty)); box(Wd * 0.3, 0.2, 0.065, black, 0, ty, tz(ty) - 0.005); }
+  else if (P.tail === "c30") {
+    // the glass tailgate: a black glass panel framed by a dark band with a round bottom, tall lights along the rear
+    // pillars that step out at the bottom, and red reflectors low in the bumper
+    const yB = belt - 0.34, glassBlack = mat(0x0d1318, { roughness: 0.06, metalness: 0.5 });
+    slab(Wd * 0.6, glassBlack, 0, yB, bodyTopR, (y) => rz(y) - 0.012);
+    slab(cabW * 0.82, glassBlack, 0, foot + 0.01, cab[cab.length - 2][1] - 0.03, rearCab);
+    slab(Wd * 0.7, mat(0x3a3d42), 0, yB - 0.12, yB + 0.02, (y) => rz(y) - 0.006);
+    for (const k of [-1, 1]) { const c = box(0.3, 0.08, 0.05, mat(0x3a3d42), k * Wd * 0.33, yB + 0.03, rz(yB + 0.03) - 0.006); c.rotation.z = -k * 0.55; }
+    const top = cab[cab.length - 2][1] - 0.04, xL = (y) => gx(y) - 0.06;
+    for (const k of [-1, 1]) {
+      slab(0.13, tailM, k * xL(foot + 0.1), foot + 0.01, top, (y) => rearCab(y) - 0.01, 0.05);
+      slab(0.16, tailM, k * (halfAt(belt) - 0.1), belt - 0.05, bodyTopR, (y) => rz(y) - 0.02, 0.05);
+      slab(0.3, tailM, k * (halfAt(belt - 0.2) - 0.17), belt - 0.34, belt - 0.02, (y) => rz(y) - 0.02, 0.05);
+      const rv = add(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10), mat(0xf4f4f4, { emissive: 0x555555 }), k * (halfAt(belt - 0.2) - 0.17), belt - 0.22, rz(belt - 0.22) - 0.05); rv.rotation.x = Math.PI / 2;
+      box(0.34, 0.05, 0.04, tailM, k * Wd * 0.3, 0.46, rz(0.46) - 0.01);
+    }
+  }
+  else if (P.tail === "pillar") {
+    // an estate's lights: from the bumper up the rear pillars to the roof (ice: the top part clear, as on newer cars)
+    const top = cab[cab.length - 2][1] - 0.06, clear = mat(0xe8eef2, { roughness: 0.2, emissive: 0x444444 });
+    for (const k of [-1, 1]) {
+      slab(0.18, tailM, k * (halfAt(belt) - 0.11), belt - 0.36, foot - 0.02, tz, 0.05);
+      slab(0.12, P.ice ? clear : tailM, k * (gx(foot + 0.1) - 0.07), foot + 0.01, top, (y) => rearCab(y) - 0.01, 0.05);
+    }
+  }
+  else for (const k of [-1, 1]) box(0.46, 0.16, 0.06, tailM, k * Wd * 0.3, ty, tz(ty));
+  for (const [z, dir] of [[fz(0.56), 1], [rz(0.62), -1]]) {
+    const py = dir > 0 ? 0.56 : 0.62;
+    box(0.52, 0.12, 0.03, mat(0xf6f6f2), 0, py, z + dir * 0.03); box(0.06, 0.12, 0.035, mat(0x1f4fa3), -0.23, py, z + dir * 0.03);
+  }
+  for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 10), chrome, k * Wd * 0.3, 0.3, rz(0.32) - 0.05); ex.rotation.x = Math.PI / 2; }
+  // stripe along the side, mirrors, the driver and co-driver
+  const doorZ = (P.wf + P.wr) / 2 + 0.05;
+  for (const k of [-1, 1]) {
+    if (def.stripe != null) box(0.03, 0.07, P.wf - P.wr - 1.1, mat(def.stripe), k * (halfAt(0.5) + 0.01), 0.5, (P.wf + P.wr) / 2);
+    if (P.clad) { // black plastic round the wheel arches and along the sills
+      for (const wz of [P.wf, P.wr]) { const ar = R + 0.1, t = add(new THREE.TorusGeometry(ar, 0.06, 4, 14, Math.PI), black, k * (Wd / 2 - 0.03), R, wz); t.rotation.y = Math.PI / 2; t.scale.y = Math.min(1, (profileTop(P.body, wz) - R - 0.06) / ar); }
+      box(0.06, 0.12, P.wf - P.wr - 2 * (R + 0.12), black, k * (Wd / 2 - 0.01), 0.36, (P.wf + P.wr) / 2);
+    }
+    box(0.16, 0.1, 0.07, def.trim != null ? trimM : roofM, k * (halfAt(belt) + 0.08), belt + 0.1, cab[0][0] - 0.25);
+  }
+  const seatZ = top[0][0] - 0.45, headY = belt + (profileTop(cab, seatZ) - belt) * 0.55;
+  [[-0.34, 0xf4f1ea], [0.34, 0xfecc02]].forEach(([x, c]) => {
+    add(new THREE.IcosahedronGeometry(0.17, 1), mat(c, { roughness: 0.4 }), x, headY, seatZ);
+    box(0.4, 0.3, 0.3, mat(0x2b3242), x, belt - 0.02, seatZ - 0.08);
   });
   // start number on the doors
   const cv = document.createElement("canvas"); cv.width = cv.height = 64;
@@ -478,19 +881,42 @@ function makeCar(def, label) {
   c.fillStyle = "#fff"; c.beginPath(); c.arc(32, 32, 30, 0, 7); c.fill();
   c.fillStyle = "#111"; c.font = "800 34px Rubik, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(def.num, 32, 34);
   const nm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true });
-  [-1, 1].forEach((k) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), nm); p.position.set(k * (Wd / 2 + 0.02), y0 + bh * 0.55, 0.1); p.rotation.y = k * Math.PI / 2; body.add(p); });
-  if (def.extra.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 10), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x, y0 + bh + 0.05, L / 2 + 0.1); l.rotation.x = Math.PI / 2; });
-  if (def.extra.includes("rack")) { add(new THREE.BoxGeometry(Wd * 0.75, 0.08, rl * 0.9), mat(0x2a2a2a), 0, cy + cab.h / 2 + 0.22, rz); add(new THREE.BoxGeometry(0.6, 0.35, 1.1), mat(0x2f6b3e), 0, cy + cab.h / 2 + 0.42, rz - 0.2); }
-  if (def.extra.includes("flaps")) [-1, 1].forEach((k) => add(new THREE.BoxGeometry(0.4, 0.4, 0.04), mat(0xc8102e), k * (Wd / 2 - 0.25), 0.35, -L / 2 * 0.62 - 0.45));
-  if (def.extra.includes("spoiler")) add(new THREE.BoxGeometry(Wd * 0.8, 0.08, 0.45), mat(def.col, { roughness: 0.6 }), 0, cy - cab.h * 0.2, cab.z - cab.L / 2 + 0.1);
-  if (def.extra.includes("turbo")) add(new THREE.BoxGeometry(0.5, 0.06, 0.7), mat(0x2a2a2e), 0, y0 + bh + 0.03, L / 2 - 0.9);
-  if (def.extra.includes("glasstail")) add(new THREE.BoxGeometry(Wd * 0.78, bh * 0.55, 0.06), glass, 0, y0 + bh * 0.62, -L / 2 + def.rt * 0.3 - 0.02);
-  const wz = L / 2 - 0.85;
-  [[-1, wz], [1, wz], [-1, -wz], [1, -wz]].forEach(([k, z]) => {
-    const piv = new THREE.Group(); piv.position.set(k * (Wd / 2 - 0.05), 0.42, z);
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10), mat(0x1d1d22)); w.rotation.z = Math.PI / 2; w.castShadow = true;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 8), mat(def.hub || 0xd8d8d8)); hub.rotation.z = Math.PI / 2;
-    const spin = new THREE.Group(); spin.add(w, hub); piv.add(spin); group.add(piv); wheels.push(piv);
+  [-1, 1].forEach((k) => { const ny = Math.max(0.74, belt - 0.24), p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), nm); p.position.set(k * (halfAt(ny) + 0.02), ny, doorZ); p.rotation.y = k * Math.PI / 2; body.add(p); });
+  // extras, as whole words (lights is not lights2, lip is not bootlip): rally lamps, roof rack, mud flaps, spoiler, bonnet scoop, glass tailgate
+  const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
+  if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
+  if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
+  if (ex2.includes("flaps")) for (const k of [-1, 1]) for (const w of [P.wf, P.wr]) box(0.34, 0.34, 0.03, mat(0xc8102e), k * (Wd / 2 - 0.2), 0.2, w - R - 0.12);
+  if (ex2.includes("lights2")) for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 14), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), k * 0.42, 0.66, fz(0.5) + 0.1); l.rotation.x = Math.PI / 2; const r2 = add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 14), black, k * 0.42, 0.66, fz(0.5) + 0.05); r2.rotation.x = Math.PI / 2; }
+  if (ex2.includes("wing")) {
+    // a big rally wing above the tailgate on two uprights, with end plates and a brake light
+    const wz = roofR - 0.12, wy = profileTop(cab, roofR + 0.05) + 0.18, wm = mat(def.roof, { roughness: 0.5 });
+    const plate = box(cabW * 1.04, 0.06, 0.48, wm, 0, wy, wz); plate.rotation.x = -0.1;
+    for (const k of [-1, 1]) { box(0.04, 0.16, 0.5, black, k * cabW * 0.53, wy + 0.02, wz); box(0.06, 0.22, 0.1, black, k * cabW * 0.3, wy - 0.13, wz + 0.1); }
+    box(0.4, 0.05, 0.03, tailM, 0, wy - 0.03, wz - 0.28);
+  }
+  if (ex2.includes("spoiler")) {
+    // on a sloping hatch it sits on the slope; on an estate's upright tailgate at the end of the roof, tilted down
+    const steep = (top[top.length - 1][0] - cab[cab.length - 1][0]) < 0.37;
+    if (steep) { const sp = box(cabW * 0.9, 0.04, 0.26, mat(def.roof, { roughness: 0.6 }), 0, roofY + 0.04, roofR - 0.02); sp.rotation.x = 0.18; }
+    else { const sz = roofR - 0.05; box(cabW * 0.95, 0.05, 0.32, mat(def.roof, { roughness: 0.6 }), 0, profileTop(cab, sz) + 0.06, sz - 0.08); }
+  }
+  if (ex2.includes("bootlip")) { const z = rz(0.9) + 0.12; box(Wd * 0.78, 0.05, 0.16, paint, 0, profileTop(P.body, z) + bev + 0.03, z); }
+  if (ex2.includes("fogs")) for (const k of [-1, 1]) { const f = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), lampM, k * Wd * 0.34, 0.37, fz(0.37) + 0.0); f.rotation.x = Math.PI / 2; }
+  if (ex2.includes("lip")) box(Wd * 0.94, 0.04, 0.16, black, 0, 0.33, fz(0.34) - 0.04); // a front splitter
+  if (ex2.includes("turbo")) { const sz = (P.wf + cab[0][0]) / 2; box(0.5, 0.06, 0.6, mat(0x2a2a2e), 0, topAt(sz) + 0.01, sz); }
+  if (ex2.includes("glasstail")) { const y1 = belt - 0.3, y2 = cab[cab.length - 1][1] + 0.12; box(Wd * 0.74, y2 - y1, 0.05, mat(0x10161c, { roughness: 0.08, metalness: 0.4 }), 0, (y1 + y2) / 2, rz((y1 + y2) / 2) - 0.01); }
+  // wheels: tyre, rim and hub cap; they turn in their arches
+  [[-1, P.wf], [1, P.wf], [-1, P.wr], [1, P.wr]].forEach(([k, z]) => {
+    const piv = new THREE.Group(); piv.position.set(k * (Wd / 2 - 0.16), R, z);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.26, 14), mat(0x1d1d22)); w.rotation.z = Math.PI / 2; w.castShadow = true;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(R * (def.spokes ? 0.72 : 0.6), R * (def.spokes ? 0.72 : 0.6), 0.28, 12), mat(def.hub || 0xd8d8d8, { roughness: 0.35, metalness: 0.3 })); hub.rotation.z = Math.PI / 2;
+    const spin = new THREE.Group(); spin.add(w, hub);
+    if (def.spokes) for (let i = 0; i < 5; i++) { // five spokes on the outside face
+      const a = i * Math.PI * 2 / 5, sp = new THREE.Mesh(new THREE.BoxGeometry(0.04, R * 0.62, 0.09), mat(def.spokes, { roughness: 0.3, metalness: 0.5 }));
+      sp.position.set(k * 0.145, Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3); sp.rotation.x = a; spin.add(sp);
+    } else spin.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, R * 0.9, 0.05), mat(0x55585e))); // a bar that shows the wheel turning
+    piv.add(spin); group.add(piv); wheels.push(piv);
   });
   if (label) group.add(textSprite(label));
   return { group, body, wheels };
@@ -503,12 +929,65 @@ for (let i = 0; i < 70; i++) {
   m.visible = false; scene.add(m); dust.push({ m, life: 0, max: 1 });
 }
 let dustI = 0;
-function puff(x, z, amt, colour) {
+function puff(x, z, amt, colour, y = 0) {
   const d = dust[dustI++ % dust.length];
   d.m.material.color.setHex(colour != null ? colour : T.dust);
-  d.m.position.set(x + (Math.random() - 0.5), 0.5, z + (Math.random() - 0.5));
+  d.m.position.set(x + (Math.random() - 0.5), y + 0.5, z + (Math.random() - 0.5));
   d.m.visible = true; d.life = 1; d.max = amt; d.m.scale.setScalar(0.6);
 }
+// The night sky: stars, the moon where the light comes from, and the northern lights (aurora) as waving curtains.
+// It follows the camera (stepSky()), so it always stands far away; it uses no rnd(), so the decor stays the same.
+function buildSky() {
+  if (!T.stars && !T.aurora) return null;
+  const g = new THREE.Group(), hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  if (T.stars) {
+    const n = 700, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = hash(i) * Math.PI * 2, e = Math.asin(0.08 + hash(i + 999) * 0.92), r = 640;
+      pos.set([Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r], i * 3);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false })));
+    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(600);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf4f1e2, fog: false }));
+    moon.position.copy(sa); g.add(moon);
+  }
+  if (T.aurora) {
+    // three curtains on arcs round the sky: green at the foot, fading to violet and nothing at the top
+    g.userData.aurora = [];
+    for (let k = 0; k < 3; k++) {
+      const n = 64, geo = new THREE.PlaneGeometry(1, 1, n, 1), p = geo.attributes.position, col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        const top = p.getY(i) > 0, u = (p.getX(i) + 0.5), fade = Math.sin(u * Math.PI);
+        const c = top ? [0.35 * fade, 0.1 * fade, 0.45 * fade] : [0.15 * fade, 0.95 * fade, 0.55 * fade];
+        col.set(c, i * 3);
+      }
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.frustumCulled = false; m.renderOrder = -1;
+      m.userData = { k, base: Float32Array.from(p.array), r: 480 - k * 50, y0: 45 + k * 25, h: 190 - k * 30, a0: 1.2 + k * 1.9, span: 2.4 - k * 0.4 };
+      g.add(m); g.userData.aurora.push(m);
+    }
+    stepSky(0);
+  }
+  return g;
+}
+function stepSky(t) {
+  if (!sky) return;
+  sky.position.copy(camera.position);
+  for (const m of sky.userData.aurora || []) {
+    const d = m.userData, p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = d.base[i * 3] + 0.5, top = d.base[i * 3 + 1] > 0, a = d.a0 + (u - 0.5) * d.span;
+      const r = d.r + Math.sin(u * 9 + t * 0.21 + d.k) * 30 + Math.sin(u * 23 - t * 0.37) * 10;
+      const y = d.y0 + (top ? d.h * (0.8 + 0.3 * Math.sin(u * 13 + t * 0.3 + d.k * 2)) : 0);
+      p.setXYZ(i, Math.cos(a) * r, y, -Math.sin(a) * r);
+    }
+    p.needsUpdate = true;
+    m.material.opacity = 0.45 + 0.15 * Math.sin(t * 0.25 + d.k * 1.7);
+  }
+}
+
 function stepDust(dt) {
   for (const d of dust) {
     if (d.life <= 0) continue;
@@ -540,5 +1019,14 @@ function nearest(x, z, hint, range) {
   let b = 1e9, bi = hint;
   for (let k = -range; k <= range; k++) { const i = ((hint + k) % M + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; bi = i; } }
   return bi;
+}
+
+// The height of the land under (x, z): the road's own height on the road and its verges (along the samples, so a
+// car on a bridge drives over the deck), the terrain everywhere else. hint is a nearby sample index.
+function heightAt(x, z, hint = 0, range = 40) {
+  const i = nearest(x, z, hint, range), s = S[i];
+  if (Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz) >= W / 2 + 3.5) return groundY(x, z);
+  const along = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[(i + (along >= 0 ? 1 : M - 1)) % M];
+  return s.y + (o.y - s.y) * Math.min(1, Math.abs(along) / (Math.hypot(o.x - s.x, o.z - s.z) || 1));
 }
 // @license-end

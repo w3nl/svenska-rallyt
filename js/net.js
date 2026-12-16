@@ -4,20 +4,21 @@
 // relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
 //
 // Messages (Trystero action names are at most 12 bytes):
-//   hello {name, car, theme, r, rr} who you are, and the race you are racing (rr) if any; sent on joining, to every
-//                                  newcomer, when you change car and when you go back to the menu
-//   pos   {x, z, h, v, s, l, i, f, r, th} 15 times a second while racing: position, lap, finished, race and its season
-//   start {theme, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
+//   hello {name, car, level, r, rr, host} who you are, the race you are racing (rr) if any, and whether you made
+//                                  the room (host: you choose the track and start the races); sent on joining, to
+//                                  every newcomer, when you change car or track and when you go back to the menu
+//   pos   {x, z, h, v, s, l, i, f, r, lv} 15 times a second while racing: position, lap, finished, race and its level
+//   start {level, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r)
 
 const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
 const APP_ID = "nl.w3nl.svenska-rallyt";
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
-// other rules for starts and seasons) lands in another room and never mixes with this one; reloading fetches the
+// other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 2;
+const NET_PROTO = 5;
 
-const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
+const NET = { room: null, code: "", host: false, order: [], selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
 // A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
@@ -32,7 +33,22 @@ function newRoomCode() {
 }
 
 // hello also tells whether you are racing, and which race
-function myHello() { return { name: playerName(), car: carI, theme, r: NET.race, rr: racingNow() }; }
+function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host }; }
+
+// Who starts the races and picks the track: whoever made the room (host). If they are not in the room (left, or not
+// there yet), the player with the lowest id takes over, so a room never gets stuck. Should more than one say they
+// made it (a duplicated tab keeps the flag), the lowest id among them leads: everyone picks the same player.
+// Returns null when that is you.
+function leader() {
+  const all = [{ id: NET.selfId, host: NET.host, me: true }, ...Object.values(NET.peers).filter((p) => p.hello)];
+  const hosts = all.filter((p) => p.host), pool = hosts.length ? hosts : all;
+  const lead = pool.reduce((a, b) => (b.id < a.id ? b : a));
+  return lead.me ? null : lead;
+}
+// The starting grid in the room's menu: you and every player on the same track, in the order a race would use
+function lobbyOrder() {
+  return [NET.selfId, ...Object.values(NET.peers).filter((p) => p.hello && p.level === level && !p.racing).map((p) => p.id)].sort();
+}
 
 // The race running in the room: the highest race that another player is still driving (not finished, and heard
 // from lately). While there is one, nobody can start a new race; newcomers can watch it.
@@ -49,14 +65,21 @@ function canStart() {
   if (!netOn()) return true;
   const now = performance.now();
   if (now - NET.joinedAt < SYNC_WAIT || now - NET.peerAt < SYNC_WAIT) return false;
-  return Object.values(NET.peers).every((p) => p.hello) && !roomRace();
+  return Object.values(NET.peers).every((p) => p.hello) && !roomRace() && !leader();
 }
 
-async function netJoin(code) {
+// Did you make room `code`? Yes when you just made it (made), or made it earlier in this tab (a reload).
+function roomHost(code, made) {
+  if (made) { try { sessionStorage.setItem("rallyt-hosted", code); } catch (_) {} return true; }
+  try { return sessionStorage.getItem("rallyt-hosted") === code; } catch (_) { return false; }
+}
+// host: you made this room (a new code), so you start its races; remembered for this tab, so a reload keeps it
+async function netJoin(code, host) {
   code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (!code) return;
   netLeave();
   NET.code = code;
+  NET.host = roomHost(code, host);
   netStatus(t("connecting")); // canStart() is false from here until the room is joined
   let lib;
   try { lib = await import(TRYSTERO_URL); }
@@ -86,10 +109,12 @@ async function netJoin(code) {
     const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
     const name = String(d.name || t("player")).slice(0, 16);
     if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
-    p.theme = d.theme; p.hello = true; p.seenAt = performance.now();
+    p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true;
+    p.hello = true; p.seenAt = performance.now();
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.rr === true ? r : "";
+    followLeader();
     netStatus("");
   });
   // Everything from other players is checked before it touches the game: only finite numbers within reach,
@@ -101,11 +126,11 @@ async function netJoin(code) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.f ? "" : r; p.seenAt = performance.now();
-    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, th: Object.prototype.hasOwnProperty.call(THEMES, d.th) ? d.th : "", t: performance.now() };
+    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, lv: Object.prototype.hasOwnProperty.call(LEVELS, d.lv) ? d.lv : "", t: performance.now() };
   });
   getStart((d) => {
-    if (!d || !Object.prototype.hasOwnProperty.call(THEMES, d.theme) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
-    remoteStart(d.theme, d.order.map(String), d.id);
+    if (!d || !Object.prototype.hasOwnProperty.call(LEVELS, d.level) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
+    remoteStart(d.level, d.order.map(String), d.id);
   });
   getDone((d, id) => {
     const r = String(d.r || "");
@@ -121,7 +146,7 @@ async function netJoin(code) {
 function netLeave() {
   if (NET.room) { try { NET.room.leave(); } catch (_) {} }
   for (const id in NET.peers) removePeer(id);
-  NET.room = null; NET.code = ""; NET.send = {}; NET.peers = {}; NET.results = {}; NET.race = ""; NET.top = ""; NET.epoch = 0;
+  NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.race = ""; NET.top = ""; NET.epoch = 0;
   try { history.replaceState(null, "", location.pathname); } catch (_) {}
   netStatus("");
 }
@@ -147,22 +172,35 @@ function ghostMesh(p) {
 function stepGhosts(dt) {
   const now = performance.now();
   for (const id in NET.peers) {
-    const p = NET.peers[id], c = p.cur, g = p.mesh && p.mesh.group;
+    const p = NET.peers[id], g = p.mesh && p.mesh.group;
     if (!g) continue;
-    const show = !!c && mode !== "menu" && c.r === (mode === "watch" ? NET.watch : NET.race) && now - c.t < 3000;
+    let c = p.cur;
+    const live = !!c && mode !== "menu" && c.r === (mode === "watch" ? NET.watch : NET.race) && now - c.t < 3000;
+    // no position from this race yet (the countdown, or a moment after the start): they stand in their grid slot;
+    // in the room's menu everyone on your track stands on the grid beside you
+    if (!live) {
+      const order = mode === "menu" ? (netOn() && !NET.watch ? lobbyOrder() : []) : mode !== "watch" && NET.race && !(c && c.r === NET.race) ? NET.order : [];
+      c = order.includes(id) && order.length > 1 ? gridPose(id, order) : null;
+    }
+    const show = !!c;
     g.visible = show;
     if (!show) { p.kick = null; continue; }
-    const age = Math.min(0.25, (now - c.t) / 1000);
+    const age = live ? Math.min(0.25, (now - c.t) / 1000) : 0;
     let tx = c.x + Math.sin(c.h) * c.v * age, tz = c.z + Math.cos(c.h) * c.v * age;
     // a push from our car: the offset it has moved them so far (it evolves in collide.js, in the fixed step)
     if (p.kick) { tx += p.kick.ox; tz += p.kick.oz; }
-    if (!p.shown || Math.hypot(tx - g.position.x, tz - g.position.z) > 25) { g.position.set(tx, 0, tz); g.rotation.y = c.h; p.shown = true; }
+    if (!p.shown || Math.hypot(tx - g.position.x, tz - g.position.z) > 25) { g.position.set(tx, heightAt(tx, tz, c.i), tz); g.rotation.y = c.h; p.shown = true; }
     const k = Math.min(1, dt * 12);
     g.position.x += (tx - g.position.x) * k; g.position.z += (tz - g.position.z) * k;
-    g.position.y += (groundY(g.position.x, g.position.z) - g.position.y) * k;
+    g.position.y += (heightAt(g.position.x, g.position.z, c.i) - g.position.y) * k;
     let dh = c.h - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.rotation.y += dh * k;
     p.mesh.wheels[0].rotation.y = p.mesh.wheels[1].rotation.y = c.s * 0.45;
     p.mesh.wheels.forEach((w) => { w.children[0].rotation.x += c.v * dt / 0.42; });
   }
+}
+// where a player stands on the starting grid, standing still
+function gridPose(id, order) {
+  const slot = gridSlot(order.indexOf(id) % 6, order.length < 2), s = S[slot.i];
+  return { x: s.x + s.nx * slot.side, z: s.z + s.nz * slot.side, h: Math.atan2(s.tx, s.tz), v: 0, s: 0, i: slot.i };
 }
 // @license-end
