@@ -17,7 +17,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **Game feel**: short, deterministic feedback (dust, a tiny freeze on a hit, a flash), never holding the game, plus a setting for less shaking and flashing.
 - **Touch buttons that grow with the screen**, with a hit area a little outside the circle, and a thumb that can roll from ◀ to ▶ without lifting.
 - **Held keys survive menus**: after a menu, buttons still held count again without repeating one-shot presses.
-- **The same files as apps**: Android (a WebView around `_site/`), a Chrome and Firefox extension, a Linux snap, itch.io; with `privacy.html` for the stores and links to the source and licence in the game.
+- **The same files as apps**: Android (a WebView around `_site/`) *(built: `android/`, `docs/android.md`, `privacy.html`)*; still to do: a Chrome and Firefox extension, a Linux snap, itch.io.
 - **A demo that plays itself** after a while on the title screen, and **the maker's notes**: small optional secrets.
 
 ## Driving

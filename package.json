@@ -11,6 +11,8 @@
     "build": "node tools/build-site.js",
     "test": "playwright test",
     "icons": "python3 tools/icons.py",
+    "build:aab": "node tools/build-aab.js",
+    "store": "node tools/store-assets.js",
     "maps": "node tools/maps.js"
   },
   "devDependencies": {

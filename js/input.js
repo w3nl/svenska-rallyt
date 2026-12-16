@@ -38,7 +38,24 @@ document.querySelectorAll("[data-k]").forEach((b) => {
 // Select (View) the controls
 const padPrev = {};
 let padStickPrev = { x: 0, y: 0 };
+// The Android app passes a controller on itself as window.__nativePad ({ buttons: values 0…1 in the standard layout,
+// presses: a counter per button, axes }), because the WebView does not pass on the Gamepad API on every device.
+// A press shorter than a frame still counts once, through its counter.
+let nativePresses = [];
+function nativePad() {
+  const n = window.__nativePad;
+  if (!n || !Array.isArray(n.buttons)) return null;
+  const pr = Array.isArray(n.presses) ? n.presses : [];
+  const buttons = n.buttons.map((v, i) => {
+    const value = Math.max(0, Math.min(1, +v || 0));
+    return { pressed: value > 0.5 || (pr[i] || 0) !== (nativePresses[i] || 0), value };
+  });
+  nativePresses = pr.slice();
+  return { buttons, axes: Array.isArray(n.axes) ? n.axes.map((a) => +a || 0) : [], connected: true, native: true };
+}
 function getPad() {
+  const native = nativePad();
+  if (native) return native;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const p of pads) if (p && p.connected !== false) return p;
   return null;

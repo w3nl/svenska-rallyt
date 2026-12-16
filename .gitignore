@@ -4,3 +4,12 @@ dist/
 playwright-report/
 test-results/
 .DS_Store
+
+# Android app: the game is copied in by the workflow; the build and the key stay out
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/src/main/assets/
+/android/keystore.jks
+/android/local.properties
+*.jks

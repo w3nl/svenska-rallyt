@@ -37,6 +37,12 @@ Then open http://127.0.0.1:4191/. `npm run check` checks the scripts, the offlin
 
 **Previews:** every pull request can get its own playable preview on Cloudflare Pages, with a link on the pull request, so a change can be tried on a phone or raced together before it is merged. It is set up once in Cloudflare's dashboard; see `docs/cloudflare-pages.md`.
 
+## Android app and Google Play
+
+The same game as an Android app (phone, tablet, Chromebook), always in landscape: the workflow *Build the Android app* builds it on every pull request and on `main` (an `.apk` in a GitHub release), and with the signing key in the secrets also the bundle for Google Play. `npm run build:aab` builds that bundle on GitHub and downloads it. See `docs/android.md` for the key, building and the Play Console steps, `docs/store-listings.md` for the store texts in three languages and the policy answers, and `docs/store-assets/play/` for the screenshots and feature graphic (`npm run store` makes them again). The privacy policy is `privacy.html`.
+
+On a phone or tablet the game is played sideways: the app and the installed web app are locked to landscape, and in a browser held upright the game asks you to turn the screen (with a button for full screen in landscape where the browser allows it).
+
 ## Working on it
 
 See `docs/blueprint.md` for what the game stands for and the pull-request agreements, `AGENTS.md` for how the code fits together, and `docs/ideas.md` for saved ideas and the lessons from Timmy.

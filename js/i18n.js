@@ -240,6 +240,15 @@ const STR = {
     en: "Click the install icon at the right of the address bar, or choose ‘Install Svenska Rallyt’ in the ⋮ menu.",
     sv: "Klicka på installationsikonen till höger i adressfältet, eller välj ‘Installera Svenska Rallyt’ i menyn ⋮."
   },
+  privacy: { nl: "Privacy", en: "Privacy", sv: "Integritet" },
+  rotateTitle: { nl: "Draai je scherm", en: "Turn your screen", sv: "Vrid skärmen" },
+  rotateText: {
+    nl: "Svenska Rallyt speel je liggend: dan zie je de weg en heb je de knoppen onder je duimen.",
+    en: "Svenska Rallyt is played sideways: then you see the road, and the buttons sit under your thumbs.",
+    sv: "Svenska Rallyt spelas liggande: då ser du vägen och har knapparna under tummarna."
+  },
+  rotateFull: { nl: "⛶ Volledig scherm, liggend", en: "⛶ Full screen, sideways", sv: "⛶ Helskärm, liggande" },
+  rotateSkip: { nl: "Toch staand spelen", en: "Play upright anyway", sv: "Spela stående ändå" },
   version: { nl: "Versie {v}", en: "Version {v}", sv: "Version {v}" },
   source: { nl: "Broncode", en: "Source code", sv: "Källkod" },
   helpKeyboard: { nl: "Toetsenbord", en: "Keyboard", sv: "Tangentbord" },
