@@ -12,7 +12,7 @@ const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math
 let mode = "menu", theme = store.get("theme", "sommar"), carI = +store.get("car", 0) || 0;
 if (!THEMES[theme]) theme = "sommar";
 if (!CARS[carI]) carI = 0;
-const st = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
+const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
 let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
 
 function playerName() { return ($("name").value || "").trim().slice(0, 16) || t("player"); }
@@ -33,7 +33,7 @@ function carInfo() {
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = 0; st.idx = i;
+  st.vx = st.vz = st.steer = 0; st.y = 0; st.idx = i;
 }
 // starting grid: two side by side, three rows; alone you start in the middle of the road
 function gridSlot(n, alone) { return { i: [10, 10, 5, 5, 1, 1][n], side: alone ? 0 : n % 2 ? -3.2 : 3.2 }; }
@@ -199,6 +199,10 @@ function stepCar(dt) {
   if (hand) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + [0, 0.25, 0.8, 0][surf]) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
+  // hills off the road: uphill slows you down, downhill speeds you up
+  const gy = surf === 2 ? groundY(st.x, st.z) : 0;
+  const slope = gy > 0.01 ? (groundY(st.x + fx * 2, st.z + fz * 2) - gy) / 2 : 0;
+  vf -= 9.8 * Math.sin(Math.atan(slope)) * dt;
 
   st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * dt;
   vl *= Math.exp(-(hand ? gripBase * 0.18 : gripBase) * dt);
@@ -239,9 +243,10 @@ function stepCar(dt) {
   }
 
   // draw the car
-  me.group.position.set(st.x, 0, st.z); me.group.rotation.y = st.h;
+  st.y += (gy - st.y) * Math.min(1, dt * 12);
+  me.group.position.set(st.x, st.y, st.z); me.group.rotation.y = st.h;
   me.body.rotation.z += ((-vl * 0.012) - me.body.rotation.z) * Math.min(1, dt * 8);
-  me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0)) - me.body.rotation.x) * Math.min(1, dt * 6);
+  me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope)) - me.body.rotation.x) * Math.min(1, dt * 6);
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += vf * dt / 0.42; });
   return { vf, gas };
@@ -285,13 +290,13 @@ function tick(ts) {
   const port = innerHeight > innerWidth;
   if (mode === "menu") {
     const a = now * 0.25, D = port ? 11 : 9;
-    camera.position.set(st.x + Math.sin(a) * D, port ? 5.5 : 4, st.z + Math.cos(a) * D);
-    camera.lookAt(port ? st.x : st.x - Math.cos(a) * 2.2, port ? 1.8 : 1.2, port ? st.z : st.z + Math.sin(a) * 2.2);
+    camera.position.set(st.x + Math.sin(a) * D, st.y + (port ? 5.5 : 4), st.z + Math.cos(a) * D);
+    camera.lookAt(port ? st.x : st.x - Math.cos(a) * 2.2, st.y + (port ? 1.8 : 1.2), port ? st.z : st.z + Math.sin(a) * 2.2);
   } else {
     let dh = st.h - camH; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); camH += dh * Math.min(1, dt * 2.2);
     const D = port ? 24 : 17, H = port ? 30 : 19;
-    camera.position.lerp(new V3(st.x - Math.sin(camH) * D, H, st.z - Math.cos(camH) * D), Math.min(1, dt * 6));
-    camera.lookAt(st.x + Math.sin(st.h) * 5, 0, st.z + Math.cos(st.h) * 5);
+    camera.position.lerp(new V3(st.x - Math.sin(camH) * D, st.y + H, st.z - Math.cos(camH) * D), Math.min(1, dt * 6));
+    camera.lookAt(st.x + Math.sin(st.h) * 5, st.y, st.z + Math.cos(st.h) * 5);
   }
   sun.position.set(st.x - 40, 70, st.z - 30); sun.target.position.set(st.x, 0, st.z);
 

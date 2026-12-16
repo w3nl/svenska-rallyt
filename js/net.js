@@ -105,6 +105,7 @@ function stepGhosts(dt) {
     if (!p.shown || Math.hypot(tx - g.position.x, tz - g.position.z) > 25) { g.position.set(tx, 0, tz); g.rotation.y = c.h; p.shown = true; }
     const k = Math.min(1, dt * 12);
     g.position.x += (tx - g.position.x) * k; g.position.z += (tz - g.position.z) * k;
+    g.position.y += (groundY(g.position.x, g.position.z) - g.position.y) * k;
     let dh = c.h - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.rotation.y += dh * k;
     p.mesh.wheels[0].rotation.y = p.mesh.wheels[1].rotation.y = c.s * 0.45;
     p.mesh.wheels.forEach((w) => { w.children[0].rotation.x += c.v * dt / 0.42; });
