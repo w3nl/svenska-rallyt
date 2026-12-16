@@ -1,5 +1,6 @@
 package nl.w3nl.svenskarallyt;
 
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -15,6 +16,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.MimeTypeMap;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -52,6 +54,9 @@ public class MainActivity extends Activity {
     private final float[] keyButtons = new float[N];
     private final float[] axisButtons = new float[N];
     private final float[] buttons = new float[N];
+    // a trigger that has reported an analogue value: its axis decides, so the key that some controllers send for the
+    // same trigger cannot turn a light touch into full gas or full brake
+    private final boolean[] analogue = new boolean[N];
     private final int[] presses = new int[N];
     private final float[] axes = new float[4];
     private String lastPad = "";
@@ -61,9 +66,9 @@ public class MainActivity extends Activity {
 
     /** A controller that goes away (unplugged, switched off) leaves nothing held: no gas pedal stuck down. */
     private final InputManager.InputDeviceListener devices = new InputManager.InputDeviceListener() {
-        @Override public void onInputDeviceAdded(int id) { }
-        @Override public void onInputDeviceChanged(int id) { }
-        @Override public void onInputDeviceRemoved(int id) { releaseAll(); }
+        @Override public void onInputDeviceAdded(int id) { Arrays.fill(analogue, false); }
+        @Override public void onInputDeviceChanged(int id) { Arrays.fill(analogue, false); }
+        @Override public void onInputDeviceRemoved(int id) { Arrays.fill(analogue, false); releaseAll(); }
     };
 
     @Override
@@ -71,15 +76,33 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        web = new WebView(this);
-        WebSettings s = web.getSettings();
+        web = makeWeb();
+        setContentView(web);
+        hideSystemBars();
+        if (state == null) web.loadUrl(START);
+        else web.restoreState(state);
+        web.requestFocus();
+
+        inputs = (InputManager) getSystemService(INPUT_SERVICE);
+        inputs.registerInputDeviceListener(devices, null);
+        // Android 13 and newer: Back (the button and the gesture) comes here, not as KEYCODE_BACK in dispatchKeyEvent.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback = this::goBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
+    }
+
+    /** The WebView with the game's settings: no file:// or content:// pages, the game's files from asset(). */
+    private WebView makeWeb() {
+        WebView w = new WebView(this);
+        WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         // the game comes from asset() over https: no file:// or content:// pages
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        web.setWebViewClient(new WebViewClient() {
+        w.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return asset(request.getUrl());
@@ -97,22 +120,31 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
-        });
-        web.setFocusable(true);
-        web.setFocusableInTouchMode(true);
-        setContentView(web);
-        hideSystemBars();
-        if (state == null) web.loadUrl(START);
-        else web.restoreState(state);
-        web.requestFocus();
 
-        inputs = (InputManager) getSystemService(INPUT_SERVICE);
-        inputs.registerInputDeviceListener(devices, null);
-        // Android 13 and newer: Back (the button and the gesture) comes here, not as KEYCODE_BACK in dispatchKeyEvent.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            backCallback = this::goBack;
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
-        }
+            // The game's renderer stopped (Android needed its memory, or it crashed). Without this the app would close
+            // with it; instead the game starts again in a new WebView, in the menu.
+            @Override
+            @TargetApi(Build.VERSION_CODES.O)
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == web) restartWeb();
+                else view.destroy();
+                return true;
+            }
+        });
+        w.setFocusable(true);
+        w.setFocusableInTouchMode(true);
+        return w;
+    }
+
+    private void restartWeb() {
+        WebView old = web;
+        web = makeWeb();
+        setContentView(web);
+        old.destroy();
+        padQueued = false; // a send planned on the old WebView never comes
+        lastPad = "";
+        web.loadUrl(START);
+        web.requestFocus();
     }
 
     /**
@@ -183,10 +215,13 @@ public class MainActivity extends Activity {
         sendPad();
     }
 
-    /** The buttons the game sees: a key or an axis, whichever is pressed most; a press counts when a button goes down. */
+    /**
+     * The buttons the game sees: a key or an axis, whichever is pressed most, except a trigger with an analogue axis,
+     * which gives its own value; a press counts when a button goes down.
+     */
     private void combine() {
         for (int i = 0; i < N; i++) {
-            float v = Math.max(keyButtons[i], axisButtons[i]);
+            float v = analogue[i] ? axisButtons[i] : Math.max(keyButtons[i], axisButtons[i]);
             if (v > .5f && buttons[i] <= .5f) presses[i]++;
             buttons[i] = v;
         }
@@ -286,6 +321,8 @@ public class MainActivity extends Activity {
             // the triggers are analogue (some controllers send them as brake and gas): a light touch is a little gas
             axisButtons[6] = clamp(Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)));
             axisButtons[7] = clamp(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)));
+            if (axisButtons[6] > 0) analogue[6] = true;
+            if (axisButtons[7] > 0) analogue[7] = true;
             combine();
             sendPad();
             return true;
