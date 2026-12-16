@@ -1,0 +1,19 @@
+# Checks the scripts, the offline list and the race-start rules on every pull request (npm run check).
+name: Check the game
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm run check
+      - run: node tools/build-site.js

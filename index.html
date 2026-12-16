@@ -14,10 +14,16 @@
 <meta name="theme-color" content="#006aa7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body class="inmenu">
 
+<div id="fps" hidden></div>
 <div id="hud">
   <div class="top">
     <div><small data-i18n="lap">Ronde</small><b id="lap">1 / 3</b></div>
@@ -27,6 +33,8 @@
   </div>
   <div class="gauge"><span id="spd">0 km/u</span><span id="gear">1 ●○○○○○○</span></div>
   <div id="big"></div>
+  <div id="watchBar"></div>
+  <button id="watchBack" data-i18n="back">Terug</button>
 </div>
 <div id="tools"><button id="reset" data-i18n="reset">↺ Terug op de weg</button><button id="pauseBtn" data-i18n-aria="pauseBtn" aria-label="Pauze">⏸</button></div>
 <div class="pad" id="padL"><button data-k="left" data-i18n-aria="left" aria-label="Links">◀</button><button data-k="right" data-i18n-aria="right" aria-label="Rechts">▶</button></div>
@@ -40,6 +48,7 @@
     <p id="spec"></p>
     <div id="stats"></div>
     <button class="start" id="go">Start</button>
+    <div class="row2"><button id="settingsBtn" class="ghost" data-i18n="settings">⚙ Instellingen</button><button id="helpBtn" class="ghost" data-i18n="controls">🎮 Besturing</button></div>
 
     <details id="mp">
       <summary data-i18n="together">Samen racen</summary>
@@ -51,6 +60,7 @@
       </div>
       <div id="mpOn" hidden>
         <p><span data-i18n="room">Kamer</span> <b id="roomCode" class="code"></b></p>
+        <div id="watchBox"><p class="help" data-i18n="watchHelp"></p><button id="watchBtn" class="ghost wide" data-i18n="watch" hidden>👀 Meekijken</button></div>
         <ul id="peers"></ul>
         <button id="copy" class="ghost" data-i18n="copyLink">Kopieer uitnodigingslink</button>
         <button id="leave" class="ghost" data-i18n="leave">Kamer verlaten</button>
@@ -67,7 +77,20 @@
     <h1 data-i18n="paused">Pauze</h1>
     <p class="help" id="pauseNote" data-i18n="pauseNote" hidden>Bij samen racen loopt de race gewoon door.</p>
     <button class="start" id="resume" data-i18n="resume">Verder</button>
+    <div class="row2"><button id="pSettings" class="ghost" data-i18n="settings">⚙ Instellingen</button><button id="pHelp" class="ghost" data-i18n="controls">🎮 Besturing</button></div>
     <button class="ghost wide" id="quit" data-i18n="toMenu">Naar het menu</button>
+  </div>
+
+  <div class="panel" id="settings" hidden>
+    <h1 data-i18n="settings">⚙ Instellingen</h1>
+    <div id="settingsBody"></div>
+    <button class="start" id="settingsBack" data-i18n="back">Terug</button>
+  </div>
+
+  <div class="panel" id="help" hidden>
+    <h1 data-i18n="controls">🎮 Besturing</h1>
+    <div id="helpBody"></div>
+    <button class="start" id="helpBack" data-i18n="back">Terug</button>
   </div>
 
   <div class="panel" id="result" hidden>
@@ -77,12 +100,15 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="vendor/three.min.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/data.js"></script>
 <script src="js/world.js"></script>
 <script src="js/input.js"></script>
 <script src="js/net.js"></script>
+<script src="js/help.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

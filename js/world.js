@@ -3,7 +3,7 @@
 
 const V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q().ratio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
@@ -15,8 +15,8 @@ const camera = new THREE.PerspectiveCamera(50, 1, 1, 900);
 const hemi = new THREE.HemisphereLight();
 scene.add(hemi);
 const sun = new THREE.DirectionalLight();
-sun.castShadow = true;
-sun.shadow.mapSize.setScalar(matchMedia("(pointer: coarse)").matches ? 1024 : 2048);
+sun.shadow.mapSize.setScalar(Q().shadow || 1024);
+sun.castShadow = Q().shadow > 0;
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
 scene.add(sun, sun.target);
 
@@ -251,8 +251,8 @@ function buildWorld(key) {
   }
 
   // lupins along the verge and tufts of grass (summer)
-  if (!T.winter) {
-    const lup = [], grass = [];
+  if (!T.winter && Q().lupins) {
+    const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass);
     const lupCols = [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6];
     for (let n = 0; n < 70; n++) {
       const i = Math.floor(rnd() * M), k = rnd() < 0.5 ? -1 : 1, col = lupCols[Math.floor(rnd() * lupCols.length)];
@@ -262,7 +262,7 @@ function buildWorld(key) {
         if (free(x, z, 0)) lup.push([x, z, col, 0.7 + rnd() * 0.6]);
       }
     }
-    for (let n = 0; n < 2600 && grass.length < 1500; n++) {
+    for (let n = 0; n < 2600 && grass.length < grassMax; n++) {
       const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
       if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0)) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
     }

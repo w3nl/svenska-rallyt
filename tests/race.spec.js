@@ -1,0 +1,130 @@
+// The race: countdown, the engine, the fixed time step, laps and pause.
+const { test, expect } = require("@playwright/test");
+const { seed, startAndGo, noErrors } = require("./helpers");
+
+test.beforeEach(async ({ page }) => { await seed(page); });
+test.afterEach(async ({ page }) => { noErrors(page); });
+
+test("the countdown starts the race, and gas drives the car", async ({ page }) => {
+  await page.evaluate(() => startRace(true));
+  expect(await page.evaluate(() => [mode, st.running])).toEqual(["race", false]);
+  await startAndGo(page);
+  // Lodjur on tarmac: v(t) = top·(1 − e^(−b·t)), about 22 km/h after 2 seconds of full gas
+  const kmh = await page.evaluate(() => { run(120, () => { input.gas = 1; }); input.gas = 0; return st.vf * 3.6; });
+  expect(kmh).toBeGreaterThan(18);
+  expect(kmh).toBeLessThan(26);
+});
+
+test("every car's engine reaches its top speed and 0-100 time", async ({ page }) => {
+  const cars = await page.evaluate(() => CARS.map((c) => {
+    const e = carEngine(c), top = e.a / e.b, t100 = -Math.log(1 - (100 / 3.6) / top) / e.b;
+    return [c.name, Math.round(top * 3.6), +t100.toFixed(2), c.kmh, c.t100];
+  }));
+  for (const [name, top, t100, kmh, want] of cars) {
+    expect(top, name).toBe(kmh);
+    expect(t100, name).toBeCloseTo(want, 2);
+  }
+});
+
+test("the same inputs drive exactly the same way (fixed time step)", async ({ page }) => {
+  const drive = () => page.evaluate(() => {
+    startRace(true); run(4 * 60);
+    run(300, (i) => { input.gas = 1; input.steer = i < 150 ? 0.4 : -0.6; input.hand = i > 200 && i < 220; });
+    input.gas = 0; input.steer = 0; input.hand = false;
+    return [st.x, st.z, st.h];
+  });
+  expect(await drive()).toEqual(await drive());
+});
+
+test("a lap counts only after half way round and over the line", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const go = () => { st.vx = Math.sin(st.h) * 20; st.vz = Math.cos(st.h) * 20; };
+    place(M - 3); go(); run(30); const before = st.lap; // over the line without going round: no lap
+    place(Math.floor(M / 2)); run(1);
+    place(M - 3); go(); run(30);
+    return [before, st.lap, st.laps.length];
+  });
+  expect(r).toEqual([1, 2, 1]);
+});
+
+test("a race on your own stands still while paused", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    pause(); const t0 = now, x0 = st.x; st.vx = 10;
+    run(60);
+    const still = [mode, now === t0, st.x === x0];
+    resume(); run(1);
+    return still.concat([mode]);
+  });
+  expect(r).toEqual(["pause", true, true, "race"]);
+});
+
+test("Escape pauses, and the pause card opens the settings and comes back", async ({ page }) => {
+  await startAndGo(page);
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => mode)).toBe("pause");
+  await page.click("#pSettings");
+  expect(await page.evaluate(() => mode)).toBe("settings");
+  await page.click("#settingsBack");
+  expect(await page.evaluate(() => mode)).toBe("pause");
+  await page.click("#resume");
+  expect(await page.evaluate(() => mode)).toBe("race");
+});
+
+test("the finish shows the result", async ({ page }) => {
+  await startAndGo(page);
+  await page.evaluate(() => { st.laps = [61.2, 59.8, 60.4]; finish(); });
+  expect(await page.evaluate(() => mode)).toBe("result");
+  await expect(page.locator("#resultBody")).toContainText("3:01.40");
+  await page.click("#back");
+  expect(await page.evaluate(() => mode)).toBe("menu");
+});
+
+test("Start waits while joining a room, and while someone in the room is racing", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = [];
+    NET.code = "ABCDE"; NET.room = null; out.push(canStart());          // still joining
+    NET.room = {}; NET.joinedAt = -1e9; NET.peerAt = -1e9;
+    NET.peers.x = { id: "x", hello: true, racing: "5:x", seenAt: performance.now() };
+    out.push(canStart(), !!roomRace());                                   // someone is racing: watch instead
+    NET.peers.x.racing = ""; out.push(canStart());                        // they finished: start for everyone
+    NET.peers = {}; NET.room = null; NET.code = "";
+    return out;
+  });
+  expect(r).toEqual([false, false, true, true]);
+});
+
+test("a start from another player joins only the newest race on whose grid you are", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.selfId = "me"; NET.top = ""; NET.race = "";
+    remoteStart("sommar", ["me", "x"], "3:x"); const a = NET.race;           // joined
+    remoteStart("sommar", ["me", "y"], "2:y"); const b = NET.race;           // older: ignored
+    remoteStart("sommar", ["x", "y"], "4:y"); const c = NET.race;            // newer, but not on its grid: ignored
+    return [a, b, c, NET.top];
+  });
+  expect(r).toEqual(["3:x", "3:x", "3:x", "4:y"]);
+});
+
+test("changing the picture quality in a race keeps the car where it is", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    run(120, () => { input.gas = 1; }); input.gas = 0;
+    const before = [st.x, st.z, st.idx, st.lap];
+    pause(); openSettings("pauseCard");
+    SETTINGS.quality = "low"; applyQuality(true);
+    return [before, [st.x, st.z, st.idx, st.lap]];
+  });
+  expect(r[1]).toEqual(r[0]);
+});
+
+test("the menu leaves the race; a new race clears watching", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    toMenu(); const afterMenu = [NET.race, racingNow()];
+    NET.watch = "5:x"; document.body.classList.add("watching");
+    startRace(true);
+    return afterMenu.concat([NET.watch, document.body.classList.contains("watching"), mode]);
+  });
+  expect(r).toEqual(["", false, "", false, "race"]);
+});

@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Svenska Rallyt",
+  "short_name": "Rallyt",
+  "description": "A 3D rally game in the browser with classic Swedish-style cars, a summer and a winter track, and peer-to-peer racing.",
+  "lang": "nl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#006aa7",
+  "theme_color": "#006aa7",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

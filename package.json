@@ -8,6 +8,11 @@
   "scripts": {
     "start": "node tools/serve.js",
     "check": "node tools/check.js && node tools/race-order-sim.js",
-    "build": "node tools/build-site.js"
+    "build": "node tools/build-site.js",
+    "test": "playwright test",
+    "icons": "python3 tools/icons.py"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
   }
 }

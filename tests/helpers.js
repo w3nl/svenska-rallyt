@@ -1,0 +1,35 @@
+// Little helpers to play the game in the tests.
+const { expect } = require("@playwright/test");
+
+/**
+ * Start with a clean browser in the given language (English by default), optionally with settings.
+ * Collects page errors and console errors in page.errors, so every test can check there were none.
+ * In the page, run(n, fn) plays n fixed steps of 1/60 s (calling fn(i) before each), so the tests never depend on
+ * the computer's speed; set input.gas, input.steer and so on in fn.
+ */
+async function seed(page, { lang = "en", settings = null } = {}) {
+  if (!page.errors) {
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(e.message));
+    page.on("console", (m) => { if (m.type() === "error" && !/fonts\.(googleapis|gstatic)/.test(m.text())) page.errors.push(m.text()); });
+  }
+  await page.goto("/?lang=" + lang);
+  await page.evaluate(([lang, settings]) => {
+    localStorage.clear();
+    localStorage.setItem("rallyt-lang", lang);
+    if (settings) localStorage.setItem("rallyt-settings", JSON.stringify(settings));
+  }, [lang, settings]);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+}
+
+/** Start a race and play the countdown, so the car can drive. */
+async function startAndGo(page) {
+  await page.evaluate(() => { startRace(true); run(4 * 60); });
+  expect(await page.evaluate(() => st.running)).toBe(true);
+}
+
+/** No errors in the page or the console. */
+function noErrors(page) { expect(page.errors, page.errors.join("\n")).toEqual([]); }
+
+module.exports = { seed, startAndGo, noErrors };

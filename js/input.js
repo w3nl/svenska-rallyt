@@ -12,7 +12,8 @@ function setDevice(d) { if (document.body.dataset.dev !== d) document.body.datas
 setDevice(matchMedia("(pointer: coarse)").matches ? "touch" : "keys");
 
 addEventListener("keydown", (e) => {
-  const typing = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
+  // typing in a text field (name, room code) is not driving; a slider or a button is not typing
+  const typing = e.target && (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(e.target.type)));
   if (typing) { if (e.code === "Enter") e.target.blur(); return; }
   setDevice("keys");
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
@@ -33,7 +34,8 @@ document.querySelectorAll("[data-k]").forEach((b) => {
 
 // ---------- controller (standard mapping) ----------
 // left stick or d-pad: steer · RT or A: gas · LT or X: brake · B: handbrake · Y: back on the road · Start: pause
-// in menus: d-pad / stick to choose, A to confirm, B to go back
+// in menus: d-pad / stick to choose, A to confirm, B to go back; in the main menu Start opens the settings and
+// Select (View) the controls
 const padPrev = {};
 let padStickPrev = { x: 0, y: 0 };
 function getPad() {
@@ -68,7 +70,7 @@ function pollInput() {
 
     // one-off presses for menus and the pause card
     const went = (i, name) => { const on = btn(i).pressed; if (on && !padPrev[i]) uiAction(name, "pad"); padPrev[i] = on; };
-    went(0, "ok"); went(1, "back"); went(3, "reset"); went(9, "pause"); went(8, "back");
+    went(0, "ok"); went(1, "back"); went(3, "reset"); went(9, "pause"); went(8, "select");
     went(12, "up"); went(13, "down"); went(14, "left"); went(15, "right");
     went(4, "left"); went(5, "right");
     // the stick also moves through menus, once per push

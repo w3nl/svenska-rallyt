@@ -1,27 +1,57 @@
-// A model of the race-start rules (js/main.js, js/net.js): four players, one of them joining late and maybe
-// starting before or right after connecting, random starts and random message delays. Every history must end with
-// all racing players in the same race. Run: node tools/race-order-sim.js
-// model: peers with the start rules, including newcomers who start before/after connecting, racers answering
-const key=(id)=>{const m=/^(\d{1,9}):(\w+)$/.exec(id||'');return m?{e:+m[1],who:m[2]}:null}, after=(a,b)=>{const A=key(a),B=key(b);if(!A)return false;if(!B)return true;return A.e!==B.e?A.e>B.e:A.who>B.who};
-function sim(seed){ let r=seed; const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
- const P={}; const names=['a','b','c','n']; names.forEach(n=>P[n]={n,race:'',top:'',epoch:0,racing:false,conn:new Set()});
- let q=[],t=0; const send=(from,to,msg)=>q.push({at:t+rnd()*5,from,to,msg});
- const see=(p,id)=>{const k=key(id);if(!k)return; if(k.e>p.epoch)p.epoch=k.e; if(after(id,p.top))p.top=id;};
- const begin=(p,id)=>{if(global.DEBUG)console.log(t.toFixed(1),p.n,'->',id);p.race=id;p.racing=true};
- const recv=(p,from,m)=>{ if(m.type==='start'){ see(p,m.id); if(m.id!==p.top||m.id===p.race){ if(p.racing&&m.id!==p.race) send(p.n,from,{type:'start',id:p.race}); return;} begin(p,m.id);} 
-   if(m.type==='hello'){ see(p,m.r); p.helloFrom.add(from); if(m.rr&&p.racing&&after(m.r,p.race)) begin(p,m.r);} };
- names.forEach(n=>P[n].helloFrom=new Set());
- const connect=(x,y)=>{P[x].conn.add(y);P[y].conn.add(x); send(x,y,{type:'hello',r:P[x].race,rr:P[x].racing}); send(y,x,{type:'hello',r:P[y].race,rr:P[y].racing});};
- const canStart=(p)=>[...p.conn].every(o=>p.helloFrom.has(o));
- const start=(p)=>{ if(!canStart(p)) return; const id=(p.epoch+1)+':'+p.n; see(p,id); begin(p,id); for(const o of p.conn) send(p.n,o,{type:'start',id}); };
- connect('a','b'); connect('a','c'); connect('b','c');
- const flush=(until)=>{q.sort((x,y)=>x.at-y.at); while(q.length&&q[0].at<=until){const m=q.shift(); if(P[m.to].conn.has(m.from)) recv(P[m.to],m.from,m.msg);} };
- for(let k=0;k<8;k++){ const ev=rnd(); t+=rnd()*3;
-   if(k===3){ if(rnd()<0.5) start(P.n); connect('n','a');connect('n','b');connect('n','c'); if(rnd()<0.5) start(P.n); }
-   else start(P[names[Math.floor(rnd()*4)]]);
-   flush(t); }
- flush(1e9);
- if(global.DEBUG) console.log(names.map(n=>n+':'+P[n].race+(P[n].racing?'':'(menu)')+' epoch'+P[n].epoch).join('  '), q.length); const racers=names.filter(n=>P[n].racing); return racers.every(n=>P[n].race===P[racers[0]].race); }
-let ok=0, bad=[]; for(let s=1;s<=5000;s++) { if(sim(s)) ok++; else bad.push(s); }
-console.log(`${ok} of 5000 random histories end with every racer in one race` + (bad.length ? `; failing seeds: ${bad.slice(0, 10)}` : ""));
+// A model of the race-start rules in js/main.js and js/net.js, run by `npm run check`.
+// Four players; one of them (n) joins the room late and may start a race on their own before connecting. Players
+// start races at random moments (only when canStart allows: every hello in, nobody racing as far as they know),
+// races end after a while (back to the menu, with a hello), and every message has a random delay. After every
+// history the players who raced together must have agreed: whenever two players are racing at the end of a
+// round of messages and each is on the other's grid, they are in the same race.
+const key = (id) => { const m = /^(\d{1,9}):(\w+)$/.exec(id || ""); return m ? { e: +m[1], who: m[2] } : null; };
+const after = (a, b) => { const A = key(a), B = key(b); if (!A) return false; if (!B) return true; return A.e !== B.e ? A.e > B.e : A.who > B.who; };
+
+function sim(seed) {
+  let r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const names = ["a", "b", "c", "n"], P = {};
+  for (const n of names) P[n] = { n, race: "", top: "", epoch: 0, order: [], racing: false, until: 0, conn: new Set(), hello: new Set(), peerRacing: {} };
+  let q = [], t = 0, bad = false;
+  const send = (from, to, msg) => q.push({ at: t + rnd() * 4, from, to, msg });
+  const see = (p, id) => { const k = key(id); if (!k) return; if (k.e > p.epoch) p.epoch = k.e; if (after(id, p.top)) p.top = id; };
+  const helloOf = (p) => ({ type: "hello", r: p.race, rr: p.racing });
+  const begin = (p, id, order) => { p.race = id; p.order = order; p.racing = true; p.until = t + 3 + rnd() * 6; for (const o of p.conn) send(p.n, o, { type: "pos", r: id }); };
+  const recv = (p, from, m) => {
+    if (m.type === "start") { see(p, m.id); if (m.id !== p.top || m.id === p.race) return; if (!m.order.includes(p.n)) return; begin(p, m.id, m.order); }
+    if (m.type === "hello") { see(p, m.r); p.hello.add(from); p.peerRacing[from] = m.rr ? m.r : ""; }
+    if (m.type === "pos") { see(p, m.r); p.peerRacing[from] = m.r; }
+  };
+  const connect = (x, y) => { P[x].conn.add(y); P[y].conn.add(x); send(x, y, helloOf(P[x])); send(y, x, helloOf(P[y])); };
+  const canStart = (p) => !p.racing && [...p.conn].every((o) => p.hello.has(o)) && ![...p.conn].some((o) => p.peerRacing[o]);
+  const start = (p) => {
+    if (!canStart(p)) return;
+    const id = (p.epoch + 1) + ":" + p.n, order = [p.n, ...p.conn].sort();
+    see(p, id); begin(p, id, order);
+    for (const o of p.conn) send(p.n, o, { type: "start", id, order });
+  };
+  const flush = (until) => {
+    q.sort((x, y) => x.at - y.at);
+    while (q.length && q[0].at <= until) { const m = q.shift(); if (P[m.to].conn.has(m.from)) recv(P[m.to], m.from, m.msg); }
+  };
+  const check = () => {
+    for (const x of names) for (const y of names) {
+      const X = P[x], Y = P[y];
+      if (x < y && X.racing && Y.racing && X.order.includes(y) && Y.order.includes(x) && X.conn.has(y) && X.race !== Y.race) bad = true;
+    }
+  };
+  connect("a", "b"); connect("a", "c"); connect("b", "c");
+  for (let k = 0; k < 14; k++) {
+    t += rnd() * 3;
+    if (k === 4) { if (rnd() < 0.5) start(P.n); for (const o of ["a", "b", "c"]) connect("n", o); }
+    start(P[names[Math.floor(rnd() * 4)]]);
+    flush(t);
+    for (const p of Object.values(P)) if (p.racing && t > p.until) { p.racing = false; for (const o of p.conn) send(p.n, o, helloOf(p)); }
+  }
+  flush(1e9); check();
+  return !bad;
+}
+
+let ok = 0; const bad = [];
+for (let s = 1; s <= 5000; s++) { if (sim(s)) ok++; else bad.push(s); }
+console.log(`${ok} of 5000 random histories: everyone racing together is in the same race` + (bad.length ? `; failing seeds: ${bad.slice(0, 10)}` : ""));
 if (bad.length) process.exit(1);
