@@ -1,0 +1,151 @@
+// @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
+// Svenska Rallyt: racing together, peer to peer over WebRTC.
+// Trystero (MIT, loaded from a CDN only when you join a room) finds the other players through public Nostr
+// relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
+//
+// Messages (Trystero action names are at most 12 bytes):
+//   hello {name, car, theme, r}    who you are and your current race; sent on joining, to every newcomer, and when you change car
+//   pos   {x, z, h, v, s, l, i, f} 15 times a second while racing
+//   start {theme, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
+//   done  {total, best, r}         finished all laps of race r (pos also carries r)
+
+const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
+const APP_ID = "nl.w3nl.svenska-rallyt";
+
+const NET = { room: null, code: "", selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0 };
+// After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
+const SYNC_WAIT = 1500;
+
+function netStatus(text) { NET.status = text; if (typeof onNetChange === "function") onNetChange(); }
+
+function newRoomCode() {
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = ""; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)];
+  return s;
+}
+
+// hello also tells which race you are in, and whether you are racing it (with its season and grid)
+function myHello() {
+  const h = { name: playerName(), car: carI, theme, r: NET.race };
+  if (racingNow()) { h.rr = true; h.rt = NET.raceTheme; h.ro = NET.raceOrder; }
+  return h;
+}
+function canStart() {
+  if (!netOn()) return true;
+  const now = performance.now();
+  if (now - NET.joinedAt < SYNC_WAIT || now - NET.peerAt < SYNC_WAIT) return false;
+  return Object.values(NET.peers).every((p) => p.hello);
+}
+
+async function netJoin(code) {
+  code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  if (!code) return;
+  netLeave();
+  NET.code = code;
+  netStatus(t("connecting"));
+  let lib;
+  try { lib = await import(TRYSTERO_URL); }
+  catch (e) { netStatus(t("noLib")); NET.code = ""; return; }
+  if (NET.code !== code) return; // left or joined another room meanwhile
+  if (typeof RTCPeerConnection === "undefined") { netStatus(t("noRtc")); NET.code = ""; return; }
+  let room;
+  try { room = lib.joinRoom({ appId: APP_ID }, "kamer-" + code); }
+  catch (e) { netStatus(t("joinFailed")); NET.code = ""; return; }
+  NET.room = room; NET.selfId = lib.selfId; NET.peers = {}; NET.results = {};
+  NET.race = ""; NET.top = ""; NET.epoch = 0; NET.joinedAt = performance.now();
+  setTimeout(() => netStatus(""), SYNC_WAIT + 50);
+  const act = (name) => { const [send, get] = room.makeAction(name); NET.send[name] = send; return get; };
+  const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done");
+
+  room.onPeerJoin((id) => {
+    NET.peers[id] = NET.peers[id] || { id, cur: null };
+    NET.peerAt = performance.now();
+    NET.send.hello(myHello(), id); netStatus("");
+    setTimeout(() => netStatus(""), SYNC_WAIT + 50);
+  });
+  room.onPeerLeave((id) => { removePeer(id); netStatus(""); });
+  getHello((d, id) => {
+    const p = NET.peers[id] || (NET.peers[id] = { id, cur: null });
+    const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
+    const name = String(d.name || t("player")).slice(0, 16);
+    if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
+    p.theme = d.theme; p.hello = true;
+    const r = typeof d.r === "string" ? d.r : "";
+    seeRace(r);
+    // they are racing a newer race than ours, while we race an older one: join theirs
+    if (d.rr === true && racingNow() && raceAfter(r, NET.race) && Object.prototype.hasOwnProperty.call(THEMES, d.rt) && Array.isArray(d.ro) && d.ro.length <= 32) {
+      remoteStart(d.rt, d.ro.map(String), r);
+    }
+    netStatus("");
+  });
+  // Everything from other players is checked before it touches the game: only finite numbers within reach,
+  // only real season names, only results for the race we are in.
+  const fin = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
+  getPos((d, id) => {
+    const p = NET.peers[id]; if (!p || !d) return;
+    if (!fin(d.x, 5000) || !fin(d.z, 5000) || !fin(d.h, 1e6) || !fin(d.v, 200) || !fin(d.s, 2)) return;
+    const r = raceKey(d.r) ? d.r : "";
+    seeRace(r);
+    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, t: performance.now() };
+  });
+  getStart((d, from) => {
+    if (!d || !Object.prototype.hasOwnProperty.call(THEMES, d.theme) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
+    remoteStart(d.theme, d.order.map(String), d.id, from);
+  });
+  getDone((d, id) => {
+    const p = NET.peers[id]; if (!p || !d || String(d.r || "") !== NET.race) return;
+    if (!fin(d.total, 1e6) || !fin(d.best, 1e6) || d.total <= 0) return;
+    NET.results[id] = { name: p.name, total: d.total, best: d.best };
+    if (typeof onNetChange === "function") onNetChange();
+  });
+  netStatus("");
+  try { history.replaceState(null, "", "?room=" + code); } catch (_) {}
+}
+
+function netLeave() {
+  if (NET.room) { try { NET.room.leave(); } catch (_) {} }
+  for (const id in NET.peers) removePeer(id);
+  NET.room = null; NET.code = ""; NET.send = {}; NET.peers = {}; NET.results = {}; NET.race = ""; NET.top = ""; NET.epoch = 0;
+  try { history.replaceState(null, "", location.pathname); } catch (_) {}
+  netStatus("");
+}
+
+function netOn() { return !!NET.room; }
+function peerCount() { return Object.keys(NET.peers).length; }
+function netSend(name, data) { if (NET.room && NET.send[name]) { try { NET.send[name](data); } catch (_) {} } }
+function netSendTo(name, data, peer) { if (NET.room && NET.send[name]) { try { NET.send[name](data, peer); } catch (_) {} } }
+
+function removePeer(id) {
+  const p = NET.peers[id];
+  if (p && p.mesh) { scene.remove(p.mesh.group); disposeTree(p.mesh.group); }
+  delete NET.peers[id];
+}
+
+function ghostMesh(p) {
+  if (p.mesh) { scene.remove(p.mesh.group); disposeTree(p.mesh.group); }
+  p.mesh = makeCar(CARS[p.car], p.name);
+  p.mesh.group.visible = false;
+  scene.add(p.mesh.group);
+}
+
+// Draws the other cars: a little ahead of their last known position, eased so they never jump.
+function stepGhosts(dt) {
+  const now = performance.now();
+  for (const id in NET.peers) {
+    const p = NET.peers[id], c = p.cur, g = p.mesh && p.mesh.group;
+    if (!g) continue;
+    const show = !!c && c.r === NET.race && mode !== "menu" && now - c.t < 3000;
+    g.visible = show;
+    if (!show) continue;
+    const age = Math.min(0.25, (now - c.t) / 1000);
+    const tx = c.x + Math.sin(c.h) * c.v * age, tz = c.z + Math.cos(c.h) * c.v * age;
+    if (!p.shown || Math.hypot(tx - g.position.x, tz - g.position.z) > 25) { g.position.set(tx, 0, tz); g.rotation.y = c.h; p.shown = true; }
+    const k = Math.min(1, dt * 12);
+    g.position.x += (tx - g.position.x) * k; g.position.z += (tz - g.position.z) * k;
+    g.position.y += (groundY(g.position.x, g.position.z) - g.position.y) * k;
+    let dh = c.h - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.rotation.y += dh * k;
+    p.mesh.wheels[0].rotation.y = p.mesh.wheels[1].rotation.y = c.s * 0.45;
+    p.mesh.wheels.forEach((w) => { w.children[0].rotation.x += c.v * dt / 0.42; });
+  }
+}
+// @license-end

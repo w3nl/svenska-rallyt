@@ -1,0 +1,13 @@
+{
+  "name": "svenska-rallyt",
+  "version": "0.1.0",
+  "description": "A low-poly 3D rally game in the browser with classic Swedish-style cars, a summer and a winter track, and peer-to-peer racing.",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "author": "Pieter Wigboldus",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "check": "node tools/check.js && node tools/race-order-sim.js",
+    "build": "node tools/build-site.js"
+  }
+}
