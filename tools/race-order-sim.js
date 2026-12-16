@@ -1,7 +1,7 @@
 // A model of the race-start rules in js/main.js and js/net.js, run by `npm run check`.
 // Four players; one of them (n) joins the room late and may start a race on their own before connecting. Players
 // start races at random moments (only when canStart allows: every hello in, nobody racing as far as they know, and
-// they lead the room: its maker, or while the maker is not there the lowest id; the maker is b or the late n),
+// they lead the room: its maker, or while the maker is not there the lowest id; the maker is b or the late n, sometimes with a duplicate),
 // races end after a while (back to the menu, with a hello), and every message has a random delay. After every
 // history the players who raced together must have agreed: whenever two players are racing at the end of a
 // round of messages and each is on the other's grid, they are in the same race.
@@ -14,6 +14,7 @@ function sim(seed) {
   for (const n of names) P[n] = { n, host: false, hosts: new Set(), race: "", top: "", epoch: 0, order: [], racing: false, until: 0, conn: new Set(), hello: new Set(), peerRacing: {} };
   let q = [], t = 0, bad = false;
   P[rnd() < 0.5 ? "b" : "n"].host = true;
+  if (rnd() < 0.25) P[rnd() < 0.5 ? "c" : "a"].host = true; // a duplicated tab: two players say they made the room
   const send = (from, to, msg) => q.push({ at: t + rnd() * 4, from, to, msg });
   const see = (p, id) => { const k = key(id); if (!k) return; if (k.e > p.epoch) p.epoch = k.e; if (after(id, p.top)) p.top = id; };
   const helloOf = (p) => ({ type: "hello", r: p.race, rr: p.racing, host: p.host });
@@ -26,10 +27,9 @@ function sim(seed) {
   const connect = (x, y) => { P[x].conn.add(y); P[y].conn.add(x); send(x, y, helloOf(P[x])); send(y, x, helloOf(P[y])); };
   // leader() in net.js: the maker leads; without the maker in the room (as far as p knows), the lowest id
   const leads = (p) => {
-    if (p.host) return true;
-    const known = [...p.conn].filter((o) => p.hello.has(o));
-    if (known.some((o) => p.hosts.has(o))) return false;
-    return !known.some((o) => o < p.n);
+    const all = [p.n, ...[...p.conn].filter((o) => p.hello.has(o))], isHost = (o) => (o === p.n ? p.host : p.hosts.has(o));
+    const pool = all.some(isHost) ? all.filter(isHost) : all;
+    return pool.sort()[0] === p.n;
   };
   const canStart = (p) => leads(p) && !p.racing && [...p.conn].every((o) => p.hello.has(o)) && ![...p.conn].some((o) => p.peerRacing[o]);
   const start = (p) => {

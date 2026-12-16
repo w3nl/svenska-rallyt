@@ -36,13 +36,14 @@ function newRoomCode() {
 function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host }; }
 
 // Who starts the races and picks the track: whoever made the room (host). If they are not in the room (left, or not
-// there yet), the player with the lowest id takes over, so a room never gets stuck. Returns null when that is you.
+// there yet), the player with the lowest id takes over, so a room never gets stuck. Should more than one say they
+// made it (a duplicated tab keeps the flag), the lowest id among them leads: everyone picks the same player.
+// Returns null when that is you.
 function leader() {
-  const ps = Object.values(NET.peers).filter((p) => p.hello);
-  if (NET.host) return null;
-  const h = ps.find((p) => p.host); if (h) return h;
-  const low = ps.filter((p) => p.id < NET.selfId).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
-  return low || null;
+  const all = [{ id: NET.selfId, host: NET.host, me: true }, ...Object.values(NET.peers).filter((p) => p.hello)];
+  const hosts = all.filter((p) => p.host), pool = hosts.length ? hosts : all;
+  const lead = pool.reduce((a, b) => (b.id < a.id ? b : a));
+  return lead.me ? null : lead;
 }
 // The starting grid in the room's menu: you and every player on the same track, in the order a race would use
 function lobbyOrder() {

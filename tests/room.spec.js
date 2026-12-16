@@ -77,6 +77,19 @@ test("without the room maker, the player with the lowest id starts, so a room ne
   expect(r.back).toBe("abe");
 });
 
+test("two players who both say they made the room (a duplicated tab): the lowest id leads, for everyone", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.host = true;
+    peer("abe", { host: true, name: "Copy" });
+    const me = [leader() && leader().id, canStart(), $("lNext").disabled];
+    NET.peers = {}; NET.selfId = "abe";      // the other tab's view of the same room
+    peer("me", { host: true });
+    return { me, other: [leader(), canStart()] };
+  });
+  expect(r.me).toEqual(["abe", false, true]);
+  expect(r.other).toEqual([null, true]);
+});
+
 test("making a room makes you its starter, also after a reload; a joined code does not", async ({ page }) => {
   const r = await page.evaluate(() => [roomHost("AAAAA", true), roomHost("AAAAA"), roomHost("BBBBB")]);
   expect(r).toEqual([true, true, false]);
