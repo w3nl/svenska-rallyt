@@ -193,3 +193,21 @@ test("a spectator still watching the last race moves on to a newer start, and ig
   expect(r.next).toEqual(["watch", "2:h", "2:h", "jamtland"]);
   expect(r.after).toEqual(["2:h", "jamtland"]);
 });
+
+test("watching the race you just finished, or watching it again, keeps the results that came in", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.host = true;
+    peer("a", { name: "Al" }); peer("b", { name: "Bo" });
+    startRace(true);
+    const id = NET.race;
+    st.laps = [40, 41, 39]; NET.results.a = { name: "Al", total: 110, best: 36 };
+    finish(); toMenu();
+    NET.peers.b.racing = id; NET.peers.b.seenAt = performance.now();
+    startWatch();                                 // Bo is still on the track: watch him
+    const watching = [mode, NET.watch === id, resultRows().map((x) => x.total), NET.order.join()];
+    stopWatch(); startWatch();                    // and once more
+    return { watching, again: resultRows().map((x) => x.total) };
+  });
+  expect(r.watching).toEqual(["watch", true, [110, 120], "a,b,me"]);
+  expect(r.again).toEqual([110, 120]);
+});

@@ -223,8 +223,11 @@ function startWatch() {
 // watch race `id` on level `lv`; order: its grid (the racers), so the countdown shows them in their slots
 function watchRace(id, lv, order) {
   if (lv !== level) setLevel(lv, true);
-  NET.watch = id; NET.order = order; NET.race = "";
-  NET.res = id; NET.mine = null; NET.results = {};
+  // the same race again (a finished racer, or a spectator back to watching): keep its grid and the results so far
+  const same = NET.res === id;
+  NET.watch = id; NET.race = "";
+  if (!same || !NET.order.length) NET.order = order;
+  if (!same) { NET.res = id; NET.mine = null; NET.results = {}; }
   for (const k in NET.peers) if (NET.peers[k].cur && NET.peers[k].cur.r !== id) { NET.peers[k].cur = null; NET.peers[k].shown = false; }
   watchI = 0; watchLost = 0; mode = "watch"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
