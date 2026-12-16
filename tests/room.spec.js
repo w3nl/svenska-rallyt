@@ -211,3 +211,19 @@ test("watching the race you just finished, or watching it again, keeps the resul
   expect(r.watching).toEqual(["watch", true, [110, 120], "a,b,me"]);
   expect(r.again).toEqual([110, 120]);
 });
+
+test("a spectator with the settings open when the race starts watches it once back in the menu, with its results", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    peer("h", { host: true, name: "Anna" }); setRole("watch");
+    openSettings("choose");
+    remoteStart("jamtland", ["h"], "1:h");
+    const during = [mode, NET.watch];
+    NET.results.h = { name: "Anna", total: 95.5, best: 30.1 }; // her finish arrives meanwhile (getDone() takes it: NET.res)
+    const res = NET.res;
+    closeSettings(); onNetChange();
+    return { during, res, after: [mode, NET.watch, level, resultRows().length] };
+  });
+  expect(r.during).toEqual(["settings", ""]);
+  expect(r.res).toBe("1:h");
+  expect(r.after).toEqual(["watch", "1:h", "jamtland", 1]);
+});

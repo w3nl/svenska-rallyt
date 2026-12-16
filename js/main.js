@@ -137,7 +137,12 @@ function onNetChange() {
   $("go").textContent = busy ? t("raceBusy") : L ? t("waitHost", { name: L.name || t("player") })
     : on && !racerOrder().length ? t("noRacers") : !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
   $("lPrev").disabled = $("lNext").disabled = !!L;
-  if (mode === "menu") { followLeader(); menuPlace(); }
+  if (mode === "menu") {
+    // a start that came while a spectator had settings or controls open: watch it now, if it is still the newest
+    const pend = NET.pend; NET.pend = null;
+    if (pend && on && spectator() && pend.id === NET.top) { watchRace(pend.id, pend.lv, pend.order); return; }
+    followLeader(); menuPlace();
+  }
   $("watchBtn").hidden = !busy;
   if (mode === "result") showResult();
 }
@@ -201,7 +206,13 @@ function remoteStart(lv, order, id) {
   // before it); someone watching who is not on the new grid follows the new race too
   const off = spectator() || !order.includes(NET.selfId);
   if (off && mode === "watch") { watchRace(id, lv, order); return; }
-  if (spectator()) { if (mode === "menu" || mode === "result") watchRace(id, lv, order); return; }
+  if (spectator()) {
+    if (mode === "menu" || mode === "result") watchRace(id, lv, order);
+    else { // settings or controls open: keep its results now, and watch it once back in the menu (onNetChange)
+      NET.pend = { id, lv, order }; NET.res = id; NET.mine = null; NET.results = {}; NET.order = order;
+    }
+    return;
+  }
   if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
   beginRace(lv, order, id);
 }

@@ -20,7 +20,7 @@ const APP_ID = "nl.w3nl.svenska-rallyt";
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
 const NET_PROTO = 7;
 
-const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
+const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
 // A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
@@ -166,7 +166,7 @@ async function netJoin(code, host) {
 function netLeave() {
   if (NET.room) { try { NET.room.leave(); } catch (_) {} }
   for (const id in NET.peers) removePeer(id);
-  NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.race = ""; NET.top = ""; NET.epoch = 0;
+  NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.pend = null; NET.race = ""; NET.top = ""; NET.epoch = 0;
   try { history.replaceState(null, "", location.pathname); } catch (_) {}
   netStatus("");
 }
