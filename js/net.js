@@ -153,7 +153,16 @@ function stepGhosts(dt) {
     g.visible = show;
     if (!show) continue;
     const age = Math.min(0.25, (now - c.t) / 1000);
-    const tx = c.x + Math.sin(c.h) * c.v * age, tz = c.z + Math.cos(c.h) * c.v * age;
+    let tx = c.x + Math.sin(c.h) * c.v * age, tz = c.z + Math.cos(c.h) * c.v * age;
+    // a push from our car (collide.js): drift with it, fading; once their next position arrives it fades faster
+    const kick = p.kick;
+    if (kick) {
+      kick.ox += kick.vx * dt; kick.oz += kick.vz * dt;
+      const fade = Math.exp(-3 * dt); kick.vx *= fade; kick.vz *= fade;
+      if (c.t > kick.t) { const f2 = Math.exp(-4 * dt); kick.ox *= f2; kick.oz *= f2; }
+      tx += kick.ox; tz += kick.oz;
+      if (Math.abs(kick.ox) + Math.abs(kick.oz) + Math.abs(kick.vx) + Math.abs(kick.vz) < 0.01) p.kick = null;
+    }
     if (!p.shown || Math.hypot(tx - g.position.x, tz - g.position.z) > 25) { g.position.set(tx, 0, tz); g.rotation.y = c.h; p.shown = true; }
     const k = Math.min(1, dt * 12);
     g.position.x += (tx - g.position.x) * k; g.position.z += (tz - g.position.z) * k;

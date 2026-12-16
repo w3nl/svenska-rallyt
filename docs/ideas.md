@@ -22,7 +22,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 
 ## Driving
 
-- **Natural collisions** (next PR): the car should react to what it hits instead of bouncing off a circle. A tree or a post stops you hard and spins the car round its corner; a house is a wall you slide along; a snowman or a hay bale gives way (it topples or scatters, and slows you less); another car is pushed with you, both cars sharing the momentum, with a spin when you hit a corner. Use the car's real shape (a box, not a circle), impulse with mass and spin, a small bounce, and sounds and dust that fit what you hit.
+- **Natural collisions** *(built: `js/collide.js`)*: the car should react to what it hits instead of bouncing off a circle. A tree or a post stops you hard and spins the car round its corner; a house is a wall you slide along; a snowman or a hay bale gives way (it topples or scatters, and slows you less); another car is pushed with you, both cars sharing the momentum, with a spin when you hit a corner. Use the car's real shape (a box, not a circle), impulse with mass and spin, a small bounce, and sounds and dust that fit what you hit.
 
 - **A ghost car of your best lap**: record the inputs per step (run-length coded) and play them back with the fixed time step; race against it, or share it in a room.
 - **Damage that shows**: dents and a cracked window after hard bumps; mud on the car in summer, snow in winter.

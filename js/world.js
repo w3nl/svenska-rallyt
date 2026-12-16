@@ -112,7 +112,7 @@ function buildWorld(key) {
     const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 22), new THREE.MeshStandardMaterial({ color: T.winter ? 0xbfdbea : 0x3d84b8, roughness: T.winter ? 0.25 : 0.35, metalness: 0.1 })));
     water.rotation.x = -Math.PI / 2; water.position.set(x, 0.08, z); water.receiveShadow = true;
     lakes.push({ x, z, r }); keep.push({ x, z, r: r + 3 });
-    if (!T.winter) obstacles.push({ x, z, r: r - 1 });
+    if (!T.winter) obstacles.push({ x, z, r: r - 1, kind: "water" });
   }
 
   // terrain: flat along the road and round the lakes, rolling hills further away
@@ -146,8 +146,10 @@ function buildWorld(key) {
   [60, 190, 330, 470, 560, 700, 760].forEach((k, n) => {
     const s = S[k], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
     if (!free(x, z, 5)) return;
-    house(x, z, Math.atan2(s.tx, s.tz), n);
-    keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 4.6 });
+    const rot = Math.atan2(s.tx, s.tz);
+    house(x, z, rot, n);
+    // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
+    keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 5.3, kind: "house", hx: 4.2, hz: 3.2, rot });
   });
 
   // a midsummer pole in summer, a snowman in winter
@@ -165,7 +167,9 @@ function buildWorld(key) {
     }
     g.traverse((o) => { o.castShadow = true; });
     g.position.set(x, 0, z); g.rotation.y = Math.atan2(s.tx, s.tz); add(g);
-    obstacles.push({ x, z, r: 1.2 }); keep.push({ x, z, r: 4 });
+    // the midsummer pole stands firm; the snowman is knocked over
+    if (T.winter) obstacles.push(movable({ x, z, r: 1.2, kind: "snowman" }, g)); else obstacles.push({ x, z, r: 0.4, kind: "post" });
+    keep.push({ x, z, r: 4 });
   }
 
   // gärdsgård: the diagonal wooden fence
@@ -178,7 +182,7 @@ function buildWorld(key) {
     sticks.forEach(([x, z, h], i) => {
       dummy.position.set(x, 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
       dummy.position.set(x, 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
-      if (i % 3 === 0) obstacles.push({ x, z, r: 0.2 });
+      if (i % 3 === 0) obstacles.push({ x, z, r: 0.2, kind: "post" });
       keep.push({ x, z, r: 1.5 });
     });
     fm.castShadow = true;
@@ -190,7 +194,7 @@ function buildWorld(key) {
     const x = (rnd() - 0.5) * 760, z = (rnd() - 0.5) * 600, d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
     (rnd() < 0.58 ? pines : birches).push({ x, z, y: groundY(x, z) - 0.3, s: 0.8 + rnd() * 0.7, r: rnd() * 6 });
-    obstacles.push({ x, z, r: 1 });
+    obstacles.push({ x, z, r: 0.45, kind: "tree" }); // the trunk: branches and needles give way
   }
   const pTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 5), mat(0x6b4a3a), pines.length));
   const pLow = add(new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 5.5, 7), mat(T.winter ? 0x2f5a44 : 0x2f6b3e), pines.length));
@@ -223,7 +227,7 @@ function buildWorld(key) {
     const rm = add(new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(T.winter ? 0xf7f9fc : 0x9a948c), list.length));
     list.forEach(([x, z, s], i) => {
       dummy.position.set(x, s * 0.3, z); dummy.rotation.set(rnd(), rnd() * 6, rnd()); dummy.scale.set(s, s * 0.7, s); dummy.updateMatrix();
-      rm.setMatrixAt(i, dummy.matrix); obstacles.push({ x, z, r: s * 0.9 });
+      rm.setMatrixAt(i, dummy.matrix); obstacles.push({ x, z, r: s * 0.9, kind: T.winter ? "snowbank" : "rock" });
     });
     rm.castShadow = true;
   }
@@ -295,7 +299,7 @@ function buildWorld(key) {
         const bx = x + Math.cos(a) * j * 1.7, bz = z + Math.sin(a) * j * 1.7;
         const b = add(new THREE.Mesh(bg, bm));
         b.rotation.set(0, a + rnd() * 0.4, Math.PI / 2); b.position.set(bx, groundY(bx, bz) + 0.75, bz); b.castShadow = b.receiveShadow = true;
-        obstacles.push({ x: bx, z: bz, r: 0.8 });
+        obstacles.push(movable({ x: bx, z: bz, r: 0.8, kind: "hay" }, b));
       }
     }
   }
@@ -316,7 +320,7 @@ function buildWorld(key) {
           const o = (W / 2 + 6 + rnd() * 2.5) * k, x = s.x + s.nx * o + (rnd() - 0.5), z = s.z + s.nz * o + (rnd() - 0.5);
           if (!free(x, z, 0)) continue;
           people.push({ x, z, face: Math.atan2(-s.nx * k, -s.nz * k), flag: rnd() < 0.18, h: 0.9 + rnd() * 0.2 });
-          obstacles.push({ x, z, r: 0.4 });
+          obstacles.push({ x, z, r: 0.4, kind: "person" });
         }
       }
     }
@@ -368,7 +372,7 @@ function buildWorld(key) {
       const hole = new THREE.Mesh(new THREE.CircleGeometry(0.45, 12), mat(0x1d3a52)); hole.rotation.x = -Math.PI / 2; hole.position.set(1.8, 0.1, 1.4); g.add(hole);
       const px = l.x + dx * l.r * 0.45, pz = l.z + dz * l.r * 0.45;
       g.position.set(px, 0, pz); g.rotation.y = a;
-      obstacles.push({ x: px, z: pz, r: 1.5 });
+      obstacles.push({ x: px, z: pz, r: 1.6, kind: "house", hx: 1.05, hz: 1.25, rot: a }); // the ice-fishing hut
     }
     g.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
     add(g);
@@ -406,7 +410,7 @@ function elk(x, z, r, y = 0) {
   [[-0.35, 0.9], [0.35, 0.9], [-0.35, -0.9], [0.35, -0.9]].forEach(([lx, lz]) => b(0.25, 1.7, 0.25, lx, 0.85, lz, d));
   b(0.55, 0.9, 0.55, 0, 2.9, 1.4); b(0.45, 0.5, 1.1, 0, 3.25, 1.95);
   b(1.8, 0.12, 0.6, 0, 3.7, 1.6, mat(0xd9c7a0));
-  g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 1.4 });
+  g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 1.4, kind: "elk" });
 }
 
 // ---------- cars ----------
@@ -499,8 +503,9 @@ for (let i = 0; i < 70; i++) {
   m.visible = false; scene.add(m); dust.push({ m, life: 0, max: 1 });
 }
 let dustI = 0;
-function puff(x, z, amt) {
+function puff(x, z, amt, colour) {
   const d = dust[dustI++ % dust.length];
+  d.m.material.color.setHex(colour != null ? colour : T.dust);
   d.m.position.set(x + (Math.random() - 0.5), 0.5, z + (Math.random() - 0.5));
   d.m.visible = true; d.life = 1; d.max = amt; d.m.scale.setScalar(0.6);
 }
