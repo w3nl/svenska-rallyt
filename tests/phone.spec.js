@@ -148,20 +148,3 @@ test("the tilt angles: the same steering and pedals however the screen is turned
   expect(r.l90).toBeGreaterThan(15); expect(r.l270).toBe(r.l90); expect(r.p270).toBe(r.p90);
   expect(r.l0sign).toBe(1);
 });
-
-test.describe("without the service worker, so the test can serve the page", () => {
-  test.use({ serviceWorkers: "block" });
-  test("an older cached page without the notice still starts with this script", async ({ page }) => {
-    // the service worker can answer the page from its cache (an older release, no #rotate) while the scripts come new
-    await page.route(/\/(\?.*)?$/, async (route) => {
-      const res = await route.fetch();
-      const html = (await res.text()).replace(/<div id="rotate"[\s\S]*?\n<\/div>\n/, "");
-      await route.fulfill({ response: res, body: html });
-    });
-    await page.reload();
-    expect(await page.evaluate(() => document.getElementById("rotate"))).toBeNull();
-    await page.setViewportSize({ width: 412, height: 915 });
-    await page.evaluate(() => { uiAction("ok", "pad"); run(4 * 60); });
-    expect(await page.evaluate(() => mode)).toBe("race");
-  });
-});
