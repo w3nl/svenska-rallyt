@@ -108,7 +108,7 @@ for (const th of ["jamtland", "dalarna"]) {
     expect(r.onDeck).toBe(true);
   });
 }
-const W_HALF_RAIL = 14 / 2 + 3.4;
+const W_HALF_RAIL = 10 / 2 + 3.4;
 
 test("a lap counts on the mountain road too", async ({ page }) => {
   await page.evaluate(() => setLevel("jamtland", true));

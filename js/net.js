@@ -16,7 +16,7 @@ const APP_ID = "nl.w3nl.svenska-rallyt";
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 5;
+const NET_PROTO = 6;
 
 const NET = { room: null, code: "", host: false, order: [], selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.

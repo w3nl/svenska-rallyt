@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 3;
+const GAME_VERSION = 5;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -21,8 +21,8 @@ if (!["low", "mid", "high"].includes(SETTINGS.quality)) SETTINGS.quality = SETTI
 // the race camera: D metres behind the car, H above it, looking at a point ahead metres in front and up metres up;
 // on a screen held upright it stands further back (port). C in a race goes to the next one.
 const CAMS = {
-  high: { D: 17, H: 19, ahead: 5, up: 0, port: [24, 30] },
-  chase: { D: 10, H: 5, ahead: 9, up: 1.5, port: [13, 7] },
+  high: { D: 14, H: 11, ahead: 7, up: 0.5, port: [19, 21] },
+  chase: { D: 8.5, H: 4, ahead: 9, up: 1.5, port: [11, 6] },
   low: { D: 6.5, H: 2.4, ahead: 12, up: 1.6, port: [8.5, 3.2] }
 };
 if (!CAMS[SETTINGS.camera]) SETTINGS.camera = "high";

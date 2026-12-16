@@ -115,7 +115,7 @@ test("the camera: chosen in the settings, kept, and C switches it in a race", as
   expect(await page.evaluate(() => SETTINGS.camera)).toBe("high");
   const high = await height();
   expect(low).toBeLessThan(4);
-  expect(high).toBeGreaterThan(15);
+  expect(high).toBeGreaterThan(9);
 });
 
 test("the settings work with only the keyboard, and Escape goes back", async ({ page }) => {

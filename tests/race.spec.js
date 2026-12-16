@@ -26,6 +26,18 @@ test("every car's engine reaches its top speed and 0-100 time", async ({ page })
   }
 });
 
+test("speed you can feel: the view widens as the car goes faster, and narrows again", async ({ page }) => {
+  await startAndGo(page);
+  const fov = () => page.evaluate(() => { for (let i = 0; i < 20; i++) render(1, 0.1); return camera.fov; });
+  const still = await fov();
+  expect(still).toBeCloseTo(await page.evaluate(() => CAM_FOV), 0);
+  await page.evaluate(() => { st.vf = st.vz = 50; st.vx = 0; st.h = 0; });
+  const fast = await fov();
+  expect(fast).toBeGreaterThan(still + 10);
+  await page.evaluate(() => { st.vf = st.vz = st.vx = 0; });
+  expect(await fov()).toBeLessThan(still + 1);
+});
+
 test("the same inputs drive exactly the same way (fixed time step)", async ({ page }) => {
   const drive = () => page.evaluate(() => {
     startRace(true); run(4 * 60);
