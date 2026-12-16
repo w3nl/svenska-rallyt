@@ -92,13 +92,22 @@ function showPanel(id) { ["choose", "pauseCard", "result"].forEach((p) => ($(p).
 function startRace(broadcast) {
   let order = [NET.selfId || "me"];
   if (netOn()) order = [NET.selfId, ...Object.keys(NET.peers)].sort();
-  const id = Math.random().toString(36).slice(2, 10);
+  // ids sort by start time, so when two players press Start at the same moment everyone settles on the later one
+  const id = Date.now().toString(36).padStart(9, "0") + Math.random().toString(36).slice(2, 6);
   if (broadcast && netOn()) netSend("start", { theme, order, id });
   beginRace(theme, order, id);
 }
-function remoteStart(th, order, id) { beginRace(th, order, id); }
+// A start from someone else always begins a new race, except within a few seconds of the current race's start,
+// when only a later id wins. Then two Starts pressed at once end in the same race for everyone, whatever order
+// the messages arrive in.
+const START_SETTLE = 5000;
+let raceStartedAt = -1e9;
+function remoteStart(th, order, id) {
+  if (NET.race && performance.now() - raceStartedAt < START_SETTLE && id <= NET.race) return;
+  beginRace(th, order, id);
+}
 function beginRace(th, order, id) {
-  NET.race = id || "";
+  NET.race = id || ""; raceStartedAt = performance.now();
   if (th !== theme) setTheme(th, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
@@ -281,7 +290,8 @@ function tick(ts) {
     countdown -= real;
     const n = Math.floor(countdown);
     $("big").textContent = n > 0 ? n : t("go");
-    if (countdown <= 1 && !st.running) { st.running = true; st.lapStart = now; }
+    // the race starts at the moment the countdown passed 1, also when a long frame jumped over it
+    if (countdown <= 1 && !st.running) { st.running = true; st.lapStart = now - (1 - countdown); }
     if (countdown <= 0) $("big").textContent = "";
   }
   const { vf, gas } = frozen ? { vf: 0, gas: 0 } : stepCar(dt);
