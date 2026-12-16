@@ -1,5 +1,6 @@
 // `npm run check`: every script parses and keeps its GNU LibreJS licence lines; CACHE in sw.js matches GAME_VERSION;
-// every script in index.html, and every file the app needs offline, is in CORE and copied by the site build.
+// every script in index.html, and every file the app needs offline, is in CORE and copied by the site build;
+// the Cloudflare Pages build watch paths in docs/cloudflare-pages.md match what the build copies.
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
@@ -28,6 +29,13 @@ const { FILES } = require("./build-site.js");
 for (const u of core) if (u !== "./" && !FILES.some((f) => u === f || u.startsWith(f + "/"))) fail(`${u} is in CORE but not copied by tools/build-site.js`);
 const manifest = JSON.parse(read("manifest.webmanifest"));
 for (const i of manifest.icons) if (!core.includes(i.src)) fail(`manifest icon ${i.src} is not in CORE`);
+
+// The build watch paths for the Cloudflare Pages previews (docs/cloudflare-pages.md) cover what the build copies.
+const watch = ((read("docs/cloudflare-pages.md").match(/\*Include paths\*:\s*`([^`]+)`/) || [])[1] || "").split(",").map((s) => s.trim()).filter(Boolean);
+if (!watch.length) fail("docs/cloudflare-pages.md: the build watch paths (*Include paths*) are missing");
+const wanted = FILES.map((f) => (fs.statSync(path.join(ROOT, f)).isDirectory() ? f + "/*" : f)).concat(["tools/build-site.js"]);
+for (const w of wanted) if (!watch.includes(w)) fail(`${w} is built but not in the Cloudflare watch paths in docs/cloudflare-pages.md`);
+for (const w of watch) if (!wanted.includes(w)) fail(`docs/cloudflare-pages.md watches ${w}, which the build does not copy`);
 
 if (bad) process.exit(1);
 console.log("All scripts are fine, and the offline list is complete.");

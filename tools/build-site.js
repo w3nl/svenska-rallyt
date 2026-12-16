@@ -1,4 +1,4 @@
-// `npm run build`: copies the game into _site/ for GitHub Pages.
+// `npm run build`: copies the game into _site/ for GitHub Pages and the Cloudflare Pages previews (docs/cloudflare-pages.md).
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "_site");
 const FILES = ["index.html", "LICENSE", "manifest.webmanifest", "sw.js", "css", "js", "vendor", "icons"];
