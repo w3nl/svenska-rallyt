@@ -13,14 +13,16 @@ same way as for Timmy (`w3nl/timmy`) and Albertsmaheert (`w3nl/albertsmaheert`),
 
 ## Setting it up (once)
 
+This was done in December 2026; the steps are here to check the settings or to set it up again.
+
 1. Log in at <https://dash.cloudflare.com> (the account that already holds Timmy and Albertsmaheert).
 2. *Workers & Pages* → *Create application* → *Pages* → *Import an existing Git repository* → *Connect GitHub*. The
    Cloudflare app is already installed for `w3nl/timmy` and `w3nl/albertsmaheert`: choose *Add account* / *Configure*
    (or GitHub → *Settings* → *Applications* → *Cloudflare Workers and Pages* → *Configure*) and add
    `w3nl/svenska-rallyt` under *Only select repositories*. Then pick the repository.
 3. **Set up builds and deployments:**
-   - Project name: `svenska-rallyt`. If that name is taken on `pages.dev`, Cloudflare adds a suffix (as with Timmy's
-     `timmy-7it.pages.dev`): write the real address in this file and use it everywhere below.
+   - Project name: `svenska-rallyt`: the project lives at **`svenska-rallyt.pages.dev`** (no suffix was needed,
+     unlike Timmy's `timmy-7it.pages.dev`).
    - Production branch: `main`.
    - Framework preset: *None*.
    - Build command: `node tools/build-site.js`
