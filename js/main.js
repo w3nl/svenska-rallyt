@@ -234,7 +234,8 @@ function panelAction(a, from) {
 }
 function uiAction(a, from) {
   if (mode === "menu") {
-    if (document.activeElement && /^(INPUT)$/.test(document.activeElement.tagName)) return;
+    const f = document.activeElement;
+    if (f && f.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(f.type)) return; // typing a name or code
     if (a === "pause" && from !== "keys") openSettings("choose");
     else if (a === "select") openHelp("choose");
     else if (from === "stick" || from === "pad" || from === "keys") {

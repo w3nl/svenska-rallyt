@@ -12,7 +12,8 @@ function setDevice(d) { if (document.body.dataset.dev !== d) document.body.datas
 setDevice(matchMedia("(pointer: coarse)").matches ? "touch" : "keys");
 
 addEventListener("keydown", (e) => {
-  const typing = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
+  // typing in a text field (name, room code) is not driving; a slider or a button is not typing
+  const typing = e.target && (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(e.target.type)));
   if (typing) { if (e.code === "Enter") e.target.blur(); return; }
   setDevice("keys");
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
