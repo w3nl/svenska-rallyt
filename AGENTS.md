@@ -1,11 +1,12 @@
 # AGENTS.md: working on Svenska Rallyt
 
-Notes for AI agents and new helpers. The README says what the game is; this file says what you cannot see straight from the code. Repository notes are in English (en-GB); the game's texts are in Dutch.
+Notes for AI agents and new helpers. The README says what the game is; this file says what you cannot see straight from the code. Repository notes are in English (en-GB); the game itself is in Dutch (nl-NL), English (en-GB) and Swedish (sv-SE).
 
 ## What this is
 
 - **Plain HTML, CSS and JavaScript**, no build, no framework. three.js r128 comes from cdnjs (`index.html`), Trystero 0.21.6 from jsDelivr (`js/net.js`, loaded with `import()` only when joining a room). Everything is drawn in code; there are no images.
-- The scripts are classic scripts in **one shared scope**, loaded in this order: `data`, `world`, `input`, `net`, `main`. Every top-level name must be unique; code that runs while loading may only use earlier files (functions called later may use anything).
+- **Three languages.** Every text the player sees is a key in `STR` (`js/i18n.js`) with `nl`, `en` and `sv`, read with `t(key, vars)`; car descriptions are `{ nl, en, sv }` objects read with `tx()`; decimals go through `num()` (a comma in Dutch and Swedish). In the HTML, `data-i18n`, `data-i18n-ph` and `data-i18n-aria` name the key, and `applyLang()` fills them. The language comes from `?lang=`, then `localStorage['rallyt-lang']`, then the browser, else English. Add a new text in all three languages; never name a local variable `t`, which would hide `t()`.
+- The scripts are classic scripts in **one shared scope**, loaded in this order: `i18n`, `data`, `world`, `input`, `net`, `main`. Every top-level name must be unique; code that runs while loading may only use earlier files (functions called later may use anything).
 - Every script starts with the GNU LibreJS line `// @license magnet:…GPL-3.0` and ends with `// @license-end`; `tools/check.js` checks it.
 - **Original work:** the cars are in the spirit of classic Swedish cars but are not copies of real models, and carry no real brand names or logos. Keep it that way.
 
@@ -15,6 +16,7 @@ Notes for AI agents and new helpers. The README says what the game is; this file
 |---|---|
 | `index.html` | HUD (`#hud`: lap, position `#posBox`, time, best lap, speed and gear, countdown `#big`), `#tools` (back on the road, pause), touch pads (`.pad`, buttons with `data-k`), the menu (`#menu`) with three panels: `#choose` (season `#themes`, car picker, stats, Start, *Samen racen* `#mp`), `#pauseCard` and `#result` |
 | `css/game.css` | All styles. `[hidden] { display: none !important; }` must stay. `body.inmenu` hides the HUD and pads; `body[data-dev=keys|pad|touch]` (set by `input.js`) shows the touch pads and the right controls help |
+| `js/i18n.js` | `LANGS`, `LANG`, `STR`, `t()`, `tx()`, `num()`, `applyLang()`, `setLang()` (calls `onLangChange()` in `main.js`) |
 | `js/data.js` | `THEMES` (`sommar`, `vinter`: colours, fog, light, grip and engine factors per surface, the track shape `track(a)` and a seed), `CARS` (shape, colours, `extra` words: `lights`, `rack`, `flaps`, `spoiler`, `turbo`; and `kmh` top speed, `t100` 0-100 time, `grip`, `steer`), `LAPS`, `W` (road width), `M` (track samples) |
 | `js/world.js` | Renderer, scene, lights. `buildWorld(key)` rebuilds everything for a season and fills `T`, `S` (track samples: position, tangent, normal), `obstacles` (circles the car bumps into), `lakes`. Decor: cottages (`house()`), moose (`elk()`), fences, pines, birches, rocks, lakes, the finish arch. `makeCar(def, label)` returns `{ group, body, wheels }` (forward is +z); `nearest()`; dust (`puff()`, `stepDust()`) and snow (`stepSnow()`) |
 | `js/input.js` | Keyboard, touch and controller merged into `input` (`steer` +1 left … −1 right, `gas`, `brake` analogue 0…1, `hand`), read by `pollInput()` every frame. Menu actions go to `uiAction(action, from)` in `main.js`. `rumble()` |
@@ -29,6 +31,7 @@ Velocity is split into forward `vf` and sideways `vl` along the heading `st.h` (
 
 ## Racing together
 
+- Invitation links use `?room=CODE` (`?kamer=CODE` still works).
 - One room per code: `joinRoom({ appId: "nl.w3nl.svenska-rallyt" }, "kamer-" + code)`. Actions: `hello` (name, car, theme), `pos` (15×/s), `start` (theme, sorted peer ids = grid order), `done` (total, best). Action names must stay at most 12 bytes.
 - No host: whoever presses Start sends `start` and everyone begins the countdown on that track. The grid slot is your index in the sorted id list (`gridSlot()`).
 - Each player simulates only their own car. Others are drawn from their last `pos`, a little extrapolated and eased (`stepGhosts()`); you bump off their cars, they bump off yours on their side.

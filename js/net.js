@@ -29,15 +29,15 @@ async function netJoin(code) {
   if (!code) return;
   netLeave();
   NET.code = code;
-  netStatus("Verbinden…");
+  netStatus(t("connecting"));
   let lib;
   try { lib = await import(TRYSTERO_URL); }
-  catch (e) { netStatus("Kan de P2P-bibliotheek niet laden (geen internet?)"); NET.code = ""; return; }
+  catch (e) { netStatus(t("noLib")); NET.code = ""; return; }
   if (NET.code !== code) return; // left or joined another room meanwhile
-  if (typeof RTCPeerConnection === "undefined") { netStatus("Deze browser kan geen WebRTC"); NET.code = ""; return; }
+  if (typeof RTCPeerConnection === "undefined") { netStatus(t("noRtc")); NET.code = ""; return; }
   let room;
   try { room = lib.joinRoom({ appId: APP_ID }, "kamer-" + code); }
-  catch (e) { netStatus("Verbinden mislukt"); NET.code = ""; return; }
+  catch (e) { netStatus(t("joinFailed")); NET.code = ""; return; }
   NET.room = room; NET.selfId = lib.selfId; NET.peers = {}; NET.results = {};
   const act = (name) => { const [send, get] = room.makeAction(name); NET.send[name] = send; return get; };
   const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done");
@@ -47,7 +47,7 @@ async function netJoin(code) {
   getHello((d, id) => {
     const p = NET.peers[id] || (NET.peers[id] = { id, cur: null });
     const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
-    const name = String(d.name || "Speler").slice(0, 16);
+    const name = String(d.name || t("player")).slice(0, 16);
     if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
     p.theme = d.theme;
     netStatus("");
@@ -63,7 +63,7 @@ async function netJoin(code) {
     if (typeof onNetChange === "function") onNetChange();
   });
   netStatus("");
-  try { history.replaceState(null, "", "?kamer=" + code); } catch (_) {}
+  try { history.replaceState(null, "", "?room=" + code); } catch (_) {}
 }
 
 function netLeave() {

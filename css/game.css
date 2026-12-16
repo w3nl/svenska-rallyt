@@ -34,7 +34,11 @@ body[data-dev="touch"]:not(.inmenu) .pad { display: flex; }
 #menu { position: fixed; inset: 0; display: flex; align-items: center; padding: max(12px, env(safe-area-inset-top)) 12px 12px max(12px, env(safe-area-inset-left)); pointer-events: none; }
 .panel { pointer-events: auto; width: min(360px, 94vw); max-height: calc(100dvh - 24px); overflow: auto; background: var(--panel); border-radius: 16px; padding: 16px 16px 14px; box-shadow: 0 10px 40px #0004; }
 .panel h1 { font-weight: 800; font-size: 32px; line-height: 1.05; margin: 0 0 12px; }
-#choose h1 { border-left: 8px solid var(--yellow); padding-left: 10px; }
+#choose h1 { border-left: 8px solid var(--yellow); padding-left: 10px; margin: 0; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+#langs { display: flex; gap: 4px; flex: none; }
+#langs button { border: 0; border-radius: 8px; background: #ffffff1c; color: #fff; font-weight: 800; font-size: 13px; min-width: 40px; min-height: 36px; }
+#langs button.on { background: var(--yellow); color: #0b1d33; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
 .seg button { border: 0; border-radius: 10px; padding: 10px; background: #ffffff1c; color: #fff; font-weight: 800; font-size: 16px; min-height: 44px; }
 .seg button.on { background: var(--yellow); color: #0b1d33; }

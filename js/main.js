@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("rallyt-" + k); return v === null ? d : v; } catch (_) { return d; } },
   set(k, v) { try { localStorage.setItem("rallyt-" + k, v); } catch (_) {} }
 };
-const fmt = (t) => { if (t == null || !isFinite(t)) return "–"; const m = Math.floor(t / 60), s = t % 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(2); };
+const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math.floor(v / 60), s = v % 60; return m + ":" + (s < 10 ? "0" : "") + num(s, 2); };
 
 // mode: "menu" (car turns round), "race", "pause", "result"
 let mode = "menu", theme = store.get("theme", "sommar"), carI = +store.get("car", 0) || 0;
@@ -15,16 +15,19 @@ if (!CARS[carI]) carI = 0;
 const st = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
 let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
 
-function playerName() { return ($("name").value || "").trim().slice(0, 16) || "Speler"; }
+function playerName() { return ($("name").value || "").trim().slice(0, 16) || t("player"); }
 
 // ---------- the car ----------
 function buildMyCar() {
   if (me) { scene.remove(me.group); disposeTree(me.group); }
   C = CARS[carI]; me = makeCar(C); scene.add(me.group);
-  $("cName").textContent = C.name; $("cDesc").textContent = C.desc;
+  carInfo();
+}
+function carInfo() {
+  $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = C.kmh + " km/u · 0-100 in " + String(C.t100).replace(".", ",") + " s";
-  $("stats").innerHTML = [["Acceleratie", (20 - C.t100) / 12], ["Topsnelheid", (C.kmh - 100) / 130], ["Grip", C.grip / 1.25], ["Sturen", C.steer / 1.25]]
+  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) });
+  $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
 function place(i, side = 0) {
@@ -59,10 +62,10 @@ $("join").onclick = () => netJoin($("code").value || newRoomCode());
 $("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value); };
 $("leave").onclick = () => netLeave();
 $("copy").onclick = async () => {
-  const url = location.origin + location.pathname + "?kamer=" + NET.code;
-  try { await navigator.clipboard.writeText(url); $("copy").textContent = "Gekopieerd ✓"; }
+  const url = location.origin + location.pathname + "?room=" + NET.code;
+  try { await navigator.clipboard.writeText(url); $("copy").textContent = t("copied"); }
   catch (_) { $("copy").textContent = url; }
-  setTimeout(() => ($("copy").textContent = "Kopieer uitnodigingslink"), 2500);
+  setTimeout(() => ($("copy").textContent = t("copyLink")), 2500);
 };
 $("resume").onclick = () => resume();
 $("quit").onclick = () => toMenu();
@@ -74,10 +77,10 @@ function onNetChange() {
   $("mpOff").hidden = on; $("mpOn").hidden = !on;
   $("roomCode").textContent = NET.code;
   $("netStatus").textContent = NET.status;
-  const list = [`<li><b>${esc(playerName())}</b> · ${esc(C.name)} (jij)</li>`]
+  const list = [`<li><b>${esc(playerName())}</b> · ${esc(C.name)} (${t("you")})</li>`]
     .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b> · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
   $("peers").innerHTML = list.join("");
-  $("go").textContent = on && peerCount() ? "Start de race voor iedereen" : "Start";
+  $("go").textContent = on && peerCount() ? t("startAll") : t("start");
   if (mode === "result") showResult();
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -124,15 +127,15 @@ function finish() {
 }
 function showResult() {
   showPanel("result");
-  const rows = [{ name: playerName() + " (jij)", total: st.total, best: Math.min(...st.laps), me: true }]
+  const rows = [{ name: playerName() + " (" + t("you") + ")", total: st.total, best: Math.min(...st.laps), me: true }]
     .concat(Object.entries(NET.results).map(([, r]) => r))
     .sort((a, b) => a.total - b.total);
   const waiting = Object.keys(NET.peers).filter((id) => !NET.results[id]).map((id) => NET.peers[id].name);
   $("resultBody").innerHTML =
-    `<p>${esc(C.name)} · ${THEMES[theme].name}</p>` +
-    `<ol>${rows.map((r) => `<li${r.me ? ' class="me"' : ""}><b>${esc(r.name)}</b> ${fmt(r.total)} <small>beste ronde ${fmt(r.best)}</small></li>`).join("")}</ol>` +
-    (waiting.length ? `<p class="help">Nog onderweg: ${waiting.map(esc).join(", ")}</p>` : "") +
-    `<p>Jouw rondes: ${st.laps.map(fmt).join(" · ")}</p><p>Beste ronde ooit op deze baan: <b>${fmt(st.best)}</b></p>`;
+    `<p>${esc(C.name)} · ${t(theme)}</p>` +
+    `<ol>${rows.map((r) => `<li${r.me ? ' class="me"' : ""}><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>` +
+    (waiting.length ? `<p class="help">${esc(t("stillRacing", { names: waiting.join(", ") }))}</p>` : "") +
+    `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p><p>${t("bestEver")} <b>${fmt(st.best)}</b></p>`;
 }
 $("back").onclick = () => toMenu();
 
@@ -252,15 +255,15 @@ function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = i
 addEventListener("resize", resize);
 
 let last = performance.now();
-function tick(t) {
-  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+function tick(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
   pollInput();
   const frozen = mode === "pause" && !netOn();
   if (!frozen) now += dt;
   if (countdown > 0 && !frozen) {
     countdown -= dt;
     const n = Math.floor(countdown);
-    $("big").textContent = n > 0 ? n : "GO!";
+    $("big").textContent = n > 0 ? n : t("go");
     if (countdown <= 1 && !st.running) { st.running = true; st.lapStart = now; }
     if (countdown <= 0) $("big").textContent = "";
   }
@@ -296,7 +299,7 @@ function tick(t) {
   const kmh = Math.round(Math.abs(vf) * 3.6);
   const gears = [0, 40, 70, 105, 145, 185], g = Math.max(1, gears.filter((v) => kmh >= v).length);
   const lo = gears[g - 1], hi = gears[g] || 240, rpm = Math.min(1, (kmh - lo) / (hi - lo)), dots = Math.round(rpm * 7);
-  $("spd").textContent = kmh + " km/u";
+  $("spd").textContent = kmh + " " + t("kmh");
   $("gear").textContent = g + " " + "●".repeat(dots) + "○".repeat(7 - dots);
   $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;
   $("time").textContent = fmt(st.running ? now - st.lapStart : 0);
@@ -314,12 +317,19 @@ function tick(t) {
 }
 
 // ---------- start ----------
+document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
+function onLangChange() {
+  carInfo(); onNetChange();
+  $("best").textContent = fmt(st.best);
+  if (mode === "result") showResult();
+}
 resize();
+applyLang();
 buildMyCar();
 setTheme(theme, true);
 showPanel("choose");
 onNetChange();
-const invite = new URLSearchParams(location.search).get("kamer");
+const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");
 if (invite) { $("code").value = invite; $("mp").open = true; netJoin(invite); }
 requestAnimationFrame(tick);
 // @license-end

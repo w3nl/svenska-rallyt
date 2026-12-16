@@ -2,14 +2,14 @@
 
 A low-poly 3D rally game in the browser, set in Sweden. Pick a season and one of five classic Swedish-style rally cars, and drift round a winding forest road past falu-red cottages, birches, pines, lakes and moose. Race alone against the clock, or together with friends, peer to peer.
 
-The game itself is in Dutch; this README and the other notes in the repository are in English (en-GB).
+The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follows the browser's language, `?lang=nl|en|sv` or the NL / EN / SV buttons in the menu choose and remember it. This README and the other notes in the repository are in English (en-GB).
 
 - **Two tracks:** ☀ *Zomer* (summer: green meadows, birches, blue lakes, Swedish flags, a midsummer pole and diagonal wooden fences) and ❄ *Winter* (snowy road with wheel tracks, snow-capped pines, bare birches, falling snow, and frozen lakes you can drift across on the ice; much less grip).
 - **Six cars**, each with its own top speed and 0-100 time (the physics really reaches them on tarmac), grip and steering: *Lodjur* (small round two-door, 145 km/h), *Varg* (black 16-valve turbo hatchback, 220 km/h, 0-100 in 8.7 s), *Älg* (boxy estate with a roof rack, 160 km/h), *Räv* (low sports coupé, 175 km/h), *Mård* (small light two-seater, 165 km/h, 0-100 in 12.5 s) and *Uggla* (round fifties four-door, 135 km/h). They are original designs in the spirit of classic Swedish cars, not copies of real models.
 - **Drifting:** the car's speed is split into forward and sideways parts; grip eats the sideways part, so the car slides through corners. The handbrake lets the back step out. Gravel, grass and ice have less grip and throw up dust or snow.
 - **3 laps** with lap times; the best lap per track is kept in `localStorage`.
 - **Keyboard, controller and touch.** Keyboard: arrows or WASD, Space handbrake, R back on the road, Esc pause. Controller (standard mapping): left stick or d-pad steers (analogue), RT or A gas, LT or X brake (analogue), B handbrake, Y back on the road, Start pause; in the menu ◀ ▶ (or LB/RB) choose a car, ▲ ▼ the season, A starts. It rumbles when you hit something. Touch: buttons for steering, gas, brake and handbrake (hold the phone sideways). The menu explains the controls of the device you last used.
-- **Racing together, peer to peer:** under *Samen racen* you make a room (a short code) and share the code or the invitation link (`?kamer=CODE`). Whoever presses Start starts the race for everyone on their track, on a starting grid. You see the others' cars with their names, your position in the race, and everyone's times at the finish.
+- **Racing together, peer to peer:** under *Samen racen* you make a room (a short code) and share the code or the invitation link (`?room=CODE`; the older `?kamer=CODE` works too). Whoever presses Start starts the race for everyone on their track, on a starting grid. You see the others' cars with their names, your position in the race, and everyone's times at the finish.
 - Plain HTML, CSS and JavaScript, no build. 3D with [three.js](https://threejs.org/) r128 from cdnjs.
 
 ## How racing together works (no server)

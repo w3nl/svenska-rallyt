@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <title>Svenska Rallyt</title>
 <meta name="claude:search" content="Een 3D rally-racespel in de browser in low-poly stijl met een Zweeds thema. Kies een zomer- of winterbaan en een van vijf klassieke Zweedse rallyauto's en drift langs rode houten huisjes, berken, dennen, meren en elanden. Speelbaar met toetsenbord, controller of aanraakknoppen, en samen te racen via P2P.">
-<meta name="description" content="Een 3D rallyspel in de browser met klassieke Zweedse auto's, een zomer- en een winterbaan, en samen racen via P2P.">
+<meta name="description" content="A 3D rally game in the browser with classic Swedish-style cars, a summer and a winter track, and peer-to-peer racing. In Dutch, English and Swedish.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#006aa7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,64 +20,65 @@
 
 <div id="hud">
   <div class="top">
-    <div><small>Ronde</small><b id="lap">1 / 3</b></div>
-    <div id="posBox" hidden><small>Positie</small><b id="pos">1 / 1</b></div>
-    <div class="mid"><small>Tijd</small><b id="time">0:00.00</b></div>
-    <div class="end"><small>Beste ronde</small><b id="best">–</b></div>
+    <div><small data-i18n="lap">Ronde</small><b id="lap">1 / 3</b></div>
+    <div id="posBox" hidden><small data-i18n="position">Positie</small><b id="pos">1 / 1</b></div>
+    <div class="mid"><small data-i18n="time">Tijd</small><b id="time">0:00.00</b></div>
+    <div class="end"><small data-i18n="bestLap">Beste ronde</small><b id="best">–</b></div>
   </div>
   <div class="gauge"><span id="spd">0 km/u</span><span id="gear">1 ●○○○○○○</span></div>
   <div id="big"></div>
 </div>
-<div id="tools"><button id="reset">↺ Terug op de weg</button><button id="pauseBtn" aria-label="Pauze">⏸</button></div>
-<div class="pad" id="padL"><button data-k="left" aria-label="Links">◀</button><button data-k="right" aria-label="Rechts">▶</button></div>
-<div class="pad" id="padR"><button data-k="hand">HAND</button><button id="brk" data-k="brake">REM</button><button id="gas" data-k="gas">GAS</button></div>
+<div id="tools"><button id="reset" data-i18n="reset">↺ Terug op de weg</button><button id="pauseBtn" data-i18n-aria="pauseBtn" aria-label="Pauze">⏸</button></div>
+<div class="pad" id="padL"><button data-k="left" data-i18n-aria="left" aria-label="Links">◀</button><button data-k="right" data-i18n-aria="right" aria-label="Rechts">▶</button></div>
+<div class="pad" id="padR"><button data-k="hand" data-i18n="hand">HAND</button><button id="brk" data-k="brake" data-i18n="brake">REM</button><button id="gas" data-k="gas" data-i18n="gas">GAS</button></div>
 
 <div id="menu">
   <div class="panel" id="choose">
-    <h1>Svenska Rallyt</h1>
-    <div class="seg" id="themes"><button data-th="sommar">☀ Zomer</button><button data-th="vinter">❄ Winter</button></div>
-    <div class="pick"><button id="prev" aria-label="Vorige auto">◀</button><div><b id="cName">–</b><small id="cDesc"></small></div><button id="next" aria-label="Volgende auto">▶</button></div>
+    <div class="head"><h1>Svenska Rallyt</h1><div id="langs" role="group" data-i18n-aria="language" aria-label="Taal"><button data-lang="nl" lang="nl">NL</button><button data-lang="en" lang="en">EN</button><button data-lang="sv" lang="sv">SV</button></div></div>
+    <div class="seg" id="themes"><button data-th="sommar" data-i18n="summer">☀ Zomer</button><button data-th="vinter" data-i18n="winter">❄ Winter</button></div>
+    <div class="pick"><button id="prev" data-i18n-aria="prevCar" aria-label="Vorige auto">◀</button><div><b id="cName">–</b><small id="cDesc"></small></div><button id="next" data-i18n-aria="nextCar" aria-label="Volgende auto">▶</button></div>
     <p id="spec"></p>
     <div id="stats"></div>
     <button class="start" id="go">Start</button>
 
     <details id="mp">
-      <summary>Samen racen</summary>
-      <label>Jouw naam <input id="name" maxlength="16" autocomplete="nickname" placeholder="Speler"></label>
+      <summary data-i18n="together">Samen racen</summary>
+      <label><span data-i18n="yourName">Jouw naam</span> <input id="name" maxlength="16" autocomplete="nickname" data-i18n-ph="player" placeholder="Speler"></label>
       <div id="mpOff">
-        <p class="help">Maak een kamer en stuur de code of link naar je medespelers. Iedereen in dezelfde kamer rijdt samen, rechtstreeks van browser naar browser.</p>
-        <div class="row"><input id="code" maxlength="8" placeholder="Kamercode" autocapitalize="characters" aria-label="Kamercode"><button id="join">Doe mee</button></div>
-        <button id="newCode" class="ghost">Nieuwe kamer maken</button>
+        <p class="help" data-i18n="mpHelp">Maak een kamer en stuur de code of link naar je medespelers. Iedereen in dezelfde kamer rijdt samen, rechtstreeks van browser naar browser.</p>
+        <div class="row"><input id="code" maxlength="8" data-i18n-ph="roomCode" placeholder="Kamercode" autocapitalize="characters" data-i18n-aria="roomCode" aria-label="Kamercode"><button id="join" data-i18n="join">Doe mee</button></div>
+        <button id="newCode" class="ghost" data-i18n="newRoom">Nieuwe kamer maken</button>
       </div>
       <div id="mpOn" hidden>
-        <p>Kamer <b id="roomCode" class="code"></b></p>
+        <p><span data-i18n="room">Kamer</span> <b id="roomCode" class="code"></b></p>
         <ul id="peers"></ul>
-        <button id="copy" class="ghost">Kopieer uitnodigingslink</button>
-        <button id="leave" class="ghost">Kamer verlaten</button>
+        <button id="copy" class="ghost" data-i18n="copyLink">Kopieer uitnodigingslink</button>
+        <button id="leave" class="ghost" data-i18n="leave">Kamer verlaten</button>
       </div>
       <p class="help" id="netStatus" aria-live="polite"></p>
     </details>
 
-    <p class="help ctl-keys">Pijltjes of WASD · spatie = handrem · R = terug op de weg · Esc = pauze</p>
-    <p class="help ctl-pad">Stuur met de stick · RT = gas · LT = rem · B = handrem · Y = terug op de weg · ◀ ▶ kies auto · ▲ ▼ seizoen · A = start</p>
-    <p class="help ctl-touch">Houd je telefoon liggend en gebruik de knoppen.</p>
+    <p class="help ctl-keys" data-i18n="ctlKeys">Pijltjes of WASD · spatie = handrem · R = terug op de weg · Esc = pauze</p>
+    <p class="help ctl-pad" data-i18n="ctlPad">Stuur met de stick · RT = gas · LT = rem · B = handrem · Y = terug op de weg · ◀ ▶ kies auto · ▲ ▼ seizoen · A = start</p>
+    <p class="help ctl-touch" data-i18n="ctlTouch">Houd je telefoon liggend en gebruik de knoppen.</p>
   </div>
 
   <div class="panel" id="pauseCard" hidden>
-    <h1>Pauze</h1>
-    <p class="help" id="pauseNote" hidden>Bij samen racen loopt de race gewoon door.</p>
-    <button class="start" id="resume">Verder</button>
-    <button class="ghost wide" id="quit">Naar het menu</button>
+    <h1 data-i18n="paused">Pauze</h1>
+    <p class="help" id="pauseNote" data-i18n="pauseNote" hidden>Bij samen racen loopt de race gewoon door.</p>
+    <button class="start" id="resume" data-i18n="resume">Verder</button>
+    <button class="ghost wide" id="quit" data-i18n="toMenu">Naar het menu</button>
   </div>
 
   <div class="panel" id="result" hidden>
-    <h1>Finish!</h1>
+    <h1 data-i18n="finish">Finish!</h1>
     <div id="resultBody"></div>
-    <button class="start" id="back">Verder</button>
+    <button class="start" id="back" data-i18n="resume">Verder</button>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/data.js"></script>
 <script src="js/world.js"></script>
 <script src="js/input.js"></script>
