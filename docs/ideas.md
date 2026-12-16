@@ -22,7 +22,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 
 ## Driving
 
-- **Natural collisions** (next PR): the car should react to what it hits instead of bouncing off a circle. A tree or a post stops you hard and spins the car round its corner; a house is a wall you slide along; a snowman or a hay bale gives way (it topples or scatters, and slows you less); another car is pushed with you, both cars sharing the momentum, with a spin when you hit a corner. Use the car's real shape (a box, not a circle), impulse with mass and spin, a small bounce, and sounds and dust that fit what you hit.
+- **Natural collisions** *(built: `js/collide.js`)*: the car should react to what it hits instead of bouncing off a circle. A tree or a post stops you hard and spins the car round its corner; a house is a wall you slide along; a snowman or a hay bale gives way (it topples or scatters, and slows you less); another car is pushed with you, both cars sharing the momentum, with a spin when you hit a corner. Use the car's real shape (a box, not a circle), impulse with mass and spin, a small bounce, and sounds and dust that fit what you hit.
 
 - **A ghost car of your best lap**: record the inputs per step (run-length coded) and play them back with the fixed time step; race against it, or share it in a room.
 - **Damage that shows**: dents and a cracked window after hard bumps; mud on the car in summer, snow in winter.
@@ -42,6 +42,8 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **A chat or quick emotes** in the room (👍 🚗💨 ❄️).
 - **Season and car votes** before a race.
 - **A local test transport** (two tabs talking through `BroadcastChannel`), so racing together can be tested without the internet.
+- **Shared knocked-over things**: a snowman or hay bale you knock over now only falls in your own game; send it in a small action so it lies in the same place for everyone in the room.
+- **Car-to-car bumps on the simulation clock**: a bump uses the other car's drawn (eased) position, which follows the screen's frame rate; predict their position per fixed step instead, so a bump is the same on a slow and a fast screen.
 - **Spectators can pick who to follow** *(built: ◀ ▶ while watching)*, and later a free camera.
 
 ## The game around it

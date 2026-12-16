@@ -45,13 +45,25 @@ function tone(freq, dur, type = "square", vol = 0.12, slide = 0) {
   g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
   o.connect(g).connect(fxBus); o.start(now); o.stop(now + dur + 0.02);
 }
-function thud(strength) {
+// a short burst of filtered noise: the body of every bump
+function noise(strength, len = 0.18, type = "lowpass", freq = 300, q = 1) {
   if (!AC || !SETTINGS.sound || !SETTINGS.effects) return;
-  const now = AC.currentTime, len = Math.floor(AC.sampleRate * 0.18), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  const now = AC.currentTime, n = Math.floor(AC.sampleRate * len), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
   const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  src.buffer = buf; f.type = "lowpass"; f.frequency.value = 300; g.gain.value = Math.min(0.5, 0.1 + strength * 0.4);
+  src.buffer = buf; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = Math.min(0.5, 0.1 + strength * 0.4);
   src.connect(f).connect(g).connect(fxBus); src.start(now);
+}
+function thud(strength) { noise(strength); }
+// what a hit sounds like depends on what you hit (see MATERIAL in collide.js)
+function hitSound(fx, s) {
+  if (fx === "wood") { noise(s, 0.2, "lowpass", 260); tone(150 + 40 * s, 0.12, "triangle", 0.12 * (0.4 + s)); }
+  else if (fx === "stone") { noise(s, 0.14, "bandpass", 900, 2); tone(320, 0.06, "square", 0.06 * (0.4 + s)); }
+  else if (fx === "wall") { noise(s, 0.3, "lowpass", 180); tone(90, 0.2, "triangle", 0.12 * (0.4 + s)); }
+  else if (fx === "snow" || fx === "hay") noise(s * 0.6, 0.35, "bandpass", fx === "snow" ? 1800 : 1200, 0.7);
+  else if (fx === "splash") noise(s * 0.8, 0.5, "highpass", 1200);
+  else if (fx === "metal") { noise(s, 0.12, "bandpass", 1500, 3); tone(420 - 80 * s, 0.15, "square", 0.08 * (0.4 + s), -120); }
+  else noise(s);
 }
 
 const SFX = {
