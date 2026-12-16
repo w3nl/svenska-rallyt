@@ -50,7 +50,7 @@ function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 function setLevel(k, quiet) {
   level = k; store.set("level", k);
   levelInfo();
-  buildWorld(k); place(10); camH = st.h;
+  buildWorld(k); menuPlace(true); camH = st.h;
   st.best = +store.get("best-" + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
@@ -67,7 +67,23 @@ function levelInfo() {
   $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
 }
-function stepLevel(d) { const k = Object.keys(LEVELS), i = k.indexOf(level); setLevel(k[(i + d + k.length) % k.length]); }
+function stepLevel(d) {
+  if (netOn() && leader()) return; // in a room the player who starts the races picks the track
+  const k = Object.keys(LEVELS), i = k.indexOf(level); setLevel(k[(i + d + k.length) % k.length]);
+}
+// in a room's menu: take the track the race starter picked
+function followLeader() {
+  const L = netOn() && leader();
+  if (L && L.level && L.level !== level && mode === "menu") setLevel(L.level);
+}
+// in the menu your car stands in its grid slot when there are others in the room, else in the middle of the road
+let menuSlot = "";
+function menuPlace(force) {
+  const order = netOn() ? lobbyOrder() : [];
+  const slot = order.length > 1 ? gridSlot(order.indexOf(NET.selfId) % 6, false) : { i: 10, side: 0 }, key = level + ":" + slot.i + ":" + slot.side;
+  if (!force && key === menuSlot) return;
+  menuSlot = key; place(slot.i, slot.side);
+}
 $("lPrev").onclick = () => stepLevel(-1);
 $("lNext").onclick = () => stepLevel(1);
 $("prev").onclick = () => setCar(carI - 1);
@@ -75,8 +91,9 @@ $("next").onclick = () => setCar(carI + 1);
 $("go").onclick = () => startRace(true);
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
-$("join").onclick = () => netJoin($("code").value || newRoomCode());
-$("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value); };
+// a typed code joins that room; an empty one, or New room, makes a room of your own, whose races you start
+$("join").onclick = () => { const c = $("code").value; netJoin(c || newRoomCode(), !c); };
+$("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value, true); };
 $("leave").onclick = () => netLeave();
 $("copy").onclick = async () => {
   const url = location.origin + location.pathname + "?room=" + NET.code;
@@ -104,12 +121,16 @@ function onNetChange() {
   $("mpOff").hidden = on; $("mpOn").hidden = !on;
   $("roomCode").textContent = NET.code;
   $("netStatus").textContent = NET.status;
-  const list = [`<li><b>${esc(playerName())}</b> · ${esc(C.name)} (${t("you")})</li>`]
-    .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b> · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
+  const L = on ? leader() : null, flag = (me) => (me ? " 🏁" : "");
+  const list = [`<li><b>${esc(playerName())}</b>${flag(on && !L)} · ${esc(C.name)} (${t("you")})</li>`]
+    .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b>${flag(L === p)} · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
   $("peers").innerHTML = list.join("");
+  $("hostNote").textContent = !on ? "" : L ? t("hostNote", { name: L.name || t("player") }) : peerCount() ? t("youStart") : "";
   const ready = canStart(), busy = on && !!roomRace();
   $("go").disabled = !ready;
-  $("go").textContent = busy ? t("raceBusy") : !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
+  $("go").textContent = busy ? t("raceBusy") : L && !busy ? t("waitHost", { name: L.name || t("player") }) : !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
+  $("lPrev").disabled = $("lNext").disabled = !!L;
+  if (mode === "menu") { followLeader(); menuPlace(); }
   $("watchBtn").hidden = !busy;
   if (mode === "result") showResult();
 }
@@ -181,7 +202,7 @@ function watchInfo() {
   return { p, n: list.length };
 }
 function beginRace(lv, order, id) {
-  NET.race = id || ""; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
+  NET.race = id || ""; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
@@ -207,7 +228,7 @@ function toMenu() {
   document.body.classList.remove("watching"); NET.watch = "";
   NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
   if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
-  document.body.classList.add("inmenu"); showPanel("choose"); place(10); onNetChange();
+  document.body.classList.add("inmenu"); showPanel("choose"); menuPlace(true); onNetChange();
 }
 function finish() {
   st.running = false; st.finished = true;

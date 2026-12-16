@@ -110,7 +110,7 @@ function applyQuality(rebuild) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
   // the same season gives the same track, so a race carries on where it was; only the menu puts the car back
-  if (rebuild && typeof level !== "undefined") { buildWorld(level); if (mode === "menu") place(10); }
+  if (rebuild && typeof level !== "undefined") { buildWorld(level); if (mode === "menu") menuPlace(true); }
   resize();
 }
 
