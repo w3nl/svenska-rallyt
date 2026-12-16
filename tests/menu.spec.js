@@ -17,6 +17,26 @@ test("← → choose a car and ↑ ↓ the season", async ({ page }) => {
   await expect(page.locator('#themes [data-th="vinter"]')).toHaveClass(/on/);
 });
 
+test("every car builds: a shaped body, four wheels on the ground, and its description in three languages", async ({ page }) => {
+  const cars = await page.evaluate(() => CARS.map((def) => {
+    const c = makeCar(def), box = new THREE.Box3().setFromObject(c.group), size = box.getSize(new THREE.Vector3());
+    const wheelY = c.wheels.map((w) => w.getWorldPosition(new THREE.Vector3()).y);
+    return { name: def.name, wheels: c.wheels.length, len: size.z, wid: size.x, low: Math.min(...wheelY),
+      shape: !!(def.shape && def.shape.body.length > 3 && def.shape.cab.length > 2), desc: ["nl", "en", "sv"].every((l) => def.desc && def.desc[l]) };
+  }));
+  expect(cars.length).toBeGreaterThanOrEqual(9);
+  expect(new Set(cars.map((c) => c.name)).size).toBe(cars.length);
+  for (const c of cars) {
+    expect(c.wheels, c.name).toBe(4);
+    expect(c.shape, c.name).toBe(true);
+    expect(c.desc, c.name).toBe(true);
+    expect(c.len, c.name).toBeGreaterThan(3.4);
+    expect(c.len, c.name).toBeLessThan(5.6);
+    expect(c.wid, c.name).toBeLessThan(2.6);
+    expect(c.low, c.name).toBeGreaterThan(0.2);
+  }
+});
+
 for (const [lang, start, settings, spec] of [
   ["nl", "Start", "⚙ Instellingen", "145 km/u · 0-100 in 14,5 s"],
   ["en", "Start", "⚙ Settings", "145 km/h · 0-100 in 14.5 s"],

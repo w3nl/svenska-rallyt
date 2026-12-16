@@ -430,7 +430,7 @@ function render(alpha, real) {
   const cx = lerp(st.px, st.x), cz = lerp(st.pz, st.z), cy = lerp(st.py, st.y), ch = st.ph + dh * alpha;
   me.group.position.set(cx, cy, cz); me.group.rotation.y = ch;
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
-  me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / 0.42; });
+  me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   stepGhosts(dt);
 
   // camera

@@ -689,6 +689,19 @@ function profileGeo(pts, width, bevel, segs, pinch) {
   return g;
 }
 
+// a honeycomb grille mesh, drawn once
+function honeycomb() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 32;
+  const x = c.getContext("2d");
+  x.fillStyle = "#121315"; x.fillRect(0, 0, 64, 32); x.strokeStyle = "#4a4d52"; x.lineWidth = 1.5;
+  for (let r = 0; r < 5; r++) for (let q = 0; q < 9; q++) {
+    const cx = q * 8 + (r % 2) * 4, cy = r * 7 + 2; x.beginPath();
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; x.lineTo(cx + Math.cos(a) * 3.6, cy + Math.sin(a) * 3.6); }
+    x.closePath(); x.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 // Builds a car; returns { group, body, wheels }. Forward is +z.
 function makeCar(def, label) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
@@ -746,7 +759,11 @@ function makeCar(def, label) {
     const l = add(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 14), lampM, x, ly, zf); l.rotation.x = Math.PI / 2;
   } else if (P.lamps === "rect") for (const k of [-1, 1]) { box(0.42, 0.28, 0.06, chrome, k * Wd * 0.33, ly, zf - 0.01); box(0.36, 0.22, 0.06, lampM, k * Wd * 0.33, ly, zf + 0.01); box(0.12, 0.22, 0.06, amber, k * Wd * 0.45, ly, zf - 0.02); }
   else if (P.lamps === "wide") for (const k of [-1, 1]) { box(0.5, 0.17, 0.06, lampM, k * Wd * 0.3, ly, zf); box(0.13, 0.17, 0.06, amber, k * Wd * 0.44, ly, zf - 0.03); }
-  else if (P.lamps === "swept") for (const k of [-1, 1]) { const l = box(0.5, 0.16, 0.1, lampM, k * Wd * 0.33, ly, zf - 0.07); l.rotation.y = k * 0.4; }
+  else if (P.lamps === "c30") for (const k of [-1, 1]) {
+    // big swept-back headlights that wrap round onto the wings, with a projector inside
+    const l = box(0.56, 0.2, 0.34, mat(0xe9eef2, { roughness: 0.15, metalness: 0.3 }), k * Wd * 0.34, ly, zf - 0.2); l.rotation.set(0.08, k * 0.5, 0);
+    const pj = add(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), lampM, k * Wd * 0.28, ly, zf - 0.03); pj.rotation.x = Math.PI / 2;
+  } else if (P.lamps === "swept") for (const k of [-1, 1]) { const l = box(0.5, 0.16, 0.1, lampM, k * Wd * 0.33, ly, zf - 0.07); l.rotation.y = k * 0.4; }
   else if (P.lamps === "popup") {
     // closed pop-up lights: lids in the bonnet, with small lamps in the bumper
     const lz = zf - 0.4, lyT = topAt(lz), lidM = mat(new THREE.Color(def.col).multiplyScalar(0.75).getHex(), { roughness: 0.5 });
@@ -756,12 +773,26 @@ function makeCar(def, label) {
   const gy = P.grille === "slim" ? 0.38 : P.grille === "oval" ? ly - 0.12 : ly - (P.grille === "modern" ? 0.12 : 0.02);
   const gh = { slim: 0.1, slats: 0.16, box: 0.3, oval: 0.2, modern: 0.14, chrome: 0.26, wide: 0.2 }[P.grille] || 0.2;
   const gz = fz(gy);
-  box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
+  if (P.grille !== "c30") box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
   if (P.grille === "box" || P.grille === "chrome" || P.grille === "oval" || P.grille === "wide") {
     box(gw + 0.06, 0.035, 0.07, chrome, 0, gy + gh / 2, gz); box(gw + 0.06, 0.035, 0.07, chrome, 0, gy - gh / 2, gz);
     const bars = P.grille === "chrome" ? 7 : 3;
     for (let i = 0; i < bars; i++) box(P.grille === "chrome" ? 0.025 : gw, P.grille === "chrome" ? gh : 0.02, 0.07, chrome, P.grille === "chrome" ? (i - (bars - 1) / 2) * gw / bars : 0, P.grille === "chrome" ? gy : gy + (i - 1) * gh / 4, gz);
   } else if (P.grille === "slats") for (let i = -1; i <= 1; i++) box(gw, 0.02, 0.07, mat(0x3a3b40), 0, gy + i * 0.05, gz);
+  if (P.grille === "c30") {
+    // a trapezium grille with a honeycomb mesh and a bright surround, a wide intake below and fog lamps in the corners
+    const gT = Wd * 0.5, gH = 0.22, gY = ly - 0.08, z0 = fz(gY);
+    const g = new THREE.BoxGeometry(gT, gH, 0.06), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) if (q.getY(i) < 0) q.setX(i, q.getX(i) * 0.8);
+    add(g, mat(0xffffff, { map: honeycomb(), roughness: 0.6 }), 0, gY, z0 + 0.01);
+    box(gT + 0.04, 0.035, 0.07, chrome, 0, gY + gH / 2, z0 + 0.02); box(gT * 0.8 + 0.04, 0.035, 0.07, chrome, 0, gY - gH / 2, z0 + 0.02);
+    for (const k of [-1, 1]) { const sd = box(0.035, gH + 0.03, 0.07, chrome, k * gT * 0.45, gY, z0 + 0.02); sd.rotation.z = k * 0.2; }
+    box(Wd * 0.55, 0.12, 0.06, mat(0xffffff, { map: honeycomb(), roughness: 0.6 }), 0, 0.42, fz(0.42) + 0.0);
+    for (const k of [-1, 1]) {
+      const fy = 0.45, f = box(0.32, 0.17, 0.08, black, k * Wd * 0.36, fy, fz(fy) - 0.04); f.rotation.y = k * 0.3;
+      const fl = add(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), lampM, k * Wd * 0.36, fy, fz(fy) + 0.01); fl.rotation.x = Math.PI / 2;
+    }
+  }
   if (P.grille === "modern") box(Wd * 0.62, 0.16, 0.06, black, 0, 0.42, fz(0.42) - 0.01); // the lower air intake
   const bump = (z, dir) => {
     if (P.bumper === "chrome") { box(Wd + 0.04, 0.12, 0.12, chrome, 0, 0.44, z + dir * 0.04); for (const k of [-1, 1]) box(0.08, 0.2, 0.08, chrome, k * Wd * 0.22, 0.52, z + dir * 0.06); }
@@ -769,11 +800,34 @@ function makeCar(def, label) {
     else if (P.bumper === "black") box(Wd + 0.03, 0.18, 0.14, rubber, 0, 0.4, z + dir * 0.04);
   };
   bump(fz(0.44), 1); bump(rz(0.44), -1);
+  if (P.clad) { box(Wd * 0.9, 0.12, 0.1, black, 0, 0.34, fz(0.34) - 0.02); box(Wd * 0.94, 0.16, 0.1, black, 0, 0.36, rz(0.36) + 0.02); }
   const tz = (y) => rz(y) - 0.02, ty = P.tail === "tall" ? belt - 0.05 : P.tail === "fin" ? topAt(rz(0.7) + 0.15) - 0.25 : ly;
   if (P.tail === "round") for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), tailM, k * Wd * 0.38, ty, tz(ty)); l.rotation.x = Math.PI / 2; }
   else if (P.tail === "tall") for (const k of [-1, 1]) box(0.16, 0.5, 0.06, tailM, k * (Wd / 2 - 0.12), ty, tz(ty));
   else if (P.tail === "fin") for (const k of [-1, 1]) box(0.12, 0.34, 0.08, tailM, k * (Wd / 2 - 0.1), ty, tz(ty) + 0.04);
   else if (P.tail === "band") { box(Wd * 0.92, 0.18, 0.06, tailM, 0, ty, tz(ty)); box(Wd * 0.3, 0.2, 0.065, black, 0, ty, tz(ty) - 0.005); }
+  else if (P.tail === "c30") {
+    // the glass tailgate: a black glass panel framed by a dark band with a round bottom, tall lights along the rear
+    // pillars that step out at the bottom, and red reflectors low in the bumper
+    const slab = (w, m, x, y1, y2, zAt, th = 0.04) => {
+      const za = zAt(y1), zb = zAt(y2), o = box(w, Math.hypot(y2 - y1, zb - za), th, m, x, (y1 + y2) / 2, (za + zb) / 2);
+      o.rotation.x = Math.atan2(zb - za, y2 - y1); return o;
+    };
+    const rearCab = (y) => profileZ(cab, y, false) - 0.025, yB = belt - 0.34, glassBlack = mat(0x0d1318, { roughness: 0.06, metalness: 0.5 });
+    const foot = cab[cab.length - 1][1], bodyTopR = Math.min(foot - 0.02, profileTop(P.body, cab[cab.length - 1][0] - 0.12));
+    slab(Wd * 0.6, glassBlack, 0, yB, bodyTopR, (y) => rz(y) - 0.012);
+    slab(cabW * 0.82, glassBlack, 0, foot + 0.01, cab[cab.length - 2][1] - 0.03, rearCab);
+    slab(Wd * 0.7, mat(0x3a3d42), 0, yB - 0.12, yB + 0.02, (y) => rz(y) - 0.006);
+    for (const k of [-1, 1]) { const c = box(0.3, 0.08, 0.05, mat(0x3a3d42), k * Wd * 0.33, yB + 0.03, rz(yB + 0.03) - 0.006); c.rotation.z = -k * 0.55; }
+    const top = cab[cab.length - 2][1] - 0.04, xL = (y) => gx(y) - 0.06;
+    for (const k of [-1, 1]) {
+      slab(0.13, tailM, k * xL(foot + 0.1), foot + 0.01, top, (y) => rearCab(y) - 0.01, 0.05);
+      slab(0.16, tailM, k * (halfAt(belt) - 0.1), belt - 0.05, bodyTopR, (y) => rz(y) - 0.02, 0.05);
+      slab(0.3, tailM, k * (halfAt(belt - 0.2) - 0.17), belt - 0.34, belt - 0.02, (y) => rz(y) - 0.02, 0.05);
+      const rv = add(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10), mat(0xf4f4f4, { emissive: 0x555555 }), k * (halfAt(belt - 0.2) - 0.17), belt - 0.22, rz(belt - 0.22) - 0.05); rv.rotation.x = Math.PI / 2;
+      box(0.34, 0.05, 0.04, tailM, k * Wd * 0.3, 0.46, rz(0.46) - 0.01);
+    }
+  }
   else for (const k of [-1, 1]) box(0.46, 0.16, 0.06, tailM, k * Wd * 0.3, ty, tz(ty));
   for (const [z, dir] of [[fz(0.56), 1], [rz(0.62), -1]]) {
     const py = dir > 0 ? 0.56 : 0.62;
@@ -783,7 +837,11 @@ function makeCar(def, label) {
   // stripe along the side, mirrors, the driver and co-driver
   const doorZ = (P.wf + P.wr) / 2 + 0.05;
   for (const k of [-1, 1]) {
-    box(0.03, 0.07, P.wf - P.wr - 1.1, mat(def.stripe), k * (halfAt(0.5) + 0.01), 0.5, (P.wf + P.wr) / 2);
+    if (def.stripe != null) box(0.03, 0.07, P.wf - P.wr - 1.1, mat(def.stripe), k * (halfAt(0.5) + 0.01), 0.5, (P.wf + P.wr) / 2);
+    if (P.clad) { // black plastic round the wheel arches and along the sills
+      for (const wz of [P.wf, P.wr]) { const ar = R + 0.1, t = add(new THREE.TorusGeometry(ar, 0.06, 4, 14, Math.PI), black, k * (Wd / 2 - 0.03), R, wz); t.rotation.y = Math.PI / 2; t.scale.y = Math.min(1, (profileTop(P.body, wz) - R - 0.06) / ar); }
+      box(0.06, 0.12, P.wf - P.wr - 2 * (R + 0.12), black, k * (Wd / 2 - 0.01), 0.36, (P.wf + P.wr) / 2);
+    }
     box(0.16, 0.1, 0.07, roofM, k * (halfAt(belt) + 0.08), belt + 0.1, cab[0][0] - 0.25);
   }
   const seatZ = top[0][0] - 0.45, headY = belt + (profileTop(cab, seatZ) - belt) * 0.55;
@@ -803,6 +861,14 @@ function makeCar(def, label) {
   if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
   if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
   if (ex2.includes("flaps")) for (const k of [-1, 1]) for (const w of [P.wf, P.wr]) box(0.34, 0.34, 0.03, mat(0xc8102e), k * (Wd / 2 - 0.2), 0.2, w - R - 0.12);
+  if (ex2.includes("lights2")) for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 14), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), k * 0.42, 0.66, fz(0.5) + 0.1); l.rotation.x = Math.PI / 2; const r2 = add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 14), black, k * 0.42, 0.66, fz(0.5) + 0.05); r2.rotation.x = Math.PI / 2; }
+  if (ex2.includes("wing")) {
+    // a big rally wing above the tailgate on two uprights, with end plates and a brake light
+    const wz = roofR - 0.12, wy = profileTop(cab, roofR + 0.05) + 0.18, wm = mat(def.roof, { roughness: 0.5 });
+    const plate = box(cabW * 1.04, 0.06, 0.48, wm, 0, wy, wz); plate.rotation.x = -0.1;
+    for (const k of [-1, 1]) { box(0.04, 0.16, 0.5, black, k * cabW * 0.53, wy + 0.02, wz); box(0.06, 0.22, 0.1, black, k * cabW * 0.3, wy - 0.13, wz + 0.1); }
+    box(0.4, 0.05, 0.03, tailM, 0, wy - 0.03, wz - 0.28);
+  }
   if (ex2.includes("spoiler")) { const sz = roofR - 0.05; box(cabW * 0.95, 0.05, 0.32, mat(def.roof, { roughness: 0.6 }), 0, profileTop(cab, sz) + 0.06, sz - 0.08); }
   if (ex2.includes("turbo")) { const sz = (P.wf + cab[0][0]) / 2; box(0.5, 0.06, 0.6, mat(0x2a2a2e), 0, topAt(sz) + 0.01, sz); }
   if (ex2.includes("glasstail")) { const y1 = belt - 0.3, y2 = cab[cab.length - 1][1] + 0.12; box(Wd * 0.74, y2 - y1, 0.05, mat(0x10161c, { roughness: 0.08, metalness: 0.4 }), 0, (y1 + y2) / 2, rz((y1 + y2) / 2) - 0.01); }
@@ -810,9 +876,13 @@ function makeCar(def, label) {
   [[-1, P.wf], [1, P.wf], [-1, P.wr], [1, P.wr]].forEach(([k, z]) => {
     const piv = new THREE.Group(); piv.position.set(k * (Wd / 2 - 0.16), R, z);
     const w = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.26, 14), mat(0x1d1d22)); w.rotation.z = Math.PI / 2; w.castShadow = true;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.6, R * 0.6, 0.28, 10), mat(def.hub || 0xd8d8d8, { roughness: 0.35, metalness: 0.3 })); hub.rotation.z = Math.PI / 2;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.3, R * 0.9, 0.05), mat(0x55585e)); // spokes that show the wheel turning
-    const spin = new THREE.Group(); spin.add(w, hub, cap); piv.add(spin); group.add(piv); wheels.push(piv);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(R * (def.spokes ? 0.72 : 0.6), R * (def.spokes ? 0.72 : 0.6), 0.28, 12), mat(def.hub || 0xd8d8d8, { roughness: 0.35, metalness: 0.3 })); hub.rotation.z = Math.PI / 2;
+    const spin = new THREE.Group(); spin.add(w, hub);
+    if (def.spokes) for (let i = 0; i < 5; i++) { // five spokes on the outside face
+      const a = i * Math.PI * 2 / 5, sp = new THREE.Mesh(new THREE.BoxGeometry(0.04, R * 0.62, 0.09), mat(def.spokes, { roughness: 0.3, metalness: 0.5 }));
+      sp.position.set(k * 0.145, Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3); sp.rotation.x = a; spin.add(sp);
+    } else spin.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, R * 0.9, 0.05), mat(0x55585e))); // a bar that shows the wheel turning
+    piv.add(spin); group.add(piv); wheels.push(piv);
   });
   if (label) group.add(textSprite(label));
   return { group, body, wheels };
