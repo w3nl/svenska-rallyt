@@ -148,13 +148,13 @@ let watchI = 0;
 // the cars worth following: still racing the watched race, not finished, heard from lately
 function watchable() {
   const now = performance.now();
-  return Object.values(NET.peers).filter((p) => p.mesh && p.cur && p.cur.r === NET.watch && !p.cur.f && now - p.cur.t < 3000);
+  return Object.values(NET.peers).filter((p) => p.mesh && p.racing === NET.watch && p.cur && p.cur.r === NET.watch && !p.cur.f && now - p.cur.t < 3000);
 }
 function startWatch() {
   const r = roomRace(); if (!r) return;
-  // the racers' season, so their cars drive on the right road
-  const racer = Object.values(NET.peers).find((p) => p.racing === r && THEMES[p.raceTheme]);
-  if (racer && racer.raceTheme !== theme) setTheme(racer.raceTheme, true);
+  // the racers' season, as they send it with every position of this race, so their cars drive on the right road
+  const racer = Object.values(NET.peers).find((p) => p.racing === r && p.cur && p.cur.r === r && p.cur.th);
+  if (racer && racer.cur.th !== theme) setTheme(racer.cur.th, true);
   NET.watch = r; watchI = 0; watchLost = 0; mode = "watch";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
@@ -400,7 +400,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race });
+      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, th: T.key });
     }
   }
 }

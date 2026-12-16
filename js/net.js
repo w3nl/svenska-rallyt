@@ -4,9 +4,9 @@
 // relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
 //
 // Messages (Trystero action names are at most 12 bytes):
-//   hello {name, car, theme, r, rr, rt} who you are, and the race you are racing (rr, on season rt) if any; sent on joining, to every
+//   hello {name, car, theme, r, rr} who you are, and the race you are racing (rr) if any; sent on joining, to every
 //                                  newcomer, when you change car and when you go back to the menu
-//   pos   {x, z, h, v, s, l, i, f} 15 times a second while racing
+//   pos   {x, z, h, v, s, l, i, f, r, th} 15 times a second while racing: position, lap, finished, race and its season
 //   start {theme, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r)
 
@@ -28,7 +28,7 @@ function newRoomCode() {
 }
 
 // hello also tells whether you are racing, and which race
-function myHello() { const rr = racingNow(); return { name: playerName(), car: carI, theme, r: NET.race, rr, rt: rr ? T.key : undefined }; }
+function myHello() { return { name: playerName(), car: carI, theme, r: NET.race, rr: racingNow() }; }
 
 // The race running in the room: the highest race that another player is still driving (not finished, and heard
 // from lately). While there is one, nobody can start a new race; newcomers can watch it.
@@ -86,7 +86,6 @@ async function netJoin(code) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.rr === true ? r : "";
-    if (p.racing && Object.prototype.hasOwnProperty.call(THEMES, d.rt)) p.raceTheme = d.rt;
     netStatus("");
   });
   // Everything from other players is checked before it touches the game: only finite numbers within reach,
@@ -98,7 +97,7 @@ async function netJoin(code) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.f ? "" : r; p.seenAt = performance.now();
-    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, t: performance.now() };
+    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, th: Object.prototype.hasOwnProperty.call(THEMES, d.th) ? d.th : "", t: performance.now() };
   });
   getStart((d) => {
     if (!d || !Object.prototype.hasOwnProperty.call(THEMES, d.theme) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
