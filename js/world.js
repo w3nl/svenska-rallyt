@@ -19,6 +19,9 @@ sun.shadow.mapSize.setScalar(Q().shadow || 1024);
 sun.castShadow = Q().shadow > 0;
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
 scene.add(sun, sun.target);
+// the car's headlights, on in the dusk and at night (render() puts them in front of the car you follow)
+const headLight = new THREE.SpotLight(0xfff0cc, 0, 80, 0.6, 0.55, 1);
+scene.add(headLight, headLight.target);
 
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 1, flatShading: true }, o));
 const dummy = new THREE.Object3D();
@@ -42,14 +45,16 @@ function disposeTree(o) {
 }
 
 // ---------- the world ----------
-let T, world, S = [], obstacles = [], lakes = [];
+let T, world, sky = null, S = [], obstacles = [], lakes = [];
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
 let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
 
+// buildWorld(key): the level LEVELS[key]; T is its season, then its time of day, then the level itself (later wins)
 function buildWorld(key) {
   if (world) { scene.remove(world); disposeTree(world); }
-  T = THEMES[key]; T.key = key;
+  const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
   world = new THREE.Group(); scene.add(world);
+  sky = buildSky(); if (sky) world.add(sky);
   scene.background.setHex(T.sky); scene.fog.color.setHex(T.sky);
   [scene.fog.near, scene.fog.far] = T.fog;
   hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
@@ -901,6 +906,59 @@ function puff(x, z, amt, colour, y = 0) {
   d.m.position.set(x + (Math.random() - 0.5), y + 0.5, z + (Math.random() - 0.5));
   d.m.visible = true; d.life = 1; d.max = amt; d.m.scale.setScalar(0.6);
 }
+// The night sky: stars, the moon where the light comes from, and the northern lights (aurora) as waving curtains.
+// It follows the camera (stepSky()), so it always stands far away; it uses no rnd(), so the decor stays the same.
+function buildSky() {
+  if (!T.stars && !T.aurora) return null;
+  const g = new THREE.Group(), hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  if (T.stars) {
+    const n = 700, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = hash(i) * Math.PI * 2, e = Math.asin(0.08 + hash(i + 999) * 0.92), r = 640;
+      pos.set([Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r], i * 3);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false })));
+    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(600);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf4f1e2, fog: false }));
+    moon.position.copy(sa); g.add(moon);
+  }
+  if (T.aurora) {
+    // three curtains on arcs round the sky: green at the foot, fading to violet and nothing at the top
+    g.userData.aurora = [];
+    for (let k = 0; k < 3; k++) {
+      const n = 64, geo = new THREE.PlaneGeometry(1, 1, n, 1), p = geo.attributes.position, col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        const top = p.getY(i) > 0, u = (p.getX(i) + 0.5), fade = Math.sin(u * Math.PI);
+        const c = top ? [0.35 * fade, 0.1 * fade, 0.45 * fade] : [0.15 * fade, 0.95 * fade, 0.55 * fade];
+        col.set(c, i * 3);
+      }
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.frustumCulled = false; m.renderOrder = -1;
+      m.userData = { k, base: Float32Array.from(p.array), r: 480 - k * 50, y0: 45 + k * 25, h: 190 - k * 30, a0: 1.2 + k * 1.9, span: 2.4 - k * 0.4 };
+      g.add(m); g.userData.aurora.push(m);
+    }
+    stepSky(0);
+  }
+  return g;
+}
+function stepSky(t) {
+  if (!sky) return;
+  sky.position.copy(camera.position);
+  for (const m of sky.userData.aurora || []) {
+    const d = m.userData, p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = d.base[i * 3] + 0.5, top = d.base[i * 3 + 1] > 0, a = d.a0 + (u - 0.5) * d.span;
+      const r = d.r + Math.sin(u * 9 + t * 0.21 + d.k) * 30 + Math.sin(u * 23 - t * 0.37) * 10;
+      const y = d.y0 + (top ? d.h * (0.8 + 0.3 * Math.sin(u * 13 + t * 0.3 + d.k * 2)) : 0);
+      p.setXYZ(i, Math.cos(a) * r, y, -Math.sin(a) * r);
+    }
+    p.needsUpdate = true;
+    m.material.opacity = 0.45 + 0.15 * Math.sin(t * 0.25 + d.k * 1.7);
+  }
+}
+
 function stepDust(dt) {
   for (const d of dust) {
     if (d.life <= 0) continue;

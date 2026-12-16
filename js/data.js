@@ -1,45 +1,84 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
-// Svenska Rallyt: the seasons (tracks) and the cars.
+// Svenska Rallyt: the seasons, the levels (tracks) and the cars.
 
+// Seasons give the light, the colours and the grip; levels (below) pick one and add their own track and landscape.
 // grip / max are per surface: 0 road, 1 verge, 2 terrain, 3 ice (a frozen lake in winter)
-const THEMES = {
+const SEASONS = {
   sommar: {
-    sky: 0xa8d8f0, fog: [120, 380], hemi: [0xffffff, 0x5d7f3e, 0.5], sun: [0xfff0d0, 0.72],
+    icon: "☀", sky: 0xa8d8f0, fog: [120, 380], hemi: [0xffffff, 0x5d7f3e, 0.5], sun: [0xfff0d0, 0.72],
     ground: 0x78b04f, berm: 0xcdb489, road: 0x6f6d72, mark: 0xf5f2ea, dust: 0xd8c39a,
-    grip: [7, 4.5, 3, 1], max: [1, 0.78, 0.55, 0.5], seed: 11, winter: false,
-    track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14
+    grip: [7, 4.5, 3, 1], max: [1, 0.78, 0.55, 0.5], winter: false
   },
   vinter: {
-    sky: 0xd3dde8, fog: [70, 260], hemi: [0xeef4ff, 0x9aa6b4, 0.48], sun: [0xfff2e0, 0.5],
+    icon: "❄", sky: 0xd3dde8, fog: [70, 260], hemi: [0xeef4ff, 0x9aa6b4, 0.48], sun: [0xfff2e0, 0.5],
     ground: 0xe6ecf3, berm: 0xf6f8fb, road: 0xa39a90, mark: 0x7d7369, dust: 0xffffff,
-    grip: [3.6, 2.8, 2.2, 0.7], max: [0.95, 0.75, 0.55, 0.9], seed: 29, winter: true,
+    grip: [3.6, 2.8, 2.2, 0.7], max: [0.95, 0.75, 0.55, 0.9], winter: true
+  },
+  // wet tarmac grips a little less; birches in yellow, orange and red, fly agarics and a moose-hunting tower
+  host: {
+    icon: "🍂", sky: 0xc4d2dc, fog: [140, 520], hemi: [0xfff4e6, 0x7a6a3a, 0.5], sun: [0xffd6a0, 0.66],
+    ground: 0x8c9a48, berm: 0xa48d68, road: 0x5c5a60, mark: 0xf0ece0, dust: 0xb89c72,
+    grip: [6.2, 4, 2.6, 1], max: [1, 0.76, 0.52, 0.5], winter: false, autumn: true
+  }
+};
+
+// The time of day: the light over the season. lamps is how strongly the car's headlights light the road (0 none),
+// sunAt where the sun (or moon) stands relative to the car, stars a starry sky with the moon.
+const TIMES = {
+  dag: {},
+  schemer: { icon: "🌇", sky: 0xe9a27a, hemi: [0xffd2b0, 0x4a4060, 0.42], sun: [0xff9c5a, 0.62], sunAt: [-95, 24, -40], lamps: 0.6 },
+  nacht: { icon: "🌙", sky: 0x0a1428, hemi: [0x5872ad, 0x121826, 0.34], sun: [0xa8bcff, 0.3], lamps: 1, stars: true }
+};
+
+// The levels, each a real Swedish landscape with its own name. The menu and ↑ ↓ follow this order; the key is
+// what is stored (best laps) and sent to other players, so never rename one. A level takes everything from its
+// season and may override any of it. Its own fields: name (a place name, the same in every language), desc,
+// season, time (a key of TIMES, "dag" if left out), seed (the decor's random numbers), track(a) (the road's distance from the centre at angle a), and
+// optionally rise(u) the road's height in metres along the lap (u 0…1), hills the height of the hills beside the
+// road, peaks of the mountains far away, river { a angle, off offset, w half-width, col, bridge: "wood" | "arch" },
+// gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights).
+const LEVELS = {
+  smaland: {
+    name: "Småland", season: "sommar", seed: 11,
+    desc: { nl: "Bossen, blauwe meren en rode huisjes", en: "Forests, blue lakes and red cottages", sv: "Skogar, blå sjöar och röda stugor" },
+    track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14
+  },
+  varmland: {
+    name: "Värmland", season: "vinter", seed: 29,
+    desc: { nl: "Sneeuw, ijs en bevroren meren", en: "Snow, ice and frozen lakes", sv: "Snö, is och frusna sjöar" },
     track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10
   },
-  // The mountains (Jämtland, late summer): a gravel road that climbs and drops, snow-capped fells all round,
-  // a mountain river under two wooden bridges, mountain birches and reindeer.
-  fjall: {
+  // the fells in late summer: a gravel road that climbs and drops, a mountain river under two wooden bridges
+  jamtland: {
+    name: "Jämtland", season: "sommar", seed: 47,
+    desc: { nl: "Fjellen, grindweg en rendieren", en: "Fells, a gravel road and reindeer", sv: "Fjäll, grusväg och renar" },
     sky: 0x96c8ee, fog: [220, 820], hemi: [0xffffff, 0x63774a, 0.52], sun: [0xfff4dc, 0.78],
     ground: 0x7b9a4e, berm: 0xb5a586, road: 0x9c8b72, mark: 0x7f6f58, dust: 0xcdbb95,
-    grip: [5.6, 4.2, 3, 1], max: [0.97, 0.78, 0.55, 0.5], seed: 47, winter: false,
+    grip: [5.6, 4.2, 3, 1], max: [0.97, 0.78, 0.55, 0.5],
     track: (a) => 165 + Math.sin(a * 2 + 1.2) * 44 + Math.cos(a * 3 + 0.4) * 30 + Math.sin(a * 5 + 2) * 14,
-    // extras: rise(u) is the road's height in metres along the lap (u 0…1), hills the height of the hills beside
-    // the road, peaks of the mountains far away, river { a angle, off offset, w half-width, bridge style }
     rise: (u) => 11 * Math.sin(u * Math.PI * 4 + 0.6) + 6 * Math.sin(u * Math.PI * 6 + 2.1),
     hills: 26, peaks: 150, river: { a: 0.7, off: 30, w: 7, col: 0x4aa3bd, bridge: "wood" },
     gravel: true, pines: 0.25, reindeer: true
   },
-  // Autumn in the river valley (Dalarna): rolling hills, birches in yellow, orange and red, a wide river under two
-  // steel arch bridges, fly agarics in the forest and a moose-hunting tower; wet tarmac grips a little less.
-  host: {
-    sky: 0xc4d2dc, fog: [140, 520], hemi: [0xfff4e6, 0x7a6a3a, 0.5], sun: [0xffd6a0, 0.66],
-    ground: 0x8c9a48, berm: 0xa48d68, road: 0x5c5a60, mark: 0xf0ece0, dust: 0xb89c72,
-    grip: [6.2, 4, 2.6, 1], max: [1, 0.76, 0.52, 0.5], seed: 63, winter: false,
+  // the river valley: rolling hills and a wide river under two steel arch bridges
+  dalarna: {
+    name: "Dalarna", season: "host", seed: 63,
+    desc: { nl: "Rivierdal met stalen bruggen", en: "A river valley with steel bridges", sv: "Älvdal med stålbroar" },
     track: (a) => 155 + Math.sin(a * 3 + 2) * 40 + Math.cos(a * 2) * 38 + Math.sin(a * 4 + 1) * 12,
     rise: (u) => 6 * Math.sin(u * Math.PI * 6 + 1) + 4 * Math.sin(u * Math.PI * 10),
-    hills: 32, river: { a: 2.2, off: -20, w: 10, col: 0x3f7896, bridge: "arch" },
-    autumn: true
+    hills: 32, river: { a: 2.2, off: -20, w: 10, col: 0x3f7896, bridge: "arch" }
   }
 };
+// polar night far up north: a winding road over the fells under the northern lights, reindeer by the road
+LEVELS.abisko = {
+  name: "Abisko", season: "vinter", time: "nacht", seed: 83,
+  desc: { nl: "Poolnacht onder het noorderlicht", en: "Polar night under the northern lights", sv: "Polarnatt under norrskenet" },
+  track: (a) => 170 + Math.sin(a * 2 + 2.4) * 50 + Math.cos(a * 4 + 0.3) * 20 + Math.sin(a * 3 + 1) * 22,
+  rise: (u) => 7 * Math.sin(u * Math.PI * 2 + 0.3) + 5 * Math.sin(u * Math.PI * 8 + 1.2),
+  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true
+};
+// the keys before levels had their own names (stored best laps and the chosen track are carried over)
+const OLD_LEVEL = { sommar: "smaland", vinter: "varmland", fjall: "jamtland", host: "dalarna" };
 
 // Original cars in the spirit of classic Swedish cars (not copies of real models, no brand names or badges).
 // len/wid: the car's footprint (collisions). shape: the side profile in metres as [z forward, y up]: body from the

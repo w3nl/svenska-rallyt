@@ -5,7 +5,7 @@ const { seed, noErrors } = require("./helpers");
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
-test("← → choose a car and ↑ ↓ the season", async ({ page }) => {
+test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
   await expect(page.locator("#cName")).toHaveText("Lodjur");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#cName")).toHaveText("Varg");
@@ -13,8 +13,8 @@ test("← → choose a car and ↑ ↓ the season", async ({ page }) => {
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator("#cName")).toHaveText("Lodjur");
   await page.keyboard.press("ArrowDown");
-  expect(await page.evaluate(() => theme)).toBe("vinter");
-  await expect(page.locator('#themes [data-th="vinter"]')).toHaveClass(/on/);
+  expect(await page.evaluate(() => level)).toBe("varmland");
+  await expect(page.locator("#lName")).toHaveText("Värmland");
 });
 
 test("every car builds: a shaped body, four wheels on the ground, and its description in three languages", async ({ page }) => {
@@ -73,6 +73,24 @@ test("the settings: picture quality and sound are kept", async ({ page }) => {
   await page.click("#setSound");
   await expect(page.locator("#setSound")).toHaveAttribute("aria-checked", "false");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).sound)).toBe(false);
+});
+
+test("the camera: chosen in the settings, kept, and C switches it in a race", async ({ page }) => {
+  await page.click("#settingsBtn");
+  await page.click('#setCamera [data-cam="low"]');
+  await expect(page.locator('#setCamera [data-cam="low"]')).toHaveClass(/on/);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  const height = () => page.evaluate(() => { run(1); for (let i = 0; i < 60; i++) render(1, 1 / 60); return camera.position.y - st.y; });
+  await page.evaluate(() => { startRace(true); run(4 * 60); });
+  expect(await page.evaluate(() => SETTINGS.camera)).toBe("low");
+  const low = await height();
+  await page.keyboard.press("KeyC");
+  expect(await page.evaluate(() => SETTINGS.camera)).toBe("high");
+  const high = await height();
+  expect(low).toBeLessThan(4);
+  expect(high).toBeGreaterThan(15);
 });
 
 test("the settings work with only the keyboard, and Escape goes back", async ({ page }) => {

@@ -3,7 +3,7 @@
 // with the device you used last first. A new button goes in here too.
 
 const HELP = {
-  keys: [["helpKeySteer", "←  →  /  A  D"], ["helpGas", "↑  /  W"], ["helpBrake", "↓  /  S"], ["helpHand", "Space"], ["helpReset", "R"], ["helpPause", "Esc  /  P"], ["helpMenuMove", "Tab  /  Enter"]],
+  keys: [["helpKeySteer", "←  →  /  A  D"], ["helpGas", "↑  /  W"], ["helpBrake", "↓  /  S"], ["helpHand", "Space"], ["helpReset", "R"], ["helpCamera", "C"], ["helpPause", "Esc  /  P"], ["helpMenuMove", "Tab  /  Enter"]],
   pad: [["helpKeySteer", "🕹 L  /  ✚"], ["helpGas", "RT  /  A"], ["helpBrake", "LT  /  X"], ["helpHand", "B"], ["helpReset", "Y"], ["helpPause", "Start"], ["helpPadMenu", "✚  /  A  /  B"], ["helpPadSettings", "Start  /  Select"]],
   touch: [["helpKeySteer", "◀  ▶"], ["helpGas", "GAS"], ["helpBrake", t("brake")], ["helpHand", "HAND"], ["helpReset", "↺"], ["helpPause", "⏸"]]
 };

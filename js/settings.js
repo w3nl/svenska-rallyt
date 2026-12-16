@@ -11,13 +11,22 @@ const STANDALONE = matchMedia("(display-mode: standalone)").matches || matchMedi
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: matchMedia("(pointer: coarse)").matches ? "mid" : "high",
-  fps: false
+  fps: false, camera: "high"
 };
 const SETTINGS = (() => {
   try { return Object.assign({}, SETTINGS_DEFAULT, JSON.parse(localStorage.getItem("rallyt-settings") || "{}")); }
   catch (_) { return Object.assign({}, SETTINGS_DEFAULT); }
 })();
 if (!["low", "mid", "high"].includes(SETTINGS.quality)) SETTINGS.quality = SETTINGS_DEFAULT.quality;
+// the race camera: D metres behind the car, H above it, looking at a point ahead metres in front and up metres up;
+// on a screen held upright it stands further back (port). C in a race goes to the next one.
+const CAMS = {
+  high: { D: 17, H: 19, ahead: 5, up: 0, port: [24, 30] },
+  chase: { D: 10, H: 5, ahead: 9, up: 1.5, port: [13, 7] },
+  low: { D: 6.5, H: 2.4, ahead: 12, up: 1.6, port: [8.5, 3.2] }
+};
+if (!CAMS[SETTINGS.camera]) SETTINGS.camera = "high";
+function nextCamera() { const k = Object.keys(CAMS); SETTINGS.camera = k[(k.indexOf(SETTINGS.camera) + 1) % k.length]; saveSettings(); }
 function saveSettings() { try { localStorage.setItem("rallyt-settings", JSON.stringify(SETTINGS)); } catch (_) {} }
 
 // what each picture quality means
@@ -35,6 +44,7 @@ function buildSettings() {
   const on = (k) => (SETTINGS[k] ? t("on") : t("off"));
   const sw = (id, key, label) => `<div class="setrow"><span>${t(label)}</span><button id="${id}" role="switch" aria-checked="${!!SETTINGS[key]}" class="toggle">${on(key)}</button></div>`;
   const q = ["low", "mid", "high"].map((k) => `<button data-q="${k}" class="${SETTINGS.quality === k ? "on" : ""}">${t("q_" + k)}</button>`).join("");
+  const cam = Object.keys(CAMS).map((k) => `<button data-cam="${k}" class="${SETTINGS.camera === k ? "on" : ""}">${t("cam_" + k)}</button>`).join("");
   const langs = Object.keys(LANGS).map((l) => `<button data-setlang="${l}" lang="${l}" class="${LANG === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("");
   $("settingsBody").innerHTML =
     `<h2>${t("sound")}</h2>` +
@@ -45,6 +55,8 @@ function buildSettings() {
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +
+    `<div class="setrow"><span>${t("camera")}</span><div class="seg3" id="setCamera">${cam}</div></div>` +
+    `<p class="help">${t("cameraHelp")}</p>` +
     sw("setFps", "fps", "showFps") +
     `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
@@ -65,6 +77,7 @@ function buildSettings() {
     if (SETTINGS.quality === b.dataset.q) return;
     SETTINGS.quality = b.dataset.q; saveSettings(); applyQuality(true); refreshSettings("q:" + b.dataset.q);
   }));
+  document.querySelectorAll("#setCamera button").forEach((b) => (b.onclick = () => { SETTINGS.camera = b.dataset.cam; saveSettings(); refreshSettings("c:" + b.dataset.cam); }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;
 }
@@ -73,6 +86,7 @@ function buildSettings() {
 function refreshSettings(focusId) {
   buildSettings();
   const el = focusId && (focusId.startsWith("q:") ? document.querySelector(`#setQuality [data-q="${focusId.slice(2)}"]`)
+    : focusId.startsWith("c:") ? document.querySelector(`#setCamera [data-cam="${focusId.slice(2)}"]`)
     : focusId.startsWith("l:") ? document.querySelector(`#setLangs [data-setlang="${focusId.slice(2)}"]`) : $(focusId));
   if (el) el.focus();
 }
@@ -96,7 +110,7 @@ function applyQuality(rebuild) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
   // the same season gives the same track, so a race carries on where it was; only the menu puts the car back
-  if (rebuild && typeof theme !== "undefined") { buildWorld(theme); if (mode === "menu") place(10); }
+  if (rebuild && typeof level !== "undefined") { buildWorld(level); if (mode === "menu") place(10); }
   resize();
 }
 

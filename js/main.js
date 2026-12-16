@@ -9,8 +9,10 @@ const store = {
 const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math.floor(v / 60), s = v % 60; return m + ":" + (s < 10 ? "0" : "") + num(s, 2); };
 
 // mode: "menu" (car turns round), "race", "pause", "result"
-let mode = "menu", theme = store.get("theme", "sommar"), carI = +store.get("car", 0) || 0;
-if (!THEMES[theme]) theme = "sommar";
+let mode = "menu", level = store.get("level", OLD_LEVEL[store.get("theme", "")] || "smaland"), carI = +store.get("car", 0) || 0;
+if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
+// best laps stored under the old season keys carry over to their level
+for (const [o, k] of Object.entries(OLD_LEVEL)) { const b = store.get("best-" + o, null); if (b !== null && store.get("best-" + k, null) === null) store.set("best-" + k, b); }
 if (!CARS[carI]) carI = 0;
 const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, w: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
 let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
@@ -43,9 +45,9 @@ const SUNK_TIME = 2.5; // seconds in the water before you are put back on the ro
 function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 
 // ---------- menus ----------
-function setTheme(k, quiet) {
-  theme = k; store.set("theme", k);
-  document.querySelectorAll("#themes button").forEach((b) => b.classList.toggle("on", b.dataset.th === k));
+function setLevel(k, quiet) {
+  level = k; store.set("level", k);
+  levelInfo();
   buildWorld(k); place(10); camH = st.h;
   st.best = +store.get("best-" + k, 0) || null;
   $("best").textContent = fmt(st.best);
@@ -55,7 +57,17 @@ function setCar(i) {
   carI = (i + CARS.length) % CARS.length; store.set("car", carI);
   buildMyCar(); netSend("hello", myHello());
 }
-document.querySelectorAll("#themes button").forEach((b) => (b.onclick = () => setTheme(b.dataset.th)));
+// the level picker: name, season and a line about the landscape; ◀ ▶ (or ↑ ↓ in the menu) go round all levels
+function levelInfo() {
+  const L = LEVELS[level], ks = Object.keys(LEVELS);
+  $("lName").textContent = L.name;
+  const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
+  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
+  $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
+}
+function stepLevel(d) { const k = Object.keys(LEVELS), i = k.indexOf(level); setLevel(k[(i + d + k.length) % k.length]); }
+$("lPrev").onclick = () => stepLevel(-1);
+$("lNext").onclick = () => stepLevel(1);
 $("prev").onclick = () => setCar(carI - 1);
 $("next").onclick = () => setCar(carI + 1);
 $("go").onclick = () => startRace(true);
@@ -135,14 +147,14 @@ function startRace(broadcast) {
   if (netOn()) order = [NET.selfId, ...Object.keys(NET.peers)].sort();
   const id = Math.min(NET.epoch + 1, EPOCH_MAX) + ":" + (NET.selfId || "me");
   seeRace(id);
-  if (broadcast && netOn()) netSend("start", { theme, order, id });
-  beginRace(theme, order, id);
+  if (broadcast && netOn()) netSend("start", { level, order, id });
+  beginRace(level, order, id);
 }
-function remoteStart(th, order, id) {
+function remoteStart(lv, order, id) {
   seeRace(id);
   if (id !== NET.top || id === NET.race) return; // not the newest race we know of, or already in it
   if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
-  beginRace(th, order, id);
+  beginRace(lv, order, id);
 }
 
 // ---------- watching a race you are not in ----------
@@ -154,9 +166,9 @@ function watchable() {
 }
 function startWatch() {
   const r = roomRace(); if (!r) return;
-  // the racers' season, as they send it with every position of this race, so their cars drive on the right road
-  const racer = Object.values(NET.peers).find((p) => p.racing === r && p.cur && p.cur.r === r && p.cur.th);
-  if (racer && racer.cur.th !== theme) setTheme(racer.cur.th, true);
+  // the racers' level, as they send it with every position of this race, so their cars drive on the right road
+  const racer = Object.values(NET.peers).find((p) => p.racing === r && p.cur && p.cur.r === r && p.cur.lv);
+  if (racer && racer.cur.lv !== level) setLevel(racer.cur.lv, true);
   NET.watch = r; watchI = 0; watchLost = 0; mode = "watch";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
@@ -166,9 +178,9 @@ function watchInfo() {
   const p = list[((watchI % list.length) + list.length) % list.length];
   return { p, n: list.length };
 }
-function beginRace(th, order, id) {
+function beginRace(lv, order, id) {
   NET.race = id || ""; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
-  if (th !== theme) setTheme(th, true);
+  if (lv !== level) setLevel(lv, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
@@ -210,7 +222,7 @@ function showResult() {
     .sort((a, b) => a.total - b.total);
   const waiting = Object.keys(NET.peers).filter((id) => !NET.results[id]).map((id) => NET.peers[id].name);
   $("resultBody").innerHTML =
-    `<p>${esc(C.name)} · ${t(theme)}</p>` +
+    `<p>${esc(C.name)} · ${esc(LEVELS[level].name)}</p>` +
     `<ol>${rows.map((r) => `<li${r.me ? ' class="me"' : ""}><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>` +
     (waiting.length ? `<p class="help">${esc(t("stillRacing", { names: waiting.join(", ") }))}</p>` : "") +
     `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p><p>${t("bestEver")} <b>${fmt(st.best)}</b></p>`;
@@ -251,15 +263,17 @@ function uiAction(a, from) {
     else if (from === "stick" || from === "pad" || from === "keys") {
       if (a === "left") setCar(carI - 1);
       else if (a === "right") setCar(carI + 1);
-      else if (a === "up" || a === "down") { const k = Object.keys(THEMES), i = k.indexOf(theme); setTheme(k[(i + (a === "down" ? 1 : k.length - 1)) % k.length]); }
+      else if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1);
       else if (a === "ok" && from !== "keys") startRace(true);
     }
   } else if (mode === "watch") {
     if (a === "left") watchI--; else if (a === "right") watchI++;
+    else if (a === "camera") nextCamera();
     else if (a === "back" || a === "pause") stopWatch();
   } else if (mode === "race") {
     if (a === "pause") pause();
     else if (a === "reset") resetCar();
+    else if (a === "camera") nextCamera();
   } else if (mode === "settings") {
     if (a === "back" || a === "pause") closeSettings(); else panelAction(a, from);
   } else if (mode === "help") {
@@ -414,7 +428,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, th: T.key });
+      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key });
     }
   }
 }
@@ -437,8 +451,8 @@ function render(alpha, real) {
   const port = innerHeight > innerWidth;
   const w = mode === "watch" ? watchInfo() : null;
   if (mode === "watch") {
-    // the world follows the season of the car you watch, also when its first position arrives after Watch was pressed
-    if (w && w.p.cur.th && w.p.cur.th !== theme) setTheme(w.p.cur.th, true);
+    // the world follows the level of the car you watch, also when its first position arrives after Watch was pressed
+    if (w && w.p.cur.lv && w.p.cur.lv !== level) setLevel(w.p.cur.lv, true);
     if (w) {
       watchLost = 0;
       const g = w.p.mesh.group, gh = g.rotation.y;
@@ -454,11 +468,23 @@ function render(alpha, real) {
     camera.lookAt(port ? cx : cx - Math.cos(a) * 2.2, cy + (port ? 1.8 : 1.2), port ? cz : cz + Math.sin(a) * 2.2);
   } else {
     let d2 = ch - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
-    const D = port ? 24 : 17, H = port ? 30 : 19;
-    camera.position.lerp(new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D), Math.min(1, dt * 6));
-    camera.lookAt(cx + Math.sin(ch) * 5, cy, cz + Math.cos(ch) * 5);
+    const cv = CAMS[SETTINGS.camera], D = port ? cv.port[0] : cv.D, H = port ? cv.port[1] : cv.H;
+    const want = new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D);
+    want.y = Math.max(want.y, groundY(want.x, want.z) + 1.2); // a low camera never dips into a hill behind the car
+    camera.position.lerp(want, Math.min(1, dt * 6));
+    camera.lookAt(cx + Math.sin(ch) * cv.ahead, cy + cv.up, cz + Math.cos(ch) * cv.ahead);
   }
-  sun.position.set(cx - 40, cy + 70, cz - 30); sun.target.position.set(cx, cy, cz);
+  const sa = T.sunAt || [-40, 70, -30];
+  sun.position.set(cx + sa[0], cy + sa[1], cz + sa[2]); sun.target.position.set(cx, cy, cz);
+  // headlights in the dusk and at night, on the car you drive or watch
+  const lit = mode === "watch" ? w && w.p.mesh && w.p.mesh.group : me.group;
+  headLight.intensity = T.lamps && lit ? 2.6 * T.lamps : 0;
+  if (headLight.intensity) {
+    const h = lit.rotation.y, p = lit.position;
+    headLight.position.set(p.x + Math.sin(h) * 1.6, p.y + 0.9, p.z + Math.cos(h) * 1.6);
+    headLight.target.position.set(p.x + Math.sin(h) * 24, p.y - 0.5, p.z + Math.cos(h) * 24);
+  }
+  stepSky(performance.now() / 1000);
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
@@ -493,7 +519,7 @@ function tick(ts) {
 // ---------- start ----------
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
-  carInfo(); onNetChange();
+  carInfo(); levelInfo(); onNetChange();
   if (mode === "help") buildHelp();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
@@ -502,7 +528,7 @@ applyLang();
 applyQuality(false);
 applyFps();
 buildMyCar();
-setTheme(theme, true);
+setLevel(level, true);
 st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 showPanel("choose");
 onNetChange();

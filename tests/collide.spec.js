@@ -154,7 +154,7 @@ test("a push given to another car fades in the fixed step and does not carry int
 
 test("a new race puts knocked things back where they stood", async ({ page }) => {
   const r = await page.evaluate(() => {
-    setTheme("vinter");
+    setLevel("varmland");
     const o = obstacles.find((x) => x.kind === "snowman");
     const x0 = o.x;
     knock(o, 5, 0, 0); run(30);
