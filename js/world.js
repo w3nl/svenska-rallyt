@@ -11,7 +11,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
 scene.fog = new THREE.Fog(0, 100, 300);
-const camera = new THREE.PerspectiveCamera(52, 1, 1, 900); // render() in main.js widens it with speed (FOV, FOV_FAST)
+const camera = new THREE.PerspectiveCamera(52, 1, 1, 900); // render() in main.js widens it with speed (CAM_FOV, CAM_FOV_FAST)
 const hemi = new THREE.HemisphereLight();
 scene.add(hemi);
 const sun = new THREE.DirectionalLight();

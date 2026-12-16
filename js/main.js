@@ -310,7 +310,8 @@ function uiAction(a, from) {
 
 // The field of view at rest, and how much wider it gets at full speed (about 200 km/h). Kept here, beside render(),
 // its only user: an old cached world.js next to this main.js (the service worker falls back file by file) still works.
-const FOV = 52, FOV_FAST = 16;
+// Not FOV: the first build of this change declared that in world.js, and two declarations of one name stop the page.
+const CAM_FOV = 52, CAM_FOV_FAST = 16;
 
 // ---------- physics ----------
 // The engine: dv/dt = a·gas − b·v on tarmac. Full gas settles at the top speed (a/b), and from standstill
@@ -504,7 +505,7 @@ function render(alpha, real) {
     const v = mode === "race" ? Math.abs(st.vf || 0) : 0, shake = Math.min(1, v / 50) * (st.surf === 1 || st.surf === 2 ? 0.09 : T.gravel || T.winter ? 0.05 : 0.025);
     camera.lookAt(cx + Math.sin(ch) * cv.ahead + (Math.random() - 0.5) * shake, cy + cv.up + (Math.random() - 0.5) * shake, cz + Math.cos(ch) * cv.ahead);
   }
-  const fov = FOV + FOV_FAST * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
+  const fov = CAM_FOV + CAM_FOV_FAST * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   const sa = T.sunAt || [-40, 70, -30];
   sun.position.set(cx + sa[0], cy + sa[1], cz + sa[2]); sun.target.position.set(cx, cy, cz);

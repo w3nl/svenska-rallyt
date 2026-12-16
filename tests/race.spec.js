@@ -30,7 +30,7 @@ test("speed you can feel: the view widens as the car goes faster, and narrows ag
   await startAndGo(page);
   const fov = () => page.evaluate(() => { for (let i = 0; i < 20; i++) render(1, 0.1); return camera.fov; });
   const still = await fov();
-  expect(still).toBeCloseTo(await page.evaluate(() => FOV), 0);
+  expect(still).toBeCloseTo(await page.evaluate(() => CAM_FOV), 0);
   await page.evaluate(() => { st.vf = st.vz = 50; st.vx = 0; st.h = 0; });
   const fast = await fov();
   expect(fast).toBeGreaterThan(still + 10);
