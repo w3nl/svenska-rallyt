@@ -748,10 +748,12 @@ function makeCar(def, label) {
     o.lookAt(body.localToWorld(new V3(bx, by, bz))); return o;
   };
   const gx = (y) => cabW / 2 * (1 - cp(y)) + 0.01;
+  // pillar: the colour of the window pillars (black on some cars); trim: mirror caps and grille frame (otherwise chrome)
+  const pillarM = def.pillar != null ? mat(def.pillar, { roughness: 0.4 }) : roofM, trimM = def.trim != null ? mat(def.trim, { roughness: 0.35, metalness: 0.6 }) : chrome;
   for (const k of [-1, 1]) {
-    for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; beam(roofM, k * gx(y1), y1, z1, k * gx(y2), y2, z2, 0.07); }
+    for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; beam(pillarM, k * gx(y1), y1, z1, k * gx(y2), y2, z2, 0.07); }
     const bz = top[0][0] + (top[top.length - 1][0] - top[0][0]) * 0.48, by = profileTop(cab, bz);
-    beam(roofM, k * gx(belt), belt, bz, k * gx(by), by, bz, 0.08);
+    beam(pillarM, k * gx(belt), belt, bz, k * gx(by), by, bz, 0.08);
     box(0.05, 0.04, cab[0][0] - cab[cab.length - 1][0], chrome, k * (halfAt(belt) + 0.005), belt - 0.03, (cab[0][0] + cab[cab.length - 1][0]) / 2); // the belt line
   }
 
@@ -774,9 +776,9 @@ function makeCar(def, label) {
     const lz = zf - 0.4, lyT = topAt(lz), lidM = mat(new THREE.Color(def.col).multiplyScalar(0.75).getHex(), { roughness: 0.5 });
     for (const k of [-1, 1]) { const lid = box(0.4, 0.025, 0.26, lidM, k * Wd * 0.3, lyT + 0.005, lz); lid.rotation.x = -0.2; box(0.28, 0.08, 0.05, lampM, k * Wd * 0.3, ly - 0.05, fz(ly - 0.05)); }
   }
-  const gw = { wide: Wd * 0.42, slats: Wd * 0.28, box: Wd * 0.38, oval: Wd * 0.4, slim: Wd * 0.55, modern: Wd * 0.3, chrome: Wd * 0.48 }[P.grille] || Wd * 0.4;
+  const gw = { wide: Wd * 0.42, slats: Wd * 0.28, box: Wd * 0.38, oval: Wd * 0.4, slim: Wd * 0.55, modern: Wd * 0.3, chrome: Wd * 0.48, wing: Wd * 0.26 }[P.grille] || Wd * 0.4;
   const gy = P.grille === "slim" ? 0.38 : P.grille === "oval" ? ly - 0.12 : ly - (P.grille === "modern" ? 0.12 : 0.02);
-  const gh = { slim: 0.1, slats: 0.16, box: 0.3, oval: 0.2, modern: 0.14, chrome: 0.26, wide: 0.2 }[P.grille] || 0.2;
+  const gh = { slim: 0.1, slats: 0.16, box: 0.3, oval: 0.2, modern: 0.14, chrome: 0.26, wide: 0.2, wing: 0.2 }[P.grille] || 0.2;
   const gz = fz(gy);
   if (P.grille !== "c30") box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
   if (P.grille === "box" || P.grille === "chrome" || P.grille === "oval" || P.grille === "wide") {
@@ -799,6 +801,15 @@ function makeCar(def, label) {
     }
   }
   if (P.grille === "modern") box(Wd * 0.62, 0.16, 0.06, black, 0, 0.42, fz(0.42) - 0.01); // the lower air intake
+  if (P.grille === "wing") {
+    // a narrow centre grille in a chrome frame with a chrome wing across its top, a wide air intake below it and fog lamps
+    const z = gz - 0.015;
+    box(gw + 0.06, 0.035, 0.07, trimM, 0, gy + gh / 2 + 0.01, z); box(gw + 0.02, 0.03, 0.07, trimM, 0, gy - gh / 2 - 0.01, z);
+    for (const k of [-1, 1]) { box(0.03, gh + 0.03, 0.07, trimM, k * (gw / 2 + 0.02), gy, z); box(Wd * 0.16, 0.03, 0.07, trimM, k * (gw / 2 + Wd * 0.08), gy + gh / 2 - 0.02, z + 0.01); }
+    for (let i = -1; i <= 1; i++) box(gw - 0.04, 0.015, 0.07, mat(0x3a3b40), 0, gy + i * 0.055, z + 0.005);
+    box(Wd * 0.66, 0.15, 0.06, black, 0, 0.42, fz(0.42) - 0.01);
+    for (const k of [-1, 1]) { const f = add(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10), lampM, k * Wd * 0.38, 0.42, fz(0.42) - 0.02); f.rotation.x = Math.PI / 2; }
+  }
   const bump = (z, dir) => {
     if (P.bumper === "chrome") { box(Wd + 0.04, 0.12, 0.12, chrome, 0, 0.44, z + dir * 0.04); for (const k of [-1, 1]) box(0.08, 0.2, 0.08, chrome, k * Wd * 0.22, 0.52, z + dir * 0.06); }
     else if (P.bumper === "big") { box(Wd + 0.06, 0.2, 0.22, mat(0x8c9096, { roughness: 0.4, metalness: 0.3 }), 0, 0.45, z + dir * 0.09); box(Wd + 0.08, 0.06, 0.24, black, 0, 0.45, z + dir * 0.1); }
@@ -806,6 +817,13 @@ function makeCar(def, label) {
   };
   bump(fz(0.44), 1); bump(rz(0.44), -1);
   if (P.clad) { box(Wd * 0.9, 0.12, 0.1, black, 0, 0.34, fz(0.34) - 0.02); box(Wd * 0.94, 0.16, 0.1, black, 0, 0.36, rz(0.36) + 0.02); }
+  // a thin panel from height y1 to y2 that follows the surface zAt(y), and the rear of the glasshouse
+  const slab = (w, m, x, y1, y2, zAt, th = 0.04) => {
+    const za = zAt(y1), zb = zAt(y2), o = box(w, Math.hypot(y2 - y1, zb - za), th, m, x, (y1 + y2) / 2, (za + zb) / 2);
+    o.rotation.x = Math.atan2(zb - za, y2 - y1); return o;
+  };
+  const rearCab = (y) => profileZ(cab, y, false) - 0.025, foot = cab[cab.length - 1][1];
+  const bodyTopR = Math.min(foot - 0.02, profileTop(P.body, cab[cab.length - 1][0] - 0.12));
   const tz = (y) => rz(y) - 0.02, ty = P.tail === "tall" ? belt - 0.05 : P.tail === "fin" ? topAt(rz(0.7) + 0.15) - 0.25 : ly;
   if (P.tail === "round") for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), tailM, k * Wd * 0.38, ty, tz(ty)); l.rotation.x = Math.PI / 2; }
   else if (P.tail === "tall") for (const k of [-1, 1]) box(0.16, 0.5, 0.06, tailM, k * (Wd / 2 - 0.12), ty, tz(ty));
@@ -814,12 +832,7 @@ function makeCar(def, label) {
   else if (P.tail === "c30") {
     // the glass tailgate: a black glass panel framed by a dark band with a round bottom, tall lights along the rear
     // pillars that step out at the bottom, and red reflectors low in the bumper
-    const slab = (w, m, x, y1, y2, zAt, th = 0.04) => {
-      const za = zAt(y1), zb = zAt(y2), o = box(w, Math.hypot(y2 - y1, zb - za), th, m, x, (y1 + y2) / 2, (za + zb) / 2);
-      o.rotation.x = Math.atan2(zb - za, y2 - y1); return o;
-    };
-    const rearCab = (y) => profileZ(cab, y, false) - 0.025, yB = belt - 0.34, glassBlack = mat(0x0d1318, { roughness: 0.06, metalness: 0.5 });
-    const foot = cab[cab.length - 1][1], bodyTopR = Math.min(foot - 0.02, profileTop(P.body, cab[cab.length - 1][0] - 0.12));
+    const yB = belt - 0.34, glassBlack = mat(0x0d1318, { roughness: 0.06, metalness: 0.5 });
     slab(Wd * 0.6, glassBlack, 0, yB, bodyTopR, (y) => rz(y) - 0.012);
     slab(cabW * 0.82, glassBlack, 0, foot + 0.01, cab[cab.length - 2][1] - 0.03, rearCab);
     slab(Wd * 0.7, mat(0x3a3d42), 0, yB - 0.12, yB + 0.02, (y) => rz(y) - 0.006);
@@ -833,12 +846,20 @@ function makeCar(def, label) {
       box(0.34, 0.05, 0.04, tailM, k * Wd * 0.3, 0.46, rz(0.46) - 0.01);
     }
   }
+  else if (P.tail === "pillar") {
+    // an estate's lights: from the bumper up the rear pillars to the roof (ice: the top part clear, as on newer cars)
+    const top = cab[cab.length - 2][1] - 0.06, clear = mat(0xe8eef2, { roughness: 0.2, emissive: 0x444444 });
+    for (const k of [-1, 1]) {
+      slab(0.18, tailM, k * (halfAt(belt) - 0.11), belt - 0.36, foot - 0.02, tz, 0.05);
+      slab(0.12, P.ice ? clear : tailM, k * (gx(foot + 0.1) - 0.07), foot + 0.01, top, (y) => rearCab(y) - 0.01, 0.05);
+    }
+  }
   else for (const k of [-1, 1]) box(0.46, 0.16, 0.06, tailM, k * Wd * 0.3, ty, tz(ty));
   for (const [z, dir] of [[fz(0.56), 1], [rz(0.62), -1]]) {
     const py = dir > 0 ? 0.56 : 0.62;
     box(0.52, 0.12, 0.03, mat(0xf6f6f2), 0, py, z + dir * 0.03); box(0.06, 0.12, 0.035, mat(0x1f4fa3), -0.23, py, z + dir * 0.03);
   }
-  const ex = add(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), chrome, Wd * 0.3, 0.3, rz(0.32) - 0.05); ex.rotation.x = Math.PI / 2;
+  for (const k of def.extra.includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 10), chrome, k * Wd * 0.3, 0.3, rz(0.32) - 0.05); ex.rotation.x = Math.PI / 2; }
   // stripe along the side, mirrors, the driver and co-driver
   const doorZ = (P.wf + P.wr) / 2 + 0.05;
   for (const k of [-1, 1]) {
@@ -847,7 +868,7 @@ function makeCar(def, label) {
       for (const wz of [P.wf, P.wr]) { const ar = R + 0.1, t = add(new THREE.TorusGeometry(ar, 0.06, 4, 14, Math.PI), black, k * (Wd / 2 - 0.03), R, wz); t.rotation.y = Math.PI / 2; t.scale.y = Math.min(1, (profileTop(P.body, wz) - R - 0.06) / ar); }
       box(0.06, 0.12, P.wf - P.wr - 2 * (R + 0.12), black, k * (Wd / 2 - 0.01), 0.36, (P.wf + P.wr) / 2);
     }
-    box(0.16, 0.1, 0.07, roofM, k * (halfAt(belt) + 0.08), belt + 0.1, cab[0][0] - 0.25);
+    box(0.16, 0.1, 0.07, def.trim != null ? trimM : roofM, k * (halfAt(belt) + 0.08), belt + 0.1, cab[0][0] - 0.25);
   }
   const seatZ = top[0][0] - 0.45, headY = belt + (profileTop(cab, seatZ) - belt) * 0.55;
   [[-0.34, 0xf4f1ea], [0.34, 0xfecc02]].forEach(([x, c]) => {
@@ -874,7 +895,15 @@ function makeCar(def, label) {
     for (const k of [-1, 1]) { box(0.04, 0.16, 0.5, black, k * cabW * 0.53, wy + 0.02, wz); box(0.06, 0.22, 0.1, black, k * cabW * 0.3, wy - 0.13, wz + 0.1); }
     box(0.4, 0.05, 0.03, tailM, 0, wy - 0.03, wz - 0.28);
   }
-  if (ex2.includes("spoiler")) { const sz = roofR - 0.05; box(cabW * 0.95, 0.05, 0.32, mat(def.roof, { roughness: 0.6 }), 0, profileTop(cab, sz) + 0.06, sz - 0.08); }
+  if (ex2.includes("spoiler")) {
+    // on a sloping hatch it sits on the slope; on an estate's upright tailgate at the end of the roof, tilted down
+    const steep = (top[top.length - 1][0] - cab[cab.length - 1][0]) < 0.37;
+    if (steep) { const sp = box(cabW * 0.9, 0.04, 0.26, mat(def.roof, { roughness: 0.6 }), 0, roofY + 0.04, roofR - 0.02); sp.rotation.x = 0.18; }
+    else { const sz = roofR - 0.05; box(cabW * 0.95, 0.05, 0.32, mat(def.roof, { roughness: 0.6 }), 0, profileTop(cab, sz) + 0.06, sz - 0.08); }
+  }
+  if (ex2.includes("bootlip")) { const z = rz(0.9) + 0.12; box(Wd * 0.78, 0.05, 0.16, paint, 0, profileTop(P.body, z) + bev + 0.03, z); }
+  if (ex2.includes("fogs")) for (const k of [-1, 1]) { const f = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), lampM, k * Wd * 0.34, 0.37, fz(0.37) + 0.0); f.rotation.x = Math.PI / 2; }
+  if (ex2.includes("lip")) box(Wd * 0.94, 0.04, 0.16, black, 0, 0.33, fz(0.34) - 0.04); // a front splitter
   if (ex2.includes("turbo")) { const sz = (P.wf + cab[0][0]) / 2; box(0.5, 0.06, 0.6, mat(0x2a2a2e), 0, topAt(sz) + 0.01, sz); }
   if (ex2.includes("glasstail")) { const y1 = belt - 0.3, y2 = cab[cab.length - 1][1] + 0.12; box(Wd * 0.74, y2 - y1, 0.05, mat(0x10161c, { roughness: 0.08, metalness: 0.4 }), 0, (y1 + y2) / 2, rz((y1 + y2) / 2) - 0.01); }
   // wheels: tyre, rim and hub cap; they turn in their arches
