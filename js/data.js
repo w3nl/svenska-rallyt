@@ -107,6 +107,6 @@ const CARS = [
 ];
 
 const LAPS = 3;
-const W = 14; // road width in metres
+const W = 10; // road width in metres: a wide Swedish country road (real ones are 6-8 m), room for two cars side by side
 const M = 800; // samples along the track
 // @license-end

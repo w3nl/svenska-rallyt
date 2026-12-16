@@ -11,7 +11,8 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
 scene.fog = new THREE.Fog(0, 100, 300);
-const camera = new THREE.PerspectiveCamera(50, 1, 1, 900);
+const FOV = 52, FOV_FAST = 16; // the field of view at rest, and how much wider it gets at full speed (about 200 km/h)
+const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 900);
 const hemi = new THREE.HemisphereLight();
 scene.add(hemi);
 const sun = new THREE.DirectionalLight();
@@ -127,23 +128,28 @@ function buildWorld(key) {
   }
 
   // a strip along the road from a to b metres beside it, y metres above the road (yb at b, if given)
-  // (onBridge: another colour on the bridges)
-  const ribbon = (a, b, y, color, yb = y, onBridge) => {
+  // (onBridge: another colour on the bridges; dash: [on, every] samples, for a dashed line; patch: how much lighter or
+  // darker the strip gets in patches along the road, so that you see the road rush by)
+  const ribbon = (a, b, y, color, yb = y, onBridge, dash, patch = 0) => {
     const pos = [], idx = [], col = [], c1 = new THREE.Color(color), c2 = new THREE.Color(onBridge);
     S.forEach((s, i) => {
       pos.push(s.x + s.nx * a, s.y + y, s.z + s.nz * a, s.x + s.nx * b, s.y + yb, s.z + s.nz * b);
-      const c = onBridge !== undefined && wet[i] ? c2 : c1; col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+      const c = (onBridge !== undefined && wet[i] ? c2 : c1).clone(), f = 1 + patch * (Math.floor(i / 3) % 2 ? -1 : 1) * (0.4 + 0.6 * ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1); // not rnd(): the decor keeps its places
+      c.multiplyScalar(f); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
     });
-    for (let i = 0; i < M; i++) { const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+    for (let i = 0; i < M; i++) { if (dash && i % dash[1] >= dash[0]) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, side: THREE.DoubleSide }))).receiveShadow = true;
   };
   ribbon(-W / 2 - 3.5, W / 2 + 3.5, 0.06, T.berm, 0.06, river ? (T.river.bridge === "arch" ? 0xa29d94 : 0x8a6a4c) : undefined);
-  ribbon(-W / 2, W / 2, 0.14, T.road);
-  if (T.winter || T.gravel) { ribbon(-3.4, -2.4, 0.2, T.mark); ribbon(2.4, 3.4, 0.2, T.mark); }
-  else { ribbon(W / 2 - 0.9, W / 2 - 0.5, 0.2, T.mark); ribbon(-W / 2 + 0.5, -W / 2 + 0.9, 0.2, T.mark); }
+  ribbon(-W / 2, W / 2, 0.14, T.road, 0.14, undefined, null, T.winter || T.gravel ? 0.07 : 0.05);
+  if (T.winter || T.gravel) { ribbon(-3.2, -2.2, 0.2, T.mark, 0.2, undefined, null, 0.12); ribbon(2.2, 3.2, 0.2, T.mark, 0.2, undefined, null, 0.12); }
+  else {
+    ribbon(W / 2 - 0.6, W / 2 - 0.3, 0.2, T.mark); ribbon(-W / 2 + 0.3, -W / 2 + 0.6, 0.2, T.mark);
+    ribbon(-0.08, 0.08, 0.2, T.mark, 0.2, undefined, [2, 8]); // the dashed centre line: 3 m of line, 9 m gap
+  }
   // on a road that goes up and down, a skirt from the verge down into the land hides any gap
   if (hilly) for (const k of [-1, 1]) ribbon(k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, T.ground, -1, river ? (T.river.bridge === "arch" ? 0x8f8b84 : 0x6b5038) : undefined);
 
@@ -393,7 +399,7 @@ function buildWorld(key) {
   // road posts in summer (white with a black band), red snow poles in winter
   {
     const list = [];
-    for (let i = 0; i < M; i += 14) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
+    for (let i = 0; i < M; i += 10) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1;
     const post = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, h, 0.14), mat(T.winter ? 0xd8322b : 0xf4f1ea), list.length));
     const band = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, T.winter ? 0.25 : 0.22, 0.16), mat(T.winter ? 0xffffff : 0x1d1d22), list.length));
