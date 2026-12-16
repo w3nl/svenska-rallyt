@@ -44,6 +44,7 @@ function disposeTree(o) {
 // ---------- the world ----------
 let T, world, S = [], obstacles = [], lakes = [];
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
+let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
 
 function buildWorld(key) {
   if (world) { scene.remove(world); disposeTree(world); }
@@ -172,8 +173,14 @@ function buildWorld(key) {
     const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 22), new THREE.MeshStandardMaterial({ color: T.winter ? 0xbfdbea : 0x3d84b8, roughness: T.winter ? 0.25 : 0.35, metalness: 0.1 })));
     water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.08, z); water.receiveShadow = true;
     lakes.push({ x, z, r, y }); keep.push({ x, z, r: r + 3 });
-    if (!T.winter) obstacles.push({ x, z, r: r - 1, kind: "water" });
   }
+
+  // open water: drive into it and you are put back on the road (main.js); the railings keep you off it on a bridge
+  waterAt = (x, z) => {
+    if (!T.winter) for (const l of lakes) if ((l.x - x) ** 2 + (l.z - z) ** 2 < (l.r - 0.8) ** 2) return l.y + 0.08;
+    if (river && riverAt(x, z) < river.w + 0.5) return ry;
+    return null;
+  };
 
   // terrain: flat along the road and round the lakes, rolling hills further away, mountains far away (peaks),
   // and the river's bed cut into it
@@ -234,11 +241,6 @@ function buildWorld(key) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: T.river.col, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide }))).receiveShadow = true;
-    // you cannot drive into the water (beside the bridges the railings stop you)
-    for (let i = 0; i < P.length - 1; i++) for (const k of [0, 0.5]) {
-      const x = P[i].x + (P[i + 1].x - P[i].x) * k, z = P[i].z + (P[i + 1].z - P[i].z) * k;
-      if (trackDist(x, z) > W / 2 + 12) obstacles.push({ x, z, r: river.w - 0.8, kind: "water" });
-    }
     bridges(wet, T.river.bridge === "arch", groundY);
   }
 

@@ -34,10 +34,12 @@ function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
   st.vx = st.vz = st.steer = st.vf = st.w = 0; st.y = heightAt(st.x, st.z, i); st.idx = i;
+  st.sunk = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
 // starting grid: two side by side, three rows; alone you start in the middle of the road
 function gridSlot(n, alone) { return { i: [10, 10, 5, 5, 1, 1][n], side: alone ? 0 : n % 2 ? -3.2 : 3.2 }; }
+const SUNK_TIME = 2.5; // seconds in the water before you are put back on the road
 function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 
 // ---------- menus ----------
@@ -278,7 +280,7 @@ function carEngine(c) {
 }
 function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
-  const ctl = st.running && mode === "race";
+  const ctl = st.running && mode === "race" && !st.sunk;
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
 
@@ -341,6 +343,23 @@ function stepCar(dt) {
   const speed = Math.hypot(st.vx, st.vz);
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
     for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, undefined, st.y);
+  }
+
+  // into the water (off the road): a splash, a message, the car sinks and stops, and after SUNK_TIME seconds it is
+  // put back on the road where it went in (the race clock keeps running: that is the penalty)
+  const water = surf === 2 && mode === "race" && !st.finished ? waterAt(st.x, st.z) : null;
+  if (water !== null && !st.sunk) {
+    st.sunk = SUNK_TIME; st.sunkY = water; $("splash").hidden = false;
+    hitSound("splash", 1); rumble(0.6, 300);
+    for (let i = 0; i < 10; i++) puff(st.x + (Math.random() - 0.5) * 3, st.z + (Math.random() - 0.5) * 3, 1.4, 0xd6ecf7, water);
+  }
+  if (st.sunk) {
+    const k = Math.exp(-3 * dt); st.vx *= k; st.vz *= k; st.w = 0;
+    st.y += (st.sunkY - 1.1 - st.y) * Math.min(1, dt * 3);
+    st.sunk = Math.max(0, st.sunk - dt);
+    st.vf = (st.vf || 0) * k; st.gas = 0;
+    if (!st.sunk) resetCar();
+    return;
   }
 
   // the body leans in corners and pitches under braking, gas and slopes

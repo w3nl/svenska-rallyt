@@ -88,3 +88,28 @@ test("a lap counts on the mountain road too", async ({ page }) => {
   });
   expect(r).toEqual([2, 1, true]);
 });
+
+for (const th of ["sommar", "fjall"]) {
+  test(`${th}: into the water shows a message, and a few seconds later the car is back on the road`, async ({ page }) => {
+    await page.evaluate((th) => setTheme(th, true), th);
+    await startAndGo(page);
+    const r = await page.evaluate(() => {
+      // open water off the road: a lake in summer, the river in the mountains
+      let spot = null;
+      for (let x = -400; x <= 400 && !spot; x += 4) for (let z = -300; z <= 300 && !spot; z += 4) {
+        const i = nearest(x, z, 0, M / 2), s = S[i];
+        if (Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz) > W / 2 + 8 && waterAt(x, z) !== null) spot = { x, z, i };
+      }
+      place(spot.i); st.x = st.px = spot.x; st.z = st.pz = spot.z; st.vx = 8;
+      run(2);
+      const wet = [!document.getElementById("splash").hidden, st.sunk > 0];
+      run(60, () => { input.gas = 1; }); // no control while in the water
+      const stuck = Math.hypot(st.x - spot.x, st.z - spot.z) < 6;
+      run(120); input.gas = 0;
+      const s = S[st.idx], lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
+      return { wet, stuck, back: lat < 1, hidden: document.getElementById("splash").hidden, sunk: st.sunk, running: st.running };
+    });
+    expect(r).toEqual({ wet: [true, true], stuck: true, back: true, hidden: true, sunk: 0, running: true });
+    await expect(page.locator("#splash")).toBeHidden();
+  });
+}

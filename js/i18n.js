@@ -34,6 +34,8 @@ const STR = {
   gas: { nl: "GAS", en: "GAS", sv: "GAS" },
   summer: { nl: "☀\nZomer", en: "☀\nSummer", sv: "☀\nSommar" },
   winter: { nl: "❄\nWinter", en: "❄\nWinter", sv: "❄\nVinter" },
+  inWater: { nl: "💦 Plons! In het water", en: "💦 Splash! Into the water", sv: "💦 Plask! I vattnet" },
+  backSoon: { nl: "Je wordt zo weer op de weg gezet…", en: "You will be put back on the road in a moment…", sv: "Du sätts strax tillbaka på vägen…" },
   mountain: { nl: "⛰\nBergen", en: "⛰\nMountains", sv: "⛰\nFjäll" },
   autumn: { nl: "🍂\nHerfst", en: "🍂\nAutumn", sv: "🍂\nHöst" },
   sommar: { nl: "Zomer", en: "Summer", sv: "Sommar" },

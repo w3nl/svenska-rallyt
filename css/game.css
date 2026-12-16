@@ -17,6 +17,9 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 #pos { color: var(--yellow); }
 .gauge { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; background: #0009; border-radius: 8px; overflow: hidden; font-size: 18px; white-space: nowrap; }
 .gauge span { padding: 6px 12px; } .gauge span + span { border-left: 1px solid #fff3; letter-spacing: 2px; }
+#splash { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); display: grid; gap: 4px; text-align: center; padding: 14px 22px; border-radius: 14px; background: #0b1d33cc; box-shadow: 0 10px 40px #0004; }
+#splash b { font-size: 30px; font-weight: 800; color: #9fd6f2; }
+#splash small { font-size: 15px; opacity: .9; }
 #big { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: min(22vw, 160px); text-shadow: 0 4px 20px #0006; }
 #tools { position: fixed; top: max(58px, calc(env(safe-area-inset-top) + 52px)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
 #tools button { border: 0; border-radius: 20px; background: #0007; color: #fff; font-size: 13px; padding: 8px 12px; min-height: 36px; }
