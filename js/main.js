@@ -80,38 +80,64 @@ function onNetChange() {
   const list = [`<li><b>${esc(playerName())}</b> · ${esc(C.name)} (${t("you")})</li>`]
     .concat(Object.values(NET.peers).map((p) => `<li><b>${esc(p.name || "…")}</b> · ${esc(CARS[p.car] ? CARS[p.car].name : "")}</li>`));
   $("peers").innerHTML = list.join("");
-  $("go").textContent = on && peerCount() ? t("startAll") : t("start");
+  const ready = canStart();
+  $("go").disabled = !ready;
+  $("go").textContent = !ready ? t("connecting") : on && peerCount() ? t("startAll") : t("start");
   if (mode === "result") showResult();
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function showPanel(id) { ["choose", "pauseCard", "result"].forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
 
-// Which race the room is in. Every race has a key: an epoch (a counter) and the id of the player who started it.
-// A new start takes an epoch one higher than any this player has seen, so it outranks every race so far. Every
-// player keeps the start with the highest key (epoch first, then the starter's id) and ignores lower ones, so
-// whatever order starts arrive in, and whatever the players' clocks say, everyone ends up in the same race: two
-// Starts pressed at once settle on the higher key, and a late, stale start never replaces a newer race.
-// Racing, paused and menu players all follow the same rule. Epochs seen in hello and pos keep a newcomer's
-// counter up to date, so their first Start also outranks the race already running.
-function raceKey(id) { const m = /^(\d+):(.*)$/.exec(String(id || "")); return m ? { e: +m[1], who: m[2] } : { e: 0, who: "" }; }
-function raceAfter(a, b) { const A = raceKey(a), B = raceKey(b); return A.e !== B.e ? A.e > B.e : A.who > B.who; }
-function seeRace(id) { const k = raceKey(id); if (Number.isSafeInteger(k.e) && k.e > NET.epoch) NET.epoch = k.e; }
+// Which race the room is in. Every race has a key "epoch:starter": an epoch (a counter) and the id of the player
+// who started it. A new start takes an epoch one higher than any this player has seen, so it outranks every race
+// so far. Every player keeps the start with the highest key (epoch first, then the starter's id) and ignores lower
+// ones, so whatever order starts arrive in, and whatever the players' clocks say, everyone ends up in the same
+// race: two Starts pressed at once settle on the higher key, and a late, stale start never replaces a newer race.
+// Three more rules keep newcomers in step (see "Racing together" in AGENTS.md):
+// - Start for everyone waits until every connected player's hello has arrived (canStart()), so the newcomer's
+//   counter already knows the room's epoch;
+// - a player who is racing answers a lower start with its own race, so the sender joins that race;
+// - a player racing a lower race who hears (hello) of someone racing a higher one joins that one.
+// A start is only joined when it is the highest race this player has seen (NET.top), so a late start never
+// pulls anyone back. One parser checks every race id, wherever it comes from; epochs stay below EPOCH_MAX.
+const EPOCH_MAX = 999999999;
+function raceKey(id) {
+  const m = /^(\d{1,9}):([A-Za-z0-9_-]{1,40})$/.exec(String(id || ""));
+  return m ? { e: +m[1], who: m[2] } : null;
+}
+function raceAfter(a, b) {
+  const A = raceKey(a), B = raceKey(b);
+  if (!A) return false; if (!B) return true;
+  return A.e !== B.e ? A.e > B.e : A.who > B.who;
+}
+// NET.top: the highest race this player has seen anywhere (start, hello or pos), joined or not
+function seeRace(id) {
+  const k = raceKey(id); if (!k) return;
+  if (k.e > NET.epoch) NET.epoch = Math.min(k.e, EPOCH_MAX);
+  if (raceAfter(id, NET.top)) NET.top = id;
+}
+function racingNow() { return !!NET.race && !st.finished && mode !== "menu" && mode !== "result"; }
 function startRace(broadcast) {
+  if (!canStart()) return;
   let order = [NET.selfId || "me"];
   if (netOn()) order = [NET.selfId, ...Object.keys(NET.peers)].sort();
-  const id = (NET.epoch + 1) + ":" + (NET.selfId || "me");
+  const id = Math.min(NET.epoch + 1, EPOCH_MAX) + ":" + (NET.selfId || "me");
   seeRace(id);
   if (broadcast && netOn()) netSend("start", { theme, order, id });
   beginRace(theme, order, id);
 }
-function remoteStart(th, order, id) {
+function remoteStart(th, order, id, from) {
   seeRace(id);
-  if (NET.race && !raceAfter(id, NET.race)) return; // an older or equal race: we are already in a newer one
+  if (id !== NET.top || id === NET.race) {
+    // not the highest race we know of (or the one we are in): if we are racing, tell the sender which one
+    if (from && racingNow() && id !== NET.race) netSendTo("start", { theme: NET.raceTheme, order: NET.raceOrder, id: NET.race }, from);
+    return;
+  }
   beginRace(th, order, id);
 }
 function beginRace(th, order, id) {
-  NET.race = id || "";
+  NET.race = id || ""; NET.raceTheme = th; NET.raceOrder = order;
   if (th !== theme) setTheme(th, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;

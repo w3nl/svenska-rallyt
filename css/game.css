@@ -51,6 +51,7 @@ body[data-dev="touch"]:not(.inmenu) .pad { display: flex; }
 #stats i { display: block; height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }
 #stats i::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--yellow); }
 .start { width: 100%; margin-top: 12px; border: 0; border-radius: 12px; padding: 13px; background: var(--yellow); color: #0b1d33; font-weight: 800; font-size: 20px; min-height: 48px; }
+.start:disabled { opacity: .55; cursor: default; }
 .ghost { border: 1px solid #ffffff55; border-radius: 10px; background: transparent; color: #fff; padding: 10px 12px; font-size: 15px; min-height: 44px; margin-top: 8px; }
 .wide { width: 100%; }
 .help { font-size: 13px; opacity: .8; margin: 10px 0 0; }
