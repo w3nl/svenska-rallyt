@@ -298,6 +298,7 @@ function makeCar(def, label) {
   if (def.extra.includes("flaps")) [-1, 1].forEach((k) => add(new THREE.BoxGeometry(0.4, 0.4, 0.04), mat(0xc8102e), k * (Wd / 2 - 0.25), 0.35, -L / 2 * 0.62 - 0.45));
   if (def.extra.includes("spoiler")) add(new THREE.BoxGeometry(Wd * 0.8, 0.08, 0.45), mat(def.col, { roughness: 0.6 }), 0, cy - cab.h * 0.2, cab.z - cab.L / 2 + 0.1);
   if (def.extra.includes("turbo")) add(new THREE.BoxGeometry(0.5, 0.06, 0.7), mat(0x2a2a2e), 0, y0 + bh + 0.03, L / 2 - 0.9);
+  if (def.extra.includes("glasstail")) add(new THREE.BoxGeometry(Wd * 0.78, bh * 0.55, 0.06), glass, 0, y0 + bh * 0.62, -L / 2 + def.rt * 0.3 - 0.02);
   const wz = L / 2 - 0.85;
   [[-1, wz], [1, wz], [-1, -wz], [1, -wz]].forEach(([k, z]) => {
     const piv = new THREE.Group(); piv.position.set(k * (Wd / 2 - 0.05), 0.42, z);
