@@ -46,12 +46,14 @@ function nativePad() {
   const n = window.__nativePad;
   if (!n || !Array.isArray(n.buttons)) return null;
   const pr = Array.isArray(n.presses) ? n.presses : [];
+  // new presses per button since the last look (at most 4, so a counter that jumps cannot flood the menus)
+  const presses = n.buttons.map((v, i) => Math.max(0, Math.min(4, ((pr[i] | 0) - (nativePresses[i] | 0)) || 0)));
   const buttons = n.buttons.map((v, i) => {
     const value = Math.max(0, Math.min(1, +v || 0));
-    return { pressed: value > 0.5 || (pr[i] || 0) !== (nativePresses[i] || 0), value };
+    return { pressed: value > 0.5 || presses[i] > 0, value };
   });
   nativePresses = pr.slice();
-  return { buttons, axes: Array.isArray(n.axes) ? n.axes.map((a) => +a || 0) : [], connected: true, native: true };
+  return { buttons, axes: Array.isArray(n.axes) ? n.axes.map((a) => +a || 0) : [], connected: true, native: true, presses };
 }
 function getPad() {
   const native = nativePad();
@@ -86,7 +88,13 @@ function pollInput() {
     hand = hand || btn(1).pressed;
 
     // one-off presses for menus and the pause card
-    const went = (i, name) => { const on = btn(i).pressed; if (on && !padPrev[i]) uiAction(name, "pad"); padPrev[i] = on; };
+    // the Android app counts every press, so a quick second press while the button seemed held still counts
+    const went = (i, name) => {
+      const on = btn(i).pressed;
+      if (p.presses) for (let k = 0; k < (p.presses[i] || 0); k++) uiAction(name, "pad");
+      else if (on && !padPrev[i]) uiAction(name, "pad");
+      padPrev[i] = on;
+    };
     went(0, "ok"); went(1, "back"); went(3, "reset"); went(9, "pause"); went(8, "select");
     went(12, "up"); went(13, "down"); went(14, "left"); went(15, "right");
     went(4, "left"); went(5, "right");

@@ -128,8 +128,9 @@ public class MainActivity extends Activity {
         try {
             InputStream in = getAssets().open(name, AssetManager.ACCESS_STREAMING);
             String mime = mimeType(name);
-            // text in UTF-8 (the game's texts hold å, ä, ö and emoji); images are bytes
-            return new WebResourceResponse(mime, mime.startsWith("image/") ? null : "utf-8", in);
+            // text in UTF-8 (the game's texts hold å, ä, ö and emoji); images and fonts are bytes
+            boolean text = mime.startsWith("text/") || mime.endsWith("json") || mime.endsWith("+xml");
+            return new WebResourceResponse(mime, text ? "utf-8" : null, in);
         } catch (IOException e) {
             return missing();
         }
@@ -153,6 +154,7 @@ public class MainActivity extends Activity {
             case "webmanifest": return "application/manifest+json";
             case "svg": return "image/svg+xml";
             case "png": return "image/png";
+            case "woff2": return "font/woff2";
             case "": return "text/plain"; // LICENSE
             default:
                 String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);

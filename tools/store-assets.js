@@ -16,6 +16,8 @@ const TAGLINE = {
   nl: "Rally door de Zweedse zomer en winter",
   sv: "Rally genom svensk sommar och vinter"
 };
+const font = (w) => `@font-face{font-family:Rubik;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, "vendor", "fonts", `rubik-${w}.woff2`)).toString("base64")}) format("woff2")}`;
+const FONTS = font(500) + font(800);
 const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
 
 // the scenes: a season, a car, how many seconds to drive (0: stay in the menu) and what to show
@@ -46,8 +48,9 @@ function play({ theme, car, drive, result }) {
 async function main() {
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
-  const browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
+  let browser = null;
   try {
+    browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
     for (let k = 0; k < 50; k++) { try { await fetch(BASE); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 100)); } }
     for (const lang of LANGS) {
       const dir = path.join(OUT, lang);
@@ -79,8 +82,7 @@ async function main() {
       const shot = "data:image/png;base64," + (await page.screenshot({ type: "png" })).toString("base64");
       const card = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });
       await card.setContent(`<!doctype html><meta charset="utf-8">
-        <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
-        <style>html,body{margin:0;width:1024px;height:500px;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
+        <style>${FONTS}html,body{margin:0;width:1024px;height:500px;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
         .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
         .shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b1d33f0,#0b1d33b0 46%,#0b1d3300 75%)}
         .brand{position:absolute;left:56px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:28px}
@@ -96,8 +98,8 @@ async function main() {
       console.log("store artwork in " + path.relative(ROOT, dir) + "/");
     }
   } finally {
-    await browser.close();
-    server.kill();
+    if (browser) await browser.close();
+    server.kill(); // also when the browser did not start, so the port is free again
   }
 }
 

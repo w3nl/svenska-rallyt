@@ -2,6 +2,8 @@
 # "android-v1.<run>" with svenska-rallyt.apk; with a fixed key in the secrets also a signed bundle (.aab) for Google Play.
 # See docs/android.md.
 name: Build the Android app
+# A run started by `npm run build:aab` carries its own id in its name, so that command finds its own run
+run-name: ${{ inputs.request && format('Build the Android app ({0})', inputs.request) || github.event.pull_request.title || github.event.head_commit.message || 'Build the Android app' }}
 
 on:
   push:
@@ -10,12 +12,18 @@ on:
   pull_request:
     paths: ["android/**", "index.html", "privacy.html", "LICENSE", "manifest.webmanifest", "sw.js", "css/**", "js/**", "vendor/**", "icons/**", "tools/build-site.js", ".github/workflows/android.yml"]
   workflow_dispatch:
+    inputs:
+      request:
+        description: "An id for this run (set by npm run build:aab); leave empty"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-${{ github.ref }}
+  # a newer push replaces an older build of the same branch; a run started by npm run build:aab is never cancelled
+  group: android-${{ github.ref }}-${{ inputs.request || 'auto' }}
   cancel-in-progress: true
 
 jobs:

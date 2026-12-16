@@ -1,6 +1,7 @@
 // `npm run build:aab`: builds a signed Google Play bundle (.aab) on GitHub Actions and downloads it to dist/.
 // Usage: npm run build:aab [-- --ref <branch>]   (see docs/android.md)
 const { spawnSync } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { setTimeout: delay } = require('timers/promises');
@@ -33,7 +34,7 @@ function run(command, args, { capture = false } = {}) {
 function getRuns(ref) {
   return JSON.parse(run('gh', [
     'run', 'list', '--workflow', workflow, '--branch', ref,
-    '--event', 'workflow_dispatch', '--limit', '10', '--json', 'databaseId',
+    '--event', 'workflow_dispatch', '--limit', '20', '--json', 'databaseId,displayTitle',
   ], { capture: true }));
 }
 
@@ -58,15 +59,17 @@ async function main() {
   run('gh', ['auth', 'status']);
   run('7z', ['i'], { capture: true });
 
-  const before = Math.max(0, ...getRuns(ref).map(item => Number(item.databaseId)));
-  console.log(`Starting ${workflow} on ${ref}…`);
-  run('gh', ['workflow', 'run', workflow, '--ref', ref]);
+  // This call's own id goes into the run's name (run-name in the workflow), so another `npm run build:aab` at the
+  // same time can never hand us its run, and the run is never cancelled by another one.
+  const request = `aab-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+  console.log(`Starting ${workflow} on ${ref} (${request})…`);
+  run('gh', ['workflow', 'run', workflow, '--ref', ref, '-f', `request=${request}`]);
 
   let id = null;
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 90_000;
   while (!id && Date.now() < deadline) {
     await delay(2_000);
-    id = (getRuns(ref).find(run => Number(run.databaseId) > before) || {}).databaseId;
+    id = (getRuns(ref).find(item => String(item.displayTitle || '').includes(`(${request})`)) || {}).databaseId;
   }
   if (!id) {
     throw new Error('The new workflow run was not found. Check Actions on GitHub and try again.');

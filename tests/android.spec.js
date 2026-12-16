@@ -36,3 +36,17 @@ test("a press shorter than a frame still counts once", async ({ page }) => {
   });
   expect(cars[1]).toBe(cars[0] + 1);
 });
+
+test("two quick presses of a button the app saw as held both count", async ({ page }) => {
+  const cars = await page.evaluate(() => {
+    const pad = (b, pr) => ({ buttons: b, presses: pr, axes: [0, 0, 0, 0] });
+    const held = Array(17).fill(0); held[15] = 1;
+    const pr = Array(17).fill(0); pr[15] = 1;
+    window.__nativePad = pad(held, pr.slice()); pollInput(); // ▶ down: one car on
+    const before = carI;
+    pr[15] = 3; // released and pressed twice more before the game looked again, and still down
+    window.__nativePad = pad(held, pr.slice()); pollInput();
+    return [before, carI];
+  });
+  expect(cars[1]).toBe((cars[0] + 2) % (await page.evaluate(() => CARS.length)));
+});
