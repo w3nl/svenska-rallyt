@@ -12,7 +12,7 @@ const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math
 let mode = "menu", theme = store.get("theme", "sommar"), carI = +store.get("car", 0) || 0;
 if (!THEMES[theme]) theme = "sommar";
 if (!CARS[carI]) carI = 0;
-const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
+const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, w: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
 let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
 
 function playerName() { return ($("name").value || "").trim().slice(0, 16) || t("player"); }
@@ -33,7 +33,7 @@ function carInfo() {
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = st.vf = 0; st.y = 0; st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.y = 0; st.idx = i;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
 // starting grid: two side by side, three rows; alone you start in the middle of the road
@@ -170,8 +170,9 @@ function beginRace(th, order, id) {
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
+  resetDebris(); // snowmen and hay bales back where they stood
   NET.results = {};
-  for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; }
+  for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
   mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
   countdown = 3.99; lastCount = 4;
 }
@@ -306,6 +307,9 @@ function stepCar(dt) {
   // is turned into forward speed, on snow, ice or with the handbrake much less is, so the car slides.
   st.vx = fx * vf + rx * vl; st.vz = fz * vf + rz * vl;
   st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * dt;
+  // spin from a hit (st.w, rad/s) turns the car too, and the tyres slow it down: quickly on tarmac, slowly on ice
+  st.h += st.w * dt;
+  st.w *= Math.exp(-(1 + gripBase * 0.5) * dt);
   const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
   vf = st.vx * fx2 + st.vz * fz2; vl = st.vx * rx2 + st.vz * rz2;
   const grip = hand ? gripBase * 0.18 : gripBase, before = Math.hypot(vf, vl);
@@ -316,19 +320,10 @@ function stepCar(dt) {
   st.vx = fx2 * vf + rx2 * vl; st.vz = fz2 * vf + rz2 * vl;
   st.x += st.vx * dt; st.z += st.vz * dt;
 
-  // bumping into trees, rocks, houses, moose and the other cars
-  let hit = 0;
-  const bump = (ox, oz, r, bounce) => {
-    const dx = st.x - ox, dz = st.z - oz, d2 = dx * dx + dz * dz;
-    if (d2 >= r * r) return;
-    const d = Math.sqrt(d2) || 1, nx = dx / d, nz = dz / d;
-    st.x = ox + nx * r; st.z = oz + nz * r;
-    const vn = st.vx * nx + st.vz * nz;
-    if (vn < 0) { st.vx -= (1 + bounce) * vn * nx; st.vz -= (1 + bounce) * vn * nz; st.vx *= 0.6; st.vz *= 0.6; hit = Math.max(hit, -vn); }
-  };
-  for (const o of obstacles) bump(o.x, o.z, o.r + 1.3, 0.5);
-  for (const id in NET.peers) { const g = NET.peers[id].mesh && NET.peers[id].mesh.group; if (g && g.visible) bump(g.position.x, g.position.z, 2.6, 0.2); }
-  if (hit > 4) { rumble(Math.min(1, hit / 20), 140); thud(Math.min(1, hit / 20)); }
+  // bumping into trees, rocks, houses, moose, snowmen, hay bales and the other cars (collide.js)
+  const hit = collideStep(dt);
+  if (hit) hitEffects(hit, carBody(C).m);
+  vl = st.vx * rx2 + st.vz * rz2; vf = st.vx * fx2 + st.vz * fz2;
 
   // laps: half way round, then over the line
   const prev = st.idx, ni = nearest(st.x, st.z, st.idx, 40);
