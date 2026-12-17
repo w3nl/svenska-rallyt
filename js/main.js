@@ -82,7 +82,9 @@ function levelInfo() {
   const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
   $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
-  $("lWind").textContent = windLine(L);
+  // (guarded: an older cached index.html next to this main.js has no wind line; the service worker falls back
+  // file by file)
+  if ($("lWind")) $("lWind").textContent = windLine(L);
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
@@ -754,9 +756,16 @@ function render(alpha, real) {
       watchLost = 0;
       const g = w.p.mesh.group, gh = g.rotation.y;
       let d2 = gh - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
-      const D = port ? 24 : 17, H = port ? 30 : 19;
-      camera.position.lerp(new V3(g.position.x - Math.sin(camH) * D, g.position.y + H, g.position.z - Math.cos(camH) * D), Math.min(1, dt * 4));
-      camera.lookAt(g.position.x, g.position.y, g.position.z);
+      // high above the car, but in a tunnel low behind it, under the roof and between the walls
+      const wi = nearest(g.position.x, g.position.z, w.p.cur.i || 0, 60), low = inTunnel(wi);
+      const D = low ? 8 : port ? 24 : 17, H = low ? 4 : port ? 30 : 19;
+      const want = new V3(g.position.x - Math.sin(camH) * D, g.position.y + H, g.position.z - Math.cos(camH) * D);
+      if (low) {
+        const cs = S[nearest(want.x, want.z, wi, 30)], lat = (want.x - cs.x) * cs.nx + (want.z - cs.z) * cs.nz, keep = Math.max(-5, Math.min(5, lat)) - lat;
+        want.x += cs.nx * keep; want.z += cs.nz * keep; want.y = Math.min(want.y, Math.max(cs.y, g.position.y) + 5.6);
+      }
+      camera.position.lerp(want, Math.min(1, dt * (low ? 6 : 4)));
+      camera.lookAt(g.position.x, g.position.y + (low ? 1.2 : 0), g.position.z);
       $("watchBar").textContent = t("watching", { name: w.p.name || t("player"), lap: Math.min(w.p.cur.l, LAPS) + " / " + LAPS }) + (w.n > 1 ? "  ·  ◀ ▶" : "");
     } else if ((watchLost += dt) > 4 && !roomRace()) endWatch(); // the race is over
   } else if (mode === "menu" || (mode !== "race" && !st.running && countdown <= 0)) {
@@ -802,7 +811,7 @@ function render(alpha, real) {
   // (the flags fly with the open air's wind in stepLife())
   const feel = windNow(st.idx), along = feel.x * Math.sin(ch) + feel.z * Math.cos(ch), left = feel.x * Math.cos(ch) - feel.z * Math.sin(ch);
   const wkey = Math.round(feel.ms) + ":" + Math.round(Math.atan2(-left, along) * 180 / Math.PI / 5) * 5;
-  if (wkey !== windKey) {
+  if (wkey !== windKey && $("windArrow") && $("windSpd")) {
     windKey = wkey; const [ms, deg] = wkey.split(":");
     $("windArrow").style.transform = "rotate(" + deg + "deg)"; $("windArrow").style.opacity = +ms ? 1 : 0.3;
     $("windSpd").textContent = ms + "\u00a0m/s";

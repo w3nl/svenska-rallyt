@@ -122,3 +122,13 @@ test("the menu and the HUD show the wind in every language", async ({ page }) =>
   await page.evaluate(() => { let i = 0; while (!tunnelK[i] || !tunnelK[i + 30]) i++; place(i + 15); run(2); });
   await expect(page.locator("#windSpd")).toHaveText("0\u00a0m/s");
 });
+
+test("an older cached page without the wind's elements still starts and draws", async ({ page }) => {
+  await page.evaluate(() => {
+    ["lWind", "windArrow", "windSpd"].forEach((id) => $(id).remove());
+    setLevel("hogakusten", true);
+    startRace(true); run(4 * 60);
+    for (let i = 0; i < 5; i++) render(1, 1 / 30);
+  });
+  expect(await page.evaluate(() => st.running)).toBe(true);
+});

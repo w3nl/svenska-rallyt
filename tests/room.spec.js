@@ -425,4 +425,21 @@ test("what you knock over falls for the others too: the same post, the same way;
   expect(r.again).toBe(false); // it lies there already
   expect(r.paused).toBe(true);
   expect(r.same).toBeLessThan(0.05); // it lands where it landed on the racer's screen
+
+test("a spectator following a car through a tunnel watches from low behind it, under the roof", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    peer("h", { host: true, name: "Anna" }); setRole("watch");
+    remoteStart("hogakusten", ["h"], "1:h");
+    let i = 0; while (!tunnelK[i] || !tunnelK[i + 30]) i++;
+    const s = S[i + 15];
+    NET.peers.h.racing = "1:h";
+    NET.peers.h.cur = { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), v: 0, s: 0, l: 1, i: i + 15, f: false, r: "1:h", lv: "hogakusten", t: performance.now() };
+    frames(90);
+    const c = camera.position, k = nearest(c.x, c.z, i + 15, 40), cs = S[k];
+    return { mode, inside: tunnelK[k], up: c.y - cs.y, side: Math.abs((c.x - cs.x) * cs.nx + (c.z - cs.z) * cs.nz) };
+  });
+  expect(r.mode).toBe("watch");
+  expect(r.inside).toBe(1);
+  expect(r.up).toBeLessThan(6);    // under the vaulted roof (7.6 m)
+  expect(r.side).toBeLessThan(5.5); // between the walls (7 m)
 });
