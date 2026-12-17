@@ -226,10 +226,13 @@ function stepShoves(dt) {
 // ---------- damage ----------
 // st.dmg: how bent each side of the car is, 0 (whole) to 1 (wrecked): f front, r rear, l left, rt right. A hit
 // counts from DMG_SOFT m/s of speed taken away, so scraping a wall or nudging a post leaves no mark; a tree head-on
-// at 70 km/h bends the front about halfway. The front takes power (the engine and radiator sit there: up to
+// at 70 km/h bends the front about halfway. Hits add up on the parts near them, too: a lamp near a dent breaks
+// (dentCar() in world.js), the windows crack (st.dmg.glass past GLASS_CRACK) and later break (GLASS_BREAK), and a tyre
+// near a hit goes flat (st.dmg.tyre[w] past TYRE_FLAT; wheels 0 front right, 1 front left, 2 rear right, 3 rear left). The front takes power (the engine and radiator sit there: up to
 // DMG_POWER of it) and, bent far, the headlights; a bent side pulls the steering towards it and costs grip. The car
 // always keeps going: a rally car limps to the finish. A new race repairs it (repairCar() in main.js).
 const DMG_SOFT = 3, DMG_SCALE = 30, DMG_HIT = 0.6, DMG_POWER = 0.45;
+const GLASS_CRACK = 0.25, GLASS_BREAK = 0.6, TYRE_FLAT = 0.3;
 function damage(dv, hard, ct, body) {
   if (!st.dmg || dv <= DMG_SOFT || !hard) return 0;
   const d = Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard);
@@ -241,6 +244,15 @@ function damage(dv, hard, ct, body) {
   // the dent, where it was hit (drawn: dentCar() in world.js), pushed in along the hit
   st.dents = st.dents || [];
   st.dents.push({ lx, lz, nx: ct.nx * rx + ct.nz * rz, nz: ct.nx * fx + ct.nz * fz, d });
+  // every hard hit shakes the glass, a hit on the side most (the side windows are right there)
+  st.dmg.glass = (st.dmg.glass || 0) + d * (zone === "l" || zone === "rt" ? 1 : 0.7);
+  // the tyres near the hit: a blow on a wheel bursts it
+  const tyre = st.dmg.tyre = st.dmg.tyre || [0, 0, 0, 0];
+  const S2 = C.shape || {}, wx = C.wid / 2 - 0.16;
+  [[-wx, S2.wf], [wx, S2.wf], [-wx, S2.wr], [wx, S2.wr]].forEach(([x, z], w) => {
+    const r = Math.hypot(lx - x, lz - (z || 0));
+    if (r < 1.2) tyre[w] += d * 2.5 * (1 - r / 1.2);
+  });
   return d;
 }
 

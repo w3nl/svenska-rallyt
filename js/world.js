@@ -1147,8 +1147,29 @@ function honeycomb() {
 
 // Damage you can see on your own car (st.dmg and st.dents from collide.js): every dent pushes the body and roof in
 // round the point that was hit, along the hit, deepest in the middle and never more than DENT_MAX in all; badly bent,
-// the front's headlights or the rear's tail lights go out. repair: true puts the car back as it was built.
-const DENT_MAX = 0.32;
+// a lamp the dents come near breaks (LAMP_BREAK), the windows crack and break (st.dmg.glass, collide.js) and a flat tyre
+// (st.dmg.tyre) sinks onto its rim. repair: true puts the car back as it was built.
+const DENT_MAX = 0.32, LAMP_BREAK = 0.12;
+// broken glass: cracks radiating from a few points, drawn once
+let crackTex = null;
+function cracks() {
+  if (crackTex) return crackTex;
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d");
+  x.strokeStyle = "#e9f1f5"; x.lineWidth = 1.6; x.globalAlpha = 0.9;
+  let q = 7; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 4; n++) {
+    const cx = 40 + r() * 176, cy = 40 + r() * 176;
+    for (let k = 0; k < 9; k++) {
+      let a = k * 0.7 + r(), px = cx, py = cy; x.beginPath(); x.moveTo(px, py);
+      for (let s = 0; s < 6; s++) { a += (r() - 0.5) * 0.6; px += Math.cos(a) * 16; py += Math.sin(a) * 16; x.lineTo(px, py); }
+      x.stroke();
+    }
+    for (const rr of [14, 30]) { x.beginPath(); x.arc(cx, cy, rr, 0, 6.3); x.stroke(); }
+  }
+  crackTex = new THREE.CanvasTexture(c); crackTex.wrapS = crackTex.wrapT = THREE.RepeatWrapping;
+  return crackTex;
+}
 function dentCar(car, dents, dmg, repair) {
   if (!car || !car.shell) return;
   for (const m of car.shell) {
@@ -1185,12 +1206,37 @@ function dentCar(car, dents, dmg, repair) {
       if (c.position.distanceTo(o) > DENT_MAX) c.position.sub(o).setLength(DENT_MAX).add(o);
     }
   }
-  const out = (mt, gone, on, off) => { mt.emissiveIntensity = gone ? 0 : on; mt.color.setHex(gone ? 0x3a3a3a : off); };
-  if (car.lampM) out(car.lampM, dmg && dmg.f > 0.5, 0.8, 0xfff3b0);
-  if (car.tailM) out(car.tailM, dmg && dmg.r > 0.5, 1, 0xff3030);
+  // the lamps, one by one: a dent that comes near one hurts it, and past LAMP_BREAK it is broken (dark, no light)
+  const lit = car.lamps || [];
+  for (const c of car.body.children) {
+    if (!lit.includes(c.userData.m0 || c.material)) continue;
+    if (repair) { if (c.userData.m0) { c.material = c.userData.m0; c.userData.m0 = null; } c.userData.hurt = 0; continue; }
+    const o = c.userData.p0 || c.position;
+    for (const d of dents) {
+      const R = 0.55 + d.d * 1.2, r = Math.hypot(o.x - d.lx, o.z - d.lz);
+      if (r < R) c.userData.hurt = (c.userData.hurt || 0) + d.d * (1 - r / R);
+    }
+    if (c.userData.hurt > LAMP_BREAK && !c.userData.m0) { c.userData.m0 = c.material; c.material = car.brokenM; }
+  }
+  // the windows: whole, cracked, or broken (mostly gone)
+  if (car.glassM) {
+    const g = repair ? 0 : (dmg && dmg.glass) || 0, gm = car.glassM, stage = g > GLASS_BREAK ? 2 : g > GLASS_CRACK ? 1 : 0;
+    if (gm.userData.stage !== stage) {
+      gm.userData.stage = stage;
+      gm.map = stage ? cracks() : null; gm.color.setHex(stage ? 0x8fa3b0 : 0x24323f);
+      gm.opacity = stage === 2 ? 0.28 : stage ? 0.75 : 0.6; gm.needsUpdate = true;
+    }
+  }
+  // flat tyres: the wheel sinks onto its rim (and the body leans that way: stepCar() in main.js)
+  car.wheels.forEach((w, i) => {
+    if (w.userData.y0 == null) w.userData.y0 = w.position.y;
+    const flat = !repair && dmg && dmg.tyre && dmg.tyre[i] > TYRE_FLAT;
+    w.position.y = w.userData.y0 * (flat ? 0.72 : 1);
+  });
 }
 
-// Builds a car; returns { group, body, wheels, shell (the meshes a dent bends), lampM, tailM }. Forward is +z.
+// Builds a car; returns { group, body, wheels, shell (the meshes a dent bends), lamps (the lamps' materials), brokenM
+// (a broken lamp), glassM (the windows' material), lampM, tailM }. Forward is +z.
 function makeCar(def, label) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body);
@@ -1439,7 +1485,7 @@ function makeCar(def, label) {
     piv.add(spin); group.add(piv); wheels.push(piv);
   });
   if (label) group.add(textSprite(label));
-  return { group, body, wheels, shell, lampM, tailM };
+  return { group, body, wheels, shell, lamps: [lampM, tailM, amber], brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM };
 }
 
 // ---------- life: flags, spectators, animals, birds, clouds and rain ----------

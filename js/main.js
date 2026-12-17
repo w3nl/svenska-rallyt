@@ -34,11 +34,15 @@ function buildMyCar() {
 }
 // a car as good as new: no damage (st.dmg, collide.js), no dents, lamps on; on every race start and back in the menu
 function repairCar() {
-  st.dmg = { f: 0, r: 0, l: 0, rt: 0 }; st.dents = []; st.wrongT = 0;
+  st.dmg = { f: 0, r: 0, l: 0, rt: 0, glass: 0, tyre: [0, 0, 0, 0] }; st.dents = []; st.wrongT = 0; st.hpSeen = 1; st.hpAt = 0;
   if (typeof dentCar === "function") dentCar(me, [], null, true);
 }
 // how whole the car still is, 1 to 0 (the HUD's damage bar): the front counts most, it holds the engine
-function carHealth() { const d = st.dmg; return d ? Math.max(0, 1 - (d.f * 0.6 + d.r * 0.4 + (d.l + d.rt) * 0.4)) : 1; }
+function carHealth() {
+  const d = st.dmg; if (!d) return 1;
+  const flats = (d.tyre || []).filter((v) => v > TYRE_FLAT).length;
+  return Math.max(0, 1 - (d.f * 0.6 + d.r * 0.4 + (d.l + d.rt) * 0.4 + Math.min(1, d.glass || 0) * 0.1 + flats * 0.1));
+}
 function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
@@ -549,11 +553,16 @@ function stepCar(dt) {
   if (T.winter && lakes.some((l) => (l.x - st.x) ** 2 + (l.z - st.z) ** 2 < l.r * l.r)) surf = 3;
   st.surf = surf;
   // damage (collide.js): a bent front costs power, a bent side grip, and pulls the steering towards it
+  // a flat tyre (wheels 0 front right, 1 front left, 2 rear right, 3 rear left) drags, costs grip and pulls to its
+  // side, the front ones most
   const dm = st.dmg || { f: 0, r: 0, l: 0, rt: 0 }, power = 1 - DMG_POWER * dm.f - 0.1 * dm.r;
-  const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 - 0.15 * Math.max(dm.l, dm.rt));
-  eng.a *= power;
+  const flat = (dm.tyre || [0, 0, 0, 0]).map((v) => v > TYRE_FLAT), flats = flat.filter(Boolean).length;
+  const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 - 0.15 * Math.max(dm.l, dm.rt)) * (1 - 0.12 * flats);
+  eng.a *= Math.max(0.5, power * (1 - 0.1 * flats)); // never below half: a Swedish car always gets home
+  eng.b *= 1 + 0.1 * flats; // a tyre on its rim drags
+  const pull = 0.14 * (dm.l - dm.rt) + 0.16 * ((flat[1] ? 1 : 0) - (flat[0] ? 1 : 0)) + 0.07 * ((flat[3] ? 1 : 0) - (flat[2] ? 1 : 0));
 
-  const target = ctl ? Math.max(-1, Math.min(1, input.steer + 0.14 * (dm.l - dm.rt) * Math.min(1, Math.abs(vf) / 10))) : 0;
+  const target = ctl ? Math.max(-1, Math.min(1, input.steer + pull * Math.min(1, Math.abs(vf) / 10))) : 0;
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
   if (gas) vf += vf < -0.5 ? 38 * gas * dt : eng.a * T.max[surf] * gas * dt; // gas while rolling backwards brakes first
@@ -596,6 +605,11 @@ function stepCar(dt) {
   const hit = collideStep(dt);
   if (hit) hitEffects(hit, carBody(C).m);
   if (st.dents && st.dents.length) { dentCar(me, st.dents, st.dmg); st.dents = []; }
+  // a wheel on its rim throws sparks at speed
+  if (flats && Math.abs(vf) > 12 && Math.random() < 0.25 * flats) {
+    const w = flat.findIndex(Boolean), k = w % 2 ? 1 : -1, wz = w < 2 ? C.shape.wf : C.shape.wr, wx = k * (C.wid / 2 - 0.1);
+    puff(st.x + fx2 * wz + rx2 * wx, st.z + fz2 * wz + rz2 * wx, 0.25, 0xffb347, st.y - 0.2);
+  }
   vl = st.vx * rx2 + st.vz * rz2; vf = st.vx * fx2 + st.vz * fz2;
 
   // laps: half way round, then over the line
@@ -616,7 +630,12 @@ function stepCar(dt) {
 
   // dust or snow spray, and steam from a badly bent front
   const speed = Math.hypot(st.vx, st.vz);
-  if (dm.f > 0.45 && Math.random() < (dm.f - 0.4) * 0.12) puff(st.x + fx2 * (C.len / 2 - 0.8), st.z + fz2 * (C.len / 2 - 0.8), 0.3 + dm.f * 0.3, dm.f > 0.85 ? 0x6a6a6a : 0xe8e8e8, st.y + 0.7);
+  // smoke from under the bonnet: a wisp of white steam once the front is bent, thicker and greyer the worse it gets,
+  // black from a wrecked engine (it still runs: a Swedish car always gets home)
+  if (dm.f > 0.25 && Math.random() < 0.03 + (dm.f - 0.25) * 0.18) {
+    const bz = (C.shape.wf + C.len / 2) / 2 - 0.2, grey = Math.round(0xee - Math.min(1, Math.max(0, (dm.f - 0.4) / 0.6)) * 0xc0);
+    puff(st.x + fx2 * bz, st.z + fz2 * bz, 0.25 + dm.f * 0.45, grey * 0x10101, st.y + 0.4);
+  }
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
     for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, undefined, st.y);
   }
@@ -649,8 +668,10 @@ function stepCar(dt) {
   if (st.y <= gyNow) { st.y = gyNow; st.vy = vyGround; } // on the ground: it moves with it
   else if (st.y > gyNow + CAR_AIR) { st.y = gyNow + CAR_AIR; st.vy = Math.min(st.vy, vyGround); }
   // the body leans in corners and pitches under braking, gas and slopes
-  me.body.rotation.z += ((-vl * 0.012) - me.body.rotation.z) * Math.min(1, dt * 8);
-  me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope)) - me.body.rotation.x) * Math.min(1, dt * 6);
+  // and it sags onto a flat tyre's corner (+z rotation lifts the car's left, +x lowers the nose)
+  const sagZ = 0.045 * ((flat[0] ? 1 : 0) + (flat[2] ? 1 : 0) - (flat[1] ? 1 : 0) - (flat[3] ? 1 : 0)), sagX = 0.035 * ((flat[0] || flat[1] ? 1 : 0) - (flat[2] || flat[3] ? 1 : 0));
+  me.body.rotation.z += ((-vl * 0.012 + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
+  me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope) + sagX) - me.body.rotation.x) * Math.min(1, dt * 6);
   st.vf = vf; st.gas = gas;
 }
 
@@ -713,6 +734,8 @@ const STEP = 1 / 60;
 const CAR_FALL = 25, CAR_AIR = 0.12;
 // the wrong way: moving backwards along the lap faster than this (m/s) for WRONG_TIME seconds
 const WRONG_SPEED = 3, WRONG_TIME = 1;
+// how long the damage bar stays in view after a new hit (SETTINGS.damage "hit")
+const DMG_SHOW_TIME = 4;
 let last = performance.now(), acc = 0, lastCount = 0, watchLost = 0, tunDark = 0, windKey = "";
 const inTunnel = (i) => typeof tunnelK !== "undefined" && tunnelK[i] === 1;
 
@@ -836,6 +859,7 @@ function render(alpha, real) {
   // (the flags fly with the open air's wind in stepLife())
   const feel = windNow(st.idx), along = feel.x * Math.sin(ch) + feel.z * Math.cos(ch), left = feel.x * Math.cos(ch) - feel.z * Math.sin(ch);
   const wkey = Math.round(feel.ms) + ":" + Math.round(Math.atan2(-left, along) * 180 / Math.PI / 5) * 5;
+  opt("wind", (el) => (el.hidden = !SETTINGS.wind)); // the wind in the HUD can be switched off in the settings
   if (wkey !== windKey) {
     windKey = wkey; const [ms, deg] = wkey.split(":");
     opt("windArrow", (el) => { el.style.transform = "rotate(" + deg + "deg)"; el.style.opacity = +ms ? 1 : 0.3; });
@@ -851,8 +875,18 @@ function render(alpha, real) {
   // the wrong way, and how bent the car is (both looked up with opt(): new in this release)
   opt("wrongWay", (el) => (el.hidden = !(mode === "race" && st.running && st.wrongT > WRONG_TIME)));
   const hp = carHealth();
-  opt("dmgBox", (el) => (el.hidden = !(mode === "race" || mode === "pause") || hp > 0.995));
+  // shown as the settings say: a few seconds after each new hit (DMG_SHOW_TIME), always while damaged, or never
+  if (hp < (st.hpSeen == null ? 1 : st.hpSeen) - 0.005) st.hpAt = performance.now();
+  st.hpSeen = hp;
+  const show = SETTINGS.damage === "always" || (SETTINGS.damage !== "off" && performance.now() - (st.hpAt || -1e9) < DMG_SHOW_TIME * 1000);
+  opt("dmgBox", (el) => (el.hidden = !(mode === "race" || mode === "pause") || hp > 0.995 || !show));
   opt("dmgBar", (el) => { el.style.width = Math.round((1 - hp) * 100) + "%"; el.classList.toggle("bad", hp < 0.5); });
+  opt("dmgNote", (el) => {
+    const d = st.dmg || {}, flats = (d.tyre || []).filter((v) => v > TYRE_FLAT).length;
+    const txt = [flats ? t(flats > 1 ? "flats" : "flat", { n: flats }) : "", d.glass > GLASS_BREAK ? t("glassBroken") : d.glass > GLASS_CRACK ? t("glassCracked") : ""].filter(Boolean).join(" · ");
+    if (el.textContent !== txt) el.textContent = txt;
+    el.hidden = !txt;
+  });
   $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;
   $("time").textContent = fmt(st.running ? now - st.lapStart : 0);
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];

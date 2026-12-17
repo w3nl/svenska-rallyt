@@ -38,7 +38,7 @@ test("a tree head-on bends the front: dents, less power, steam, the HUD shows it
     const bent = pull();
     render(1, 1 / 60);
     const hud = !$("dmgBox").hidden, bar = parseFloat($("dmgBar").style.width);
-    const lamps = me.lampM.emissiveIntensity;
+    const lamps = me.body.children.filter((c) => c.material === me.brokenM).length;
     repairCar(); const whole = pull();
     return { front: hit.dmg.f, side: hit.dmg.l + hit.dmg.rt, dented, bent, whole, hud, bar, lamps };
   });
@@ -182,4 +182,95 @@ test("the wooden fence breaks where you hit it, the stone wall does not, and the
   expect(r.stone.through).toBe(false); // the wall stops you
   expect(r.stone.speed).toBeLessThan(6);
   expect(r.gotlandFences).toBe(0);
+});
+
+test("hits add up on the parts near them: a lamp breaks, the glass cracks and then breaks, a tyre goes flat", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const broken = () => me.body.children.filter((c) => c.material === me.brokenM).length;
+    // one tree head-on: the headlights at the front break, the glass cracks
+    crash("tree", 0);
+    const after1 = { lamps: broken(), glass: st.dmg.glass, map: !!me.glassM.map, opacity: me.glassM.opacity };
+    // more hits: the glass breaks
+    for (let i = 0; i < 3; i++) { const f = [Math.sin(st.h), Math.cos(st.h)], saved = obstacles; obstacles = [{ x: st.x + f[0] * 8, z: st.z + f[1] * 8, r: 0.45, kind: "tree" }]; st.vx = f[0] * 18; st.vz = f[1] * 18; run(60); obstacles = saved; }
+    const after2 = { glass: st.dmg.glass, opacity: me.glassM.opacity };
+    return { after1, after2 };
+  });
+  expect(r.after1.lamps).toBeGreaterThan(0);
+  expect(r.after1.glass).toBeGreaterThan(0.25);
+  expect(r.after1.map).toBe(true);
+  expect(r.after2.glass).toBeGreaterThan(0.6);
+  expect(r.after2.opacity).toBeLessThan(0.4);
+  // a blow on the front left wheel: that tyre goes flat, the wheel sinks, the car pulls left and is slower
+  const t = await page.evaluate(() => {
+    place(100); repairCar(); st.running = true;
+    const h = st.h, rx = Math.cos(h), rz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h), wz = C.shape.wf;
+    const saved = obstacles; obstacles = [{ x: st.x + rx * 1.6 + fx * wz, z: st.z + rz * 1.6 + fz * wz, r: 0.45, kind: "rock" }];
+    st.vx = rx * 16; st.vz = rz * 16; run(40); obstacles = saved;
+    const tyre = st.dmg.tyre.slice(), sunk = me.wheels[1].position.y < me.wheels[0].position.y - 0.05;
+    const drive = () => { place(100); st.running = true; const h0 = st.h; run(180, () => { input.gas = 1; input.steer = 0; }); input.gas = 0; return { v: Math.hypot(st.vx, st.vz), turn: st.h - h0 }; };
+    const flatRun = drive(); render(1, 1 / 60); const note = $("dmgNote").textContent;
+    const keep = st.dmg; repairCar(); const whole = drive(); render(1, 1 / 60);
+    return { tyre, sunk, flatRun, whole, note, noteAfter: $("dmgNote").hidden, wheelBack: me.wheels[1].position.y === me.wheels[0].position.y, glassBack: !me.glassM.map, lampsBack: me.body.children.every((c) => c.material !== me.brokenM) };
+  });
+  expect(t.tyre[1]).toBeGreaterThan(0.3); // front left
+  expect(t.tyre[0]).toBeLessThan(0.3);
+  expect(t.sunk).toBe(true);
+  expect(t.flatRun.v).toBeLessThan(t.whole.v * 0.95);
+  expect(t.flatRun.turn).toBeGreaterThan(t.whole.turn + 0.05); // to the left (+h)
+  expect(t.note).toMatch(/Flat tyre/);
+  expect(t).toMatchObject({ noteAfter: true, wheelBack: true, glassBack: true, lampsBack: true });
+});
+
+test("a wreck smokes from under the bonnet and still drives home", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    // four seconds of full gas from standstill on an empty track, whole and as a wreck
+    const drive = () => {
+      place(100); st.running = true; const saved = obstacles; obstacles = [];
+      run(240, () => { input.gas = 1; input.steer = 0; }); input.gas = 0; obstacles = saved;
+      return Math.hypot(st.vx, st.vz);
+    };
+    repairCar(); const whole = drive();
+    repairCar(); Object.assign(st.dmg, { f: 1, r: 1, l: 1, rt: 1, glass: 1, tyre: [1, 1, 1, 1] });
+    const wreck = drive();
+    const dark = dust.some((d) => d.m.visible && d.m.material.color.getHex() < 0x505050);
+    return { whole, wreck, dark, health: carHealth() };
+  });
+  expect(r.wreck).toBeGreaterThan(r.whole * 0.4); // it still drives: at least half the power, always
+  expect(r.wreck).toBeLessThan(r.whole * 0.7);
+  expect(r.dark).toBe(true);                      // black smoke from the engine
+  expect(r.health).toBe(0);
+});
+
+test("the damage bar shows for a few seconds after a hit, always, or never, as set in the settings", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const shown = () => { render(1, 1 / 60); return !$("dmgBox").hidden; };
+    const out = {};
+    for (const how of ["hit", "always", "off"]) {
+      SETTINGS.damage = how; repairCar(); shown();
+      st.dmg.f = 0.4; const now = shown();
+      st.hpAt -= (DMG_SHOW_TIME + 1) * 1000; const later = shown(); // DMG_SHOW_TIME later
+      out[how] = [now, later];
+    }
+    return out;
+  });
+  expect(r).toEqual({ hit: [true, false], always: [true, true], off: [false, false] });
+  // the setting itself, in the settings screen
+  await page.evaluate(() => { toMenu(); openSettings("choose"); });
+  await page.locator('#setDamage [data-dmg="off"]').click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).damage)).toBe("off");
+  await expect(page.locator('#setDamage [data-dmg="off"]')).toHaveClass(/on/);
+});
+
+test("the wind in the HUD can be switched off in the settings", async ({ page }) => {
+  await startAndGo(page);
+  const on = await page.evaluate(() => { render(1, 1 / 60); return !$("wind").hidden; });
+  expect(on).toBe(true); // on by default, as before
+  await page.evaluate(() => { pause(); openSettings("pauseCard"); });
+  await page.locator("#setWind").click();
+  await expect(page.locator("#setWind")).toHaveAttribute("aria-checked", "false");
+  const off = await page.evaluate(() => { render(1, 1 / 60); return { hidden: $("wind").hidden, saved: JSON.parse(localStorage.getItem("rallyt-settings")).wind }; });
+  expect(off).toEqual({ hidden: true, saved: false });
 });
