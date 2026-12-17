@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 25;
+const GAME_VERSION = 27;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -15,7 +15,7 @@ const STANDALONE = ANDROID_APP || matchMedia("(display-mode: standalone)").match
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: matchMedia("(pointer: coarse)").matches ? "mid" : "high",
-  fps: false, camera: "high", map: true, tilt: false
+  fps: false, camera: "high", map: true, tilt: false, damage: "hit", wind: true
 };
 const SETTINGS = (() => {
   try { return Object.assign({}, SETTINGS_DEFAULT, JSON.parse(localStorage.getItem("rallyt-settings") || "{}")); }
@@ -30,6 +30,9 @@ const CAMS = {
   low: { D: 6.5, H: 2.4, ahead: 12, up: 1.6, port: [8.5, 3.2] }
 };
 if (!CAMS[SETTINGS.camera]) SETTINGS.camera = "high";
+// the damage bar in the race: "hit" for a few seconds after new damage, "always" while the car is damaged, or "off"
+const DAMAGE_SHOW = ["hit", "always", "off"];
+if (!DAMAGE_SHOW.includes(SETTINGS.damage)) SETTINGS.damage = "hit";
 function nextCamera() { const k = Object.keys(CAMS); SETTINGS.camera = k[(k.indexOf(SETTINGS.camera) + 1) % k.length]; saveSettings(); }
 function saveSettings() { try { localStorage.setItem("rallyt-settings", JSON.stringify(SETTINGS)); } catch (_) {} }
 
@@ -49,6 +52,7 @@ function buildSettings() {
   const sw = (id, key, label) => `<div class="setrow"><span>${t(label)}</span><button id="${id}" role="switch" aria-checked="${!!SETTINGS[key]}" class="toggle">${on(key)}</button></div>`;
   const q = ["low", "mid", "high"].map((k) => `<button data-q="${k}" class="${SETTINGS.quality === k ? "on" : ""}">${t("q_" + k)}</button>`).join("");
   const cam = Object.keys(CAMS).map((k) => `<button data-cam="${k}" class="${SETTINGS.camera === k ? "on" : ""}">${t("cam_" + k)}</button>`).join("");
+  const dmg = DAMAGE_SHOW.map((k) => `<button data-dmg="${k}" class="${SETTINGS.damage === k ? "on" : ""}">${t("dmg_" + k)}</button>`).join("");
   const langs = Object.keys(LANGS).map((l) => `<button data-setlang="${l}" lang="${l}" class="${LANG === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("");
   $("settingsBody").innerHTML =
     `<h2>${t("sound")}</h2>` +
@@ -62,7 +66,9 @@ function buildSettings() {
     `<div class="setrow"><span>${t("camera")}</span><div class="seg3" id="setCamera">${cam}</div></div>` +
     `<p class="help">${t("cameraHelp")}</p>` +
     sw("setMap", "map", "showMap") +
+    sw("setWind", "wind", "showWind") +
     sw("setFps", "fps", "showFps") +
+    `<div class="setrow"><span>${t("showDamage")}</span><div class="seg3" id="setDamage">${dmg}</div></div>` +
     `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
     `<button id="installBtn" class="ghost wide">${STANDALONE ? t("installedAlready") : t("install")}</button>` +
@@ -76,6 +82,7 @@ function buildSettings() {
   toggle("setEngine", "engine", applySound);
   toggle("setEffects", "effects", applySound);
   toggle("setMap", "map");
+  toggle("setWind", "wind");
   toggle("setFps", "fps", applyFps);
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
@@ -84,6 +91,7 @@ function buildSettings() {
     SETTINGS.quality = b.dataset.q; saveSettings(); applyQuality(true); refreshSettings("q:" + b.dataset.q);
   }));
   document.querySelectorAll("#setCamera button").forEach((b) => (b.onclick = () => { SETTINGS.camera = b.dataset.cam; saveSettings(); refreshSettings("c:" + b.dataset.cam); }));
+  document.querySelectorAll("#setDamage button").forEach((b) => (b.onclick = () => { SETTINGS.damage = b.dataset.dmg; saveSettings(); refreshSettings("d:" + b.dataset.dmg); }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;
 }
@@ -93,6 +101,7 @@ function refreshSettings(focusId) {
   buildSettings();
   const el = focusId && (focusId.startsWith("q:") ? document.querySelector(`#setQuality [data-q="${focusId.slice(2)}"]`)
     : focusId.startsWith("c:") ? document.querySelector(`#setCamera [data-cam="${focusId.slice(2)}"]`)
+    : focusId.startsWith("d:") ? document.querySelector(`#setDamage [data-dmg="${focusId.slice(2)}"]`)
     : focusId.startsWith("l:") ? document.querySelector(`#setLangs [data-setlang="${focusId.slice(2)}"]`) : $(focusId));
   if (el) el.focus();
 }

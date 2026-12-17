@@ -40,6 +40,12 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   tinted opaque panes looked like black panels from behind. Render the car from the rear and compare with the real
   model's look before calling it done (`docs/screenshots/tailgate-glass-*.webp`).
 
+- **A row of round obstacles has gaps.** The diagonal fence had a post every third piece and the bridge railings a
+  post every sample, so a car slipped through at an angle, and the spectators stood behind a tape that was only
+  drawn. A barrier is a box per piece (`hx`, `hz`, `rot`), overlapping the next; a test drives at every third spectator
+  on every level from the road and at an angle, and fails if any car touches one (it found 15 of 36 runs reaching
+  someone without the straw bales).
+
 ## Levels and landscape
 
 - **Draw a route as corner points, not as a shape.** The levels were first a polar spline round the middle; however it

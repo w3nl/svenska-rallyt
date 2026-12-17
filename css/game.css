@@ -22,6 +22,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .gauge { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; background: #0009; border-radius: 8px; overflow: hidden; font-size: 18px; white-space: nowrap; }
 .gauge span { padding: 6px 12px; } .gauge span + span { border-left: 1px solid #fff3; letter-spacing: 2px; }
 /* the wind: an arrow (up is a tailwind) and its strength */
+.gauge #wind[hidden] + span { border-left: 0; }
 #wind { letter-spacing: 0; font-size: 15px; display: flex; align-items: center; gap: 4px; }
 #wind b { font-weight: 600; }
 #windArrow { display: inline-block; font-style: normal; font-weight: 800; color: #9fd6f2; transition: transform .3s; }
@@ -29,6 +30,16 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 #splash { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); display: grid; gap: 4px; text-align: center; padding: 14px 22px; border-radius: 14px; background: #0b1d33cc; box-shadow: 0 10px 40px #0004; }
 #splash b { font-size: 30px; font-weight: 800; color: #9fd6f2; }
 #splash small { font-size: 15px; opacity: .9; }
+#wrongWay { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); padding: 10px 22px; border-radius: 12px; background: #b3261ee6; box-shadow: 0 10px 40px #0005; animation: wrongBlink 1s steps(2, start) infinite; }
+#wrongWay b { font-size: 30px; font-weight: 800; color: #fff; white-space: nowrap; }
+@keyframes wrongBlink { 50% { opacity: .55; } }
+#dmgBox { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(66px, calc(env(safe-area-inset-top) + 60px)); display: grid; gap: 3px; background: #0009; border-radius: 8px; padding: 6px 10px; text-shadow: 0 1px 3px #0008; }
+#dmgBox small { font-size: 12px; opacity: .9; }
+#dmgBox i { display: block; width: 90px; height: 7px; border-radius: 4px; background: #ffffff33; overflow: hidden; }
+#dmgBar { display: block; height: 100%; width: 0; background: var(--yellow); transition: width .3s; }
+#dmgBar.bad { background: #e0452f; }
+#dmgNote { font-style: normal; font-size: 12px; font-weight: 700; color: #ffb3a6; max-width: 240px; }
+body[data-dev="touch"] #dmgBox { top: max(90px, calc(env(safe-area-inset-top) + 84px)); } /* under the FPS counter */
 #toast { position: absolute; left: 50%; top: max(96px, calc(env(safe-area-inset-top) + 90px)); transform: translateX(-50%); background: #000a; color: #fff; font-weight: 700; font-size: 15px; padding: 8px 16px; border-radius: 20px; white-space: nowrap; pointer-events: none; }
 #toast b { color: var(--yellow); }
 #big { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: min(22vw, 160px); text-shadow: 0 4px 20px #0006; }
