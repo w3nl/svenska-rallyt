@@ -5,8 +5,10 @@ const { seed, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => {
   await seed(page);
-  // crash(kind, side, extra, speed, steps): put one obstacle 12 m ahead (side: metres to the right) and drive at it
+  // crash(kind, side, extra, speed, steps): put one obstacle 12 m ahead (side: metres to the right) and drive at it,
+  // in still air (the wind would push the car a little off its line; tests/wind.spec.js tests that)
   await page.evaluate(() => {
+    T.wind = [0, 0];
     window.crash = (kind, side = 0, extra = {}, speed = 20, n = 90) => {
       place(100);
       const f = [Math.sin(st.h), Math.cos(st.h)], r = [Math.cos(st.h), -Math.sin(st.h)];

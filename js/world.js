@@ -29,12 +29,38 @@ let seed = 1;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 function flagTex() {
+  if (flagTex.tex) return flagTex.tex; // one texture for every flag (disposeTree() drops it with the world)
   const c = document.createElement("canvas");
   c.width = 160; c.height = 100;
   const x = c.getContext("2d");
   x.fillStyle = "#006aa7"; x.fillRect(0, 0, 160, 100);
   x.fillStyle = "#fecc02"; x.fillRect(50, 0, 20, 100); x.fillRect(0, 40, 160, 20);
-  return new THREE.CanvasTexture(c);
+  return (flagTex.tex = new THREE.CanvasTexture(c));
+}
+
+// Flags fly with the wind (stepFlags(), from stepLife(), turns and waves them; windNow() in main.js gives the wind).
+// Each is a pivot at the top of its pole with a cloth hanging from it along +x, kept in life.flags; yaw is the pole's
+// parent's turn, so the cloth can point downwind.
+function addFlag(parent, x, y, z, w, h, yaw) {
+  const g = new THREE.PlaneGeometry(w, h, 8, 2); g.translate(w / 2, -h / 2, 0);
+  if (!flagTex.mat) flagTex.mat = new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 });
+  const pivot = new THREE.Group(); pivot.position.set(x, y, z);
+  pivot.add(new THREE.Mesh(g, flagTex.mat)); parent.add(pivot);
+  life.flags.push({ pivot, geo: g, base: Float32Array.from(g.attributes.position.array), w, yaw, ph: life.flags.length * 1.7 });
+}
+// (wx, wz): where the wind blows to, ms: how hard. Calm: the flags hang down; a breeze lifts them, a gale holds them
+// out straight and makes them flap fast. A flag far from the camera is turned but not waved: no one sees it.
+function stepFlags(t, wx, wz, ms) {
+  const down = Math.atan2(-wz, wx), droop = 0.06 + 1.45 * Math.pow(1 - Math.min(1, ms / 10), 1.6);
+  const amp = 0.03 + Math.min(1, ms / 12) * 0.13, sp = 3 + ms * 0.6, camX = camera.position.x, camZ = camera.position.z;
+  for (const f of life.flags) {
+    f.pivot.rotation.set(0, down - f.yaw, -droop);
+    const e = f.pivot.matrixWorld.elements;
+    if ((e[12] - camX) ** 2 + (e[14] - camZ) ** 2 > 180 * 180 && e[15]) continue;
+    const p = f.geo.attributes.position, b = f.base;
+    for (let i = 0; i < p.count; i++) { const u = b[i * 3] / f.w; p.setZ(i, Math.sin(u * 5 - t * sp + f.ph) * amp * f.w * u); }
+    p.needsUpdate = true;
+  }
 }
 
 function disposeTree(o) {
@@ -49,12 +75,16 @@ let T, world, sky = null, S = [], obstacles = [], lakes = [];
 // what moves in the world (stepLife()): waving flags, the spectators, the animals, birds and clouds; roadDist(x, z)
 // is the distance to the road, kept from buildWorld() so animals can keep away from it
 let life = { flags: [], people: null, animals: [], birds: [], clouds: [] }, roadDist = () => 1e9;
+// per road sample: tunnelK 1 inside a tunnel (0 outside), darkK how dark it is there (light fades in past the
+// portal), shelterK how much of the wind is kept off (1 in a tunnel, part of it in a rock cutting)
+const tunnelK = new Uint8Array(M), darkK = new Float32Array(M), shelterK = new Float32Array(M);
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
 let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
 
 // buildWorld(key): the level LEVELS[key]; T is its season, then its time of day, then the level itself (later wins)
 function buildWorld(key) {
   if (world) { scene.remove(world); disposeTree(world); }
+  flagTex.tex = flagTex.mat = null; // a new texture with the new world (the old one went with disposeTree())
   const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
   world = new THREE.Group(); scene.add(world);
   sky = buildSky(); if (sky) world.add(sky);
@@ -79,11 +109,11 @@ function buildWorld(key) {
 
   // distance to the road; nb is then the land's base height there: the road's height carried out into the land
   // (weighted by distance), so the land follows the road up and down
-  let nb = 0;
+  let nb = 0, ni = 0; // ni: the nearest sample (of every fourth)
   const trackDist = (x, z) => {
     let b = 1e9, sw = 0, sy = 0;
     for (let i = 0; i < M; i += 4) {
-      const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) b = d;
+      const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; ni = i; }
       if (hilly) { const w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
     }
     nb = hilly ? sy / sw : 0;
@@ -91,6 +121,25 @@ function buildWorld(key) {
   };
   roadDist = trackDist;
   const keep = []; // places kept free (lakes, houses, the start)
+
+  // Tunnels: corr[i] is how deep the road lies in the mountain at sample i: 1 in the tunnel, falling to 0 along the
+  // rock cutting before and after it (CUT samples). The mountain over it rises TH metres above the road.
+  const corr = new Float32Array(M), CUT = 26, TH = 15;
+  tunnelK.fill(0); darkK.fill(0); shelterK.fill(0);
+  for (const [a, b] of T.tunnels || []) {
+    const i0 = Math.round(a * M), i1 = Math.round(b * M);
+    for (let i = i0 - CUT; i <= i1 + CUT; i++) {
+      const j = (i + M) % M, out = i < i0 ? i0 - i : i > i1 ? i - i1 : 0, k = 1 - out / CUT;
+      corr[j] = Math.max(corr[j], k * k * (3 - 2 * k));
+      if (!out) { tunnelK[j] = 1; darkK[j] = Math.min(1, Math.min(i - i0, i1 - i) / 10 + 0.25); }
+      shelterK[j] = out ? 0.6 * corr[j] : 1;
+    }
+  }
+  const tunnels = corr.some((v) => v > 0);
+  for (let i = 0; i < M; i += 5) if (corr[i] > 0.05) keep.push({ x: S[i].x, z: S[i].z, r: 30 });
+  // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
+  const minX = Math.min(...S.map((s) => s.x)), seaY = Math.min(...S.map((s) => s.y)) - 4;
+  const coastX = (z) => minX - 120 + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
 
   // the river: a meandering line right across the land, its water a few metres below the land
   let river = null, rd = 1e9, ry = 0;
@@ -121,7 +170,8 @@ function buildWorld(key) {
     }
     return (rd = Math.sqrt(rd));
   };
-  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + 5 + pad);
+  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + 5 + pad) &&
+    (!T.sea || x > coastX(z) + 25 + pad);
 
   // road samples on a bridge: where the road or its verges come near the river
   const wet = new Uint8Array(M);
@@ -169,8 +219,7 @@ function buildWorld(key) {
     const arch = new THREE.Group();
     [-1, 1].forEach((k) => {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), mat(0xffffff)); p.position.set(k * (W / 2 + 1.5), 4.5, 0); p.castShadow = true; arch.add(p);
-      const f = flagMesh(2.4, 1.5, new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 }), k);
-      f.position.set(k * (W / 2 + 2.7), 8.2, 0); arch.add(f);
+      addFlag(arch, k * (W / 2 + 1.5), 8.95, 0, 2.4, 1.5, h);
     });
     const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1.4, 0.5), mat(0x006aa7)); top.position.y = 6.6; top.castShadow = true; arch.add(top);
     const yl = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 0.35, 0.55), mat(0xfecc02)); yl.position.y = 6.6; arch.add(yl);
@@ -193,6 +242,7 @@ function buildWorld(key) {
   // open water: drive into it and you are put back on the road (main.js); the railings keep you off it on a bridge
   waterAt = (x, z) => {
     if (!T.winter) for (const l of lakes) if ((l.x - x) ** 2 + (l.z - z) ** 2 < (l.r - 0.8) ** 2) return l.y + 0.08;
+    if (T.sea && x < coastX(z) && groundY(x, z) < seaY - 0.3) return seaY;
     if (river && riverAt(x, z) < river.w + 0.5) return ry;
     return null;
   };
@@ -205,28 +255,37 @@ function buildWorld(key) {
     const a = 1 - Math.abs(Math.sin(x * 0.0061 + z * 0.0023 + T.seed)), b = 1 - Math.abs(Math.sin(z * 0.0074 - x * 0.0031 + 1.7));
     return a * a * 0.55 + b * b * 0.35 + (0.5 + 0.5 * Math.sin(x * 0.017 + z * 0.013)) * 0.1;
   };
+  // the rock beside a tunnel's road (d metres from it, c how deep in the mountain): a steep face from the verge
+  // up to 0.7 of the mountain, then up to its full height at 28 m; over a tunnel the mountain covers the road
+  const rockY = (d, c, inside) => inside ? TH : d < W / 2 + 4.3 ? -0.3 + (d - W / 2 - 3.5) / 0.8 * (0.7 * TH * c + 0.3) : 0.7 * TH * c + (d - W / 2 - 4.3) / (23.7 - W / 2) * 0.3 * TH * c;
   let lastBase = 0; // the base height of the last groundY() call, for the colours
-  groundY = (x, z) => {
-    const d = trackDist(x, z), f = smooth(W / 2 + 22, W / 2 + 95, d);
+  // mesh: the terrain's own mesh, with a flat trench along a tunnel's road that the rock faces and the tunnel hide;
+  // otherwise the height to stand on, where the rock beside a tunnel's road is solid
+  const terrainY = (x, z, mesh) => {
+    const d = trackDist(x, z), f = smooth(W / 2 + 22, W / 2 + 95, d), c = tunnels ? corr[ni] : 0;
+    const m = c * smooth(20, 28, d) * (1 - smooth(70, 130, d));
     let h = lastBase = nb;
-    if (f > 0) {
+    if (f > 0 || m > 0) {
       let kl = 1;
       for (const l of lakes) kl = Math.min(kl, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
-      h += Math.min(f, kl) * hill(x, z) * (T.hills || 20);
+      h += Math.min(f, kl) * hill(x, z) * (T.hills || 20) + m * kl * TH;
       if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl;
       if (hilly) for (const l of lakes) h = l.y + (h - l.y) * smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z));
-    } else if (!river && !hilly) return 0;
+    } else if (!river && !hilly && !T.sea) return 0;
     if (river && riverAt(x, z) < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
+    if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, coastX(z) - x);
     if (hilly && d < W / 2 + 3.5) h -= 0.35 * (1 - smooth(W / 2 + 1, W / 2 + 3.5, d)); // just under the road
+    if (!mesh && c > 0.05 && d > W / 2 + 3.5 && d < 28) h = Math.max(h, nb + rockY(d, c, tunnelK[ni] && d > W / 2 + 2));
     return h;
   };
+  groundY = (x, z) => terrainY(x, z, false);
   {
     const N = river || T.peaks ? 200 : 160, g = new THREE.PlaneGeometry(1600, 1600, N, N);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = new THREE.Color(T.ground), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), y = groundY(x, z);
+      const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true);
       p.setY(i, y);
       const n = Math.sin(x * 0.05 + z * 0.03) * Math.cos(z * 0.06 - x * 0.02) + (rnd() - 0.5) * 0.6;
       if (T.winter) c.copy(base).offsetHSL(0, 0, n * 0.012 - y * 0.0015);
@@ -257,6 +316,84 @@ function buildWorld(key) {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: T.river.col, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide }))).receiveShadow = true;
     bridges(wet, T.river.bridge === "arch", groundY);
+  }
+
+  // the sea: one sheet of water off the coast, with white crests driven by the wind
+  if (T.sea) {
+    const x1 = minX - 60, wsea = x1 + 800;
+    const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, 1600), new THREE.MeshStandardMaterial({ color: 0x356a8e, roughness: 0.25, metalness: 0.2 })));
+    sea.rotation.x = -Math.PI / 2; sea.position.set(x1 - wsea / 2, seaY, 0); sea.receiveShadow = true;
+    const crest = [];
+    for (let n = 0; n < 600 && crest.length < 160; n++) {
+      const x = -800 + rnd() * (x1 + 800), z = (rnd() - 0.5) * 1500;
+      if (x < coastX(z) - 25) crest.push([x, z, 2 + rnd() * 5]);
+    }
+    const cm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 0.45), mat(0xf4f8fb), crest.length));
+    const a = T.wind ? T.wind[0] * Math.PI / 180 : 0; // the crests lie across the wind
+    crest.forEach(([x, z, l], i) => { dummy.position.set(x, seaY + 0.05, z); dummy.rotation.set(0, -a, 0); dummy.scale.set(l, 1, 1); dummy.updateMatrix(); cm.setMatrixAt(i, dummy.matrix); });
+  }
+
+  // tunnels: the tube (walls and a vaulted roof with lamps), the mountain's rock over it, the rock faces of the
+  // cuttings before and after, a portal at each end, and walls the car bumps into
+  if (tunnels) {
+    const runs = []; // [first, last] sample of each tunnel and of each part of a cutting
+    const spans = (pick) => { const out = []; for (let i = 0; i < M; i++) if (pick(i) && !pick((i + M - 1) % M)) { let n = 0; while (pick((i + n) % M) && n < M) n++; out.push([i, i + n - 1]); } return out; };
+    const tun = spans((i) => tunnelK[i] === 1), cut = spans((i) => corr[i] > 0.02 && (!tunnelK[i] || !tunnelK[(i + M - 1) % M] || !tunnelK[(i + 1) % M]));
+    runs.push(...cut);
+    const hash = (i) => { const v = Math.sin(i * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); };
+    // a skin along the road from sample i0 to i1: prof(i) gives the cross-section as [d (along the normal), y]
+    const strip = (i0, i1, prof, col, rough) => {
+      const pos = [], cols = [], idx = [], c0 = new THREE.Color(col), c = new THREE.Color();
+      let n = 0;
+      for (let j = i0; j <= i1; j++) {
+        const s = S[(j + M) % M], P = prof((j + M) % M); n = P.length;
+        P.forEach(([d, y], k) => {
+          pos.push(s.x + s.nx * d, s.y + y, s.z + s.nz * d);
+          c.copy(c0).multiplyScalar(1 + (hash(j * 31 + k) - 0.5) * rough); cols.push(c.r, c.g, c.b);
+        });
+        if (j > i0) for (let k = 0; k < n - 1; k++) { const A = (j - i0 - 1) * n + k, B = A + n; idx.push(A, B, A + 1, A + 1, B, B + 1); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+      g.setIndex(idx); g.computeVertexNormals();
+      const m = add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, flatShading: rough > 0.2 })));
+      m.castShadow = m.receiveShadow = true;
+    };
+    const WALL = W / 2 + 2, arch = [[-WALL, -0.4], [-WALL, 4.4]];
+    for (let k = 1; k < 10; k++) { const a = Math.PI * k / 10; arch.push([-WALL * Math.cos(a), 4.4 + 3.2 * Math.sin(a)]); }
+    arch.push([WALL, 4.4], [WALL, -0.4]);
+    const face = (k) => (i) => { const c = corr[i], e = W / 2 + 3.5; return [[e, -0.4], [e + 0.8, 0.7 * TH * c], [28, TH * c], [34, TH * c - 1]].map(([d, y]) => [d * k, y]); };
+    for (const [a, b] of runs) for (const k of [-1, 1]) strip(a, b, face(k), 0x7d776e, 0.35);
+    const lamps = [];
+    for (const [a, b] of tun) {
+      strip(a, b, () => arch, 0xa8a49b, 0.08);
+      // the mountain over it: grass on a rounded back, a little uneven
+      const back = [[-34, -1], [-22, 0.4], [-13, 1.1], [-WALL - 0.3, 1.5], [0, 1.8], [WALL + 0.3, 1.5], [13, 1.1], [22, 0.4], [34, -1]];
+      strip(a, b, (i) => back.map(([d, y], k) => [d, TH + y + (k % 8 ? Math.sin(i * 0.13 + k * 1.7) * 0.8 : 0)]), new THREE.Color(T.ground).multiplyScalar(0.86), 0.1);
+      for (let j = a + 3; j < b; j += 6) { const s = S[j % M]; lamps.push([s.x, s.y + 7.45, s.z, Math.atan2(s.tx, s.tz)]); }
+      // the portals: rock round a concrete arch
+      for (const [j, dir] of [[a, -1], [b, 1]]) {
+        const s = S[(j + M) % M], e = W / 2 + 3.5, out = [[-e, -0.4], ...arch, [e, -0.4], [e + 0.8, 0.7 * TH], [28, TH], [-28, TH], [-e - 0.8, 0.7 * TH]];
+        const ring = arch.map(([d, y]) => [d * 1.16, y < 0 ? -0.4 : y * 1.12]).concat(arch.slice().reverse());
+        for (const [pts, col, off] of [[out, 0x7d776e, 0], [ring, 0xc9c4ba, 0.35]]) {
+          const tri = THREE.ShapeUtils.triangulateShape(pts.map(([d, y]) => new THREE.Vector2(d, y)), []), pos = [];
+          pts.forEach(([d, y]) => pos.push(s.x + s.nx * d + s.tx * off * dir, s.y + y, s.z + s.nz * d + s.tz * off * dir));
+          const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+          g.setIndex(tri.flat()); g.computeVertexNormals();
+          add(new THREE.Mesh(g, mat(col, { side: THREE.DoubleSide }))).castShadow = true;
+        }
+      }
+    }
+    const lm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.12, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd58a }), lamps.length));
+    lamps.forEach(([x, y, z, h], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, h, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); lm.setMatrixAt(i, dummy.matrix); });
+    // the walls to bump into: the tunnel's walls, and the cuttings' rock faces where they stand up high
+    for (let i = 0; i < M; i += 2) {
+      if (!corr[i]) continue;
+      const inside = tunnelK[i], d = inside ? WALL + 0.6 : W / 2 + 4.1;
+      if (!inside && 0.7 * TH * corr[i] < 1.2) continue;
+      const s = S[i], hz = Math.hypot(S[(i + 2) % M].x - s.x, S[(i + 2) % M].z - s.z) * 0.6, rot = Math.atan2(s.tx, s.tz);
+      for (const k of [-1, 1]) obstacles.push({ x: s.x + s.nx * d * k, z: s.z + s.nz * d * k, r: hz + 0.8, kind: "wall", hx: 0.6, hz, rot });
+    }
   }
 
   // falu-red cottages
@@ -303,7 +440,7 @@ function buildWorld(key) {
     [[90, 150, 1], [400, 450, -1], [610, 670, 1]].forEach(([a, b, side]) => {
       for (let i = a; i < b; i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if (!river || riverAt(x, z) > river.w + 6) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     const fm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 2.8), mat(T.winter ? 0x6e5b4b : 0x8a7058), sticks.length * 2));
@@ -405,7 +542,7 @@ function buildWorld(key) {
   // falls, and a new race puts it back (lift(false))
   {
     const list = [];
-    for (let i = 0; i < M; i += 10) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
+    for (let i = 0; i < M; i += 10) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
     const postG = new THREE.BoxGeometry(0.14, h, 0.14), bandG = new THREE.BoxGeometry(0.16, bandH, 0.16);
     const postM = mat(T.winter ? 0xd8322b : 0xf4f1ea), bandM = mat(T.winter ? 0xffffff : 0x1d1d22);
@@ -537,11 +674,10 @@ function buildWorld(key) {
     hats.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     life.people = { list: people, legs, torso, heads, hats, arms };
     posePeople(0, 1e9, 1e9);
-    const ft = flagTex(), fm = new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, roughness: 1 });
     flags.forEach((p) => {
       const g = new THREE.Group();
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), mat(0x8a7058)); stick.position.set(0.3, 1.9 * p.h, 0); g.add(stick);
-      const f = flagMesh(0.8, 0.5, fm, 1); f.position.set(0.7, 2.4 * p.h, 0); f.rotation.y = 0.3; g.add(f);
+      addFlag(g, 0.3, 1.9 * p.h + 0.68, 0, 0.8, 0.5, p.face);
       g.position.set(p.x, p.y, p.z); g.rotation.y = p.face; add(g); p.g = g;
     });
     // red and white tape on little posts
@@ -598,7 +734,7 @@ function house(x, z, rot, n, y = 0) {
   b(0.7, 1.6, 0.7, 2.2, 6.6, -0.8, red);
   if (n % 2 === 0) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 6), white); p.position.set(6, 4.5, 3); p.castShadow = true; g.add(p);
-    const f = flagMesh(2.4, 1.5, new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 }), 1); f.position.set(7.2, 8.2, 3); g.add(f);
+    addFlag(g, 6, 8.95, 3, 2.4, 1.5, rot);
   }
   g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
 }
@@ -1017,13 +1153,6 @@ function makeCar(def, label) {
 // ---------- life: flags, spectators, animals, birds, clouds and rain ----------
 // None of it uses rnd(), so the decor stays the same; it moves in render() only (stepLife()), never in the race step.
 
-// a flag that waves: a plane in segments, still at the pole (on its left edge for side 1, its right edge for -1)
-function flagMesh(w, h, m, side) {
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 8, 2), m);
-  f.userData = { base: Float32Array.from(f.geometry.attributes.position.array), w, side, ph: Math.random() * 6.28 };
-  life.flags.push(f); return f;
-}
-
 // the spectators: right arm waving now and then, and when a car comes close both arms up and a little hop
 function posePeople(t, cx, cz) {
   const L = life.people; if (!L) return;
@@ -1159,16 +1288,17 @@ const rainG = new THREE.BufferGeometry();
 rainG.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
 const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: 0xaebdcc, transparent: true, opacity: 0.5, depthWrite: false }));
 rain.frustumCulled = false; rain.visible = false; scene.add(rain);
-function stepRain(dt, cx, cz) {
+// it drifts with the wind (wx, wz), and the streaks lean with it
+function stepRain(dt, cx, cz, wx = 0, wz = 0) {
   if (!rain.visible) return;
-  const p = rainPos, fall = 24 * dt, drift = 1.5 * dt;
+  const p = rainPos, fall = 24 * dt, lx = -wx / 24 * 0.9, lz = -wz / 24 * 0.9;
   for (let i = 0; i < RN; i++) {
     const o = i * 6;
-    let y = p[o + 1] - fall, x = p[o] - drift, z = p[o + 2];
+    let y = p[o + 1] - fall, x = p[o] + wx * dt, z = p[o + 2] + wz * dt;
     if (y < 0) y += 40;
     if (x - cx > 60) x -= 120; else if (cx - x > 60) x += 120;
     if (z - cz > 60) z -= 120; else if (cz - z > 60) z += 120;
-    p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = x + 0.08; p[o + 4] = y + 0.9; p[o + 5] = z;
+    p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = x + lx; p[o + 4] = y + 0.9; p[o + 5] = z + lz;
   }
   rainG.attributes.position.needsUpdate = true;
 }
@@ -1176,17 +1306,9 @@ function stepRain(dt, cx, cz) {
 // everything that lives, once per drawn frame; (cx, cz) is where the camera's car is
 function stepLife(dt, t, cx, cz) {
   const camX = camera.position.x, camZ = camera.position.z;
-  for (const f of life.flags) {
-    const e = f.matrixWorld.elements;
-    if ((e[12] - camX) ** 2 + (e[14] - camZ) ** 2 > 180 * 180 && e[15]) continue; // far away: no one sees it wave
-    const u = f.userData, p = f.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = u.base[i * 3], a = u.side > 0 ? (x + u.w / 2) / u.w : (u.w / 2 - x) / u.w;
-      p.setZ(i, a * u.w * 0.12 * Math.sin(a * 5 - t * 7 + u.ph) + a * a * u.w * 0.06 * Math.sin(t * 2.3 + u.ph));
-      p.setY(i, u.base[i * 3 + 1] - a * a * u.w * 0.04);
-    }
-    p.needsUpdate = true;
-  }
+  // the wind in the open air (windNow() in main.js; still air if an older main.js has none)
+  const wn = typeof windNow === "function" ? windNow(-1) : { x: 0, z: 0, ms: 0 };
+  stepFlags(t, wn.x, wn.z, wn.ms);
   posePeople(t, cx, cz);
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
   for (const fl of life.birds) {
@@ -1198,11 +1320,11 @@ function stepLife(dt, t, cx, cz) {
     }
   }
   for (const c of life.clouds) {
-    c.position.x += 2.5 * dt; c.position.z += 0.8 * dt;
+    c.position.x += wn.x * 1.5 * dt; c.position.z += wn.z * 1.5 * dt; // the wind up there is stronger
     if (c.position.x - camX > 700) c.position.x -= 1400; else if (camX - c.position.x > 700) c.position.x += 1400;
     if (c.position.z - camZ > 700) c.position.z -= 1400; else if (camZ - c.position.z > 700) c.position.z += 1400;
   }
-  stepRain(Math.min(dt, 0.1), cx, cz);
+  stepRain(Math.min(dt, 0.1), cx, cz, wn.x, wn.z);
 }
 
 // ---------- dust and snow ----------
@@ -1284,10 +1406,12 @@ function stepSky(t) {
   }
 }
 
-function stepDust(dt) {
+// (wx, wz): the wind, which carries the dust away
+function stepDust(dt, wx = 0, wz = 0) {
   for (const d of dust) {
     if (d.life <= 0) continue;
     d.life -= dt * 0.9; d.m.position.y += dt * 0.8; d.m.scale.multiplyScalar(1 + dt * 1.4);
+    d.m.position.x += wx * 0.5 * dt; d.m.position.z += wz * 0.5 * dt;
     d.m.material.opacity = Math.max(0, d.life) * 0.55 * d.max;
     if (d.life <= 0) d.m.visible = false;
   }
@@ -1299,12 +1423,13 @@ const snowG = new THREE.BufferGeometry();
 snowG.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
 const snow = new THREE.Points(snowG, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.9, depthWrite: false }));
 snow.frustumCulled = false; scene.add(snow);
-function stepSnow(dt, t, cx, cz) {
+// the snow falls slanting with the wind (wx, wz)
+function stepSnow(dt, t, cx, cz, wx = 0, wz = 0) {
   if (!snow.visible) return;
   const p = snowPos;
   for (let i = 0; i < SN; i++) {
     let y = p[i * 3 + 1] - 7 * dt; if (y < 0) y += 45; p[i * 3 + 1] = y;
-    p[i * 3] += Math.sin(t + i) * dt * 0.8;
+    p[i * 3] += (Math.sin(t + i) * 0.8 + wx * 0.8) * dt; p[i * 3 + 2] += wz * 0.8 * dt;
     if (p[i * 3] - cx > 70) p[i * 3] -= 140; else if (cx - p[i * 3] > 70) p[i * 3] += 140;
     if (p[i * 3 + 2] - cz > 70) p[i * 3 + 2] -= 140; else if (cz - p[i * 3 + 2] > 70) p[i * 3 + 2] += 140;
   }

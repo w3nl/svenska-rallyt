@@ -12,6 +12,7 @@ const MATERIAL = {
   post: { e: 0.2, mu: 0.5, m: Infinity, fx: "wood" },
   rock: { e: 0.25, mu: 0.35, m: Infinity, fx: "stone" },
   house: { e: 0.08, mu: 0.25, m: Infinity, fx: "wall" },
+  wall: { e: 0.1, mu: 0.18, m: Infinity, fx: "wall" }, // a tunnel's wall or a cutting's rock face: you scrape along it
   elk: { e: 0.15, mu: 0.5, m: Infinity, fx: "thud" },
   person: { e: 0.02, mu: 0.8, m: Infinity, fx: "thud" },
   snowbank: { e: 0, mu: 0.95, m: Infinity, fx: "snow" },

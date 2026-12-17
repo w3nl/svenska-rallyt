@@ -37,17 +37,24 @@ const TIMES = {
 // optionally rise(u) the road's height in metres along the lap (u 0…1), hills the height of the hills beside the
 // road, peaks of the mountains far away, river { a angle, off offset, w half-width, col, bridge: "wood" | "arch" },
 // gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights), clouds (0 a
-// clear sky … 1 many clouds; the season and the time of day set it too), rain.
+// clear sky … 1 many clouds; the season and the time of day set it too), rain,
+// tunnels [[from, to], …] (lap fractions where the road goes through a mountain, with a rock cutting before and
+// after), sea (the coast on the east side: land beyond it drops into the sea).
+// wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
+// Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
+// headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
 const LEVELS = {
   smaland: {
     name: "Småland", season: "sommar", seed: 11,
     desc: { nl: "Bossen, blauwe meren en rode huisjes", en: "Forests, blue lakes and red cottages", sv: "Skogar, blå sjöar och röda stugor" },
-    track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14
+    track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14,
+    wind: [225, 3.5]
   },
   varmland: {
     name: "Värmland", season: "vinter", seed: 29,
     desc: { nl: "Sneeuw, ijs en bevroren meren", en: "Snow, ice and frozen lakes", sv: "Snö, is och frusna sjöar" },
-    track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10
+    track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10,
+    wind: [20, 5]
   },
   // the fells in late summer: a gravel road that climbs and drops, a mountain river under two wooden bridges
   jamtland: {
@@ -59,7 +66,7 @@ const LEVELS = {
     track: (a) => 165 + Math.sin(a * 2 + 1.2) * 44 + Math.cos(a * 3 + 0.4) * 30 + Math.sin(a * 5 + 2) * 14,
     rise: (u) => 11 * Math.sin(u * Math.PI * 4 + 0.6) + 6 * Math.sin(u * Math.PI * 6 + 2.1),
     hills: 26, peaks: 150, river: { a: 0.7, off: 30, w: 7, col: 0x4aa3bd, bridge: "wood" },
-    gravel: true, pines: 0.25, reindeer: true
+    gravel: true, pines: 0.25, reindeer: true, wind: [270, 8]
   },
   // the river valley: rolling hills and a wide river under two steel arch bridges
   dalarna: {
@@ -67,7 +74,7 @@ const LEVELS = {
     desc: { nl: "Rivierdal met stalen bruggen", en: "A river valley with steel bridges", sv: "Älvdal med stålbroar" },
     track: (a) => 155 + Math.sin(a * 3 + 2) * 40 + Math.cos(a * 2) * 38 + Math.sin(a * 4 + 1) * 12,
     rise: (u) => 6 * Math.sin(u * Math.PI * 6 + 1) + 4 * Math.sin(u * Math.PI * 10),
-    hills: 32, river: { a: 2.2, off: -20, w: 10, col: 0x3f7896, bridge: "arch" }, rain: true
+    hills: 32, river: { a: 2.2, off: -20, w: 10, col: 0x3f7896, bridge: "arch" }, rain: true, wind: [200, 6]
   }
 };
 // polar night far up north: a winding road over the fells under the northern lights, reindeer by the road
@@ -76,7 +83,18 @@ LEVELS.abisko = {
   desc: { nl: "Poolnacht onder het noorderlicht", en: "Polar night under the northern lights", sv: "Polarnatt under norrskenet" },
   track: (a) => 170 + Math.sin(a * 2 + 2.4) * 50 + Math.cos(a * 4 + 0.3) * 20 + Math.sin(a * 3 + 1) * 22,
   rise: (u) => 7 * Math.sin(u * Math.PI * 2 + 0.3) + 5 * Math.sin(u * Math.PI * 8 + 1.2),
-  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true
+  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true, wind: [300, 9.5]
+};
+// the High Coast: steep hills straight out of the sea, a road through two tunnels, and a hard wind off the sea
+LEVELS.hogakusten = {
+  name: "Höga Kusten", season: "sommar", seed: 97,
+  desc: { nl: "Steile kust, tunnels en harde zeewind", en: "A steep coast, tunnels and a hard sea wind", sv: "Brant kust, tunnlar och hård havsvind" },
+  sky: 0x9cc0d8, fog: [160, 620], hemi: [0xf4f8ff, 0x5c7448, 0.5], sun: [0xfff2dc, 0.7],
+  track: (a) => 158 + Math.sin(a * 2 + 2.8) * 46 + Math.cos(a * 3 + 1.1) * 26 + Math.sin(a * 4 + 0.2) * 12,
+  rise: (u) => 8 * Math.sin(u * Math.PI * 4 + 1.4) + 5 * Math.sin(u * Math.PI * 6 + 0.3),
+  hills: 34, peaks: 70, pines: 0.7, sea: true,
+  tunnels: [[0.32, 0.41], [0.59, 0.67]],
+  clouds: 0.8, wind: [95, 14]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
