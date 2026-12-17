@@ -31,6 +31,18 @@ test("offline first: once installed, the game starts without a network", async (
   await context.setOffline(false);
 });
 
+test("once installed, the relay test page still opens as itself, and offline a room link still opens the game", async ({ page, context }) => {
+  await page.goto("/?lang=en");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.goto("/relays.html?lang=en");
+  await expect(page.locator("h1")).toHaveText("Test the relays");
+  await context.setOffline(true);
+  await page.goto("/?room=ABCDE&lang=en");
+  await expect.poll(() => page.evaluate(() => typeof GAME_VERSION === "number")).toBe(true);
+  await context.setOffline(false);
+});
+
 test("a new version: in the menu the game reloads into it; in a room it offers a button", async ({ page }) => {
   await page.goto("/?lang=en");
   await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");

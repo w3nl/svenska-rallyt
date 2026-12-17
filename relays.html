@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Svenska Rallyt · relays</title>
+<link rel="icon" href="icons/icon-32.png">
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; padding: 1.2em; background: #1d2430; color: #eef1f5; }
+  main { max-width: 64em; margin: auto; }
+  h1 { font-size: 1.4em; margin: 0 0 .3em; }
+  p { margin: .4em 0; color: #c9d2de; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 9em; font: 13px/1.4 ui-monospace, monospace; background: #111821; color: #eef1f5; border: 1px solid #3a4658; border-radius: 6px; padding: .5em; }
+  button { font: inherit; padding: .5em 1.1em; border-radius: 6px; border: 0; background: #ffcd00; color: #102a4c; font-weight: 600; cursor: pointer; margin: .6em .4em .6em 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  .langs a { color: #9cc3ff; margin-right: .6em; }
+  table { width: 100%; border-collapse: collapse; margin-top: .8em; font-size: 14px; }
+  th, td { text-align: left; padding: .35em .5em; border-bottom: 1px solid #2f3a4a; vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #7be08a; } .warn { color: #ffcd6b; } .bad { color: #ff8b80; } .dim { color: #8b98aa; }
+  #summary { margin-top: 1em; font-weight: 600; }
+  code { background: #111821; padding: .1em .3em; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="langs"><a href="?lang=nl">Nederlands</a><a href="?lang=en">English</a><a href="?lang=sv">Svenska</a></div>
+  <h1 data-t="title"></h1>
+  <p data-t="intro"></p>
+  <p data-t="how"></p>
+  <label for="list" class="dim" data-t="list"></label>
+  <textarea id="list" spellcheck="false"></textarea>
+  <button id="go" data-t="go"></button><button id="reset" data-t="reset"></button>
+  <table hidden id="table">
+    <thead><tr><th data-t="relay"></th><th data-t="inGame"></th><th data-t="open"></th><th data-t="accept"></th><th data-t="deliver"></th><th data-t="verdict"></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="summary"></div>
+</main>
+<script type="module">
+// @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
+// Svenska Rallyt: which Nostr relays work for finding each other in a room. For every relay, two connections (two
+// players) open; one listens, the other sends a message just like Trystero 0.21.6 sends them: a signed ephemeral
+// event of kind 20000 + (sum of the topic's characters mod 10000), tagged x = the topic, a sha1 in hex of
+// "Trystero@<app id>@<room>". A relay works when it lets the message through from the one to the other. The game's
+// own list (RELAYS) is read from js/net.js, so this page always tests what the game uses.
+const SECP_URL = "https://cdn.jsdelivr.net/npm/@noble/secp256k1@1.7.1/+esm";
+const APP = "nl.w3nl.svenska-rallyt", WAIT = 8000, EXTRA = ["relay.damus.io", "nos.lol"];
+const S = {
+  title: { nl: "Relays testen", en: "Test the relays", sv: "Testa reläerna" },
+  intro: { nl: "Spelers in een kamer vinden elkaar via publieke Nostr-relays; daarna gaat het spel rechtstreeks van browser naar browser. Deze pagina test welke relays dat vinden nu echt doorlaten, vanuit jouw browser en netwerk.",
+    en: "Players in a room find each other through public Nostr relays; after that the game goes straight from browser to browser. This page tests which relays really let that through now, from your browser and network.",
+    sv: "Spelare i ett rum hittar varandra via publika Nostr-reläer; sedan går spelet direkt från webbläsare till webbläsare. Den här sidan testar vilka reläer som verkligen släpper igenom det nu, från din webbläsare och ditt nätverk." },
+  how: { nl: "Per relay openen twee verbindingen, zoals twee spelers: de een luistert, de ander stuurt een bericht zoals het spel dat doet. Er wordt niets opgeslagen en niemand ziet je naam.",
+    en: "For each relay two connections open, like two players: one listens, the other sends a message the way the game does. Nothing is stored and nobody sees your name.",
+    sv: "För varje relä öppnas två anslutningar, som två spelare: den ena lyssnar, den andra skickar ett meddelande som spelet gör. Inget sparas och ingen ser ditt namn." },
+  list: { nl: "Relays (één per regel; de eerste komen uit het spel)", en: "Relays (one per line; the first come from the game)", sv: "Reläer (ett per rad; de första kommer från spelet)" },
+  go: { nl: "Testen", en: "Test", sv: "Testa" },
+  reset: { nl: "Lijst van het spel", en: "The game's list", sv: "Spelets lista" },
+  relay: { nl: "Relay", en: "Relay", sv: "Relä" },
+  inGame: { nl: "In het spel", en: "In the game", sv: "I spelet" },
+  open: { nl: "Open", en: "Open", sv: "Öppen" },
+  accept: { nl: "Aangenomen", en: "Accepted", sv: "Mottaget" },
+  deliver: { nl: "Doorgegeven", en: "Passed on", sv: "Vidarebefordrat" },
+  verdict: { nl: "Oordeel", en: "Verdict", sv: "Omdöme" },
+  yes: { nl: "ja", en: "yes", sv: "ja" },
+  no: { nl: "nee", en: "no", sv: "nej" },
+  busy: { nl: "bezig…", en: "testing…", sv: "testar…" },
+  works: { nl: "werkt", en: "works", sv: "fungerar" },
+  slow: { nl: "werkt, maar traag", en: "works, but slowly", sv: "fungerar, men långsamt" },
+  refused: { nl: "weigert het bericht", en: "refuses the message", sv: "vägrar meddelandet" },
+  silent: { nl: "geeft het niet door", en: "does not pass it on", sv: "skickar inte vidare" },
+  closed: { nl: "niet bereikbaar", en: "cannot be reached", sv: "går inte att nå" },
+  noLib: { nl: "De ondertekenbibliotheek kon niet laden (jsDelivr). Zonder internet kan deze test niet.", en: "The signing library could not load (jsDelivr). Without internet this test cannot run.", sv: "Signeringsbiblioteket kunde inte laddas (jsDelivr). Utan internet går testet inte." },
+  sum: { nl: "{ok} van de {n} relays werken.", en: "{ok} of {n} relays work.", sv: "{ok} av {n} reläer fungerar." },
+  sumGame: { nl: "Van de lijst van het spel: {game} van de {gn}.", en: "Of the game's list: {game} of {gn}.", sv: "Av spelets lista: {game} av {gn}." },
+  keep: { nl: "Werkend, snelste eerst:", en: "Working, fastest first:", sv: "Fungerande, snabbast först:" }
+};
+const langs = ["nl", "en", "sv"];
+const pick = () => {
+  const q = new URLSearchParams(location.search).get("lang");
+  if (langs.includes(q)) return q;
+  try { const s = localStorage.getItem("rallyt-lang"); if (langs.includes(s)) return s; } catch (_) {}
+  const b = (navigator.language || "").slice(0, 2);
+  return langs.includes(b) ? b : "en";
+};
+const LANG = pick();
+const tr = (k, v = {}) => S[k][LANG].replace(/\{(\w+)\}/g, (_, n) => v[n]);
+document.documentElement.lang = LANG;
+for (const el of document.querySelectorAll("[data-t]")) el.textContent = tr(el.dataset.t);
+const $ = (id) => document.getElementById(id);
+
+const host = (s) => s.trim().replace(/^wss?:\/\//, "").replace(/\/+$/, "");
+let GAME = [];
+async function gameRelays() {
+  const src = await (await fetch("js/net.js", { cache: "no-store" })).text();
+  const m = src.match(/const RELAYS = \[([\s\S]*?)\]/);
+  return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => host(x[1])) : [];
+}
+function resetList() { $("list").value = [...GAME, ...EXTRA.filter((h) => !GAME.includes(h))].join("\n"); }
+
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const sha = async (alg, s) => hex(await crypto.subtle.digest(alg, new TextEncoder().encode(s)));
+const strToNum = (str, limit) => str.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % limit;
+const randId = () => hex(crypto.getRandomValues(new Uint8Array(8)));
+
+// one relay: [opened in ms, accepted (true, false or null when it said nothing), passed on in ms or null, a note]
+async function testRelay(h, secp) {
+  const url = "wss://" + h, t0 = performance.now(), out = { open: null, ok: null, got: null, note: "" };
+  const topic = await sha("SHA-1", `Trystero@${APP}@relaytest-${randId()}`), kind = strToNum(topic, 10000) + 20000;
+  const priv = secp.utils.randomPrivateKey(), pub = hex(secp.schnorr.getPublicKey(priv));
+  const socks = [];
+  const note = (s) => { s = String(s || "").slice(0, 140); if (s && !out.note.includes(s)) out.note += (out.note ? " · " : "") + s; };
+  const open = () => new Promise((res) => {
+    let ws; try { ws = new WebSocket(url); } catch (e) { note(e.message); res(null); return; }
+    socks.push(ws);
+    ws.onopen = () => res(ws); ws.onerror = () => res(null);
+    ws.onclose = (e) => { if (e.code !== 1000 && e.reason) note(e.reason); res(null); };
+  });
+  try {
+    const [a, b] = await Promise.race([Promise.all([open(), open()]), new Promise((r) => setTimeout(() => r([null, null]), WAIT))]);
+    if (!a || !b) return out;
+    out.open = Math.round(performance.now() - t0);
+    let sentAt = 0, id = "";
+    const done = new Promise((res) => {
+      const sub = "t" + randId();
+      a.onmessage = (m) => {
+        let d; try { d = JSON.parse(m.data); } catch (_) { return; }
+        if (d[0] === "EVENT" && d[1] === sub && d[2] && d[2].id === id) { out.got = Math.round(performance.now() - sentAt); res(); }
+        else if (d[0] === "EOSE" && d[1] === sub) send();
+        else if (d[0] === "CLOSED" || d[0] === "NOTICE") note(d[0] === "CLOSED" ? d[2] : d[1]);
+        else if (d[0] === "AUTH") note("auth");
+      };
+      b.onmessage = (m) => {
+        let d; try { d = JSON.parse(m.data); } catch (_) { return; }
+        if (d[0] === "OK" && d[1] === id) { out.ok = d[2] === true; if (!out.ok) note(d[3]); if (!out.ok) res(); }
+        else if (d[0] === "NOTICE") note(d[1]);
+        else if (d[0] === "AUTH") note("auth");
+      };
+      a.send(JSON.stringify(["REQ", sub, { kinds: [kind], since: Math.floor(Date.now() / 1000) - 5, "#x": [topic] }]));
+      let sent = false;
+      const send = async () => {
+        if (sent) return; sent = true;
+        const ev = { kind, content: JSON.stringify({ test: true }), pubkey: pub, created_at: Math.floor(Date.now() / 1000), tags: [["x", topic]] };
+        id = await sha("SHA-256", JSON.stringify([0, ev.pubkey, ev.created_at, ev.kind, ev.tags, ev.content]));
+        const sig = hex(await secp.schnorr.sign(id, priv));
+        sentAt = performance.now();
+        b.send(JSON.stringify(["EVENT", { ...ev, id, sig }]));
+      };
+      setTimeout(send, 1500); // a relay that never ends the stored events (EOSE): send anyway
+      setTimeout(res, WAIT);
+    });
+    await done;
+  } finally {
+    for (const s of socks) { try { s.close(1000); } catch (_) {} }
+  }
+  return out;
+}
+
+function verdict(r) {
+  if (r.open == null) return ["bad", tr("closed")];
+  if (r.got != null) return r.got > 2000 ? ["warn", tr("slow")] : ["ok", tr("works")];
+  if (r.ok === false) return ["bad", tr("refused")];
+  return ["warn", tr("silent")];
+}
+const cell = (row, text, cls) => { const td = row.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; };
+
+async function run() {
+  const list = [...new Set($("list").value.split(/\s+/).map(host).filter(Boolean))];
+  $("go").disabled = true; $("table").hidden = false; $("rows").textContent = ""; $("summary").textContent = "";
+  let secp;
+  try { secp = await import(SECP_URL); } catch (_) { $("summary").textContent = tr("noLib"); $("summary").className = "bad"; $("go").disabled = false; return; }
+  const results = await Promise.all(list.map(async (h) => {
+    const row = $("rows").insertRow(); row.dataset.relay = h;
+    cell(row, h); cell(row, GAME.includes(h) ? tr("yes") : tr("no"), "dim");
+    const busy = cell(row, tr("busy"), "dim"); busy.colSpan = 4;
+    const r = await testRelay(h, secp);
+    row.deleteCell(-1);
+    cell(row, r.open == null ? "–" : r.open + " ms", "n");
+    cell(row, r.ok == null ? "–" : r.ok ? "✓" : "✗", r.ok === false ? "bad" : "");
+    cell(row, r.got == null ? "–" : r.got + " ms", "n");
+    const [cls, text] = verdict(r); const v = cell(row, text + (r.note ? " (" + r.note + ")" : ""), cls); v.dataset.verdict = cls;
+    return { h, r, cls };
+  }));
+  const working = results.filter((x) => x.cls === "ok" || (x.cls === "warn" && x.r.got != null)).sort((a, b) => a.r.got - b.r.got);
+  $("summary").className = "";
+  const gn = results.filter((x) => GAME.includes(x.h)).length;
+  $("summary").textContent = tr("sum", { ok: working.length, n: results.length }) + (gn ? " " + tr("sumGame", { game: working.filter((x) => GAME.includes(x.h)).length, gn }) : "");
+  if (working.length) { const p = document.createElement("p"); p.innerHTML = tr("keep") + " "; const c = document.createElement("code"); c.textContent = working.map((x) => x.h).join(", "); p.append(c); $("summary").append(p); }
+  $("go").disabled = false;
+}
+
+$("go").onclick = run;
+$("reset").onclick = resetList;
+gameRelays().then((r) => { GAME = r; resetList(); }).catch(() => { GAME = []; resetList(); });
+// @license-end
+</script>
+</body>
+</html>

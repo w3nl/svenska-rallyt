@@ -7,7 +7,7 @@
 // release beside the old one, then takes over; the page reloads into it, or offers to (see newVersionReady()).
 // Raise CACHE together with GAME_VERSION in js/settings.js on every change to the game, and put new files in CORE
 // (tools/check.js checks both): without a new CACHE nobody gets the change.
-const CACHE = "rallyt-v20";
+const CACHE = "rallyt-v21";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js",
   "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/help.js", "js/main.js",
@@ -31,7 +31,9 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return; // fonts and the P2P library: the browser's own way
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === "navigate" ? await cache.match("index.html") : undefined);
+    // opening the game (with or without a room link) offline gives the game; another page (relays.html) its own
+    const path = new URL(req.url).pathname, game = path.endsWith("/") || path.endsWith("/index.html");
+    const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === "navigate" && game ? await cache.match("index.html") : undefined);
     return hit || fetch(req);
   })());
 });
