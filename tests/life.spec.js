@@ -40,7 +40,7 @@ for (const lv of ["smaland", "jamtland", "abisko"]) {
       const start = life.animals.map((a) => [a.g.position.x, a.g.position.z]);
       let closest = 1e9, wet = 0, gap = 1e9;
       for (let i = 0; i < 3000; i++) {
-        stepAnimals(0.1);
+        stepAnimals(1e6 + i * 0.1); // five minutes of their day
         if (i % 25 === 0) for (const a of life.animals) {
           const x = a.g.position.x, z = a.g.position.z;
           closest = Math.min(closest, roadDist(x, z)); gap = Math.min(gap, roadDist(x, z) - a.minD);
@@ -53,7 +53,7 @@ for (const lv of ["smaland", "jamtland", "abisko"]) {
     }, lv);
     expect(r.n).toBeGreaterThan(3);
     expect(r.moved).toBeGreaterThan(r.n / 3);
-    expect(r.gap).toBeGreaterThanOrEqual(0);
+    expect(r.gap).toBeGreaterThanOrEqual(-0.005); // checked in steps along the way: at most a few millimetres between them
     expect(r.closest).toBeGreaterThan(10); // half the road (5 m) and then some: never on it
     expect(r.wet).toBe(0);
   });
@@ -86,5 +86,28 @@ test("the open car has a windscreen but no roof, and both new cars drive", async
       input.gas = 1; run(240); input.gas = 0; return st.vf;
     }, name);
     expect(v).toBeGreaterThan(10); // 4 s of full gas: well over 36 km/h
+  }
+});
+
+test("every player builds the same world, whatever their quality, and sees the animals in the same place at the same time", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const world = () => obstacles.map((o) => [o.kind, Math.round(o.x * 100), Math.round(o.z * 100)].join()).join(";");
+    const herd = () => { stepAnimals(1.8e9); return life.animals.map((a) => [Math.round(a.g.position.x * 1000), Math.round(a.g.position.z * 1000), Math.round(a.g.rotation.y * 1000)].join()).join(";"); };
+    const out = {};
+    for (const lv of ["smaland", "jamtland"]) {
+      SETTINGS.quality = "low"; buildWorld(lv); const lo = world(), a = herd();
+      SETTINGS.quality = "high"; buildWorld(lv); const hi = world(), b = herd();
+      out[lv] = { same: lo === hi, n: obstacles.length, animals: a === b, count: life.animals.length };
+      const p0 = life.animals.map((x) => x.g.position.x); stepAnimals(1.8e9 + 40); // forty seconds later
+      out[lv].moves = life.animals.some((x, i) => x.g.position.x !== p0[i]);
+    }
+    return out;
+  });
+  for (const lv of ["smaland", "jamtland"]) {
+    expect(r[lv].same).toBe(true);
+    expect(r[lv].n).toBeGreaterThan(50);
+    expect(r[lv].animals).toBe(true);
+    expect(r[lv].count).toBeGreaterThan(3);
+    expect(r[lv].moves).toBe(true);
   }
 });

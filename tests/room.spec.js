@@ -386,3 +386,37 @@ test("while you still drive, someone finishing shows up in view, and you drive o
   expect(await page.evaluate(() => { run(60, () => { input.gas = 1; }); return [mode, st.running, st.vf > 0]; })).toEqual(["race", true, true]);
   await expect(page.locator("#toast")).toBeHidden({ timeout: 20000 }); // after 4 s; CI runs the game slowly
 });
+
+test("what you knock over falls for the others too: the same post, the same way; other races and odd messages are ignored", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.send.knock = (d) => sent.push(["knock", d]);
+    NET.race = "3:me"; mode = "race";
+    const all = obstacles.filter((o) => o.kind === "pole"), P = all[20], i = obstacles.indexOf(P);
+    place(100); const f = [Math.sin(st.h), Math.cos(st.h)];
+    st.x = P.x - f[0] * 12; st.z = P.z - f[1] * 12; st.vx = f[0] * 20; st.vz = f[1] * 20;
+    run(60);
+    const msg = (sent.find((m) => m[0] === "knock") || [])[1];
+    const mine = { x: P.x, z: P.z };
+    run(200); const end = { x: P.x, z: P.z };
+    // the other player: the same post, from the message alone
+    resetDebris();
+    const odd = [
+      onKnock(Object.assign({}, msg, { r: "2:me" })),          // another race
+      onKnock(Object.assign({}, msg, { lv: "abisko" })),       // another track
+      onKnock(Object.assign({}, msg, { vx: NaN })),             // not a number
+      onKnock(Object.assign({}, msg, { i: 1e6 })),              // no such thing
+      onKnock(Object.assign({}, msg, { x: msg.x + 5 })),        // nothing standing there
+      onKnock(Object.assign({}, msg, { i: obstacles.findIndex((o) => o.kind === "tree") }))
+    ];
+    st.x = st.z = 1e5; // our own car far away, out of it
+    const took = onKnock(msg), again = onKnock(msg);
+    run(260);
+    return { msg: !!msg, i: msg && msg.i === i, odd, took, again, same: Math.hypot(P.x - end.x, P.z - end.z) };
+  });
+  expect(r.msg).toBe(true);
+  expect(r.i).toBe(true);
+  expect(r.odd).toEqual([false, false, false, false, false, false]);
+  expect(r.took).toBe(true);
+  expect(r.again).toBe(false); // it lies there already
+  expect(r.same).toBeLessThan(0.05); // it lands where it landed on the racer's screen
+});

@@ -18,6 +18,7 @@ const MATERIAL = {
   water: { e: 0, mu: 0.95, m: Infinity, fx: "splash" },
   snowman: { e: 0.05, mu: 0.4, m: 90, fx: "snow" },
   hay: { e: 0.1, mu: 0.5, m: 260, fx: "hay" },
+  pole: { e: 0.1, mu: 0.3, m: 18, fx: "wood" }, // road posts and snow poles: they fall over (bridge railings are "post")
   car: { e: 0.3, mu: 0.3, m: 1100, fx: "metal" }
 };
 const FX_COLOUR = { wood: 0xc9a77c, stone: 0xb9b2a6, wall: 0xb7a48c, thud: 0xc9b48f, snow: 0xffffff, splash: 0xd6ecf7, hay: 0xe9d68a, metal: 0xd9d2c4 };
@@ -145,6 +146,7 @@ function collideStep(dt) {
       if (j > 0) {
         knock(o, -ct.nx * j / M, -ct.nz * j / M, st.w);
         note(j, mtl.fx, ct);
+        if (typeof shareKnock === "function") shareKnock(o); // the others see it fall too
       }
     }
   }
@@ -188,8 +190,16 @@ function stepKicks(dt) {
 }
 
 // ---------- things you knock over ----------
+// Knocked things fly at most KNOCK_MAX m/s (a light pole hit at full speed would otherwise fly off at twice the
+// car's speed). Where it flies follows only from vx, vz and spin, in the fixed step, so a knock shared with the
+// others (shareKnock() in net.js) falls the same way on every screen.
+const KNOCK_MAX = 22;
 function knock(o, vx, vz, spin) {
-  o.knocked = true;
+  if (o.knocked) return;
+  const sp = Math.hypot(vx, vz);
+  if (sp > KNOCK_MAX) { vx *= KNOCK_MAX / sp; vz *= KNOCK_MAX / sp; }
+  if (!o.mesh && o.lift) o.lift(true); // a road post leaves its row of instances and gets a mesh of its own
+  o.knocked = true; o.w0 = spin;
   o.vx = vx; o.vz = vz; o.vy = Math.min(6, Math.hypot(vx, vz) * 0.35); o.spin = spin * 0.5 + (Math.hypot(vx, vz) > 0 ? 2 : 0);
   o.tip = 0;
   o.dirx = Math.hypot(vx, vz) > 1e-3 ? vx / Math.hypot(vx, vz) : 1; o.dirz = Math.hypot(vx, vz) > 1e-3 ? vz / Math.hypot(vx, vz) : 0;
@@ -212,6 +222,7 @@ function stepDebris(dt) {
 // a new race puts everything back where it stood
 function resetDebris() {
   for (const o of obstacles) {
+    if (o.lift) { if (o.mesh) o.lift(false); o.knocked = false; o.rest = false; continue; }
     if (!o.base) continue;
     o.knocked = false; o.rest = false; o.turn = 0; o.tip = 0;
     o.x = o.base.x; o.z = o.base.z;

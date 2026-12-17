@@ -332,7 +332,7 @@ function watchRace(id, lv, order) {
   const same = NET.res === id;
   NET.watch = id; NET.race = "";
   if (!same || !NET.order.length) NET.order = order;
-  if (!same) { NET.res = id; NET.mine = null; NET.results = {}; }
+  if (!same) { NET.res = id; NET.mine = null; NET.results = {}; resetDebris(); } // a new race: what was knocked over stands again
   for (const k in NET.peers) if (NET.peers[k].cur && NET.peers[k].cur.r !== id) { NET.peers[k].cur = null; NET.peers[k].shown = false; }
   watchI = 0; watchLost = 0; mode = "watch"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);

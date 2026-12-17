@@ -12,6 +12,8 @@
 //   pos   {x, z, h, v, s, l, i, f, r, lv} 15 times a second while racing: position, lap, finished, race and its level
 //   start {level, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r)
+//   knock {i, x, z, vx, vz, w, r, lv} you knocked obstacle number i (standing at x, z) over in race r on level lv:
+//                                  it flies off at vx, vz with your car's spin w, the same on every screen
 
 const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
 const APP_ID = "nl.w3nl.svenska-rallyt";
@@ -28,7 +30,7 @@ const RELAYS = [
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 8;
+const NET_PROTO = 9;
 
 const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
@@ -128,7 +130,7 @@ async function netJoin(code, host) {
   NET.joinedAt = performance.now();
   setTimeout(() => netStatus(""), SYNC_WAIT + 50);
   const act = (name) => { const [send, get] = room.makeAction(name); NET.send[name] = send; return get; };
-  const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done");
+  const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done"), getKnock = act("knock");
 
   room.onPeerJoin((id) => {
     NET.peers[id] = NET.peers[id] || { id, cur: null };
@@ -166,6 +168,7 @@ async function netJoin(code, host) {
     if (!d || !Object.prototype.hasOwnProperty.call(LEVELS, d.level) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
     remoteStart(d.level, d.order.map(String), d.id);
   });
+  getKnock(onKnock);
   getDone((d, id) => {
     const r = String(d.r || "");
     const p = NET.peers[id]; if (!p || !d || !r || r !== NET.res) return; // results of the race we drove or watched last
@@ -189,6 +192,25 @@ function netLeave() {
 }
 
 function netOn() { return !!NET.room; }
+// Something another racer knocked over in this race: the same obstacle (every player builds the same world, so it
+// has the same number), still where it stood, falls the same way here. Checked like every message from others.
+function onKnock(d) {
+  const fin = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
+  if (!d || !d.r || d.r !== (NET.race || NET.watch) || d.lv !== T.key) return false;
+  if (!Number.isInteger(d.i) || d.i < 0 || d.i >= obstacles.length) return false;
+  if (!fin(d.x, 5000) || !fin(d.z, 5000) || !fin(d.vx, 100) || !fin(d.vz, 100) || !fin(d.w, 100)) return false;
+  const o = obstacles[d.i], mtl = MATERIAL[o.kind];
+  if (o.knocked || !mtl || mtl.m === Infinity || Math.hypot(o.x - d.x, o.z - d.z) > 1) return false;
+  knock(o, d.vx, d.vz, d.w);
+  return true;
+}
+// you knocked something over in a race of the room: tell the others which one and how it flies
+function shareKnock(o) {
+  if (!NET.room || !NET.race || mode !== "race") return;
+  const r = (n) => Math.round(n * 1000) / 1000;
+  const b = o.base || o;
+  netSend("knock", { i: obstacles.indexOf(o), x: r(b.x), z: r(b.z), vx: r(o.vx), vz: r(o.vz), w: r(o.w0 || 0), r: NET.race, lv: T.key });
+}
 // How many relays this tab reaches now ([open, all]); null when the library cannot tell. With none open, nobody can
 // find you; the room says so (onNetChange() in main.js).
 function relayCount() {

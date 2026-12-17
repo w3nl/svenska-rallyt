@@ -400,22 +400,50 @@ function buildWorld(key) {
     });
   }
 
-  // road posts in summer (white with a black band), red snow poles in winter
+  // road posts in summer (white with a black band), red snow poles in winter. They are knocked over (kind "pole"):
+  // standing they are instances of one mesh; the one you hit leaves it (lift()) for a little mesh of its own that
+  // falls, and a new race puts it back (lift(false))
   {
     const list = [];
     for (let i = 0; i < M; i += 10) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
-    const h = T.winter ? 1.9 : 1;
-    const post = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, h, 0.14), mat(T.winter ? 0xd8322b : 0xf4f1ea), list.length));
-    const band = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, T.winter ? 0.25 : 0.22, 0.16), mat(T.winter ? 0xffffff : 0x1d1d22), list.length));
-    dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
-    list.forEach(([x, z, y], i) => {
+    const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
+    const postG = new THREE.BoxGeometry(0.14, h, 0.14), bandG = new THREE.BoxGeometry(0.16, bandH, 0.16);
+    const postM = mat(T.winter ? 0xd8322b : 0xf4f1ea), bandM = mat(T.winter ? 0xffffff : 0x1d1d22);
+    const post = add(new THREE.InstancedMesh(postG, postM, list.length));
+    const band = add(new THREE.InstancedMesh(bandG, bandM, list.length));
+    const stand = (i, x, z, y) => {
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
       dummy.position.set(x, y + h / 2, z); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
       dummy.position.y = y + h - 0.2; dummy.updateMatrix(); band.setMatrixAt(i, dummy.matrix);
+    };
+    const gone = new THREE.Matrix4().makeScale(0, 0, 0);
+    list.forEach(([x, z, y], i) => {
+      stand(i, x, z, y);
+      const o = { x, z, r: 0.14, kind: "pole" };
+      o.lift = (on) => {
+        if (on) {
+          const g = add(new THREE.Group());
+          const p = new THREE.Mesh(postG, postM); p.position.y = h / 2; p.castShadow = true;
+          const b = new THREE.Mesh(bandG, bandM); b.position.y = h - 0.2;
+          g.add(p, b); g.position.set(x, y, z);
+          post.setMatrixAt(i, gone); band.setMatrixAt(i, gone);
+          movable(o, g);
+        } else {
+          if (o.mesh) { world.remove(o.mesh); o.mesh = null; }
+          o.base = null; o.x = x; o.z = z;
+          stand(i, x, z, y);
+        }
+        post.instanceMatrix.needsUpdate = band.instanceMatrix.needsUpdate = true;
+      };
+      obstacles.push(o);
     });
     post.castShadow = true;
   }
 
-  // lupins along the verge and tufts of grass (summer)
+  // lupins along the verge and tufts of grass (summer); how many depends on the quality setting, so they draw from
+  // rnd() and then put its seed back: everything placed after them (hay bales, spectators, …) stands in the same
+  // place for every player, whatever their quality, and the obstacles are numbered the same for knocks shared in a room
+  const seedBefore = seed;
   if (!T.winter && Q().lupins) {
     const gy = (x, z) => (hilly ? groundY(x, z) : 0);
     const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass);
@@ -447,6 +475,7 @@ function buildWorld(key) {
       dummy.position.set(x, y + 0.3 * sc, z); dummy.updateMatrix(); gm.setMatrixAt(i, dummy.matrix); gm.setColorAt(i, gCols[i % 4]);
     });
   }
+  seed = seedBefore;
 
   // white-wrapped hay bales in the meadows (summer)
   if (!T.winter) {
@@ -1024,43 +1053,70 @@ function posePeople(t, cx, cz) {
   if (moved) [L.legs, L.torso, L.heads, L.hats].forEach((m) => (m.instanceMatrix.needsUpdate = true));
 }
 
-// an animal that wanders round where it was put, grazing in between, and never onto the road or into water:
-// every place it walks to, and the way there, keeps at least minD from the road
+// An animal that wanders round where it was put, grazing in between, and never onto the road or into water: every
+// place it walks to, and every step of the way there and back home, keeps at least minD from the road.
+// Its walk is planned once, when the level is built, as a round of legs (graze, turn, walk) that it repeats; where
+// it is follows only from the clock (stepAnimals(time), the time of day in seconds), and the plan comes from the
+// level's seed and the animal's number, not from Math.random(). So in a room every player sees the same moose in
+// the same place, as far as their clocks agree.
 function walker(a, R, minD, speed) {
-  Object.assign(a, { hx: a.g.position.x, hz: a.g.position.z, R, minD, speed, wait: Math.random() * 6, tx: null, tz: 0, step: 0 });
+  const n = life.animals.length, hx = a.g.position.x, hz = a.g.position.z;
+  let q = ((Math.abs(T.seed | 0) * 7919 + n * 104729 + 12345) % 2147483646) + 1;
+  const r = () => (q = (q * 48271) % 2147483647) / 2147483647;
+  // the whole way from one place to the other keeps minD from the road and stays dry. The distance to the road
+  // changes by at most a metre per metre, so from a point d past minD the next d metres are safe too: a long step
+  // where the animal is far from the road, small ones close to it (and at least one a metre for the water)
+  const clear = (x0, z0, x1, z1) => {
+    const L = Math.hypot(x1 - x0, z1 - z0);
+    for (let s = 0; ;) {
+      const f = L ? s / L : 1, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f, d = roadDist(px, pz) - minD;
+      if (d < 0 || waterAt(px, pz) != null) return false;
+      if (s >= L) return true;
+      s = Math.min(L, s + Math.max(0.005, Math.min(1, d)));
+    }
+  };
+  const plan = [];
+  let x = hx, z = hz, h = a.g.rotation.y;
+  const leg = (tx, tz, wait) => {
+    let h1 = h;
+    if (Math.hypot(tx - x, tz - z) > 0.01) { let dh = Math.atan2(tx - x, tz - z) - h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); h1 = h + dh; }
+    plan.push({ x0: x, z0: z, x1: tx, z1: tz, h0: h, h1, wait, turn: Math.abs(h1 - h) / 1.4, walk: Math.hypot(tx - x, tz - z) / speed });
+    x = tx; z = tz; h = h1;
+  };
+  for (let k = 0; k < 6; k++) {
+    const wait = 3 + r() * 7;
+    let tx = null, tz = 0;
+    for (let tries = 0; tries < 12 && tx == null; tries++) {
+      const an = r() * 6.283, rr = 2 + r() * (R - 2), cx = hx + Math.cos(an) * rr, cz = hz + Math.sin(an) * rr;
+      if (clear(x, z, cx, cz) && clear(cx, cz, hx, hz)) { tx = cx; tz = cz; } // and from there it can always walk home
+    }
+    if (tx != null) leg(tx, tz, wait);
+  }
+  leg(hx, hz, 3 + r() * 7); // home again, and round once more
+  // the round starts where it ends, turned the way the last leg left it
+  plan[0].h0 = plan[plan.length - 1].h1; plan[0].turn = Math.abs(Math.atan2(Math.sin(plan[0].h1 - plan[0].h0), Math.cos(plan[0].h1 - plan[0].h0))) / 1.4;
+  let cycle = 0;
+  for (const l of plan) { l.at = cycle; cycle += l.wait + l.turn + l.walk; }
+  Object.assign(a, { hx, hz, R, minD, speed, plan, cycle, off: r() * cycle });
   life.animals.push(a);
 }
 const animalOk = (x, z, minD) => roadDist(x, z) >= minD && waterAt(x, z) == null;
-function stepAnimals(dt) {
+function stepAnimals(time) {
   for (const a of life.animals) {
-    const g = a.g;
-    if (a.wait > 0) {
-      a.wait -= dt;
-      a.head.rotation.x += (0.65 - a.head.rotation.x) * Math.min(1, dt * 1.5); // grazing
-      a.legs.forEach((l) => (l.rotation.x *= 0.9));
-      continue;
+    const g = a.g, u = (((time + a.off) % a.cycle) + a.cycle) % a.cycle;
+    let l = a.plan[0];
+    for (const k of a.plan) if (k.at <= u) l = k;
+    const v = u - l.at;
+    let x = l.x0, z = l.z0, h = l.h0, head = 0, walked = 0;
+    if (v < l.wait) head = 0.65 * Math.min(1, v, (l.wait - v) / 0.8); // grazing
+    else if (v < l.wait + l.turn) { const f = (v - l.wait) / l.turn; let dh = l.h1 - l.h0; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); h = l.h0 + dh * f; walked = f * 0.6; }
+    else {
+      const f = Math.min(1, (v - l.wait - l.turn) / (l.walk || 1));
+      x = l.x0 + (l.x1 - l.x0) * f; z = l.z0 + (l.z1 - l.z0) * f; h = l.h1; walked = 0.6 + f * l.walk * a.speed;
     }
-    if (a.tx == null) {
-      for (let n = 0; n < 10 && a.tx == null; n++) {
-        const an = Math.random() * 6.283, r = Math.random() * a.R, x = a.hx + Math.cos(an) * r, z = a.hz + Math.sin(an) * r;
-        let ok = true;
-        for (let k = 1; k <= 4 && ok; k++) ok = animalOk(g.position.x + (x - g.position.x) * k / 4, g.position.z + (z - g.position.z) * k / 4, a.minD + 2);
-        if (ok) { a.tx = x; a.tz = z; }
-      }
-      if (a.tx == null) { a.wait = 3; continue; }
-    }
-    a.head.rotation.x += (0 - a.head.rotation.x) * Math.min(1, dt * 2);
-    const dx = a.tx - g.position.x, dz = a.tz - g.position.z, d = Math.hypot(dx, dz);
-    if (d < 0.4) { a.tx = null; a.wait = 3 + Math.random() * 7; continue; }
-    let dh = Math.atan2(dx, dz) - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    g.rotation.y += Math.sign(dh) * Math.min(Math.abs(dh), dt * 1.4);
-    if (Math.abs(dh) < 0.5) {
-      const v = Math.min(d, a.speed * dt), nx = g.position.x + Math.sin(g.rotation.y) * v, nz = g.position.z + Math.cos(g.rotation.y) * v;
-      if (!animalOk(nx, nz, a.minD)) { a.tx = null; a.wait = 1; continue; } // never closer to the road than where it was put
-      g.position.set(nx, groundY(nx, nz), nz); a.o.x = nx; a.o.z = nz;
-      a.step += v * 2.2;
-      a.legs.forEach((l, i) => (l.rotation.x = Math.sin(a.step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4));
-    }
+    g.position.set(x, groundY(x, z), z); g.rotation.y = h; a.o.x = x; a.o.z = z;
+    a.head.rotation.x = head;
+    a.legs.forEach((leg, i) => (leg.rotation.x = walked ? Math.sin(walked * 2.2 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4 : 0));
   }
 }
 
@@ -1132,7 +1188,7 @@ function stepLife(dt, t, cx, cz) {
     p.needsUpdate = true;
   }
   posePeople(t, cx, cz);
-  stepAnimals(Math.min(dt, 0.1));
+  stepAnimals(Date.now() / 1000); // the time of day, the same for every player
   for (const fl of life.birds) {
     fl.a += fl.w * dt;
     const bx = fl.x + Math.cos(fl.a) * fl.R, bz = fl.z + Math.sin(fl.a) * fl.R, head = Math.atan2(-Math.sin(fl.a) * fl.w, Math.cos(fl.a) * fl.w);
