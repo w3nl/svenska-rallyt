@@ -50,3 +50,24 @@ test("two quick presses of a button the app saw as held both count", async ({ pa
   });
   expect(cars[1]).toBe((cars[0] + 2) % (await page.evaluate(() => CARS.length)));
 });
+
+test("the app shares a website invitation with the track and version", async ({ page, request }) => {
+  await page.route("https://appassets.androidplatform.net/assets/game/**", async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ response: await request.get("http://127.0.0.1:4191/" + url.pathname.replace("/assets/game/", "") + url.search) });
+  });
+  await page.goto("https://appassets.androidplatform.net/assets/game/?lang=en");
+  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  const result = await page.evaluate(() => {
+    NET.room = { leave() {} }; NET.host = true; NET.code = "ABCDE";
+    setLevel("dalarna"); showRoomLink();
+    return { link: roomLink(true), address: location.href, version: GAME_VERSION };
+  });
+  const link = new URL(result.link), address = new URL(result.address);
+  expect(link.origin + link.pathname).toBe("https://w3nl.github.io/svenska-rallyt/");
+  expect(link.searchParams.get("room")).toBe("ABCDE");
+  expect(link.searchParams.get("level")).toBe("dalarna");
+  expect(link.searchParams.get("v")).toBe(String(result.version));
+  expect(address.hostname).toBe("appassets.androidplatform.net");
+  expect(address.search).toBe(link.search);
+});

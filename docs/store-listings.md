@@ -10,9 +10,9 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 |---|---|---|
 | App icon | [`icons/icon-512.png`](../icons/icon-512.png) | 512×512 PNG (Play rounds the corners itself) |
 | Feature graphic | `docs/store-assets/play/<lang>/feature-graphic.jpg` | 1024×500 JPEG |
-| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-7-result.jpg` | seven of 1920×1080 JPEG (16:9) |
-| 7-inch tablet screenshots | the same seven | 1920×1080 |
-| 10-inch tablet screenshots | the same seven | 1920×1080 |
+| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-8-result.jpg` | eight of 1920×1080 JPEG (16:9) |
+| 7-inch tablet screenshots | the same eight | 1920×1080 |
+| 10-inch tablet screenshots | the same eight | 1920×1080 |
 | Chromebook screenshots | the same seven | 1920×1080 |
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
@@ -40,12 +40,13 @@ Drift classic Swedish rally cars from summer lakes to the northern lights.
 ```text
 Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night.
 
-FIVE TRACKS, FIVE LANDSCAPES
+SIX TRACKS, SIX LANDSCAPES
 ☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
 ❄ Värmland: a snowy road and frozen lakes you can drift across on the ice, with much less grip.
 ⛰ Jämtland: a gravel road over the fells, up and down, across a mountain river, past herds of reindeer.
 🍂 Dalarna: autumn colours in a river valley with steel arch bridges and a wet, slippery road.
 ✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
+🌊 Höga Kusten: a steep coast by the sea, two tunnels through the rock and a hard sea wind.
 
 FOURTEEN CARS, EACH WITH ITS OWN CHARACTER
 From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
@@ -87,12 +88,13 @@ Drift met Zweedse rallyauto's van zomermeren tot onder het noorderlicht.
 ```text
 Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht.
 
-VIJF BANEN, VIJF LANDSCHAPPEN
+ZES BANEN, ZES LANDSCHAPPEN
 ☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
 ❄ Värmland: een besneeuwde weg en bevroren meren waar je overheen drift, met veel minder grip.
 ⛰ Jämtland: een grindweg over het fjell, bergop en bergaf, over een bergrivier, langs kuddes rendieren.
 🍂 Dalarna: herfstkleuren in een rivierdal met stalen boogbruggen en een natte, gladde weg.
 ✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
+🌊 Höga Kusten: een steile kust aan zee, twee tunnels door de rots en een harde zeewind.
 
 VEERTIEN AUTO'S, ELK MET EEN EIGEN KARAKTER
 Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
@@ -134,12 +136,13 @@ Drifta klassiska svenska rallybilar från sommarsjöar till norrskenet.
 ```text
 Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten.
 
-FEM BANOR, FEM LANDSKAP
+SEX BANOR, SEX LANDSKAP
 ☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
 ❄ Värmland: en snöig väg och frusna sjöar som du driftar över på isen, med mycket mindre grepp.
 ⛰ Jämtland: en grusväg över fjället, upp och ner, över en fjällälv, förbi renhjordar.
 🍂 Dalarna: höstfärger i en älvdal med bågbroar av stål och en våt, hal väg.
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
+🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
 
 FJORTON BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
 Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
