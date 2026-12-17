@@ -37,14 +37,6 @@ function newRoomCode() {
 // hello also tells whether you are racing, and which race
 function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION }; }
 
-// The invitation link: the room, the host's track (a joiner loads it before connecting) and the game's version
-// (a joiner on another version is told so instead of joining; see the invite handling at the end of main.js)
-function roomLink() {
-  return location.origin + location.pathname + "?room=" + NET.code + "&level=" + encodeURIComponent(level) + "&v=" + GAME_VERSION;
-}
-function showRoomLink() { try { history.replaceState(null, "", roomLink().slice(location.origin.length)); } catch (_) {} }
-// players in the room on another version of the game (from their hello), so the room can warn about it
-function otherVersions() { return Object.values(NET.peers).filter((p) => p.hello && p.v !== GAME_VERSION); }
 
 // How you take part in a room: "race" (on the grid, with a number) or "watch" (a spectator: no car on the grid; every
 // race the room starts is watched). Chosen after joining with the two role buttons; kept when you change rooms.
@@ -170,7 +162,8 @@ async function netJoin(code, host) {
     if (typeof onNetChange === "function") onNetChange();
   });
   netStatus("");
-  showRoomLink();
+  // the address bar gets the whole invitation link (track and version) from onNetChange() in main.js
+  try { history.replaceState(null, "", "?room=" + code); } catch (_) {}
 }
 
 function netLeave() {

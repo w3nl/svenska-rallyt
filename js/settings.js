@@ -147,7 +147,27 @@ function installHelp() {
 }
 
 // the service worker: installable and playable offline (not in a frame, and only over https or on this computer)
+// It serves one whole release from its cache (offline first); here the page asks for a newer release: when the
+// game opens (sw.js fetched past every HTTP cache), when it comes back to the front, and every half hour.
+// A new release installs in the background and takes over: newVersionReady() then reloads, or offers to.
 if ("serviceWorker" in navigator && !EMBEDDED && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
-  addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+  const hadWorker = !!navigator.serviceWorker.controller; // the first install of all is no update
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) newVersionReady(); });
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+      const check = () => reg.update().catch(() => {}); // offline: try again later
+      check();
+      setInterval(check, 30 * 60 * 1000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    }).catch(() => {});
+  });
+}
+// A new release is ready. In the menu and not in a room, the page simply reloads into it; otherwise (a race, a
+// room, a result) the menu shows a Reload button, and going back to the menu on your own reloads (toMenu()).
+let updateReady = false;
+function newVersionReady() {
+  updateReady = true;
+  if (typeof mode !== "undefined" && mode === "menu" && !(typeof netOn === "function" && netOn())) { location.reload(); return; }
+  const box = document.getElementById("updateBox"); if (box) box.hidden = false;
 }
 // @license-end

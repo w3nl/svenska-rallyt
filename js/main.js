@@ -54,7 +54,7 @@ function setLevel(k, quiet) {
   st.best = +store.get("best-" + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
-  if (netOn() && !leader()) showRoomLink(); // the host's address bar carries the track, for a link copied from there
+  if (netOn() && NET.code) showRoomLink(); // the invitation link in the address bar follows the track
 }
 function setCar(i) {
   carI = (i + CARS.length) % CARS.length; store.set("car", CARS[carI].name);
@@ -97,10 +97,31 @@ $("name").addEventListener("change", () => { store.set("name", playerName()); ne
 $("join").onclick = () => {
   const c = $("code").value.trim();
   if (!c) { netStatus(t("needCode")); $("code").focus(); return; }
-  $("versionBox").hidden = true; netJoin(c, false);
+  hideMismatch(); netJoin(c, false);
 };
-$("newCode").onclick = () => { $("versionBox").hidden = true; $("code").value = newRoomCode(); netJoin($("code").value, true); };
-$("reload").onclick = () => location.reload();
+$("newCode").onclick = () => { hideMismatch(); $("code").value = newRoomCode(); netJoin($("code").value, true); };
+// Elements new in this release are looked up with opt(): the service worker can answer the page from an older
+// cached release while the scripts come fresh, and the game must still start then (see AGENTS.md)
+function opt(id, fn) { const el = $(id); if (el) fn(el); }
+// the version of the room a link came from, while its mismatch is shown (redrawn in a new language)
+let mismatchV = 0;
+opt("reload", (el) => (el.onclick = () => location.reload()));
+opt("updateBtn", (el) => (el.onclick = () => location.reload()));
+
+// The invitation link: the room, the host's track (a joiner loads it before connecting) and the game's version
+// (a joiner on another version is told so instead of joining; see the invite handling at the end of this file).
+// A guest's link carries the host's track too, also while the guest still looks at a result on the old one.
+function roomLink() {
+  const L = netOn() && leader(), lv = L && L.level ? L.level : level;
+  return location.origin + location.pathname + "?room=" + NET.code + "&level=" + encodeURIComponent(lv) + "&v=" + GAME_VERSION;
+}
+// the address bar shows the invitation link while in a room, so a link copied from there is right as well
+function showRoomLink() {
+  const want = roomLink().slice(location.origin.length);
+  if (location.pathname + location.search !== want) { try { history.replaceState(null, "", want); } catch (_) {} }
+}
+// players in the room on another version of the game (from their hello), so the room can warn about it
+function otherVersions() { return Object.values(NET.peers).filter((p) => p.hello && p.v !== GAME_VERSION); }
 $("leave").onclick = () => netLeave();
 $("copy").onclick = async () => {
   const url = roomLink();
@@ -140,7 +161,8 @@ function onNetChange() {
   $("lastRace").hidden = phase !== 3;
   if (phase === 3) $("lastRace").innerHTML = `<b>${t("lastRace")}</b>` + resultList(rows);
   const odd = on ? otherVersions() : [];
-  $("versionNote").textContent = odd.length ? t("versionWarn", { names: odd.map((p) => p.name || t("player")).join(", "), v: GAME_VERSION }) : "";
+  opt("versionNote", (el) => (el.textContent = odd.length ? t("versionWarn", { names: odd.map((p) => p.name || t("player")).join(", "), v: GAME_VERSION }) : ""));
+  if (on && NET.code) showRoomLink();
   $("hostNote").textContent = !on ? "" : L ? t("hostNote", { name: L.name || t("player") }) : peerCount() ? t("youStart") : "";
   const ready = canStart();
   $("go").disabled = !ready;
@@ -288,6 +310,7 @@ function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
 // a race on your own pauses when the page is hidden (another tab, another app on the phone)
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "race" && !netOn()) pause(); });
 function toMenu() {
+  if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
   const wasRacing = racingNow() || mode === "result";
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("watching"); NET.watch = "";
@@ -634,6 +657,7 @@ function tick(ts) {
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
   carInfo(); levelInfo(); onNetChange();
+  if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
@@ -659,9 +683,11 @@ if (invite) {
   }
 }
 function versionMismatch(theirs) {
-  $("versionBox").hidden = false;
-  $("versionMsg").textContent = t(theirs > GAME_VERSION ? "versionOld" : "versionNew", { room: theirs, mine: GAME_VERSION });
-  $("reload").hidden = !(theirs > GAME_VERSION);
+  mismatchV = theirs;
+  opt("versionBox", (el) => (el.hidden = false));
+  opt("versionMsg", (el) => (el.textContent = t(theirs > GAME_VERSION ? "versionOld" : "versionNew", { room: theirs, mine: GAME_VERSION })));
+  opt("reload", (el) => (el.hidden = !(theirs > GAME_VERSION)));
 }
+function hideMismatch() { mismatchV = 0; opt("versionBox", (el) => (el.hidden = true)); }
 requestAnimationFrame(tick);
 // @license-end

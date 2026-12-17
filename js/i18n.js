@@ -70,6 +70,8 @@ const STR = {
   versionTag: { nl: "versie {v}", en: "version {v}", sv: "version {v}" },
   versionWarn: { nl: "⚠ {names} speelt een andere versie dan jij (versie {v}). Laat iedereen de pagina herladen.", en: "⚠ {names} plays another version than you (version {v}). Have everyone reload the page.", sv: "⚠ {names} kör en annan version än du (version {v}). Låt alla ladda om sidan." },
   stillDriving: { nl: "rijdt nog · ronde {lap}", en: "still racing · lap {lap}", sv: "kör fortfarande · varv {lap}" },
+  updateReady: { nl: "Er is een nieuwe versie van het spel.", en: "A new version of the game is ready.", sv: "En ny version av spelet finns." },
+  reloadNow: { nl: "🔄 Nu herladen", en: "🔄 Reload now", sv: "🔄 Ladda om nu" },
   roomCode: { nl: "Kamercode", en: "Room code", sv: "Rumskod" },
   join: { nl: "Doe mee", en: "Join", sv: "Gå med" },
   newRoom: { nl: "Kamer hosten", en: "Host a room", sv: "Starta ett rum" },

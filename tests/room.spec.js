@@ -3,7 +3,12 @@
 const { test, expect } = require("@playwright/test");
 const { seed, noErrors } = require("./helpers");
 
+// a stand-in for the P2P library, so a link can really join (WebRTC does not run in the test browser), also when
+// the address bar holds a room's link and a test reloads the page
+const fakeLib = "export const selfId = 'me'; export function joinRoom() { return { makeAction() { return [() => {}, () => {}]; }, onPeerJoin() {}, onPeerLeave() {}, leave() {} }; }";
+
 test.beforeEach(async ({ page }) => {
+  await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
   await seed(page);
   await page.evaluate(() => {
     window.sent = [];
@@ -262,11 +267,8 @@ test("a player on another version shows up with a warning in the room", async ({
   await expect(page.locator("#peers li", { hasText: "Old" }).locator(".tag.warn")).toHaveText(/version \d+/);
 });
 
-// a stand-in for the P2P library, so a link can really join (WebRTC does not run in the test browser)
-const fakeLib = "export const selfId = 'me'; export function joinRoom() { return { makeAction() { return [() => {}, () => {}]; }, onPeerJoin() {}, onPeerLeave() {}, leave() {} }; }";
 
 test("opening a link on the same version loads the host's track and joins as a guest", async ({ page }) => {
-  await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
   const v = await page.evaluate(() => GAME_VERSION);
   await page.goto(`/?lang=en&room=QWERT&level=abisko&v=${v}`);
   await expect.poll(() => page.evaluate(() => netOn() && [NET.code, NET.host, level])).toEqual(["QWERT", false, "abisko"]);
@@ -282,4 +284,33 @@ test("opening a link from another version tells you so instead of joining", asyn
   await page.goto(`/?lang=en&room=QWERT&v=${v - 1}`);
   await expect(page.locator("#versionMsg")).toContainText("Ask the host to reload the page");
   await expect(page.locator("#reload")).toBeHidden();
+});
+
+test("a guest's invitation link carries the host's track, also while the guest's own track lags behind", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    peer("h", { host: true, name: "Anna", level: "abisko" });
+    mode = "result";                               // still on the result of the last race: no track change yet
+    NET.peers.h.level = "dalarna"; onNetChange();
+    return [level, roomLink().split("?")[1], location.search.slice(1)];
+  });
+  expect(r[0]).not.toBe("dalarna");
+  expect(r[1]).toMatch(/^room=ABCDE&level=dalarna&v=\d+$/);
+  expect(r[2]).toBe(r[1]);
+});
+
+test("the version message follows a change of language", async ({ page }) => {
+  const v = await page.evaluate(() => GAME_VERSION);
+  await page.goto(`/?lang=en&room=QWERT&v=${v + 1}`);
+  await expect(page.locator("#versionMsg")).toContainText("Update the game to join");
+  await page.locator('#langs button[data-lang="nl"]').click();
+  await expect(page.locator("#versionMsg")).toContainText("Werk het spel bij om mee te doen");
+});
+
+test("the room still works on a page from the release before, without this release's new elements", async ({ page }) => {
+  await page.evaluate(() => {
+    for (const id of ["versionBox", "versionMsg", "reload", "versionNote"]) document.getElementById(id)?.remove();
+    peer("x", { name: "Old", v: GAME_VERSION - 1 });
+    onNetChange(); hideMismatch(); versionMismatch(GAME_VERSION + 1); onLangChange();
+  });
+  // noErrors() after the test: nothing threw
 });
