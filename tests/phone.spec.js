@@ -34,18 +34,24 @@ test("steering by moving the phone: turn to steer, flat is gas, upright is brake
     for (let i = 0; i < 12; i++) dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: b, gamma: g }));
     pollInput(); return { steer: input.steer, gas: input.gas, brake: input.brake };
   }, [beta, gamma]);
-  // turning on in the settings shows the angles; ◀ ▶ and GAS hide in a race, REM and HAND stay
-  await page.locator("#settingsBtn").tap();
+  // turning on in the controls screen shows the angles; ◀ ▶ and GAS hide in a race, REM and HAND stay
+  await page.locator("#helpBtn").tap();
   await expect(page.locator("#set-tiltRest")).toHaveCount(0);
+  await expect(page.locator("#tiltBox h2")).toHaveText(/Steer by moving|Sturen met bewegen|Styr genom att röra/);
   await page.locator("#setTilt").tap();
   await expect(page.locator("#setTilt")).toHaveAttribute("aria-checked", "true");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).tilt)).toBe(true);
   await expect(page.locator("#set-tiltRest")).toHaveValue("45");
   await expect(page.locator("#tiltSpan")).toContainText("0°–42°");
+  // switched off again, the angles go; on again, they are back
+  await page.locator("#setTilt").tap();
+  await expect(page.locator("#set-tiltRest")).toHaveCount(0);
+  await page.locator("#setTilt").tap();
+  await expect(page.locator("#set-tiltRest")).toHaveValue("45");
   await expect(page.locator("#tiltSpan")).toContainText("48°–90°");
   await hold(0, -30);
   await expect(page.locator("#tiltNow")).toContainText("60°");
-  await page.locator("#settingsBack").tap();
+  await page.locator("#helpBack").tap();
   await page.locator("#go").tap();
   await page.evaluate(() => run(4 * 60));
   await expect(page.locator("#gas")).toBeHidden();

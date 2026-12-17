@@ -37,5 +37,10 @@ const wanted = FILES.map((f) => (fs.statSync(path.join(ROOT, f)).isDirectory() ?
 for (const w of wanted) if (!watch.includes(w)) fail(`${w} is built but not in the Cloudflare watch paths in docs/cloudflare-pages.md`);
 for (const w of watch) if (!wanted.includes(w)) fail(`docs/cloudflare-pages.md watches ${w}, which the build does not copy`);
 
+// Every text key in STR (js/i18n.js) once: a second entry with the same key silently replaces the first.
+const strKeys = (read("js/i18n.js").match(/^  [A-Za-z_][\w]*:/gm) || []).map((k) => k.trim().slice(0, -1));
+const seenKeys = new Set();
+for (const k of strKeys) { if (seenKeys.has(k)) fail(`js/i18n.js: the text key ${k} is there twice`); seenKeys.add(k); }
+
 if (bad) process.exit(1);
 console.log("All scripts are fine, and the offline list is complete.");

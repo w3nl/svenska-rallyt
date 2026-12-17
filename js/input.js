@@ -127,10 +127,11 @@ function tiltUpdate() {
 function onTilt(e) {
   if (e.beta == null || e.gamma == null) return;
   const a = tiltAngles(e.beta, e.gamma, screenAngle());
-  const k = tilt.seen ? 0.5 : 1; // a little smoothing, as the sensor shakes in the hand
+  const first = !tilt.seen, k = first ? 1 : 0.5; // a little smoothing, as the sensor shakes in the hand
   tilt.roll += (a.roll - tilt.roll) * k; tilt.pitch += (a.pitch - tilt.pitch) * k;
   tilt.seen = performance.now();
   tiltUpdate();
+  if (first) applyTilt();
   if (typeof showTiltNow === "function") showTiltNow();
 }
 addEventListener("deviceorientation", onTilt);
@@ -141,7 +142,13 @@ function askTilt() {
   if (D && typeof D.requestPermission === "function") return D.requestPermission().then((r) => r !== "denied").catch(() => false);
   return Promise.resolve(!!D);
 }
+// can this device steer by moving? A touch screen with the orientation event (a computer has the event but no
+// sensor), or any device that has sent real angles
+function tiltCan() {
+  return tilt.seen > 0 || (!!window.DeviceOrientationEvent && (navigator.maxTouchPoints > 0 || matchMedia("(any-pointer: coarse)").matches));
+}
 function tiltOn() { return !!SETTINGS.tilt && tilt.seen > 0 && performance.now() - tilt.seen < 1000; }
-function applyTilt() { document.body.classList.toggle("tilt", !!SETTINGS.tilt); }
+// the touch buttons ◀ ▶ and GAS step aside only once the phone really sends its angles
+function applyTilt() { document.body.classList.toggle("tilt", !!SETTINGS.tilt && tilt.seen > 0); }
 applyTilt();
 // @license-end

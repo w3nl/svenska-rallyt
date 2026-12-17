@@ -128,7 +128,7 @@ body[data-dev="keys"] .ctl-keys, body[data-dev="pad"] .ctl-pad, body[data-dev="t
 /* settings and controls screens */
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .row2 .ghost { margin-top: 8px; }
-#settings h3 { font-size: 13px; font-weight: 800; margin: 10px 0 2px; opacity: .85; }
+#help h3 { font-size: 13px; font-weight: 800; margin: 10px 0 2px; opacity: .85; }
 #settings h2, #help h2 { font-size: 15px; font-weight: 800; color: var(--yellow); margin: 16px 0 6px; }
 .setrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; }
 .toggle { min-width: 64px; min-height: 40px; border: 0; border-radius: 20px; background: #ffffff22; color: #fff; font-weight: 800; }
@@ -139,6 +139,7 @@ input[type="range"] { width: min(160px, 40vw); min-height: 32px; accent-color: v
 .seg3 button.on { background: var(--yellow); color: #0b1d33; }
 #installInfo { background: #ffffff14; border-radius: 10px; padding: 10px 12px; opacity: 1; }
 #settings a, #help a { color: var(--yellow); }
+#tiltBox { margin-bottom: 6px; }
 #helpBody dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; }
 #helpBody dt { font-weight: 800; white-space: nowrap; }
 #helpBody dd { margin: 0; opacity: .9; }
