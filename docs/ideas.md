@@ -1,6 +1,6 @@
 # Ideas for Svenska Rallyt
 
-Saved ideas for later, and the lessons from Timmy that fit this game. Built ones are marked *(built)*.
+Saved ideas for later, and the lessons from Timmy that fit this game. Built ones are marked *(built)*. The lessons from building this game itself are in `docs/lessons.md`.
 
 ## Lessons from Timmy
 
