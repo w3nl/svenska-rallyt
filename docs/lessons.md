@@ -1,0 +1,62 @@
+# Lessons learned
+
+What went wrong or took more than one try while building Svenska Rallyt, and what to do instead. Each lesson names
+where it lives in the code now. Add a lesson when a fix needed a second round, a review found a real bug, or a test
+turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`.
+
+## Racing together
+
+- **Trystero's built-in relay list goes stale.** Trystero 0.21.6 picks 5 Nostr relays from a list of 2024; many are
+  gone, so two players could sit in the same room and never meet. We keep our own list (`RELAYS` in `js/net.js`), every
+  player uses all of it, so one living relay in common is enough. Check it with `relays.html` from a real browser
+  before changing it, and raise `NET_PROTO` with every change, or old and new games no longer meet.
+- **Every player must build exactly the same world.** A knock is shared as "obstacle number i", which only works when
+  every obstacle has the same number everywhere. The lupins and grass drew more or fewer numbers from `rnd()` by
+  picture quality, so everything placed after them (hay bales, spectators) stood elsewhere for a player on low quality.
+  Never let anything placed with `rnd()` depend on a setting; put the seed back after such a block.
+- **What moves and matters in a race may not use `Math.random()`.** The animals wandered by `Math.random()`, so each
+  player saw them elsewhere. They now follow a walk planned from the level's seed and placed by the clock
+  (`stepAnimals(time)`). Only what changes nothing in the race (birds, clouds, rain, dust) may be random.
+- **A shared race keeps running in pause, settings and help.** Whatever the race sends (positions, knocks) must also be
+  sent in those modes, not only in mode `race`; Tessl found that knocks during a pause were lost (`shareKnock()`).
+- **The host leaving must not block the room.** While no host is there, the player with the lowest id leads
+  (`leader()`), so a room never gets stuck.
+- **Test with two real windows.** WebRTC does not run in the test browser or some previews, so the room tests fake the
+  network; only two windows on the Cloudflare preview or GitHub Pages show that players really meet.
+
+## Physics and drawing
+
+- **Clamp the car to the ground with a vertical speed, not a position.** Setting the car's height to the ground each
+  step made it sink into slopes and float over crests. A vertical speed that follows the ground, and leaves it only where
+  the ground falls away faster (`st.vy`, `CAR_FALL`, `CAR_AIR`), fixed both; a test checks uphill and downhill.
+- **When the race stands still, the time between steps must stand still too.** In pause the drawing kept moving
+  between the last two steps, so the car shook. `tick()` no longer adds time while `frozen()`.
+- **Obstacles that fall need their own mesh.** Road posts are instances of one mesh for speed; a knocked post leaves the
+  instances for a mesh of its own (`o.lift()`), and a new race puts it back.
+- **Look at the result from the angle the player sees.** The modern three-doors' glass tailgate took several rounds:
+  tinted opaque panes looked like black panels from behind. Render the car from the rear and compare with the real
+  model's look before calling it done (`docs/screenshots/tailgate-glass-*.webp`).
+
+## Offline and updates
+
+- **Without a new `CACHE` nobody gets a change.** The service worker serves the whole release from its cache; raise
+  `CACHE` and `GAME_VERSION` together on every change to the game.
+- **The service worker's fallback must not swallow other pages.** It answered every unknown navigation with the game,
+  so `relays.html` could never open for someone who had played. It now falls back to the game only for the game's own
+  address; a test opens another page after installing.
+- **An older release can meet newer files.** Globals that `render()` needs live in `main.js`, and new elements are
+  looked up with `opt()`, so a page from before never crashes on a file from after.
+
+## Tests
+
+- **A test must not depend on how many frames the machine draws.** The CI machine is slow and draws few frames; tests
+  that waited for the game loop failed now and then (the gas pad, the flags). Play exact steps with `run(n)`, call what
+  a frame would call (`pollInput()`) yourself, and set up what the frame depends on (put the camera beside the flag that
+  is checked, since far flags are not waved).
+- **Find flaky tests by running under load.** `npx playwright test --workers=6 --repeat-each=2` on a small machine
+  makes timing problems show up locally instead of once in a while on CI. Look for "retry #1" in the CI logs too: a
+  test that passes only on retry is a bug.
+- **Check that a new test fails without the fix.** Run it once against the old code (for example with `git stash` on
+  the fixed file); a test that passes either way proves nothing.
+- **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
+  real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
