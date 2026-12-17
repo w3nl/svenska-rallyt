@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the Swedish blue of the icon's sky: the background layer of the adaptive icon -->
+    <color name="ic_launcher_background">#006AA7</color>
+</resources>

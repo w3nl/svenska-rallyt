@@ -25,6 +25,67 @@ test("the touch buttons show in a race, and GAS drives", async ({ page }) => {
   await page.mouse.up();
 });
 
+test("held upright, the phone asks to turn the screen; a race on your own pauses", async ({ page }) => {
+  await expect(page.locator("#rotate")).toBeHidden();
+  await page.evaluate(() => { startRace(true); run(4 * 60); });
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(page.locator("#rotate")).toBeVisible();
+  await expect(page.locator("#rotateTitle")).toHaveText("Turn your screen");
+  expect(await page.evaluate(() => mode)).toBe("pause");
+  // sideways again: the notice goes
+  await page.setViewportSize({ width: 915, height: 412 });
+  await expect(page.locator("#rotate")).toBeHidden();
+});
+
+test("“Play upright anyway” hides the notice", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(page.locator("#rotate")).toBeVisible();
+  await page.locator("#rotateSkip").tap();
+  await expect(page.locator("#rotate")).toBeHidden();
+  await expect(page.locator("#go")).toBeInViewport();
+});
+
+test("behind “Turn your screen” keys and a controller cannot start or resume a race", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(page.locator("#rotate")).toBeVisible();
+  await page.evaluate(() => { uiAction("ok", "pad"); uiAction("pause", "keys"); });
+  expect(await page.evaluate(() => mode)).toBe("menu");
+  await page.setViewportSize({ width: 915, height: 412 });
+  await page.evaluate(() => { startRace(true); run(4 * 60); });
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(page.locator("#rotate")).toBeVisible();
+  await page.evaluate(() => { uiAction("pause", "keys"); uiAction("ok", "pad"); uiAction("back", "pad"); });
+  expect(await page.evaluate(() => mode)).toBe("pause");
+  // the browser's own activation of a focused button behind the notice (Enter on Resume) is blocked too:
+  // what lies behind the notice is inert, so Resume cannot even take the focus
+  expect(await page.evaluate(() => { document.activeElement.blur(); $("resume").focus(); return document.activeElement === $("resume"); })).toBe(false);
+  expect(await page.evaluate(() => $("menu").inert && $("hud").inert)).toBe(true);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  expect(await page.evaluate(() => mode)).toBe("pause");
+  // turning the screen gives the menu back
+  await page.setViewportSize({ width: 915, height: 412 });
+  await expect(page.locator("#rotate")).toBeHidden();
+  await expect.poll(() => page.evaluate(() => $("menu").inert)).toBe(false);
+});
+
+test.describe("without the service worker, so the test can serve the page", () => {
+  test.use({ serviceWorkers: "block" });
+  test("an older cached page without the notice still starts with this script", async ({ page }) => {
+    // the service worker can answer the page from its cache (an older release, no #rotate) while the scripts come new
+    await page.route(/\/(\?.*)?$/, async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/<div id="rotate"[\s\S]*?\n<\/div>\n/, "");
+      await route.fulfill({ response: res, body: html });
+    });
+    await page.reload();
+    expect(await page.evaluate(() => document.getElementById("rotate"))).toBeNull();
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.evaluate(() => { uiAction("ok", "pad"); run(4 * 60); });
+    expect(await page.evaluate(() => mode)).toBe("race");
+  });
+});
+
 test("steering by moving the phone: turn to steer, flat is gas, upright is brake, 45° stands still", async ({ page }) => {
   await page.context().grantPermissions(["accelerometer", "gyroscope", "magnetometer"]).catch(() => {});
   // the screen held sideways (rotated 90°); in landscape at 90° gamma is the tip of the screen (−90 upright … 0 flat)

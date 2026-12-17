@@ -1,0 +1,204 @@
+# Google Play: store listing and artwork
+
+The copy-and-upload checklist for Svenska Rallyt on Google Play. Primary language **English (United Kingdom)**, with **Dutch (Netherlands)** and **Swedish (Sweden)** as translations. The app itself is built as [`android.md`](android.md) explains; everything below is what Play Console asks for besides the `.aab`.
+
+## The pictures
+
+All made from the game itself by `npm run store` (see [below](#making-the-artwork-again)), one set per language in `docs/store-assets/play/<lang>/`:
+
+| Play Console field | File | Size |
+|---|---|---|
+| App icon | [`icons/icon-512.png`](../icons/icon-512.png) | 512×512 PNG (Play rounds the corners itself) |
+| Feature graphic | `docs/store-assets/play/<lang>/feature-graphic.jpg` | 1024×500 JPEG |
+| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-8-result.jpg` | eight of 1920×1080 JPEG (16:9) |
+| 7-inch tablet screenshots | the same eight | 1920×1080 |
+| 10-inch tablet screenshots | the same eight | 1920×1080 |
+| Chromebook screenshots | the same eight | 1920×1080 |
+
+- Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
+- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker, Småland (summer), Värmland (winter), Dalarna (autumn), Abisko (polar night, northern lights, chase camera), Höga Kusten (the coast), Gotland (a summer evening, chase camera), the finish. Play takes at most eight, so not every track has a screenshot of its own.
+- No promo video yet (optional: a YouTube link).
+
+## Main store listing
+
+### English (en-GB)
+
+**App name** (at most 30 characters)
+
+```text
+Svenska Rallyt
+```
+
+**Short description** (at most 80 characters)
+
+```text
+Drift classic Swedish rally cars from summer lakes to the northern lights.
+```
+
+**Full description** (at most 4000 characters)
+
+```text
+Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night.
+
+SEVEN TRACKS, SEVEN LANDSCAPES
+☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
+❄ Värmland: a snowy road and frozen lakes you can drift across on the ice, with much less grip.
+⛰ Jämtland: a gravel road over the fells, up and down, across a mountain river, past herds of reindeer.
+🍂 Dalarna: autumn colours in a river valley with steel arch bridges and a wet, slippery road.
+✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
+🌊 Höga Kusten: a steep coast by the sea, two tunnels through the rock and a hard sea wind.
+🌅 Gotland: a summer evening on the island, limestone gravel roads between stone walls, windmills and sea stacks.
+
+FOURTEEN CARS, EACH WITH ITS OWN CHARACTER
+From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
+
+REAL DRIFTING
+The car slides through corners. Brake before the bend, accelerate through it, and tap the handbrake to swing the rear out round a hairpin. Gravel, grass, snow and ice each grip differently.
+
+NATURAL COLLISIONS
+A tree stops you hard and spins you round, a cottage is a wall you scrape along, a snowbank swallows your speed, a snowman or a hay bale is simply knocked over, and the railings keep you off the river.
+
+RACE TOGETHER
+Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one.
+
+THREE LAPS AGAINST THE CLOCK
+Race alone against your best lap on each track, without internet.
+
+PLAY YOUR WAY
+Touch buttons, steering by moving your phone, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Three cameras, and a picture quality to suit your device. In English, Dutch and Swedish.
+
+No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
+```
+
+### Nederlands (nl-NL)
+
+**Naam**
+
+```text
+Svenska Rallyt
+```
+
+**Korte beschrijving**
+
+```text
+Drift met Zweedse rallyauto's van zomermeren tot onder het noorderlicht.
+```
+
+**Volledige beschrijving**
+
+```text
+Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht.
+
+ZEVEN BANEN, ZEVEN LANDSCHAPPEN
+☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
+❄ Värmland: een besneeuwde weg en bevroren meren waar je overheen drift, met veel minder grip.
+⛰ Jämtland: een grindweg over het fjell, bergop en bergaf, over een bergrivier, langs kuddes rendieren.
+🍂 Dalarna: herfstkleuren in een rivierdal met stalen boogbruggen en een natte, gladde weg.
+✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
+🌊 Höga Kusten: een steile kust aan zee, twee tunnels door de rots en een harde zeewind.
+🌅 Gotland: een zomeravond op het eiland, kalkstenen grindwegen tussen stenen muurtjes, molens en zeezuilen.
+
+VEERTIEN AUTO'S, ELK MET EEN EIGEN KARAKTER
+Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
+
+ECHT DRIFTEN
+De auto glijdt door de bochten. Rem vóór de bocht, geef gas erdoorheen, en tik op de handrem om de achterkant om een haarspeldbocht te zwaaien. Grind, gras, sneeuw en ijs hebben elk hun eigen grip.
+
+NATUURLIJKE BOTSINGEN
+Een boom houdt je hard tegen en laat je tollen, langs een huisje schuur je als langs een muur, een sneeuwwal slokt je snelheid op, een sneeuwpop of hooibaal gaat gewoon om, en de vangrails houden je uit de rivier.
+
+SAMEN RACEN
+Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee.
+
+DRIE RONDES TEGEN DE KLOK
+Race alleen tegen je beste ronde op elke baan, zonder internet.
+
+SPEEL ZOALS JIJ WILT
+Aanraakknoppen, sturen door je telefoon te bewegen, een gamecontroller (analoog gas en rem) of een toetsenbord op een Chromebook. Drie camera's, en een beeldkwaliteit die bij je apparaat past. In het Nederlands, Engels en Zweeds.
+
+Geen advertenties, geen aankopen in de app, geen account. Gratis en open source (GPL-3.0).
+```
+
+### Svenska (sv-SE)
+
+**Namn**
+
+```text
+Svenska Rallyt
+```
+
+**Kort beskrivning**
+
+```text
+Drifta klassiska svenska rallybilar från sommarsjöar till norrskenet.
+```
+
+**Fullständig beskrivning**
+
+```text
+Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten.
+
+SJU BANOR, SJU LANDSKAP
+☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
+❄ Värmland: en snöig väg och frusna sjöar som du driftar över på isen, med mycket mindre grepp.
+⛰ Jämtland: en grusväg över fjället, upp och ner, över en fjällälv, förbi renhjordar.
+🍂 Dalarna: höstfärger i en älvdal med bågbroar av stål och en våt, hal väg.
+✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
+🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
+🌅 Gotland: en sommarkväll på ön, grusvägar av kalksten mellan stenmurar, väderkvarnar och raukar.
+
+FJORTON BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
+Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
+
+RIKTIG DRIFTNING
+Bilen glider genom kurvorna. Bromsa före kurvan, gasa genom den och tryck lätt på handbromsen för att svänga bakvagnen runt en hårnålskurva. Grus, gräs, snö och is har alla sitt eget grepp.
+
+NATURLIGA KROCKAR
+Ett träd stoppar dig hårt och får dig att snurra, längs en stuga skrapar du som längs en vägg, en snövall slukar farten, en snögubbe eller höbal välter helt enkelt och räckena håller dig borta från älven.
+
+KÖR TILLSAMMANS
+Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa.
+
+TRE VARV MOT KLOCKAN
+Kör ensam mot ditt bästa varv på varje bana, utan internet.
+
+SPELA SOM DU VILL
+Pekknappar, styrning genom att röra telefonen, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Tre kameror och en bildkvalitet som passar din enhet. På svenska, engelska och nederländska.
+
+Inga annonser, inga köp i appen, inget konto. Gratis och öppen källkod (GPL-3.0).
+```
+
+## Store settings
+
+- **App or game:** Game. **Category:** **Racing**. **Tags:** Racing, Drifting, Arcade, Multiplayer (choose the closest ones Play Console offers).
+- **Contact details:** e-mail `w3n@w3news.org`, website `https://w3nl.github.io/svenska-rallyt/`.
+- **Price:** free. **Countries:** all.
+
+## App content (policy questions)
+
+Answer every question truthfully for the version you upload; check the answers again whenever the game gains a network or data feature. These answers follow [`privacy.html`](../privacy.html) and the code as of this version.
+
+- **Privacy policy:** `https://w3nl.github.io/svenska-rallyt/privacy.html` (English, Dutch and Swedish on one page).
+- **App access:** all functionality is available without special access (no login).
+- **Ads:** no, the app contains no ads.
+- **Content rating** (IARC questionnaire): category *Game*. No violence: cars bump into trees, houses, snowmen and hay bales; a car can also bump into a moose, a reindeer or the spectators behind the tape, who stand firm with a thud (they do not fall, nobody is shown hurt). Mention this where the questionnaire asks about harm to people or animals. No blood, no fear, no sexual content, no bad language, no drugs, no gambling. **Users can interact:** yes; players in a room see each other's typed name, car and position (racing together). No sharing of location, no purchases. The expected rating is the lowest age band (PEGI 3 / Everyone), possibly with the note *Users Interact*.
+- **Target audience:** suggested **13 and older** (13–15, 16–17, 18+). The game is fine for children to play, but choosing ages under 13 brings the app under the **Families policy**, which asks extra care for features where strangers can meet: in *Race together* anyone with the room code joins and sees the typed name. Choose younger ages only after reading that policy.
+- **Data safety:**
+  - *What leaves the device at all.* Racing alone sends nothing: the game's files, its font included (`vendor/fonts/`), are inside the app, and there are no ads, analytics or crash reporters. Only *Race together* (pressing *Join* or *New room*, or opening an invitation link, which joins at once) goes online: the Trystero library from jsDelivr (a download, no user data), the connection set-up through public Nostr relays (encrypted; the relays see the device's IP address and a coded room name), and then, directly between the players' devices, the name the player typed (or "Player"), the car, the track, the position on the track and the lap times. The developer runs no server and receives none of it.
+  - *Does your app collect or share any of the required user data types?* Suggested answer: **Yes**, declared conservatively. In Google's Data safety definitions, data is *collected* when the app transmits it off the device, also to third parties. Data that is only processed ephemerally still counts as collected; you declare it and tick *processed ephemerally*. Data sent with end-to-end encryption, and data on-device only, are not collected. Data a user deliberately sends to other users is not *shared*, but that exemption is about sharing, not collection. Two parts need to be judged separately:
+    - *Gameplay data between players* (the typed name, car, track, positions and lap times) goes over encrypted WebRTC channels directly to the other players' devices; the developer receives none of it. Declare **Personal info → Name** and **App activity → Other user-generated content (or Other actions)**: *collected*, **not shared** (the user sends it to other players on purpose), *optional* (only with *Race together*), purpose *App functionality*, not used for tracking or ads. Do **not** tick *processed ephemerally*: positions are thrown away within moments, but the other players' names and lap times stay in the game's memory for the results screen until the next race or leaving the room (never stored on the device, never sent to the developer), which is longer than Google's real-time definition of ephemeral.
+    - *Metadata seen by third-party services*: the Nostr relays (and jsDelivr, when the library is downloaded) see the device's IP address, as any server reached over the internet does, plus a coded room name; the connection set-up messages themselves are encrypted. Google's list has no IP-address data type of its own. The relays do not derive a location from it and the app does not send them any other identifier, so nothing more is declared for them. If you judge otherwise (Google's guidance changes), the closest types are **Location → Approximate location** or **Device or other IDs**, with the same choices as above.
+    Read the current Data safety definitions before you submit; this section is a reasoned suggestion, not legal advice.
+  - *Is all of the user data encrypted in transit?* **Yes**: WebRTC data channels are always encrypted (DTLS), and the relays and jsDelivr are reached over HTTPS/WSS.
+  - *Can users request that their data is deleted?* Nothing is held by the developer; the data on the device goes when the app's data is cleared or the app is removed.
+- **Government app, financial features, health, news, COVID-19:** no.
+- **Permissions:** only `INTERNET` (racing together). Steering by moving the phone reads the motion sensor through the WebView, which needs no permission; the readings stay on the device and are not collected.
+- **Backups:** the app allows Android's own device backup (settings and best laps can move to a new phone with the user's Google backup); `privacy.html` says so. This is the user's own backup, not data the developer receives.
+
+## Making the artwork again
+
+```bash
+npm run store
+```
+
+`tools/store-assets.js` starts the game on its own server, plays it in Chromium with Playwright (`npm ci` and `npx playwright install chromium` once, as for `npm test`; `PW_CHROMIUM=/path/to/chrome npm run store` uses a Chromium you already have), drives each scene with a small autopilot and writes the screenshots and the feature graphic for every language. It takes a few minutes. Run it again after a visible change to the game and commit the new pictures. The app icons (also the Android launcher icons) come from `npm run icons`.

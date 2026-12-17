@@ -13,11 +13,20 @@ test("every file the app keeps offline loads, and the versions agree", async ({ 
   for (const f of core) expect((await request.get("/" + (f === "./" ? "" : f))).status(), f).toBe(200);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error" && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text()); });
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto("/");
   const version = await page.evaluate(() => GAME_VERSION);
   expect(errors, errors.join("\n")).toEqual([]);
   expect(sw).toContain(`const CACHE = "rallyt-v${version}";`);
+});
+
+test("the game asks no other site for anything until you race together (its own font)", async ({ page }) => {
+  const others = [];
+  page.on("request", (r) => { const u = new URL(r.url()); if (u.hostname !== "127.0.0.1") others.push(r.url()); });
+  await page.goto("/?lang=sv");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check("800 20px Rubik") && [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Rubik" && f.status === "loaded"))).toBe(true);
+  expect(others).toEqual([]);
 });
 
 test("offline first: once installed, the game starts without a network", async ({ page, context }) => {

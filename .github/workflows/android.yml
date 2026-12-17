@@ -1,0 +1,160 @@
+# Builds the Android app (phone, tablet, Chromebook) with the game inside. On main every build becomes its own release
+# "android-v1.<run>" with svenska-rallyt.apk; with a fixed key in the secrets also a signed bundle (.aab) for Google Play.
+# See docs/android.md.
+name: Build the Android app
+# A run started by `npm run build:aab` carries its own id in its name, so that command finds its own run
+run-name: ${{ inputs.request && format('Build the Android app ({0})', inputs.request) || github.event.pull_request.title || github.event.head_commit.message || 'Build the Android app' }}
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "index.html", "privacy.html", "LICENSE", "manifest.webmanifest", "sw.js", "css/**", "js/**", "vendor/**", "icons/**", "tools/build-site.js", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", "index.html", "privacy.html", "LICENSE", "manifest.webmanifest", "sw.js", "css/**", "js/**", "vendor/**", "icons/**", "tools/build-site.js", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      request:
+        description: "An id for this run (set by npm run build:aab); leave empty"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  # a newer push replaces an older build of the same branch; a run started by npm run build:aab is never cancelled
+  group: android-${{ github.ref }}-${{ inputs.request || 'auto' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Is there a fixed key? Then we also keep the bundle for Google Play.
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      # The alias of the key: "rallyt" by default; set the repository variable ANDROID_KEY_ALIAS to use a key with another alias.
+      ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'rallyt' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.4'
+
+      - name: Check the game
+        run: npm run check
+
+      - name: Put the game in the app
+        run: |
+          # the Android SDK is already on the GitHub runner
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          node tools/build-site.js
+          rm -rf android/app/src/main/assets
+          mkdir -p android/app/src/main/assets
+          cp -r _site android/app/src/main/assets/game
+
+      - name: Fixed key (optional, so updates install over the old app)
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then exit 0; fi
+          # Tolerates line breaks (also Windows), spaces, the header and footer lines of certutil and URL-safe base64.
+          CLEAN=$(printf '%s' "$KEYSTORE" | grep -v -- '-----' | tr -d ' \r\n\t' | tr '_-' '/+')
+          # The '=' or '==' at the end often get lost when copying: add them back (keytool below catches a really cut-off key).
+          while [ $(( ${#CLEAN} % 4 )) -eq 2 ] || [ $(( ${#CLEAN} % 4 )) -eq 3 ]; do CLEAN="$CLEAN="; done
+          # Python instead of base64 -d: some versions of base64 are very strict about the last characters.
+          if ! printf '%s' "$CLEAN" | python3 -c 'import base64,sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > android/keystore.jks 2> /dev/null; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not valid base64 text of the keystore (${#CLEAN} characters). Make it again as docs/android.md says."
+            exit 1
+          fi
+          if ! KT=$(keytool -list -keystore android/keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>&1); then
+            echo "keytool says: $(printf '%s' "$KT" | grep -v JAVA_TOOL_OPTIONS | tail -1)"
+            echo "::error::The key does not open. With 'password was incorrect': check ANDROID_KEYSTORE_PASSWORD. With 'alias does not exist': make the key with -alias rallyt, or set the repository variable ANDROID_KEY_ALIAS (now: $ANDROID_KEY_ALIAS). Otherwise the text in ANDROID_KEYSTORE_BASE64 is incomplete (see docs/android.md)."
+            exit 1
+          fi
+          echo "The key is fine."
+
+      - name: Build the app
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          gradle -p android assembleDebug --no-daemon
+          cp android/app/build/outputs/apk/debug/app-debug.apk svenska-rallyt.apk
+
+      # For Google Play: a signed app bundle (.aab), only with a fixed key in the secrets (Google Play does not take an
+      # unsigned one). Without a key the release variant is still built, so errors in it (such as lint) show up at once.
+      - name: Build the bundle for Google Play (.aab)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          gradle -p android bundleRelease --no-daemon
+          if [ "$HAS_KEY" = "true" ]; then cp android/app/build/outputs/bundle/release/app-release.aab svenska-rallyt.aab; fi
+
+      - name: Notice when there is no key
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::notice::No .aab for Google Play: first set the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (see docs/android.md)."
+
+      - name: Keep the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: rallyt-android
+          path: svenska-rallyt.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+      # The bundle for Google Play is not public: only in a 7z file with a password (ANDROID_KEYSTORE_PASSWORD), and
+      # never on a release. Anyone with a GitHub account can download an artifact of a public repository.
+      - name: Encrypt the bundle for Google Play
+        if: env.HAS_KEY == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          command -v 7z > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq 7zip; }
+          MAP=android/app/build/outputs/mapping/release/mapping.txt
+          if [ -f "$MAP" ]; then cp "$MAP" rallyt-mapping.txt; fi
+          7z a -t7z -mhe=on -p"$ANDROID_KEYSTORE_PASSWORD" rallyt-google-play.7z svenska-rallyt.aab $( [ -f rallyt-mapping.txt ] && echo rallyt-mapping.txt ) > /dev/null
+          rm svenska-rallyt.aab
+
+      - name: Keep the bundle for Google Play (with a password)
+        if: env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rallyt-google-play
+          path: rallyt-google-play.7z
+          retention-days: 7
+
+      # Every build on main gets its own release, "android-v1.<run>" like the app's versionName, created with the .apk in
+      # one go (a published release may be immutable). It is never marked as the latest release.
+      - name: Publish the app as a release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="1.$GITHUB_RUN_NUMBER"; G=$(grep -oP 'GAME_VERSION = \K[0-9]+' js/settings.js)
+          TAG="android-v$V"
+          # A published release is never touched (without svenska-rallyt.apk it gets a warning). Only a draft (an earlier try that
+          # stopped between creating and publishing) is removed and made again.
+          if STATE=$(gh release view "$TAG" --json isDraft,assets --jq '"\(.isDraft) \([.assets[].name] | index("svenska-rallyt.apk") != null)"' 2>/dev/null); then
+            if [ "${STATE%% *}" = "false" ]; then
+              if [ "$STATE" = "false true" ]; then echo "::notice::The release $TAG already exists."
+              else echo "::warning::The published release $TAG has no svenska-rallyt.apk; it is left as it is."; fi
+              exit 0
+            fi
+            echo "::warning::The release $TAG is an unfinished draft; making it again."
+            gh release delete "$TAG" --yes --cleanup-tag
+          fi
+          gh release create "$TAG" svenska-rallyt.apk --target "$GITHUB_SHA" --latest=false --title "Android app $V (game v$G)" \
+            --notes "Svenska Rallyt for Android (phone, tablet, Chromebook), version $V with game version $G. Install: see docs/android.md."

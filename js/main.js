@@ -129,9 +129,10 @@ opt("updateBtn", (el) => (el.onclick = () => location.reload()));
 // The invitation link: the room, the host's track (a joiner loads it before connecting) and the game's version
 // (a joiner on another version is told so instead of joining; see the invite handling at the end of this file).
 // A guest's link carries the host's track too, also while the guest still looks at a result on the old one.
-function roomLink() {
+function roomLink(publicLink = false) {
   const L = netOn() && leader(), lv = L && L.level ? L.level : level;
-  return location.origin + location.pathname + "?room=" + NET.code + "&level=" + encodeURIComponent(lv) + "&v=" + GAME_VERSION;
+  const base = publicLink && typeof ANDROID_APP !== "undefined" && ANDROID_APP ? SITE_URL : location.origin + location.pathname;
+  return base + "?room=" + NET.code + "&level=" + encodeURIComponent(lv) + "&v=" + GAME_VERSION;
 }
 // the address bar shows the invitation link while in a room, so a link copied from there is right as well
 function showRoomLink() {
@@ -142,7 +143,7 @@ function showRoomLink() {
 function otherVersions() { return Object.values(NET.peers).filter((p) => p.hello && p.v !== GAME_VERSION); }
 $("leave").onclick = () => netLeave();
 $("copy").onclick = async () => {
-  const url = roomLink();
+  const url = roomLink(true);
   try { await navigator.clipboard.writeText(url); $("copy").textContent = t("copied"); }
   catch (_) { $("copy").textContent = url; }
   setTimeout(() => ($("copy").textContent = t("copyLink")), 2500);
@@ -457,6 +458,9 @@ function panelAction(a, from) {
   return true;
 }
 function uiAction(a, from) {
+  // while "Turn your screen" covers the game, keys and a controller do nothing behind it (no start, no resume):
+  // turn the screen, or tap one of its buttons
+  if (rotateShown()) return;
   if (mode === "menu") {
     const f = document.activeElement;
     if (f && f.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(f.type)) return; // typing a name or code
@@ -941,6 +945,56 @@ function tick(ts) {
   requestAnimationFrame(tick);
 }
 
+// ---------- the Android app's Back button ----------
+// One step back, like B on a controller: a race pauses, a screen closes, watching stops. In the main menu it returns
+// false, and the app closes.
+window.appBack = () => {
+  if (mode === "menu") return false;
+  uiAction(mode === "race" ? "pause" : "back", "app");
+  return true;
+};
+
+// ---------- landscape ----------
+// The game is made to be played with the screen sideways. The Android app and the installed web app are locked to
+// landscape (AndroidManifest.xml, manifest.webmanifest). In a browser a page cannot turn the screen, so a phone or
+// tablet held upright shows #rotate: turn your screen, or press the button for full screen in landscape (where the
+// browser can lock the orientation, such as Chrome on Android). A race on your own pauses meanwhile. "Play upright
+// anyway" hides the notice until the page is loaded again.
+let portraitOk = false;
+const canLock = () => !!(screen.orientation && screen.orientation.lock);
+function lockLandscape() {
+  if (!canLock()) return Promise.resolve(false);
+  return screen.orientation.lock("landscape").then(() => true, () => false);
+}
+async function goLandscape() {
+  const el = document.documentElement;
+  try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" }); } catch (_) {}
+  await lockLandscape();
+  checkPortrait();
+}
+// A page from an older release (the service worker's cached index.html, with this newer script from the network)
+// has no #rotate: then there is simply no notice, and the game still starts.
+const rotateShown = () => !!$("rotate") && !$("rotate").hidden;
+function checkPortrait() {
+  if (!$("rotate")) return;
+  const upright = matchMedia("(pointer: coarse)").matches && innerHeight > innerWidth * 1.05;
+  const show = upright && !portraitOk;
+  document.body.classList.toggle("portrait", show);
+  $("rotate").hidden = !show;
+  $("rotateFull").hidden = !(canLock() && document.documentElement.requestFullscreen);
+  // everything behind the notice is inert, so Enter or Space on a focused button (Resume, Start) cannot reach it
+  for (const el of document.body.children) if (el.id !== "rotate") el.inert = show;
+  if (show && mode === "race" && !netOn()) pause();
+  if (show && !$("rotate").contains(document.activeElement)) $("rotateSkip").focus({ preventScroll: true });
+}
+if ($("rotate")) {
+  $("rotateFull").onclick = () => goLandscape();
+  $("rotateSkip").onclick = () => { portraitOk = true; checkPortrait(); };
+}
+addEventListener("resize", checkPortrait);
+addEventListener("orientationchange", checkPortrait);
+if (STANDALONE) lockLandscape(); // the installed web app: already landscape by its manifest on most systems
+
 // ---------- start ----------
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
@@ -958,6 +1012,7 @@ setLevel(level, true);
 st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 showPanel("choose");
 onNetChange();
+checkPortrait();
 // An invitation link: ?room=CODE&level=KEY&v=VERSION. On another version of the game you are told so and do not
 // join (an older game reloads to update; a newer one asks the host to); otherwise the host's track loads first.
 const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");

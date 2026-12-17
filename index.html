@@ -12,8 +12,8 @@
 <meta name="description" content="A 3D rally game in the browser with classic Swedish-style cars, five tracks across Sweden (Småland, Värmland, Jämtland, Dalarna and a polar night in Abisko), and peer-to-peer racing. In Dutch, English and Swedish.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#006aa7">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<link rel="preload" href="vendor/fonts/rubik-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/rubik-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -117,6 +117,14 @@
     <div id="resultBody"></div>
     <button class="start" id="back" data-i18n="resume">Verder</button>
   </div>
+</div>
+
+<div id="rotate" role="dialog" aria-modal="true" aria-labelledby="rotateTitle" hidden>
+  <div class="phone" aria-hidden="true"><span></span></div>
+  <h2 id="rotateTitle" data-i18n="rotateTitle">Draai je scherm</h2>
+  <p data-i18n="rotateText">Svenska Rallyt speel je liggend: dan zie je de weg en heb je de knoppen onder je duimen.</p>
+  <button class="start" id="rotateFull" data-i18n="rotateFull" hidden>⛶ Volledig scherm, liggend</button>
+  <button class="ghost" id="rotateSkip" data-i18n="rotateSkip">Toch staand spelen</button>
 </div>
 
 <script src="vendor/three.min.js"></script>

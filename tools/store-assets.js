@@ -1,0 +1,110 @@
+// `npm run store`: makes the Google Play artwork from the game itself, in English, Dutch and Swedish:
+//   docs/store-assets/play/<lang>/screenshot-<n>-<scene>.jpg   1920×1080 screenshots (phone, tablet and Chromebook)
+//   docs/store-assets/play/<lang>/feature-graphic.jpg           1024×500 feature graphic
+// It starts the game on its own server, plays it with Playwright (the same Chromium as `npm test`) and drives the
+// car along the road with a little autopilot, so the pictures follow the game when the game changes. Run it again
+// after a visible change. PW_CHROMIUM=/path/to/chrome uses a Chromium that is already installed.
+// See docs/store-listings.md for what goes where in Play Console.
+const fs = require("fs"), path = require("path"), { spawn } = require("child_process");
+const { chromium } = require("@playwright/test");
+
+const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-assets", "play");
+const PORT = 4193, BASE = `http://127.0.0.1:${PORT}/`;
+const LANGS = ["en", "nl", "sv"];
+const TAGLINE = {
+  en: "Rally through Sweden, from summer lakes to the northern lights",
+  nl: "Rally door Zweden, van zomermeren tot het noorderlicht",
+  sv: "Rally genom Sverige, från sommarsjöar till norrskenet"
+};
+const font = (w) => `@font-face{font-family:Rubik;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, "vendor", "fonts", `rubik-${w}.woff2`)).toString("base64")}) format("woff2")}`;
+const FONTS = font(500) + font(800);
+const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
+
+// the scenes: a level (a key of LEVELS), a car (by name), the camera (a key of CAMS, high by default), how many seconds to drive (0: stay in the menu) and what
+// to show. Google Play takes at most eight screenshots.
+const SCENES = [
+  { name: "menu", level: "smaland", car: "Räv", drive: 0 },
+  { name: "smaland", level: "smaland", car: "Varg", drive: 9 },
+  { name: "varmland", level: "varmland", car: "Lodjur", drive: 13 },
+  { name: "dalarna", level: "dalarna", car: "Falk", drive: 20 },
+  { name: "abisko", level: "abisko", car: "Järv", drive: 14, camera: "chase" },
+  { name: "hogakusten", level: "hogakusten", car: "Svala", drive: 12 },
+  { name: "gotland", level: "gotland", car: "Gulsparv", drive: 14, camera: "chase" },
+  { name: "result", level: "smaland", car: "Örn", drive: 4, result: true }
+];
+
+// In the page: start a race, play the countdown, drive `secs` seconds along the road, then let the camera settle.
+function play({ level, car, drive, result, camera = "high" }) {
+  SETTINGS.camera = camera;
+  setLevel(level, true); setCar(Math.max(0, CARS.findIndex((c) => c.name === car)));
+  if (!drive) { for (let i = 0; i < 40; i++) render(1, 0.05); return; }
+  startRace(true); run(4 * 60);
+  run(Math.round(drive * 60), () => {
+    // aim at the road a little ahead; ease off at speed so the car stays on the road
+    const i = nearest(st.x, st.z, st.idx || 0, 40), s = S[(i + 14) % M];
+    let d = Math.atan2(s.x - st.x, s.z - st.z) - st.h; d = Math.atan2(Math.sin(d), Math.cos(d));
+    input.steer = Math.max(-1, Math.min(1, d * 2.5)); input.gas = st.vf > 22 ? 0.4 : 1; input.brake = 0; input.hand = false;
+  });
+  if (result) { st.laps = [61.84, 59.27, 58.93]; st.best = 58.93; finish(); }
+  for (let i = 0; i < 40; i++) render(1, 0.05);
+}
+
+async function main() {
+  const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
+  const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+  let browser = null;
+  try {
+    browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
+    for (let k = 0; k < 50; k++) { try { await fetch(BASE); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 100)); } }
+    for (const lang of LANGS) {
+      const dir = path.join(OUT, lang);
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir, { recursive: true });
+      // 960×540 at twice the pixels: 1920×1080, with the HUD and menus at the size a phone shows them
+      const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
+      page.on("pageerror", (e) => console.error(lang, e.message));
+      await page.goto(BASE + "?lang=" + lang);
+      await page.evaluate((lang) => {
+        localStorage.clear(); localStorage.setItem("rallyt-lang", lang);
+        localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "high", fps: false }));
+      }, lang);
+      await page.reload();
+      await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");
+      await page.evaluate(() => document.fonts.ready);
+      for (const [n, scene] of SCENES.entries()) {
+        await page.evaluate(() => { if (mode !== "menu") toMenu(); });
+        await page.evaluate(play, scene);
+        await page.screenshot({ path: path.join(dir, `screenshot-${n + 1}-${scene.name}.jpg`), type: "jpeg", quality: 88 });
+      }
+
+      // the feature graphic: the Småland road without HUD or menu, with the icon, the name and a line of text
+      await page.evaluate(() => toMenu());
+      await page.evaluate(play, { level: "smaland", car: "Varg", drive: 6 });
+      await page.addStyleTag({ content: "#hud, #tools, #menu, .pad, #fps { display: none !important; }" });
+      await page.setViewportSize({ width: 1024, height: 500 });
+      await page.evaluate(() => { dispatchEvent(new Event("resize")); for (let i = 0; i < 10; i++) render(1, 0.05); });
+      const shot = "data:image/png;base64," + (await page.screenshot({ type: "png" })).toString("base64");
+      const card = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });
+      await card.setContent(`<!doctype html><meta charset="utf-8">
+        <style>${FONTS}html,body{margin:0;width:1024px;height:500px;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
+        .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+        .shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b1d33f0,#0b1d33b0 46%,#0b1d3300 75%)}
+        .brand{position:absolute;left:56px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:28px}
+        .icon{width:150px;height:150px;border-radius:30px;box-shadow:0 8px 30px #0006}
+        h1{margin:0;font-weight:800;font-size:64px;line-height:1;border-left:10px solid #fecc02;padding-left:16px}
+        p{margin:14px 0 0 26px;font-weight:500;font-size:26px;color:#fecc02;max-width:440px;line-height:1.2}</style>
+        <img class="bg" src="${shot}"><div class="shade"></div>
+        <div class="brand"><img class="icon" src="${ICON}"><div><h1>Svenska Rallyt</h1><p>${TAGLINE[lang]}</p></div></div>`);
+      await card.evaluate(() => document.fonts.ready);
+      await card.screenshot({ path: path.join(dir, "feature-graphic.jpg"), type: "jpeg", quality: 92 });
+      await card.close();
+      await page.close();
+      console.log("store artwork in " + path.relative(ROOT, dir) + "/");
+    }
+  } finally {
+    if (browser) await browser.close();
+    server.kill(); // also when the browser did not start, so the port is free again
+  }
+}
+
+main().catch((e) => { console.error(e); process.exitCode = 1; });

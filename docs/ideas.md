@@ -7,7 +7,7 @@ Saved ideas for later, and the lessons from Timmy that fit this game. Built ones
 What worked in Timmy (`w3nl/timmy`), and how it applies here:
 
 - **A fixed time step** with drawing in between, so the game plays the same on every device and tests can play exact steps. *(built: `step()`, `render()`, `run(n)`)*
-- **Automatic tests on every pull request** with Playwright: the game tests fail on a page or console error (via `seed()` and `noErrors()`; Google Fonts failures are ignored, as the game works without them); tests play exact steps instead of waiting. *(built: `tests/`, `.github/workflows/tests.yml`)*
+- **Automatic tests on every pull request** with Playwright: the game tests fail on a page or console error (via `seed()` and `noErrors()`); tests play exact steps instead of waiting. *(built: `tests/`, `.github/workflows/tests.yml`)*
 - **Installable and offline**: a manifest, icons and a network-first service worker that skips GitHub Pages' 10-minute HTTP cache, with `CACHE` and `GAME_VERSION` raised together. No runtime dependencies from a CDN for the game itself. *(built: `sw.js`, `manifest.webmanifest`, `vendor/three.min.js`)*
 - **Settings for sound and picture**, all usable with only a keyboard or a controller, and an FPS counter. *(built: `js/settings.js`)*
 - **A controls screen** with the device you used last first. *(built: `js/help.js`)*
@@ -17,7 +17,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **Game feel**: short, deterministic feedback (dust, a tiny freeze on a hit, a flash), never holding the game, plus a setting for less shaking and flashing.
 - **Touch buttons that grow with the screen**, with a hit area a little outside the circle, and a thumb that can roll from ◀ to ▶ without lifting.
 - **Held keys survive menus**: after a menu, buttons still held count again without repeating one-shot presses.
-- **The same files as apps**: Android (a WebView around `_site/`), a Chrome and Firefox extension, a Linux snap, itch.io; with `privacy.html` for the stores and links to the source and licence in the game.
+- **The same files as apps**: Android (a WebView around `_site/`) *(built: `android/`, `docs/android.md`, `privacy.html`)*; still to do: a Chrome and Firefox extension, a Linux snap, itch.io.
 - **A demo that plays itself** after a while on the title screen, and **the maker's notes**: small optional secrets.
 
 ## Driving

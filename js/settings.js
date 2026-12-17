@@ -2,11 +2,15 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 24;
+const GAME_VERSION = 25;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
-const STANDALONE = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
+// inside the Android app (android/): the game's files come from the app itself at this address
+const ANDROID_APP = location.hostname === "appassets.androidplatform.net";
+// the public address of the game: invitation links and the privacy policy point here, also from the Android app
+const SITE_URL = "https://w3nl.github.io/svenska-rallyt/";
+const STANDALONE = ANDROID_APP || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
 
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
@@ -63,7 +67,7 @@ function buildSettings() {
     `<h2>${t("app")}</h2>` +
     `<button id="installBtn" class="ghost wide">${STANDALONE ? t("installedAlready") : t("install")}</button>` +
     `<div id="installInfo" class="help" hidden></div>` +
-    `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="LICENSE" target="_blank">GPL-3.0</a></p>`;
+    `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${ANDROID_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>`;
 
   const toggle = (id, key, after) => {
     $(id).onclick = () => { SETTINGS[key] = !SETTINGS[key]; saveSettings(); after && after(); refreshSettings(id); };
@@ -148,11 +152,11 @@ function installHelp() {
   return t("installDesktop");
 }
 
-// the service worker: installable and playable offline (not in a frame, and only over https or on this computer)
+// the service worker: installable and playable offline (not in a frame or the Android app, and only over https or on this computer)
 // It serves one whole release from its cache (offline first); here the page asks for a newer release: when the
 // game opens (sw.js fetched past every HTTP cache), when it comes back to the front, and every half hour.
 // A new release installs in the background and takes over: newVersionReady() then reloads, or offers to.
-if ("serviceWorker" in navigator && !EMBEDDED && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+if ("serviceWorker" in navigator && !EMBEDDED && !ANDROID_APP && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
   const hadWorker = !!navigator.serviceWorker.controller; // the first install of all is no update
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) newVersionReady(); });
   addEventListener("load", () => {
