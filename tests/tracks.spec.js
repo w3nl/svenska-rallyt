@@ -197,6 +197,28 @@ test("the time of day belongs to the level: Abisko is night, with headlights, st
   await expect(page.locator("#lDesc")).toHaveText("❄ Winter · 🌙 Night · Polar night under the northern lights");
 });
 
+test("Gotland: a summer evening with headlights, the sea with its stacks, stone walls and mills that turn into the wind", async ({ page }) => {
+  await page.evaluate(() => setLevel("gotland", true));
+  await expect(page.locator("#lDesc")).toHaveText("☀ Summer · 🌇 Dusk · A limestone coast, sea stacks and mills");
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const minX = Math.min(...S.map((s) => s.x));
+    // the sea begins some 80 m past the road (minX: its easternmost point) and the stacks stand on the shore beyond it
+    const stacks = obstacles.filter((o) => o.kind === "rock" && o.x < minX - 40), wall = obstacles.filter((o) => o.kind === "rock" && roadDist(o.x, o.z) < W / 2 + 7);
+    const sea = waterAt(minX - 150, 0) != null;
+    // every mill faces where the wind comes from (its sails on that side of the post), and turns faster in a gale
+    const a = T.wind[0] * Math.PI / 180, fx = -Math.sin(a), fz = Math.cos(a), v = new THREE.Vector3();
+    const facing = life.mills.every((m) => { m.getWorldPosition(v); const p = m.parent.position; return ((v.x - p.x) * fx + (v.z - p.z) * fz) > 1.5; });
+    const turn = (ms) => { const w = T.wind; T.wind = [w[0], ms]; const m = life.mills[0], r0 = m.rotation.z; stepLife(0.5, 1, 0, 0); T.wind = w; return m.rotation.z - r0; };
+    return { lamps: T.lamps > 0 && headLight.intensity > 0, sea, stacks: stacks.length, wall: wall.length, mills: life.mills.length, facing, calm: turn(1), gale: turn(15) };
+  });
+  expect(r).toMatchObject({ lamps: true, sea: true, mills: 4, facing: true });
+  expect(r.stacks).toBeGreaterThan(2); // most stand in the water
+  expect(r.wall).toBeGreaterThan(30);
+  expect(r.calm).toBeGreaterThan(0);
+  expect(r.gale).toBeGreaterThan(r.calm * 3);
+});
+
 // Every road: a long lap with many bends (drawn as corner points with bends: routePath() in data.js), bends that fit
 // on their straights, stretches of road that keep apart, a straight at the start, bridges and tunnels in good places.
 test("every road is long and winding, its bends fit, its stretches keep apart, and it starts on a straight", async ({ page }) => {

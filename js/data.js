@@ -40,7 +40,9 @@ const TIMES = {
 // gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights), clouds (0 a
 // clear sky … 1 many clouds; the season and the time of day set it too), rain,
 // tunnels [[from, to], …] (lap fractions where the road goes through a mountain, with a rock cutting before and
-// after), sea (the coast on the east side: land beyond it drops into the sea).
+// after), sea (the coast on the east side: land beyond it drops into the sea; coast: how many metres past the road's
+// easternmost point, 120 if left out), raukar (limestone sea stacks along
+// the coast), mills (old wooden post mills whose sails turn in the wind), stonewall (low stone walls for the fences).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -149,6 +151,20 @@ LEVELS.hogakusten = {
   hills: 34, peaks: 70, pines: 0.7, sea: true,
   tunnels: [[0.4, 0.46], [0.6, 0.66]], river: { a: 0.4, off: -20, w: 9, col: 0x3d6f8e, bridge: "arch" },
   clouds: 0.8, wind: [95, 14]
+};
+// Gotland on a midsummer evening: pale limestone gravel roads, stone walls and old post mills on the island, the
+// sea along the east coast with its limestone stacks (raukar) standing in the water, and a stream crossed twice
+LEVELS.gotland = {
+  name: "Gotland", season: "sommar", time: "schemer", seed: 109,
+  desc: { nl: "Kalksteenkust, raukar en molens", en: "A limestone coast, sea stacks and mills", sv: "Kalkkust, raukar och väderkvarnar" },
+  fog: [180, 720], ground: 0x8fa656, berm: 0xd6ccb4, road: 0xcdc3ab, mark: 0xa89c82, dust: 0xe6dcc4,
+  grip: [5.8, 4.3, 3, 1], max: [0.97, 0.78, 0.55, 0.5],
+  route: [[300, -280, 70], [-150, -300, 80], [-430, -200, 60], [-440, 0, 90], [-420, 200, 60], [-300, 310, 50], [-180, 230, 30],
+    [-230, 120, 30], [-120, 60, 35], [0, 150, 40], [60, 300, 50], [250, 280, 40], [200, 160, 25], [330, 100, 30], [420, -40, 60],
+    [400, -200, 50]],
+  rise: (u) => 4 * Math.sin(u * Math.PI * 6 + 0.8) + 2 * Math.sin(u * Math.PI * 14),
+  hills: 14, pines: 0.75, gravel: true, sea: true, coast: 80, raukar: true, mills: true, stonewall: true,
+  river: { a: 0, off: -60, w: 5, col: 0x4a6f86, bridge: "wood" }, wind: [235, 9]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];

@@ -95,7 +95,7 @@ function buildWorld(key) {
   hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
   sun.color.setHex(T.sun[0]); sun.intensity = T.sun[1];
   seed = T.seed; obstacles = []; lakes = [];
-  life = { flags: [], people: null, animals: [], birds: [], clouds: [] };
+  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [] };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -226,7 +226,8 @@ function buildWorld(key) {
   for (let i = 0; i < M; i += sm(9)) if (corr[i] > 0.05) keep.push({ x: S[i].x, z: S[i].z, r: 30 });
   // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
   const minX = Math.min(...S.map((s) => s.x)), seaY = Math.min(...S.map((s) => s.y)) - 4;
-  const coastX = (z) => minX - 120 + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
+  // (coast: how far past the road's easternmost point the water begins, 120 m unless the level says)
+  const coastX = (z) => minX - (T.coast || 120) + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
 
   // the river: a meandering line right across the land, its water a few metres below the land
   let river = null, rd = 1e9, ry = 0;
@@ -546,11 +547,17 @@ function buildWorld(key) {
         if ((!river || riverAt(x, z) > river.w + 6) && !corr[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
-    const fm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 2.8), mat(T.winter ? 0x6e5b4b : 0x8a7058), sticks.length * 2));
+    // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same posts to hit
+    const fm = T.stonewall ? add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.9, step * 1.15), mat(0xb4ad9e, { flatShading: true }), sticks.length))
+      : add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 2.8), mat(T.winter ? 0x6e5b4b : 0x8a7058), sticks.length * 2));
     sticks.forEach(([x, z, h, y], i) => {
-      dummy.position.set(x, y + 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
-      dummy.position.set(x, y + 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
-      if (i % 3 === 0) obstacles.push({ x, z, r: 0.2, kind: "post" });
+      if (T.stonewall) {
+        dummy.position.set(x, y + 0.3 + (i % 3) * 0.04, z); dummy.rotation.set((i % 5 - 2) * 0.02, h, (i % 4 - 1.5) * 0.03); dummy.scale.set(1, 0.9 + (i * 7 % 5) * 0.05, 1); dummy.updateMatrix(); fm.setMatrixAt(i, dummy.matrix);
+      } else {
+        dummy.position.set(x, y + 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
+        dummy.position.set(x, y + 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
+      }
+      if (i % 3 === 0) obstacles.push({ x, z, r: T.stonewall ? 0.5 : 0.2, kind: T.stonewall ? "rock" : "post" });
       keep.push({ x, z, r: 1.5 });
     });
     fm.castShadow = true;
@@ -827,6 +834,63 @@ function buildWorld(key) {
     g.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
     add(g);
   });
+
+  // raukar: limestone sea stacks along the coast, most standing in the shallow water, a few on the shore; worn
+  // pillars of stacked blocks, some wider at the top (they draw from rnd() only on a level that has them)
+  if (T.sea && T.raukar) {
+    const parts = [];
+    for (let z = -bz - 260; z < bz + 260; z += 10 + rnd() * 30) {
+      const x = coastX(z) + 12 - rnd() * 70, base = Math.max(groundY(x, z), seaY) - 1, hgt = 6 + rnd() * 9, wd = 2 + rnd() * 2.2;
+      const k = 3 + Math.floor(rnd() * 3), cap = rnd() < 0.45;
+      for (let j = 0; j < k; j++) {
+        const f = j / (k - 1), w = wd * (cap && j === k - 1 ? 1.35 : 1 - f * 0.35 + (rnd() - 0.5) * 0.25);
+        parts.push([x + (rnd() - 0.5) * 0.6, base + f * hgt + 1, z + (rnd() - 0.5) * 0.6, w, hgt / k * 1.3, rnd() * 6]);
+      }
+      if (x > coastX(z)) obstacles.push({ x, z, r: wd, kind: "rock" });
+    }
+    const rk = add(new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0xd8d0bc, { flatShading: true, roughness: 0.95 }), parts.length));
+    parts.forEach(([x, y, z, w, h, r], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r, 0); dummy.scale.set(w, h, w * 0.85); dummy.updateMatrix(); rk.setMatrixAt(i, dummy.matrix); });
+    rk.castShadow = true; rk.receiveShadow = true;
+  }
+
+  // old wooden post mills (mills): the whole house turns on its post into the wind, and the sails turn with it
+  // (stepLife(); faster in a stronger wind)
+  if (T.mills) {
+    const a = (T.wind || [0, 0])[0] * Math.PI / 180, yaw = Math.atan2(-Math.sin(a), Math.cos(a)); // facing where the wind comes from
+    [0.14, 0.36, 0.62, 0.86].forEach((u, n) => {
+      const s = S[Math.round(u * M)], side = n % 2 ? -1 : 1;
+      for (const off of [W / 2 + 24, W / 2 + 34, W / 2 + 46]) {
+        const x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
+        if (!free(x, z, 6) || waterAt(x, z) != null) continue;
+        const g = new THREE.Group(), wood = mat(0x6e5d4a), dark = mat(0x4a3d31), y = groundY(x, z);
+        const box = (w, h, l, px, py, pz, m, to = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); to.add(o); return o; };
+        // the trestle with its post, the house on top with a gabled roof, the tail pole down to the ground behind
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([p, q]) => { const l = box(0.25, 2.6, 0.25, p * 0.9, 1.1, q * 0.9, dark); l.rotation.set(q * 0.32, 0, -p * 0.32); });
+        box(0.5, 3.4, 0.5, 0, 1.7, 0, dark);
+        box(3.2, 4.2, 3.8, 0, 5.4, 0, wood);
+        const sh = new THREE.Shape(); sh.moveTo(-1.8, 0); sh.lineTo(1.8, 0); sh.lineTo(0, 1.6); sh.lineTo(-1.8, 0);
+        const rg = new THREE.ExtrudeGeometry(sh, { depth: 4.2, bevelEnabled: false }); rg.translate(0, 0, -2.1);
+        const roof = new THREE.Mesh(rg, dark); roof.position.y = 7.5; g.add(roof);
+        const tail = box(0.22, 0.22, 7.5, 0, 3.4, -4.6, dark); tail.rotation.x = -0.62;
+        box(0.9, 1.6, 0.08, 0, 4.4, -1.92, dark); // the door at the back
+        // the sails: four arms with a lattice, on the shaft at the front
+        const sails = new THREE.Group(); sails.position.set(0, 6.6, 2.3); g.add(sails);
+        box(0.35, 0.35, 0.9, 0, 0, -0.3, dark, sails);
+        for (let k = 0; k < 4; k++) {
+          const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; sails.add(arm);
+          box(0.2, 7.2, 0.14, 0, 3.7, 0, wood, arm);
+          box(1.3, 5.6, 0.05, 0.75, 4.3, 0.02, mat(0xe9e2d2), arm);
+        }
+        sails.rotation.z = n * 0.7;
+        g.traverse((o) => { o.castShadow = true; });
+        g.position.set(x, y, z); g.rotation.y = yaw; add(g);
+        life.mills.push(sails);
+        obstacles.push({ x, z, r: 1.6, kind: "house", hx: 1.3, hz: 1.3, rot: yaw }); // the trestle
+        keep.push({ x, z, r: 8 });
+        break;
+      }
+    });
+  }
 
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
   snow.visible = T.winter;
@@ -1439,6 +1503,8 @@ function stepLife(dt, t, cx, cz) {
     if (c.position.x - camX > 700) c.position.x -= 1400; else if (camX - c.position.x > 700) c.position.x += 1400;
     if (c.position.z - camZ > 700) c.position.z -= 1400; else if (camZ - c.position.z > 700) c.position.z += 1400;
   }
+  // the mills' sails turn with the wind
+  for (const m of life.mills) m.rotation.z += dt * (0.15 + wn.ms * 0.09);
   stepRain(Math.min(dt, 0.1), cx, cz, wn.x, wn.z);
 }
 
