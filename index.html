@@ -55,9 +55,14 @@
       <summary data-i18n="together">Samen racen</summary>
       <label><span data-i18n="yourName">Jouw naam</span> <input id="name" maxlength="16" autocomplete="nickname" data-i18n-ph="player" placeholder="Speler"></label>
       <div id="mpOff">
-        <p class="help" data-i18n="mpHelp">Maak een kamer en stuur de code of link naar je medespelers. Iedereen in dezelfde kamer rijdt samen, rechtstreeks van browser naar browser.</p>
+        <p class="help" data-i18n="mpHelp">Iedereen in dezelfde kamer rijdt samen, rechtstreeks van browser naar browser.</p>
+        <div id="versionBox" hidden><p id="versionMsg"></p><button id="reload" class="start" data-i18n="reload">🔄 Bijwerken</button></div>
+        <h3 data-i18n="hostTitle">🏁 Hosten</h3>
+        <p class="help" data-i18n="hostHelp">Jij kiest de baan hierboven en start de race, ook als je alleen bent.</p>
+        <button id="newCode" class="ghost wide" data-i18n="newRoom">Kamer hosten</button>
+        <h3 data-i18n="joinTitle">🚗 Meedoen</h3>
+        <p class="help" data-i18n="joinHelp">Met de code of link van de host. Je rijdt op de baan van de host; je kiest alleen je auto en naam.</p>
         <div class="row"><input id="code" maxlength="8" data-i18n-ph="roomCode" placeholder="Kamercode" autocapitalize="characters" data-i18n-aria="roomCode" aria-label="Kamercode"><button id="join" data-i18n="join">Doe mee</button></div>
-        <button id="newCode" class="ghost" data-i18n="newRoom">Nieuwe kamer maken</button>
       </div>
       <div id="mpOn" hidden>
         <p><span data-i18n="room">Kamer</span> <b id="roomCode" class="code"></b></p>
@@ -66,6 +71,7 @@
         <div class="row2" id="roles"><button id="asRacer" class="ghost" data-i18n="asRacer" aria-pressed="true">🏁 Racen</button><button id="asWatcher" class="ghost" data-i18n="asWatcher" aria-pressed="false">👀 Kijken</button></div>
         <div id="watchBox"><p class="help" data-i18n="watchHelp"></p><button id="watchBtn" class="ghost wide" data-i18n="watch" hidden>👀 Meekijken</button></div>
         <p class="help" id="hostNote"></p>
+        <p class="help warn" id="versionNote"></p>
         <p class="help" data-i18n="players">Deelnemers</p>
         <ul id="peers"></ul>
         <div id="lastRace" hidden></div>

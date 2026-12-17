@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
     Object.assign(NET, { room: { leave() {} }, code: "ABCDE", selfId: "me", joinedAt: -1e9, peerAt: -1e9, host: false });
     NET.send = { hello: (d) => sent.push(["hello", d]), start: (d) => sent.push(["start", d]), pos: () => {}, done: () => {} };
     // a player says hello, as getHello() in net.js would take it
-    window.peer = (id, o) => { NET.peers[id] = Object.assign({ id, hello: true, car: 2, name: id, level, cur: null, seenAt: performance.now() }, o); ghostMesh(NET.peers[id]); onNetChange(); };
+    window.peer = (id, o) => { NET.peers[id] = Object.assign({ id, hello: true, car: 2, name: id, level, cur: null, seenAt: performance.now(), v: GAME_VERSION }, o); ghostMesh(NET.peers[id]); onNetChange(); };
     window.frames = (n) => { for (let i = 0; i < n; i++) render(1, 1 / 30); };
   });
 });
@@ -164,7 +164,7 @@ test("a host who watches still starts the race, for the racers only; with no rac
   expect(r).toMatchObject({ order: ["g"], mode: "watch", watch: true, race: "" });
 });
 
-test("the result shows every racer's position; who is still driving is named", async ({ page }) => {
+test("the result shows every racer's position and who is still driving, and fills in as the others finish", async ({ page }) => {
   await page.evaluate(() => {
     NET.host = true;
     peer("a", { name: "Al" }); peer("b", { name: "Bo" });
@@ -173,9 +173,15 @@ test("the result shows every racer's position; who is still driving is named", a
     NET.results.a = { name: "Al", total: 110, best: 36 };
     finish();
   });
+  const rows = page.locator("#resultBody .standings li");
   await expect(page.locator("#resultTitle")).toHaveText("Finish!");
-  await expect(page.locator("#resultBody .standings li")).toHaveText([/^1Al 1:50\.00/, /^2.*\(you\) 2:00\.00/]);
-  await expect(page.locator("#resultBody")).toContainText("Still racing: Bo");
+  await expect(rows).toHaveText([/^1Al 1:50\.00/, /^2.*\(you\) 2:00\.00/, /^3Bo still racing · lap 1 \/ 3$/]);
+  // Bo drives on: his lap shows (the screen is drawn again every second)
+  await page.evaluate(() => { const s = S[40]; NET.peers.b.cur = { x: s.x, z: s.z, h: 0, v: 20, s: 0, l: 3, i: 40, f: false, r: NET.res, lv: level, t: performance.now() }; });
+  await expect(rows.nth(2)).toHaveText(/lap 3 \/ 3/);
+  // and finishes first of all: the list is sorted again
+  await page.evaluate(() => { NET.results.b = { name: "Bo", total: 100, best: 33 }; onNetChange(); });
+  await expect(rows).toHaveText([/^1Bo 1:40\.00/, /^2Al 1:50\.00/, /^3.*\(you\) 2:00\.00/]);
 });
 
 test("a spectator still watching the last race moves on to a newer start, and ignores an old or repeated one", async ({ page }) => {
@@ -226,4 +232,54 @@ test("a spectator with the settings open when the race starts watches it once ba
   expect(r.during).toEqual(["settings", ""]);
   expect(r.res).toBe("1:h");
   expect(r.after).toEqual(["watch", "1:h", "jamtland", 1]);
+});
+
+test("a host on their own can start right away; Join without a code asks for one", async ({ page }) => {
+  await page.locator("#mp summary").click();
+  const r = await page.evaluate(() => {
+    NET.host = true; onNetChange();
+    const can = [canStart(), $("go").textContent];
+    startRace(true);
+    return { can, mode, order: NET.order };
+  });
+  expect(r).toEqual({ can: [true, "Start"], mode: "race", order: ["me"] });
+  await page.evaluate(() => { toMenu(); NET.room = null; NET.code = ""; onNetChange(); });
+  await page.locator("#join").click();
+  await expect(page.locator("#netStatus")).toHaveText("Enter the host's room code.");
+  expect(await page.evaluate(() => NET.code)).toBe("");
+});
+
+test("the invitation link carries the room, the host's track and the game's version", async ({ page }) => {
+  const r = await page.evaluate(() => { NET.host = true; setLevel("dalarna"); return [roomLink(), location.search]; });
+  expect(r[0]).toMatch(/\?room=ABCDE&level=dalarna&v=\d+$/);
+  expect(r[1]).toMatch(/^\?room=ABCDE&level=dalarna&v=\d+$/);
+});
+
+test("a player on another version shows up with a warning in the room", async ({ page }) => {
+  await page.locator("#mp summary").click();
+  await page.evaluate(() => peer("x", { name: "Old", v: GAME_VERSION - 1 }));
+  await expect(page.locator("#versionNote")).toContainText("Old plays another version than you");
+  await expect(page.locator("#peers li", { hasText: "Old" }).locator(".tag.warn")).toHaveText(/version \d+/);
+});
+
+// a stand-in for the P2P library, so a link can really join (WebRTC does not run in the test browser)
+const fakeLib = "export const selfId = 'me'; export function joinRoom() { return { makeAction() { return [() => {}, () => {}]; }, onPeerJoin() {}, onPeerLeave() {}, leave() {} }; }";
+
+test("opening a link on the same version loads the host's track and joins as a guest", async ({ page }) => {
+  await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
+  const v = await page.evaluate(() => GAME_VERSION);
+  await page.goto(`/?lang=en&room=QWERT&level=abisko&v=${v}`);
+  await expect.poll(() => page.evaluate(() => netOn() && [NET.code, NET.host, level])).toEqual(["QWERT", false, "abisko"]);
+  await expect(page.locator("#versionBox")).toBeHidden();
+});
+
+test("opening a link from another version tells you so instead of joining", async ({ page }) => {
+  const v = await page.evaluate(() => GAME_VERSION);
+  await page.goto(`/?lang=en&room=QWERT&level=abisko&v=${v + 1}`);
+  await expect(page.locator("#versionMsg")).toHaveText(`This room plays version ${v + 1}; you have version ${v}. Update the game to join.`);
+  await expect(page.locator("#reload")).toBeVisible();
+  expect(await page.evaluate(() => [NET.code, level])).toEqual(["", "smaland"]);
+  await page.goto(`/?lang=en&room=QWERT&v=${v - 1}`);
+  await expect(page.locator("#versionMsg")).toContainText("Ask the host to reload the page");
+  await expect(page.locator("#reload")).toBeHidden();
 });

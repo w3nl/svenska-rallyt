@@ -54,6 +54,7 @@ function setLevel(k, quiet) {
   st.best = +store.get("best-" + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
+  if (netOn() && !leader()) showRoomLink(); // the host's address bar carries the track, for a link copied from there
 }
 function setCar(i) {
   carI = (i + CARS.length) % CARS.length; store.set("car", CARS[carI].name);
@@ -91,12 +92,18 @@ $("next").onclick = () => setCar(carI + 1);
 $("go").onclick = () => startRace(true);
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
-// a typed code joins that room; an empty one, or New room, makes a room of your own, whose races you start
-$("join").onclick = () => { const c = $("code").value; netJoin(c || newRoomCode(), !c); };
-$("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value, true); };
+// Two ways in: Host makes a room of your own (you pick the track and start the races), Join takes a code and
+// rides along on the host's track (you choose only your car and name)
+$("join").onclick = () => {
+  const c = $("code").value.trim();
+  if (!c) { netStatus(t("needCode")); $("code").focus(); return; }
+  $("versionBox").hidden = true; netJoin(c, false);
+};
+$("newCode").onclick = () => { $("versionBox").hidden = true; $("code").value = newRoomCode(); netJoin($("code").value, true); };
+$("reload").onclick = () => location.reload();
 $("leave").onclick = () => netLeave();
 $("copy").onclick = async () => {
-  const url = location.origin + location.pathname + "?room=" + NET.code;
+  const url = roomLink();
   try { await navigator.clipboard.writeText(url); $("copy").textContent = t("copied"); }
   catch (_) { $("copy").textContent = url; }
   setTimeout(() => ($("copy").textContent = t("copyLink")), 2500);
@@ -110,7 +117,8 @@ $("watchBack").onclick = () => stopWatch();
 $("asRacer").onclick = () => setRole("race");
 $("asWatcher").onclick = () => setRole("watch");
 // while in a room, check now and then whether a race started or ended (the Start and Watch buttons follow)
-setInterval(() => { if (netOn() && mode === "menu") onNetChange(); }, 1000);
+// (and in the result, who is still driving and on which lap)
+setInterval(() => { if (netOn() && (mode === "menu" || mode === "result")) onNetChange(); }, 1000);
 $("helpBtn").onclick = () => openHelp("choose");
 $("pSettings").onclick = () => openSettings("pauseCard");
 $("pHelp").onclick = () => openHelp("pauseCard");
@@ -131,6 +139,8 @@ function onNetChange() {
   $("peers").innerHTML = on ? peerList(L) : "";
   $("lastRace").hidden = phase !== 3;
   if (phase === 3) $("lastRace").innerHTML = `<b>${t("lastRace")}</b>` + resultList(rows);
+  const odd = on ? otherVersions() : [];
+  $("versionNote").textContent = odd.length ? t("versionWarn", { names: odd.map((p) => p.name || t("player")).join(", "), v: GAME_VERSION }) : "";
   $("hostNote").textContent = !on ? "" : L ? t("hostNote", { name: L.name || t("player") }) : peerCount() ? t("youStart") : "";
   const ready = canStart();
   $("go").disabled = !ready;
@@ -150,14 +160,15 @@ function onNetChange() {
 // are (host: starts the races; guest: races; spectator: watches) and their car
 function peerList(L) {
   const all = [{ id: NET.selfId, name: playerName(), car: carI, role: NET.role, me: true, lead: !L }]
-    .concat(Object.values(NET.peers).filter((p) => p.hello).map((p) => ({ id: p.id, name: p.name, car: p.car, role: p.role, racing: !!p.racing, lead: L === p })));
+    .concat(Object.values(NET.peers).filter((p) => p.hello).map((p) => ({ id: p.id, name: p.name, car: p.car, role: p.role, racing: !!p.racing, lead: L === p, v: p.v })));
   for (const p of all) p.num = p.role === "watch" ? 0 : racerNumber(p.id);
   all.sort((a, b) => (a.num || 99) - (b.num || 99) || (a.id < b.id ? -1 : 1));
   return all.map((p) => {
     const tag = p.lead ? "host" : p.role === "watch" ? "watcher" : "guest";
     const tags = `<i class="tag ${tag}">${t("tag_" + tag)}</i>` + (p.lead && p.role === "watch" ? ` <i class="tag watcher">${t("tag_watcher")}</i>` : "");
     const car = p.role === "watch" ? "" : " · " + esc(CARS[p.car] ? CARS[p.car].name : "");
-    return `<li${p.me ? ' class="me"' : ""}><span class="num">${p.num || "👀"}</span><b>${esc(p.name || "…")}</b>${p.me ? " (" + t("you") + ")" : ""} ${tags}${car}${p.racing ? " · " + t("onTrack") : ""}</li>`;
+    const ver = !p.me && p.v !== GAME_VERSION ? ` <i class="tag warn">⚠ ${p.v ? t("versionTag", { v: p.v }) : "?"}</i>` : "";
+    return `<li${p.me ? ' class="me"' : ""}><span class="num">${p.num || "👀"}</span><b>${esc(p.name || "…")}</b>${p.me ? " (" + t("you") + ")" : ""} ${tags}${ver}${car}${p.racing ? " · " + t("onTrack") : ""}</li>`;
   }).join("");
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -297,18 +308,26 @@ function resultRows() {
   const rows = NET.mine ? [{ name: playerName() + " (" + t("you") + ")", total: NET.mine.total, best: NET.mine.best, me: true }] : [];
   return rows.concat(Object.values(NET.results)).sort((a, b) => a.total - b.total);
 }
+// The result screen: everyone who finished, then the racers of this race still on the track (in the room, no
+// result yet), furthest first, with their lap; it is drawn again whenever a result or a position comes in
+function standings() {
+  const driving = (NET.order || []).filter((id) => NET.peers[id] && !NET.results[id]).map((id) => {
+    const p = NET.peers[id], c = p.cur && p.cur.r === NET.res ? p.cur : null;
+    return { name: p.name || t("player"), driving: true, lap: c ? Math.min(c.l, LAPS) : 1, prog: c ? progress(c.l, c.i, false) : 0 };
+  }).sort((a, b) => b.prog - a.prog);
+  return resultRows().concat(driving);
+}
 function resultList(rows) {
-  return `<ol class="standings">${rows.map((r, i) => `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>`;
+  return `<ol class="standings">${rows.map((r, i) => r.driving
+    ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
+    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>`;
 }
 function showResult() {
   showPanel("result");
   const mine = !!NET.mine;
   $("resultTitle").textContent = mine ? t("finish") : t("phase3");
-  // still on the track: the racers of this race who are in the room and have not finished
-  const waiting = (NET.order || []).filter((id) => NET.peers[id] && !NET.results[id]).map((id) => NET.peers[id].name);
   $("resultBody").innerHTML =
-    `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(resultRows()) +
-    (waiting.length ? `<p class="help">${esc(t("stillRacing", { names: waiting.join(", ") }))}</p>` : "") +
+    `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p><p>${t("bestEver")} <b>${fmt(st.best)}</b></p>` : "");
 }
 $("back").onclick = () => toMenu();
@@ -627,7 +646,22 @@ setLevel(level, true);
 st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 showPanel("choose");
 onNetChange();
+// An invitation link: ?room=CODE&level=KEY&v=VERSION. On another version of the game you are told so and do not
+// join (an older game reloads to update; a newer one asks the host to); otherwise the host's track loads first.
 const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");
-if (invite) { $("code").value = invite; $("mp").open = true; netJoin(invite); }
+const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
+if (invite) {
+  $("code").value = invite; $("mp").open = true;
+  if (inviteV && inviteV !== GAME_VERSION) versionMismatch(inviteV);
+  else {
+    if (Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel) && inviteLevel !== level) setLevel(inviteLevel, true);
+    netJoin(invite);
+  }
+}
+function versionMismatch(theirs) {
+  $("versionBox").hidden = false;
+  $("versionMsg").textContent = t(theirs > GAME_VERSION ? "versionOld" : "versionNew", { room: theirs, mine: GAME_VERSION });
+  $("reload").hidden = !(theirs > GAME_VERSION);
+}
 requestAnimationFrame(tick);
 // @license-end

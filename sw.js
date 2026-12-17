@@ -4,7 +4,7 @@
 // Raise CACHE together with GAME_VERSION in js/settings.js on every change to the game, and put new files in CORE
 // (tools/check.js checks both). Every file is fetched past the browser's own HTTP cache: GitHub Pages lets it keep
 // files for 10 minutes, and right after an update a stale index.html or script could meet newer ones.
-const CACHE = "rallyt-v6";
+const CACHE = "rallyt-v7";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js",
   "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/help.js", "js/main.js",

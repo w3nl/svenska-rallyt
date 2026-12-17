@@ -35,7 +35,16 @@ function newRoomCode() {
 }
 
 // hello also tells whether you are racing, and which race
-function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role }; }
+function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION }; }
+
+// The invitation link: the room, the host's track (a joiner loads it before connecting) and the game's version
+// (a joiner on another version is told so instead of joining; see the invite handling at the end of main.js)
+function roomLink() {
+  return location.origin + location.pathname + "?room=" + NET.code + "&level=" + encodeURIComponent(level) + "&v=" + GAME_VERSION;
+}
+function showRoomLink() { try { history.replaceState(null, "", roomLink().slice(location.origin.length)); } catch (_) {} }
+// players in the room on another version of the game (from their hello), so the room can warn about it
+function otherVersions() { return Object.values(NET.peers).filter((p) => p.hello && p.v !== GAME_VERSION); }
 
 // How you take part in a room: "race" (on the grid, with a number) or "watch" (a spectator: no car on the grid; every
 // race the room starts is watched). Chosen after joining with the two role buttons; kept when you change rooms.
@@ -130,6 +139,7 @@ async function netJoin(code, host) {
     const name = String(d.name || t("player")).slice(0, 16);
     if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
     p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true; p.role = d.role === "watch" ? "watch" : "race";
+    p.v = Number.isInteger(d.v) && d.v > 0 && d.v < 1e6 ? d.v : 0; // 0: a game from before hello carried its version
     p.hello = true; p.seenAt = performance.now();
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
@@ -160,7 +170,7 @@ async function netJoin(code, host) {
     if (typeof onNetChange === "function") onNetChange();
   });
   netStatus("");
-  try { history.replaceState(null, "", "?room=" + code); } catch (_) {}
+  showRoomLink();
 }
 
 function netLeave() {
