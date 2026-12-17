@@ -33,9 +33,33 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   between the last two steps, so the car shook. `tick()` no longer adds time while `frozen()`.
 - **Obstacles that fall need their own mesh.** Road posts are instances of one mesh for speed; a knocked post leaves the
   instances for a mesh of its own (`o.lift()`), and a new race puts it back.
+- **Do not trust an emoji as an icon.** 🗺 is missing from some fonts, so the route map button showed next to nothing
+  on the owner's computer while it worked everywhere we tested. Icons are drawn in code (`MAP_ICON`, an SVG). When
+  something "does not work", ask first what is seen: here the button worked, only its icon was invisible.
 - **Look at the result from the angle the player sees.** The modern three-doors' glass tailgate took several rounds:
   tinted opaque panes looked like black panels from behind. Render the car from the rear and compare with the real
   model's look before calling it done (`docs/screenshots/tailgate-glass-*.webp`).
+
+## Levels and landscape
+
+- **Draw a route as corner points, not as a shape.** The levels were first a polar spline round the middle; however it
+  was bent, it stayed a blob with notches. Corner points `[x, z, r]` with straights and arcs between them
+  (`routePath()` in `js/data.js`) give real straights, sweepers and hairpins, and `room` says at once when two bends
+  overlap. Plan first where every bridge, tunnel and corner lands along the lap, how long and how bent each bridge is,
+  and how far it is from the start.
+- **Look at the land from above before driving it.** `npm run maps` draws every level into `docs/maps/` with its
+  heights, river, lakes, bridges, tunnels and spectators. A river across a corner, lakes on a slope, a hard cliff over a
+  tunnel and too many lakes were obvious on the map and invisible from the car.
+- **The landscape has to make sense.** A river flows only downhill and lies in a valley (`riverLine`, the valley factor
+  in `terrainY()`), a tunnel goes through a ridge across the road (`ridgeY`), lakes lie on low land. The tests in
+  `tests/tracks.spec.js` check these rules, so a new level cannot break them.
+- **Check hairpins and steep stretches from the player's camera.** The owner saw on one screenshot what no test caught:
+  the land rose up to a metre over the road there, because its height came from every twelfth road sample, 30 m apart.
+  Near the road every sample now counts, and right beside it the road's own height (`trackDist()`); a test checks that
+  the land stays under the road and its verges on every level.
+- **One wind for everything.** Flags, clouds, rain, dust and the car all follow the level's `wind`; the car feels it
+  through `windNow()`, sheltered in tunnels and cuttings. A test checks that every flag on every level points downwind.
+  A wind that helps on one stretch and hinders on another is more fun than one that only slows you down.
 
 ## Offline and updates
 
@@ -60,3 +84,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   the fixed file); a test that passes either way proves nothing.
 - **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
   real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
+- **Watch how long CI takes, not only whether it is green.** When the levels grew, the test job passed its 20-minute
+  limit and was cancelled with no failing test to point at. Profiling showed most of a level's build went into the
+  distance to the road for every point of the land (now looked up in a grid, `trackDist()`), and every test loaded the
+  game twice (`seed()` now sets the storage on a light page first). The suite went from 8.6 to 5.6 minutes here.
+- **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
+  expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
+  against what the level says (its fractions, its length, `W`) and with honest margins.
