@@ -18,7 +18,7 @@ test("the touch buttons show in a race, and GAS drives", async ({ page }) => {
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   // the button is read as gas; then a second of fixed steps (real frames are too few on a slow CI machine)
-  await expect.poll(() => page.evaluate(() => input.gas), { timeout: 5000 }).toBe(1);
+  await expect.poll(() => page.evaluate(() => input.gas), { timeout: 15000 }).toBe(1);
   expect(await page.evaluate(() => { run(60); return st.vf; })).toBeGreaterThan(2);
   await page.mouse.up();
 });

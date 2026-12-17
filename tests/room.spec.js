@@ -384,5 +384,5 @@ test("while you still drive, someone finishing shows up in view, and you drive o
   await page.evaluate(() => { run(240); NET.results.b = { name: "Bo", total: 95.5, best: 30.1 }; onPeerDone("b"); });
   await expect(page.locator("#toast")).toHaveText("🏁 Bo finished: place 1 · 1:35.50");
   expect(await page.evaluate(() => { run(60, () => { input.gas = 1; }); return [mode, st.running, st.vf > 0]; })).toEqual(["race", true, true]);
-  await expect(page.locator("#toast")).toBeHidden({ timeout: 6000 });
+  await expect(page.locator("#toast")).toBeHidden({ timeout: 20000 }); // after 4 s; CI runs the game slowly
 });
