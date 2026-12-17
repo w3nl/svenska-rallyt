@@ -32,6 +32,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 #map { position: fixed; top: max(104px, calc(env(safe-area-inset-top) + 98px)); right: max(12px, env(safe-area-inset-right)); pointer-events: none; }
 .inmenu #map { display: none; }
 #mapBtn[aria-pressed="false"] { opacity: 0.55; }
+#tools .icon, #help .icon { display: block; }
+#mapBtn { display: flex; align-items: center; justify-content: center; }
 #tools button { border: 0; border-radius: 20px; background: #0007; color: #fff; font-size: 13px; padding: 8px 12px; min-height: 36px; }
 
 /* touch buttons: only on touch screens, only while racing */

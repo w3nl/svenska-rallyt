@@ -172,6 +172,10 @@ test("the route map shows the road and the cars, and M, the button or Select tur
   await expect(page.locator("#map")).toBeHidden();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).map)).toBe(false);
   await expect(page.locator("#mapBtn")).toHaveAttribute("aria-pressed", "false");
+  // the button's icon is drawn in code (not every font has the 🗺 emoji): a visible picture, no text
+  const icon = await page.locator("#mapBtn svg").boundingBox();
+  expect(icon.width).toBeGreaterThan(12);
+  expect(await page.locator("#mapBtn").innerText()).toBe("");
   await page.locator("#mapBtn").click();
   await expect(page.locator("#map")).toBeVisible();
   await page.evaluate(() => uiAction("select", "pad"));
