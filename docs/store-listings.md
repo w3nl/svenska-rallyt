@@ -13,10 +13,10 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 | Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-8-result.jpg` | eight of 1920×1080 JPEG (16:9) |
 | 7-inch tablet screenshots | the same eight | 1920×1080 |
 | 10-inch tablet screenshots | the same eight | 1920×1080 |
-| Chromebook screenshots | the same seven | 1920×1080 |
+| Chromebook screenshots | the same eight | 1920×1080 |
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
-- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker, Småland (summer), Värmland (winter), Jämtland (the fells, chase camera), Dalarna (autumn), Abisko (polar night, northern lights, chase camera), the finish.
+- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker, Småland (summer), Värmland (winter), Dalarna (autumn), Abisko (polar night, northern lights, chase camera), Höga Kusten (the coast), Gotland (a summer evening, chase camera), the finish. Play takes at most eight, so not every track has a screenshot of its own.
 - No promo video yet (optional: a YouTube link).
 
 ## Main store listing
@@ -40,13 +40,14 @@ Drift classic Swedish rally cars from summer lakes to the northern lights.
 ```text
 Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night.
 
-SIX TRACKS, SIX LANDSCAPES
+SEVEN TRACKS, SEVEN LANDSCAPES
 ☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
 ❄ Värmland: a snowy road and frozen lakes you can drift across on the ice, with much less grip.
 ⛰ Jämtland: a gravel road over the fells, up and down, across a mountain river, past herds of reindeer.
 🍂 Dalarna: autumn colours in a river valley with steel arch bridges and a wet, slippery road.
 ✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
 🌊 Höga Kusten: a steep coast by the sea, two tunnels through the rock and a hard sea wind.
+🌅 Gotland: a summer evening on the island, limestone gravel roads between stone walls, windmills and sea stacks.
 
 FOURTEEN CARS, EACH WITH ITS OWN CHARACTER
 From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
@@ -64,7 +65,7 @@ THREE LAPS AGAINST THE CLOCK
 Race alone against your best lap on each track, without internet.
 
 PLAY YOUR WAY
-Touch buttons, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Three cameras, and a picture quality to suit your device. In English, Dutch and Swedish.
+Touch buttons, steering by moving your phone, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Three cameras, and a picture quality to suit your device. In English, Dutch and Swedish.
 
 No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 ```
@@ -88,13 +89,14 @@ Drift met Zweedse rallyauto's van zomermeren tot onder het noorderlicht.
 ```text
 Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht.
 
-ZES BANEN, ZES LANDSCHAPPEN
+ZEVEN BANEN, ZEVEN LANDSCHAPPEN
 ☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
 ❄ Värmland: een besneeuwde weg en bevroren meren waar je overheen drift, met veel minder grip.
 ⛰ Jämtland: een grindweg over het fjell, bergop en bergaf, over een bergrivier, langs kuddes rendieren.
 🍂 Dalarna: herfstkleuren in een rivierdal met stalen boogbruggen en een natte, gladde weg.
 ✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
 🌊 Höga Kusten: een steile kust aan zee, twee tunnels door de rots en een harde zeewind.
+🌅 Gotland: een zomeravond op het eiland, kalkstenen grindwegen tussen stenen muurtjes, molens en zeezuilen.
 
 VEERTIEN AUTO'S, ELK MET EEN EIGEN KARAKTER
 Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
@@ -112,7 +114,7 @@ DRIE RONDES TEGEN DE KLOK
 Race alleen tegen je beste ronde op elke baan, zonder internet.
 
 SPEEL ZOALS JIJ WILT
-Aanraakknoppen, een gamecontroller (analoog gas en rem) of een toetsenbord op een Chromebook. Drie camera's, en een beeldkwaliteit die bij je apparaat past. In het Nederlands, Engels en Zweeds.
+Aanraakknoppen, sturen door je telefoon te bewegen, een gamecontroller (analoog gas en rem) of een toetsenbord op een Chromebook. Drie camera's, en een beeldkwaliteit die bij je apparaat past. In het Nederlands, Engels en Zweeds.
 
 Geen advertenties, geen aankopen in de app, geen account. Gratis en open source (GPL-3.0).
 ```
@@ -136,13 +138,14 @@ Drifta klassiska svenska rallybilar från sommarsjöar till norrskenet.
 ```text
 Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten.
 
-SEX BANOR, SEX LANDSKAP
+SJU BANOR, SJU LANDSKAP
 ☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
 ❄ Värmland: en snöig väg och frusna sjöar som du driftar över på isen, med mycket mindre grepp.
 ⛰ Jämtland: en grusväg över fjället, upp och ner, över en fjällälv, förbi renhjordar.
 🍂 Dalarna: höstfärger i en älvdal med bågbroar av stål och en våt, hal väg.
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
+🌅 Gotland: en sommarkväll på ön, grusvägar av kalksten mellan stenmurar, väderkvarnar och raukar.
 
 FJORTON BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
 Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
@@ -160,7 +163,7 @@ TRE VARV MOT KLOCKAN
 Kör ensam mot ditt bästa varv på varje bana, utan internet.
 
 SPELA SOM DU VILL
-Pekknappar, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Tre kameror och en bildkvalitet som passar din enhet. På svenska, engelska och nederländska.
+Pekknappar, styrning genom att röra telefonen, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Tre kameror och en bildkvalitet som passar din enhet. På svenska, engelska och nederländska.
 
 Inga annonser, inga köp i appen, inget konto. Gratis och öppen källkod (GPL-3.0).
 ```
@@ -189,7 +192,7 @@ Answer every question truthfully for the version you upload; check the answers a
   - *Is all of the user data encrypted in transit?* **Yes**: WebRTC data channels are always encrypted (DTLS), and the relays and jsDelivr are reached over HTTPS/WSS.
   - *Can users request that their data is deleted?* Nothing is held by the developer; the data on the device goes when the app's data is cleared or the app is removed.
 - **Government app, financial features, health, news, COVID-19:** no.
-- **Permissions:** only `INTERNET` (racing together).
+- **Permissions:** only `INTERNET` (racing together). Steering by moving the phone reads the motion sensor through the WebView, which needs no permission; the readings stay on the device and are not collected.
 - **Backups:** the app allows Android's own device backup (settings and best laps can move to a new phone with the user's Google backup); `privacy.html` says so. This is the user's own backup, not data the developer receives.
 
 ## Making the artwork again

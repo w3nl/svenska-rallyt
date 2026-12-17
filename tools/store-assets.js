@@ -26,10 +26,10 @@ const SCENES = [
   { name: "menu", level: "smaland", car: "Räv", drive: 0 },
   { name: "smaland", level: "smaland", car: "Varg", drive: 9 },
   { name: "varmland", level: "varmland", car: "Lodjur", drive: 13 },
-  { name: "jamtland", level: "jamtland", car: "Gulsparv", drive: 16, camera: "chase" },
   { name: "dalarna", level: "dalarna", car: "Falk", drive: 20 },
   { name: "abisko", level: "abisko", car: "Järv", drive: 14, camera: "chase" },
   { name: "hogakusten", level: "hogakusten", car: "Svala", drive: 12 },
+  { name: "gotland", level: "gotland", car: "Gulsparv", drive: 14, camera: "chase" },
   { name: "result", level: "smaland", car: "Örn", drive: 4, result: true }
 ];
 
