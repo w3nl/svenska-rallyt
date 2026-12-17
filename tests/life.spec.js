@@ -1,0 +1,90 @@
+// What lives in the world: waving flags, cheering spectators, animals that wander but keep off the road, birds,
+// clouds, the sun, rain; and the two newest cars, one of them open.
+const { test, expect } = require("@playwright/test");
+const { seed, noErrors } = require("./helpers");
+
+test.beforeEach(async ({ page }) => { await seed(page); });
+test.afterEach(async ({ page }) => { noErrors(page); });
+
+test("the flags wave: their free end moves, the edge at the pole stays", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const f = life.flags[0], p = f.geometry.attributes.position, u = f.userData;
+    const free = (i) => (u.side > 0 ? p.getX(i) > 0 : p.getX(i) < 0) && Math.abs(Math.abs(p.getX(i)) - u.w / 2) < 1e-6;
+    const fi = [...Array(p.count).keys()].find(free), pole = [...Array(p.count).keys()].find((i) => !free(i) && Math.abs(Math.abs(p.getX(i)) - u.w / 2) < 1e-6);
+    stepLife(0.016, 1, 1e9, 1e9); const a = [p.getZ(fi), p.getZ(pole)];
+    stepLife(0.016, 1.3, 1e9, 1e9); const b = [p.getZ(fi), p.getZ(pole)];
+    return { n: life.flags.length, moved: Math.abs(a[0] - b[0]), pole: Math.abs(a[1]) + Math.abs(b[1]) };
+  });
+  expect(r.n).toBeGreaterThan(5);
+  expect(r.moved).toBeGreaterThan(0.01);
+  expect(r.pole).toBeLessThan(1e-6); // float32 rounding
+});
+
+test("spectators cheer and hop when a car comes by, and stand still when it is far away", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = life.people, p = L.list[0], m = new THREE.Matrix4(), y = () => (L.torso.getMatrixAt(0, m), m.elements[13]);
+    const arm = () => (L.arms.getMatrixAt(1, m), m.elements[5]); // the right arm: up is negative (it hangs down)
+    posePeople(0.2, 1e9, 1e9); const far = [y(), arm()];
+    let high = -1e9, up = 1e9;
+    for (let t = 0; t < 1.2; t += 0.05) { posePeople(t, p.x, p.z); high = Math.max(high, y()); up = Math.min(up, arm()); }
+    return { far, high, up };
+  });
+  expect(r.high).toBeGreaterThan(r.far[0] + 0.1); // a hop
+  expect(r.up).toBeLessThan(-0.5); // an arm up in the air
+});
+
+for (const lv of ["smaland", "jamtland", "abisko"]) {
+  test(`${lv}: the animals wander and graze, but never onto the road or into the water`, async ({ page }) => {
+    const r = await page.evaluate((lv) => {
+      setLevel(lv, true);
+      const start = life.animals.map((a) => [a.g.position.x, a.g.position.z]);
+      let closest = 1e9, wet = 0, gap = 1e9;
+      for (let i = 0; i < 3000; i++) {
+        stepAnimals(0.1);
+        if (i % 25 === 0) for (const a of life.animals) {
+          const x = a.g.position.x, z = a.g.position.z;
+          closest = Math.min(closest, roadDist(x, z)); gap = Math.min(gap, roadDist(x, z) - a.minD);
+          if (waterAt(x, z) != null) wet++;
+          if (a.o.x !== x || a.o.z !== z) wet += 1000; // the car bumps into it where it is drawn
+        }
+      }
+      const moved = life.animals.filter((a, i) => Math.hypot(a.g.position.x - start[i][0], a.g.position.z - start[i][1]) > 1.5).length;
+      return { n: life.animals.length, moved, closest, gap, wet };
+    }, lv);
+    expect(r.n).toBeGreaterThan(3);
+    expect(r.moved).toBeGreaterThan(r.n / 3);
+    expect(r.gap).toBeGreaterThanOrEqual(0);
+    expect(r.closest).toBeGreaterThan(10); // half the road (5 m) and then some: never on it
+    expect(r.wet).toBe(0);
+  });
+}
+
+test("the sky: a sun, clouds and birds by day; at night no sun and no birds; rain only where it rains", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const look = (lv) => {
+      setLevel(lv, true); stepLife(0.5, 2, 1e9, 1e9);
+      const b = life.birds[0] && life.birds[0].birds[0].g.position.clone(); stepLife(0.5, 2.5, 1e9, 1e9);
+      return { sun: !!sky.userData.sun, clouds: life.clouds.length > 0, birds: life.birds.length > 0, flying: !!b && b.distanceTo(life.birds[0].birds[0].g.position) > 0.5, rain: rain.visible };
+    };
+    return { smaland: look("smaland"), dalarna: look("dalarna"), abisko: look("abisko") };
+  });
+  expect(r.smaland).toEqual({ sun: true, clouds: true, birds: true, flying: true, rain: false });
+  expect(r.dalarna).toEqual({ sun: true, clouds: true, birds: true, flying: true, rain: true });
+  expect(r.abisko).toEqual({ sun: false, clouds: true, birds: false, flying: false, rain: false });
+});
+
+test("the open car has a windscreen but no roof, and both new cars drive", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const count = (def) => { let n = 0; makeCar(def).group.traverse((o) => { if (o.isMesh) n++; }); return n; };
+    const svala = CARS.find((c) => c.name === "Svala"), shut = Object.assign({}, svala, { shape: Object.assign({}, svala.shape, { open: 0 }) });
+    return { open: !!svala.shape.open, hjort: !!CARS.find((c) => c.name === "Hjort"), fewer: count(svala) < count(shut) + 6 && count(svala) !== count(shut) };
+  });
+  expect(r).toEqual({ open: true, hjort: true, fewer: true });
+  for (const name of ["Hjort", "Svala"]) {
+    const v = await page.evaluate((name) => {
+      setCar(CARS.findIndex((c) => c.name === name)); startRace(); countdown = 0; st.running = true; mode = "race";
+      input.gas = 1; run(240); input.gas = 0; return st.vf;
+    }, name);
+    expect(v).toBeGreaterThan(10); // 4 s of full gas: well over 36 km/h
+  }
+});

@@ -712,6 +712,7 @@ function render(alpha, real) {
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   stepGhosts(dt);
+  if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, cx, cz); // flags, spectators, animals, birds, clouds, rain
 
   // camera
   const port = innerHeight > innerWidth;

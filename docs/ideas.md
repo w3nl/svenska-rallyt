@@ -36,6 +36,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **Height on the road itself**: crests and jumps, not only hills beside the road.
 - **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps.
 - **Weather**: rain and puddles in summer, fog, a sunset.
+- **Tunnels** in a new level: the road through a rock face or under a mountain, dark inside with lamps along the wall and the headlights on, the sound echoing, and daylight at the end. The road's samples inside would need a roof the camera stays under, and no decor or terrain on top of the road there.
 
 ## Racing together
 

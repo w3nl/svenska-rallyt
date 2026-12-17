@@ -183,7 +183,7 @@ test("the time of day belongs to the level: Abisko is night, with headlights, st
   const r = await page.evaluate(() => {
     const look = (k) => {
       setLevel(k, true); render(1, 1 / 60);
-      return { night: T.time === "nacht", lamps: headLight.intensity > 0, sky: !!sky, aurora: !!(sky && sky.userData.aurora), dark: scene.background.getHSL({}).l < 0.15 };
+      return { night: T.time === "nacht", lamps: headLight.intensity > 0, sky: !!(sky && sky.userData.stars), aurora: !!(sky && sky.userData.aurora), dark: scene.background.getHSL({}).l < 0.15 };
     };
     return { day: look("smaland"), night: look("abisko") };
   });

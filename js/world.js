@@ -46,6 +46,9 @@ function disposeTree(o) {
 
 // ---------- the world ----------
 let T, world, sky = null, S = [], obstacles = [], lakes = [];
+// what moves in the world (stepLife()): waving flags, the spectators, the animals, birds and clouds; roadDist(x, z)
+// is the distance to the road, kept from buildWorld() so animals can keep away from it
+let life = { flags: [], people: null, animals: [], birds: [], clouds: [] }, roadDist = () => 1e9;
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
 let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
 
@@ -60,6 +63,7 @@ function buildWorld(key) {
   hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
   sun.color.setHex(T.sun[0]); sun.intensity = T.sun[1];
   seed = T.seed; obstacles = []; lakes = [];
+  life = { flags: [], people: null, animals: [], birds: [], clouds: [] };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline, sampled M times; y is the road's height (flat unless the season has rise(u))
@@ -85,6 +89,7 @@ function buildWorld(key) {
     nb = hilly ? sy / sw : 0;
     return Math.sqrt(b);
   };
+  roadDist = trackDist;
   const keep = []; // places kept free (lakes, houses, the start)
 
   // the river: a meandering line right across the land, its water a few metres below the land
@@ -164,7 +169,7 @@ function buildWorld(key) {
     const arch = new THREE.Group();
     [-1, 1].forEach((k) => {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), mat(0xffffff)); p.position.set(k * (W / 2 + 1.5), 4.5, 0); p.castShadow = true; arch.add(p);
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 }));
+      const f = flagMesh(2.4, 1.5, new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 }), k);
       f.position.set(k * (W / 2 + 2.7), 8.2, 0); arch.add(f);
     });
     const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1.4, 0.5), mat(0x006aa7)); top.position.y = 6.6; top.castShadow = true; arch.add(top);
@@ -359,7 +364,7 @@ function buildWorld(key) {
   for (let n = 0, c = 0; n < 300 && c < 6; n++) {
     const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
     if (d < W / 2 + 9 || d > 40 || !free(x, z, 3)) continue;
-    elk(x, z, rnd() * 6, groundY(x, z)); c++; keep.push({ x, z, r: 3 });
+    walker(elk(x, z, rnd() * 6, groundY(x, z)), 14, W / 2 + 9, 1.1); c++; keep.push({ x, z, r: 3 });
   }
 
   // herds of reindeer in the mountains
@@ -369,7 +374,7 @@ function buildWorld(key) {
     c++; keep.push({ x, z, r: 7 });
     for (let j = 0, k = 3 + Math.floor(rnd() * 4); j < k; j++) {
       const rx = x + (rnd() - 0.5) * 9, rz = z + (rnd() - 0.5) * 9;
-      reindeer(rx, rz, rnd() * 6, groundY(rx, rz), j);
+      walker(reindeer(rx, rz, rnd() * 6, groundY(rx, rz), j), 10, W / 2 + 12, 1.4);
     }
   }
 
@@ -495,13 +500,20 @@ function buildWorld(key) {
       dummy.position.y = p.y + 1.2 * p.h + 0.78; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); hats.setMatrixAt(i, dummy.matrix); hats.setColorAt(i, jackets[(i + 3) % jackets.length]);
       if (p.flag) flags.push(p);
     });
-    [legs, torso, heads].forEach((m) => { m.castShadow = true; });
+    // arms from the shoulder down; posed every frame by life.people (waving, and cheering when a car comes by)
+    const armG = new THREE.BoxGeometry(0.13, 0.6, 0.13); armG.translate(0, -0.27, 0);
+    const arms = add(new THREE.InstancedMesh(armG, mat(0xffffff), people.length * 2));
+    people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; arms.setColorAt(2 * i, jackets[i % jackets.length]); arms.setColorAt(2 * i + 1, jackets[i % jackets.length]); });
+    [legs, torso, heads, arms].forEach((m) => { m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); });
+    hats.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    life.people = { list: people, legs, torso, heads, hats, arms };
+    posePeople(0, 1e9, 1e9);
     const ft = flagTex(), fm = new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, roughness: 1 });
     flags.forEach((p) => {
       const g = new THREE.Group();
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), mat(0x8a7058)); stick.position.set(0.3, 1.9 * p.h, 0); g.add(stick);
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), fm); f.position.set(0.7, 2.4 * p.h, 0); f.rotation.y = 0.3; g.add(f);
-      g.position.set(p.x, p.y, p.z); g.rotation.y = p.face; add(g);
+      const f = flagMesh(0.8, 0.5, fm, 1); f.position.set(0.7, 2.4 * p.h, 0); f.rotation.y = 0.3; g.add(f);
+      g.position.set(p.x, p.y, p.z); g.rotation.y = p.face; add(g); p.g = g;
     });
     // red and white tape on little posts
     const tp = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.08, 1.9), mat(0xffffff), tape.length));
@@ -538,6 +550,8 @@ function buildWorld(key) {
 
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
   snow.visible = T.winter;
+  rain.visible = !!T.rain;
+  buildBirdsAndClouds(add);
 }
 
 function house(x, z, rot, n, y = 0) {
@@ -555,37 +569,44 @@ function house(x, z, rot, n, y = 0) {
   b(0.7, 1.6, 0.7, 2.2, 6.6, -0.8, red);
   if (n % 2 === 0) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 6), white); p.position.set(6, 4.5, 3); p.castShadow = true; g.add(p);
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 })); f.position.set(7.2, 8.2, 3); g.add(f);
+    const f = flagMesh(2.4, 1.5, new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 1 }), 1); f.position.set(7.2, 8.2, 3); g.add(f);
   }
   g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
 }
 
 const cc2 = new THREE.Color();
 function elk(x, z, r, y = 0) {
-  const g = new THREE.Group(), m = mat(0x5b3f2c), d = mat(0x3a281c);
-  const b = (w, h, l, px, py, pz, mm = m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mm); o.position.set(px, py, pz); o.castShadow = true; g.add(o); };
+  const g = new THREE.Group(), head = new THREE.Group(), m = mat(0x5b3f2c), d = mat(0x3a281c), legs = [];
+  const b = (w, h, l, px, py, pz, mm = m, to = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mm); o.position.set(px, py, pz); o.castShadow = true; to.add(o); return o; };
   b(1.1, 1.3, 2.6, 0, 2.2, 0);
-  [[-0.35, 0.9], [0.35, 0.9], [-0.35, -0.9], [0.35, -0.9]].forEach(([lx, lz]) => b(0.25, 1.7, 0.25, lx, 0.85, lz, d));
-  b(0.55, 0.9, 0.55, 0, 2.9, 1.4); b(0.45, 0.5, 1.1, 0, 3.25, 1.95);
-  b(1.8, 0.12, 0.6, 0, 3.7, 1.6, mat(0xd9c7a0));
-  g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 1.4, kind: "elk" });
+  [[-0.35, 0.9], [0.35, 0.9], [-0.35, -0.9], [0.35, -0.9]].forEach(([lx, lz]) => { const l = b(0.25, 1.7, 0.25, 0, -0.85, 0, d, new THREE.Group()); l.parent.position.set(lx, 1.7, lz); g.add(l.parent); legs.push(l.parent); });
+  // the neck, head and antlers turn round the top of the shoulders, down to graze
+  head.position.set(0, 2.6, 1.2); g.add(head);
+  b(0.55, 0.9, 0.55, 0, 0.3, 0.2, m, head); b(0.45, 0.5, 1.1, 0, 0.65, 0.75, m, head);
+  b(1.8, 0.12, 0.6, 0, 1.1, 0.4, mat(0xd9c7a0), head);
+  g.position.set(x, y, z); g.rotation.y = r; world.add(g);
+  const o = { x, z, r: 1.4, kind: "elk" }; obstacles.push(o);
+  return { g, o, legs, head };
 }
 
 function reindeer(x, z, r, y, n) {
-  const g = new THREE.Group(), m = mat(n % 3 ? 0x7d6b58 : 0x9a8c7a), light = mat(0xe8e2d6), d = mat(0x3a2e24), horn = mat(0xcbb89a);
-  const b = (w, h, l, px, py, pz, mm = m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mm); o.position.set(px, py, pz); o.castShadow = true; g.add(o); return o; };
+  const g = new THREE.Group(), head = new THREE.Group(), m = mat(n % 3 ? 0x7d6b58 : 0x9a8c7a), light = mat(0xe8e2d6), d = mat(0x3a2e24), horn = mat(0xcbb89a), legs = [];
+  const b = (w, h, l, px, py, pz, mm = m, to = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mm); o.position.set(px, py, pz); o.castShadow = true; to.add(o); return o; };
   b(0.7, 0.75, 1.6, 0, 1.25, 0);
   b(0.72, 0.25, 1.2, 0, 0.92, 0, light);
-  [[-0.22, 0.55], [0.22, 0.55], [-0.22, -0.55], [0.22, -0.55]].forEach(([lx, lz]) => b(0.16, 0.95, 0.16, lx, 0.48, lz, d));
-  b(0.4, 0.6, 0.4, 0, 1.75, 0.85, light).rotation.x = -0.4;
-  b(0.3, 0.32, 0.65, 0, 2.05, 1.15);
+  [[-0.22, 0.55], [0.22, 0.55], [-0.22, -0.55], [0.22, -0.55]].forEach(([lx, lz]) => { const l = b(0.16, 0.95, 0.16, 0, -0.47, 0, d, new THREE.Group()); l.parent.position.set(lx, 0.95, lz); g.add(l.parent); legs.push(l.parent); });
+  head.position.set(0, 1.5, 0.75); g.add(head);
+  b(0.4, 0.6, 0.4, 0, 0.25, 0.1, light, head).rotation.x = -0.4;
+  b(0.3, 0.32, 0.65, 0, 0.55, 0.4, m, head);
   // antlers: two curved branches with a few tines
   for (const k of [-1, 1]) {
-    b(0.06, 0.8, 0.06, k * 0.16, 2.6, 0.95, horn).rotation.set(-0.35, 0, k * 0.35);
-    b(0.06, 0.45, 0.06, k * 0.32, 2.95, 0.75, horn).rotation.set(-0.9, 0, k * 0.2);
-    b(0.05, 0.35, 0.05, k * 0.2, 2.6, 1.2, horn).rotation.set(0.6, 0, k * 0.2);
+    b(0.06, 0.8, 0.06, k * 0.16, 1.1, 0.2, horn, head).rotation.set(-0.35, 0, k * 0.35);
+    b(0.06, 0.45, 0.06, k * 0.32, 1.45, 0, horn, head).rotation.set(-0.9, 0, k * 0.2);
+    b(0.05, 0.35, 0.05, k * 0.2, 1.1, 0.45, horn, head).rotation.set(0.6, 0, k * 0.2);
   }
-  g.position.set(x, y, z); g.rotation.y = r; world.add(g); obstacles.push({ x, z, r: 0.9, kind: "elk" });
+  g.position.set(x, y, z); g.rotation.y = r; world.add(g);
+  const o = { x, z, r: 0.9, kind: "elk" }; obstacles.push(o);
+  return { g, o, legs, head };
 }
 
 // Bridges over the river: a deck under the road on every sample that is "wet", railings on both sides (which stop
@@ -746,10 +767,13 @@ function makeCar(def, label) {
   // the glasshouse, the roof on top and the pillars round the windows
   const cabW = halfAt(belt) * 2 - 0.12, cabPinch = round ? 0.22 : 0.12;
   const cp = (y) => cabPinch * smooth((y - belt) / (roofY - belt));
-  add(profileGeo(cab.concat([[cab[cab.length - 1][0], belt - 0.06], [cab[0][0], belt - 0.06]]), cabW, 0, 0, cp), glass, 0, 0, 0);
+  // an open car (shape open: a convertible with its hood down) has only its windscreen; cab still gives the
+  // outline the seats, mirrors and extras are placed by
+  const open = !!P.open;
+  if (!open) add(profileGeo(cab.concat([[cab[cab.length - 1][0], belt - 0.06], [cab[0][0], belt - 0.06]]), cabW, 0, 0, cp), glass, 0, 0, 0);
   // new points: the car's own profile (shared by every build of this car) must stay as it is
   const top = cab.filter((q) => q[1] > roofY - 0.14), roofPts = top.map(([z, y]) => [z, y + 0.03]).concat(top.slice().reverse().map(([z, y]) => [z, y - 0.05]));
-  add(profileGeo(roofPts, cabW * (1 - cabPinch) + 0.05, 0.02, 1), roofM, 0, 0, 0);
+  if (!open) add(profileGeo(roofPts, cabW * (1 - cabPinch) + 0.05, 0.02, 1), roofM, 0, 0, 0);
   const beam = (m, ax, ay, az, bx, by, bz, w) => {
     const o = add(new THREE.BoxGeometry(w, w, Math.hypot(bx - ax, by - ay, bz - az) + w), m, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
     o.lookAt(body.localToWorld(new V3(bx, by, bz))); return o;
@@ -758,10 +782,20 @@ function makeCar(def, label) {
   // pillar: the colour of the window pillars (black on some cars); trim: mirror caps and grille frame (otherwise chrome)
   const pillarM = def.pillar != null ? mat(def.pillar, { roughness: 0.4 }) : roofM, trimM = def.trim != null ? mat(def.trim, { roughness: 0.35, metalness: 0.6 }) : chrome;
   for (const k of [-1, 1]) {
-    for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; beam(pillarM, k * gx(y1), y1, z1, k * gx(y2), y2, z2, 0.07); }
+    for (let i = 0; i < (open ? 1 : cab.length - 1); i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; beam(pillarM, k * gx(y1), y1, z1, k * gx(y2), y2, z2, 0.07); }
     const bz = top[0][0] + (top[top.length - 1][0] - top[0][0]) * 0.48, by = profileTop(cab, bz);
-    beam(pillarM, k * gx(belt), belt, bz, k * gx(by), by, bz, 0.08);
+    if (!open) beam(pillarM, k * gx(belt), belt, bz, k * gx(by), by, bz, 0.08);
     box(0.05, 0.04, cab[0][0] - cab[cab.length - 1][0], chrome, k * (halfAt(belt) + 0.005), belt - 0.03, (cab[0][0] + cab[cab.length - 1][0]) / 2); // the belt line
+  }
+  if (open) {
+    // the windscreen in its frame, the cabin's floor, and the hood folded down behind the rear seats
+    const [z1, y1] = cab[0], [z2, y2] = cab[1], ws = box(1, Math.hypot(y2 - y1, z2 - z1), 0.03, glass, 0, (y1 + y2) / 2, (z1 + z2) / 2);
+    ws.rotation.x = Math.atan2(z2 - z1, y2 - y1); ws.scale.x = 2 * gx((y1 + y2) / 2);
+    box(2 * gx(y2) + 0.07, 0.07, 0.07, pillarM, 0, y2, z2);
+    const zEnd = cab[cab.length - 1][0];
+    box(cabW - 0.02, 0.03, z1 - zEnd, mat(0x2c2d31), 0, belt + 0.005, (z1 + zEnd) / 2);
+    const hood = box(cabW - 0.06, 0.22, 0.5, mat(0x1c1d20, { roughness: 0.9 }), 0, belt + 0.08, zEnd + 0.3); hood.scale.y = 1;
+    box(cabW - 0.2, 0.42, 0.14, mat(0x3a3b40), 0, belt + 0.2, zEnd + 0.68); // the rear seats' backrest
   }
 
   // the front: headlights, grille and bumper; the rear: lights, plate and bumper
@@ -886,10 +920,11 @@ function makeCar(def, label) {
     }
     box(0.16, 0.1, 0.07, def.trim != null ? trimM : roofM, k * (halfAt(belt) + 0.08), belt + 0.1, cab[0][0] - 0.25);
   }
-  const seatZ = top[0][0] - 0.45, headY = belt + (profileTop(cab, seatZ) - belt) * 0.55;
+  const seatZ = top[0][0] - 0.45, headY = open ? belt + 0.42 : belt + (profileTop(cab, seatZ) - belt) * 0.55;
   [[-0.34, 0xf4f1ea], [0.34, 0xfecc02]].forEach(([x, c]) => {
     add(new THREE.IcosahedronGeometry(0.17, 1), mat(c, { roughness: 0.4 }), x, headY, seatZ);
     box(0.4, 0.3, 0.3, mat(0x2b3242), x, belt - 0.02, seatZ - 0.08);
+    if (open) { const bk = box(0.44, 0.46, 0.12, mat(0x3a3b40), x, belt + 0.16, seatZ - 0.3); bk.rotation.x = -0.15; box(0.22, 0.14, 0.08, mat(0x3a3b40), x, belt + 0.44, seatZ - 0.36); }
   });
   // start number on the doors
   const cv = document.createElement("canvas"); cv.width = cv.height = 64;
@@ -899,7 +934,7 @@ function makeCar(def, label) {
   const nm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true });
   [-1, 1].forEach((k) => { const ny = Math.max(0.74, belt - 0.24), p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), nm); p.position.set(k * (halfAt(ny) + 0.02), ny, doorZ); p.rotation.y = k * Math.PI / 2; body.add(p); });
   // extras, as whole words (lights is not lights2, lip is not bootlip, spoiler is not roofspoiler): rally lamps, roof rack,
-  // mud flaps, rally wing, roof wing, roof spoiler, spoiler, bonnet scoop, glass tailgate
+  // mud flaps, rally wing, roof wing, roof spoiler, spoiler, boot wing, bonnet scoop, glass tailgate
   const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
   if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
   if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
@@ -930,6 +965,11 @@ function makeCar(def, label) {
     if (steep) { const sp = box(cabW * 0.9, 0.04, 0.26, mat(def.roof, { roughness: 0.6 }), 0, roofY + 0.04, roofR - 0.02); sp.rotation.x = 0.18; }
     else { const sz = roofR - 0.05; box(cabW * 0.95, 0.05, 0.32, mat(def.roof, { roughness: 0.6 }), 0, profileTop(cab, sz) + 0.06, sz - 0.08); }
   }
+  if (ex2.includes("bootwing")) {
+    // a wing on the boot lid on two uprights, in the body colour
+    const z = rz(0.9) + 0.22, y = profileTop(P.body, z) + bev + 0.14, w = box(Wd * 0.78, 0.05, 0.24, paint, 0, y, z); w.rotation.x = -0.08;
+    for (const k of [-1, 1]) box(0.06, 0.14, 0.12, paint, k * Wd * 0.3, y - 0.08, z + 0.02);
+  }
   if (ex2.includes("bootlip")) { const z = rz(0.9) + 0.12; box(Wd * 0.78, 0.05, 0.16, paint, 0, profileTop(P.body, z) + bev + 0.03, z); }
   if (ex2.includes("fogs")) for (const k of [-1, 1]) { const f = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), lampM, k * Wd * 0.34, 0.37, fz(0.37) + 0.0); f.rotation.x = Math.PI / 2; }
   if (ex2.includes("lip")) box(Wd * 0.94, 0.04, 0.16, black, 0, 0.33, fz(0.34) - 0.04); // a front splitter
@@ -952,6 +992,170 @@ function makeCar(def, label) {
   return { group, body, wheels };
 }
 
+// ---------- life: flags, spectators, animals, birds, clouds and rain ----------
+// None of it uses rnd(), so the decor stays the same; it moves in render() only (stepLife()), never in the race step.
+
+// a flag that waves: a plane in segments, still at the pole (on its left edge for side 1, its right edge for -1)
+function flagMesh(w, h, m, side) {
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 8, 2), m);
+  f.userData = { base: Float32Array.from(f.geometry.attributes.position.array), w, side, ph: Math.random() * 6.28 };
+  life.flags.push(f); return f;
+}
+
+// the spectators: right arm waving now and then, and when a car comes close both arms up and a little hop
+function posePeople(t, cx, cz) {
+  const L = life.people; if (!L) return;
+  let moved = false;
+  L.list.forEach((p, i) => {
+    const d = Math.hypot(p.x - cx, p.z - cz), cheer = Math.max(0, Math.min(1, (55 - d) / 20));
+    const hop = cheer * Math.max(0, Math.sin(t * 9 + p.ph)) * 0.22;
+    const idle = p.flag ? 2.3 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
+    const right = idle + (2.75 + 0.35 * Math.sin(t * 11 + p.ph) - idle) * cheer;
+    const left = 0.12 + (2.75 + 0.35 * Math.sin(t * 11 + p.ph + 1.3) - 0.12) * cheer;
+    const sx = Math.cos(p.face), sz = -Math.sin(p.face), sy = p.y + 1.5 * p.h + hop;
+    [[-1, left], [1, right]].forEach(([k, a], j) => {
+      dummy.position.set(p.x + sx * k * 0.33, sy, p.z + sz * k * 0.33); dummy.rotation.set(0, p.face, k * a); dummy.scale.set(1, p.h, 1);
+      dummy.updateMatrix(); L.arms.setMatrixAt(2 * i + j, dummy.matrix);
+    });
+    if (hop > 0 || p.hopped) {
+      p.hopped = hop > 0; moved = true;
+      dummy.rotation.set(0, p.face, 0); dummy.scale.set(1, p.h, 1);
+      dummy.position.set(p.x, p.y + 0.42 * p.h + hop, p.z); dummy.updateMatrix(); L.legs.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = p.y + 1.2 * p.h + hop; dummy.updateMatrix(); L.torso.setMatrixAt(i, dummy.matrix);
+      dummy.scale.setScalar(1); dummy.position.y = p.y + 1.2 * p.h + 0.58 + hop; dummy.updateMatrix(); L.heads.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = p.y + 1.2 * p.h + 0.78 + hop; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); L.hats.setMatrixAt(i, dummy.matrix);
+      if (p.g) p.g.position.y = p.y + hop;
+    }
+  });
+  L.arms.instanceMatrix.needsUpdate = true;
+  if (moved) [L.legs, L.torso, L.heads, L.hats].forEach((m) => (m.instanceMatrix.needsUpdate = true));
+}
+
+// an animal that wanders round where it was put, grazing in between, and never onto the road or into water:
+// every place it walks to, and the way there, keeps at least minD from the road
+function walker(a, R, minD, speed) {
+  Object.assign(a, { hx: a.g.position.x, hz: a.g.position.z, R, minD, speed, wait: Math.random() * 6, tx: null, tz: 0, step: 0 });
+  life.animals.push(a);
+}
+const animalOk = (x, z, minD) => roadDist(x, z) >= minD && waterAt(x, z) == null;
+function stepAnimals(dt) {
+  for (const a of life.animals) {
+    const g = a.g;
+    if (a.wait > 0) {
+      a.wait -= dt;
+      a.head.rotation.x += (0.65 - a.head.rotation.x) * Math.min(1, dt * 1.5); // grazing
+      a.legs.forEach((l) => (l.rotation.x *= 0.9));
+      continue;
+    }
+    if (a.tx == null) {
+      for (let n = 0; n < 10 && a.tx == null; n++) {
+        const an = Math.random() * 6.283, r = Math.random() * a.R, x = a.hx + Math.cos(an) * r, z = a.hz + Math.sin(an) * r;
+        let ok = true;
+        for (let k = 1; k <= 4 && ok; k++) ok = animalOk(g.position.x + (x - g.position.x) * k / 4, g.position.z + (z - g.position.z) * k / 4, a.minD + 2);
+        if (ok) { a.tx = x; a.tz = z; }
+      }
+      if (a.tx == null) { a.wait = 3; continue; }
+    }
+    a.head.rotation.x += (0 - a.head.rotation.x) * Math.min(1, dt * 2);
+    const dx = a.tx - g.position.x, dz = a.tz - g.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.4) { a.tx = null; a.wait = 3 + Math.random() * 7; continue; }
+    let dh = Math.atan2(dx, dz) - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    g.rotation.y += Math.sign(dh) * Math.min(Math.abs(dh), dt * 1.4);
+    if (Math.abs(dh) < 0.5) {
+      const v = Math.min(d, a.speed * dt), nx = g.position.x + Math.sin(g.rotation.y) * v, nz = g.position.z + Math.cos(g.rotation.y) * v;
+      if (!animalOk(nx, nz, a.minD)) { a.tx = null; a.wait = 1; continue; } // never closer to the road than where it was put
+      g.position.set(nx, groundY(nx, nz), nz); a.o.x = nx; a.o.z = nz;
+      a.step += v * 2.2;
+      a.legs.forEach((l, i) => (l.rotation.x = Math.sin(a.step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4));
+    }
+  }
+}
+
+// birds in small flocks circling over the land in daylight, and clouds drifting high over everything
+function buildBirdsAndClouds(add) {
+  const q = SETTINGS.quality === "low" ? 0 : SETTINGS.quality === "mid" ? 1 : 2;
+  if (!T.stars) {
+    const bm = mat(0x2b2b30), bodyG = new THREE.BoxGeometry(0.16, 0.12, 0.5), wingG = new THREE.BoxGeometry(0.7, 0.03, 0.24);
+    const wl = wingG.clone(); wl.translate(-0.35, 0, 0); const wr = wingG.clone(); wr.translate(0.35, 0, 0);
+    for (let f = 0; f < 2 + q; f++) {
+      const s = S[Math.floor(Math.random() * M)], flock = { x: s.x + (Math.random() - 0.5) * 120, z: s.z + (Math.random() - 0.5) * 120, R: 30 + Math.random() * 40, w: (0.18 + Math.random() * 0.12) * (Math.random() < 0.5 ? -1 : 1), a: Math.random() * 6.28, birds: [] };
+      flock.y = s.y + 28 + Math.random() * 25;
+      for (let i = 0, n = 4 + Math.floor(Math.random() * 4); i < n; i++) {
+        const g = new THREE.Group(), l = new THREE.Mesh(wl, bm), r = new THREE.Mesh(wr, bm);
+        g.add(new THREE.Mesh(bodyG, bm), l, r); add(g);
+        flock.birds.push({ g, l, r, off: [(Math.random() - 0.5) * 8, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 8], ph: Math.random() * 6.28 });
+      }
+      life.birds.push(flock);
+    }
+  }
+  const n = Math.round((T.clouds || 0) * [14, 22, 32][q]);
+  const col = T.stars ? 0x39425a : T.lamps ? 0xf3c4a6 : T.winter ? 0xe6eaf0 : 0xffffff;
+  const cm = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: T.stars ? 0.2 : 0.7, roughness: 1, flatShading: true, fog: false, transparent: true, opacity: T.stars ? 0.7 : 0.95 });
+  const pg = new THREE.DodecahedronGeometry(1, 0);
+  for (let i = 0; i < n; i++) {
+    const g = new THREE.Group(), parts = 4 + Math.floor(Math.random() * 4), sc = 10 + Math.random() * 12;
+    for (let j = 0; j < parts; j++) {
+      const m = new THREE.Mesh(pg, cm), k = sc * (0.6 + Math.random() * 0.6);
+      m.position.set((j - parts / 2) * sc * 0.75, Math.random() * sc * 0.3, (Math.random() - 0.5) * sc * 0.8); m.scale.set(k, k * 0.55, k); g.add(m);
+    }
+    g.position.set((Math.random() - 0.5) * 1400, 120 + Math.random() * 70, (Math.random() - 0.5) * 1400);
+    add(g); life.clouds.push(g);
+  }
+}
+
+// rain: falling streaks round the camera, in a level with rain
+const RN = 1100, rainPos = new Float32Array(RN * 6);
+for (let i = 0; i < RN; i++) { const x = (Math.random() - 0.5) * 120, y = Math.random() * 40, z = (Math.random() - 0.5) * 120; rainPos.set([x, y, z, x + 0.08, y + 0.9, z], i * 6); }
+const rainG = new THREE.BufferGeometry();
+rainG.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: 0xaebdcc, transparent: true, opacity: 0.5, depthWrite: false }));
+rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+function stepRain(dt, cx, cz) {
+  if (!rain.visible) return;
+  const p = rainPos, fall = 24 * dt, drift = 1.5 * dt;
+  for (let i = 0; i < RN; i++) {
+    const o = i * 6;
+    let y = p[o + 1] - fall, x = p[o] - drift, z = p[o + 2];
+    if (y < 0) y += 40;
+    if (x - cx > 60) x -= 120; else if (cx - x > 60) x += 120;
+    if (z - cz > 60) z -= 120; else if (cz - z > 60) z += 120;
+    p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = x + 0.08; p[o + 4] = y + 0.9; p[o + 5] = z;
+  }
+  rainG.attributes.position.needsUpdate = true;
+}
+
+// everything that lives, once per drawn frame; (cx, cz) is where the camera's car is
+function stepLife(dt, t, cx, cz) {
+  const camX = camera.position.x, camZ = camera.position.z;
+  for (const f of life.flags) {
+    const e = f.matrixWorld.elements;
+    if ((e[12] - camX) ** 2 + (e[14] - camZ) ** 2 > 180 * 180 && e[15]) continue; // far away: no one sees it wave
+    const u = f.userData, p = f.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = u.base[i * 3], a = u.side > 0 ? (x + u.w / 2) / u.w : (u.w / 2 - x) / u.w;
+      p.setZ(i, a * u.w * 0.12 * Math.sin(a * 5 - t * 7 + u.ph) + a * a * u.w * 0.06 * Math.sin(t * 2.3 + u.ph));
+      p.setY(i, u.base[i * 3 + 1] - a * a * u.w * 0.04);
+    }
+    p.needsUpdate = true;
+  }
+  posePeople(t, cx, cz);
+  stepAnimals(Math.min(dt, 0.1));
+  for (const fl of life.birds) {
+    fl.a += fl.w * dt;
+    const bx = fl.x + Math.cos(fl.a) * fl.R, bz = fl.z + Math.sin(fl.a) * fl.R, head = Math.atan2(-Math.sin(fl.a) * fl.w, Math.cos(fl.a) * fl.w);
+    for (const b of fl.birds) {
+      b.g.position.set(bx + b.off[0], fl.y + b.off[1] + Math.sin(t * 0.8 + b.ph) * 1.2, bz + b.off[2]); b.g.rotation.y = head;
+      const flap = Math.sin(t * 9 + b.ph) * 0.6; b.l.rotation.z = flap; b.r.rotation.z = -flap;
+    }
+  }
+  for (const c of life.clouds) {
+    c.position.x += 2.5 * dt; c.position.z += 0.8 * dt;
+    if (c.position.x - camX > 700) c.position.x -= 1400; else if (camX - c.position.x > 700) c.position.x += 1400;
+    if (c.position.z - camZ > 700) c.position.z -= 1400; else if (camZ - c.position.z > 700) c.position.z += 1400;
+  }
+  stepRain(Math.min(dt, 0.1), cx, cz);
+}
+
 // ---------- dust and snow ----------
 const dust = [];
 for (let i = 0; i < 70; i++) {
@@ -965,10 +1169,10 @@ function puff(x, z, amt, colour, y = 0) {
   d.m.position.set(x + (Math.random() - 0.5), y + 0.5, z + (Math.random() - 0.5));
   d.m.visible = true; d.life = 1; d.max = amt; d.m.scale.setScalar(0.6);
 }
-// The night sky: stars, the moon where the light comes from, and the northern lights (aurora) as waving curtains.
+// The sky: by day and at dusk the sun where the light comes from; at night stars, the moon there, and the northern
+// lights (aurora) as waving curtains.
 // It follows the camera (stepSky()), so it always stands far away; it uses no rnd(), so the decor stays the same.
 function buildSky() {
-  if (!T.stars && !T.aurora) return null;
   const g = new THREE.Group(), hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   if (T.stars) {
     const n = 700, pos = new Float32Array(n * 3);
@@ -982,6 +1186,19 @@ function buildSky() {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf4f1e2, fog: false }));
     moon.position.copy(sa); g.add(moon);
   }
+  if (!T.stars) {
+    // the sun where the light comes from, low and orange at dusk, with a soft glow round it
+    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(600), dusk = !!T.lamps;
+    const disc = new THREE.Mesh(new THREE.SphereGeometry(dusk ? 20 : 15, 20, 14), new THREE.MeshBasicMaterial({ color: dusk ? 0xffb36b : 0xfff6dc, fog: false }));
+    disc.position.copy(sa); g.add(disc);
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+    const c = cv.getContext("2d"), gr = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,240,200,0.9)"); gr.addColorStop(1, "rgba(255,240,200,0)"); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: dusk ? 0xffa060 : 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
+    glow.position.copy(sa); glow.scale.setScalar(dusk ? 170 : 120); g.add(glow);
+    g.userData.sun = disc;
+  }
+  g.userData.stars = !!T.stars;
   if (T.aurora) {
     // three curtains on arcs round the sky: green at the foot, fading to violet and nothing at the top
     g.userData.aurora = [];
