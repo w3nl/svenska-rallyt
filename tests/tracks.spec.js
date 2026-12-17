@@ -97,6 +97,22 @@ test("driving fast uphill, the car never sinks into the road", async ({ page }) 
   expect(below).toBeLessThan(0.02);
 });
 
+test("driving fast downhill, the car stays on the road and does not float above it", async ({ page }) => {
+  await page.evaluate(() => setLevel("jamtland", true));
+  await startAndGo(page);
+  const above = await page.evaluate(() => {
+    let down = 0, best = 0;
+    for (let i = 0; i < M; i++) { const d = S[i].y - S[(i + 40) % M].y; if (d > best) { best = d; down = i; } }
+    place(down); let worst = 0;
+    for (let k = 0; k < 60; k++) {
+      const s = S[nearest(st.x, st.z, st.idx, 40)]; st.h = Math.atan2(s.tx, s.tz); st.vx = s.tx * 55; st.vz = s.tz * 55;
+      run(1); if (k >= 20) worst = Math.max(worst, st.y - heightAt(st.x, st.z, st.idx)); // after the jump of starting at full speed
+    }
+    return worst;
+  });
+  expect(above).toBeLessThan(0.05);
+});
+
 for (const th of ["jamtland", "dalarna"]) {
   test(`${th}: the road crosses the river on two bridges, whose railings keep the car on the deck`, async ({ page }) => {
     await page.evaluate((th) => setLevel(th, true), th);

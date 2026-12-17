@@ -39,7 +39,7 @@ function carInfo() {
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.vy = 0; st.gy = st.y; st.idx = i;
   st.sunk = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
@@ -585,12 +585,17 @@ function stepCar(dt) {
     return;
   }
 
-  // the body leans in corners and pitches under braking, gas and slopes
-  // the car eases down onto lower ground (a softer ride over crests), but never sinks into the surface: going uphill
-  // fast, an eased height would lag under the road (at 185 km/h on a 10 % slope by some 40 cm)
+  // the height: the car rides on the surface, uphill and downhill, never in it and never floating above it. It
+  // has a vertical speed of its own: where the ground falls away faster than the car can follow (a sharp crest at
+  // speed) it leaves the road for a moment and comes down under firm gravity (springs and weight), at most a hand
+  // high; otherwise it moves with the ground. (An eased height lagged half a metre under the road uphill at speed,
+  // and as much above it downhill.)
   const gyNow = heightAt(st.x, st.z, st.idx); // where the car is now, after this step's move (gy was before it)
-  st.y += (gyNow - st.y) * Math.min(1, dt * 12);
-  if (st.y < gyNow) st.y = gyNow;
+  const vyGround = Math.max(-20, Math.min(20, (gyNow - (st.gy == null ? gyNow : st.gy)) / dt)); st.gy = gyNow; // capped: a car put somewhere else does not jump
+  st.vy = (st.vy || 0) - CAR_FALL * dt; st.y += st.vy * dt;
+  if (st.y <= gyNow) { st.y = gyNow; st.vy = vyGround; } // on the ground: it moves with it
+  else if (st.y > gyNow + CAR_AIR) { st.y = gyNow + CAR_AIR; st.vy = Math.min(st.vy, vyGround); }
+  // the body leans in corners and pitches under braking, gas and slopes
   me.body.rotation.z += ((-vl * 0.012) - me.body.rotation.z) * Math.min(1, dt * 8);
   me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope)) - me.body.rotation.x) * Math.min(1, dt * 6);
   st.vf = vf; st.gas = gas;
@@ -651,6 +656,8 @@ addEventListener("resize", resize);
 // same on every device and a test can play exact steps (run()). Drawing happens in between and only reads.
 // The race clock and the countdown follow real time, also after the tab was in the background.
 const STEP = 1 / 60;
+// how hard the car is pulled down onto the road after a crest (m/s², gravity with the springs), and how high it may leave it
+const CAR_FALL = 25, CAR_AIR = 0.12;
 let last = performance.now(), acc = 0, lastCount = 0, watchLost = 0;
 
 // a race on your own stands still while paused, also in the settings or controls opened from the pause card;
