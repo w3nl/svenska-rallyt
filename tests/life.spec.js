@@ -9,6 +9,8 @@ test.afterEach(async ({ page }) => { noErrors(page); });
 test("the flags wave: their free end moves, the edge at the pole stays", async ({ page }) => {
   const r = await page.evaluate(() => {
     const f = life.flags[0], p = f.geometry.attributes.position, u = f.userData;
+    // a flag far from the camera is not waved (no one sees it): put the camera beside this one, whatever the menu did
+    scene.updateMatrixWorld(true); camera.position.set(f.matrixWorld.elements[12] + 5, 3, f.matrixWorld.elements[14] + 5);
     const free = (i) => (u.side > 0 ? p.getX(i) > 0 : p.getX(i) < 0) && Math.abs(Math.abs(p.getX(i)) - u.w / 2) < 1e-6;
     const fi = [...Array(p.count).keys()].find(free), pole = [...Array(p.count).keys()].find((i) => !free(i) && Math.abs(Math.abs(p.getX(i)) - u.w / 2) < 1e-6);
     stepLife(0.016, 1, 1e9, 1e9); const a = [p.getZ(fi), p.getZ(pole)];
