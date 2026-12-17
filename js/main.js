@@ -84,7 +84,7 @@ function levelInfo() {
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
 }
 function stepLevel(d) {
-  if (netOn() && leader()) return; // in a room the player who starts the races picks the track
+  if (netOn()) return; // a room keeps the track its host picked when hosting
   const k = Object.keys(LEVELS), i = k.indexOf(level); setLevel(k[(i + d + k.length) % k.length]);
 }
 // in a room's menu: take the track the race starter picked
@@ -165,8 +165,26 @@ $("helpBack").onclick = () => closeHelp();
 $("reset").onclick = () => resetCar();
 opt("mapBtn", (b) => (b.onclick = () => { toggleMap(); b.blur(); }));
 
+// The menu has three views (#choose[data-view]): "solo" (track, car, Start, and Race together), "together" (before
+// a room: your name, Host a room with its track picker, or Join with a code) and "room" (in a room: the track to see,
+// your car until the race starts, the room). The track picker moves into the host part in "together".
+let togetherOpen = false;
+function menuMode() { return netOn() ? "room" : togetherOpen ? "together" : "solo"; }
+function showView() {
+  const c = $("choose"), v = menuMode(), slot = document.getElementById("hostLevel");
+  if (c.dataset.view === v) return;
+  c.dataset.view = v;
+  if (!slot || !document.getElementById("carPick")) return; // a page from the release before
+  if (v === "together") slot.appendChild($("levels")); else c.insertBefore($("levels"), $("carPick"));
+}
+function openTogether() { togetherOpen = true; showView(); opt("newCode", (b) => b.focus({ preventScroll: true })); }
+function closeTogether() { togetherOpen = false; hideMismatch(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
+opt("togetherBtn", (b) => (b.onclick = openTogether));
+opt("mpBack", (b) => (b.onclick = closeTogether));
+
 function onNetChange() {
   const on = netOn();
+  showView();
   $("mpOff").hidden = on; $("mpOn").hidden = !on;
   $("roomCode").textContent = NET.code;
   $("netStatus").textContent = NET.status || (on ? searchNote() : "");
@@ -439,13 +457,15 @@ function uiAction(a, from) {
   if (mode === "menu") {
     const f = document.activeElement;
     if (f && f.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(f.type)) return; // typing a name or code
-    if (a === "pause" && from !== "keys") openSettings("choose");
+    if (menuMode() === "together" && (a === "back" || a === "pause")) closeTogether();
+    else if (a === "pause" && from !== "keys") openSettings("choose");
     else if (a === "select") openHelp("choose");
     else if (from === "stick" || from === "pad" || from === "keys") {
-      if (a === "left") setCar(carI - 1);
+      if (menuMode() === "together") { if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1); }
+      else if (a === "left") setCar(carI - 1);
       else if (a === "right") setCar(carI + 1);
       else if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1);
-      else if (a === "ok" && from !== "keys") startRace(true);
+      else if (a === "ok" && from !== "keys" && menuMode() !== "together") startRace(true);
     }
   } else if (mode === "watch") {
     if (a === "left") watchI--; else if (a === "right") watchI++;
@@ -800,7 +820,7 @@ onNetChange();
 const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");
 const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
 if (invite) {
-  $("code").value = invite; $("mp").open = true;
+  $("code").value = invite; togetherOpen = true; showView();
   if (inviteV && inviteV !== GAME_VERSION) versionMismatch(inviteV);
   else {
     if (Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel) && inviteLevel !== level) setLevel(inviteLevel, true);

@@ -155,7 +155,6 @@ test("the room lists everyone: racers numbered in grid order, with who is host, 
 
 test("after joining you choose to race or to watch; a spectator watches the race the host starts and sees the result", async ({ page }) => {
   await page.evaluate(() => peer("h", { host: true, name: "Anna" }));
-  await page.locator("#mp summary").click();
   await expect(page.locator("#asRacer")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#asWatcher").click();
   const r = await page.evaluate(() => {
@@ -272,7 +271,6 @@ test("a spectator with the settings open when the race starts watches it once ba
 });
 
 test("a host on their own can start right away; Join without a code asks for one", async ({ page }) => {
-  await page.locator("#mp summary").click();
   const r = await page.evaluate(() => {
     NET.host = true; onNetChange();
     const can = [canStart(), $("go").textContent];
@@ -281,6 +279,7 @@ test("a host on their own can start right away; Join without a code asks for one
   });
   expect(r).toEqual({ can: [true, "Start"], mode: "race", order: ["me"] });
   await page.evaluate(() => { toMenu(); NET.room = null; NET.code = ""; onNetChange(); });
+  await page.locator("#togetherBtn").click();
   await page.locator("#join").click();
   await expect(page.locator("#netStatus")).toHaveText("Enter the host's room code.");
   expect(await page.evaluate(() => NET.code)).toBe("");
@@ -293,7 +292,6 @@ test("the invitation link carries the room, the host's track and the game's vers
 });
 
 test("a player on another version shows up with a warning in the room", async ({ page }) => {
-  await page.locator("#mp summary").click();
   await page.evaluate(() => peer("x", { name: "Old", v: GAME_VERSION - 1 }));
   await expect(page.locator("#versionNote")).toContainText("Old plays another version than you");
   await expect(page.locator("#peers li", { hasText: "Old" }).locator(".tag.warn")).toHaveText(/version \d+/);

@@ -154,3 +154,33 @@ test("the arrow keys change a focused slider", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   expect(await page.evaluate(() => SETTINGS.volume)).toBe(v0);
 });
+
+test("Race together is a menu of its own: host with a track, or join; in the room only the car changes", async ({ page }) => {
+  await expect(page.locator("#mp")).toBeHidden();
+  await expect(page.locator("#go")).toBeVisible();
+  await page.locator("#togetherBtn").click();
+  // before a room: name, Host a room with the track picker, Join; no car, no Start
+  await expect(page.locator("#hostLevel #levels")).toBeVisible();
+  for (const id of ["#carPick", "#go", "#setRow", "#togetherBtn"]) await expect(page.locator(id)).toBeHidden();
+  await expect(page.locator("#newCode")).toBeVisible();
+  await expect(page.locator("#join")).toBeVisible();
+  const next = await page.evaluate(() => { const k = Object.keys(LEVELS); return k[(k.indexOf(level) + 1) % k.length]; });
+  await page.keyboard.press("ArrowDown"); // ↓ still picks the track to host
+  expect(await page.evaluate(() => level)).toBe(next);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#mp")).toBeHidden();
+  await expect(page.locator("#choose > #levels")).toBeVisible();
+  // in a room: the track to see (no arrows), your car, the room; Back and Race together are gone
+  const r = await page.evaluate(() => {
+    Object.assign(NET, { room: { leave() {} }, code: "ABCDE", selfId: "me", joinedAt: -1e9, peerAt: -1e9, host: true });
+    NET.send = { hello() {}, start() {}, pos() {}, done() {} };
+    onNetChange(); const before = level; stepLevel(1); setCar(carI + 1);
+    return [level === before, $("choose").dataset.view];
+  });
+  expect(r).toEqual([true, "room"]);
+  await expect(page.locator("#lNext")).toBeHidden();
+  await expect(page.locator("#carPick")).toBeVisible();
+  await expect(page.locator("#mpOn")).toBeVisible();
+  await expect(page.locator("#mpBack")).toBeHidden();
+  await expect(page.locator("#togetherBtn")).toBeHidden();
+});

@@ -70,8 +70,16 @@ body[data-dev="touch"]:not(.inmenu) .pad { display: flex; }
 .wide { width: 100%; }
 .help { font-size: 13px; opacity: .8; margin: 10px 0 0; }
 .help:empty { display: none; }
-details { margin-top: 14px; border-top: 1px solid #ffffff2a; padding-top: 10px; }
-summary { font-weight: 800; cursor: pointer; min-height: 32px; }
+/* the menu's three views: on your own, Race together (host or join), in a room */
+#mp { margin-top: 14px; border-top: 1px solid #ffffff2a; padding-top: 10px; }
+.mphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mphead h2 { margin: 0; font-size: 18px; }
+#togetherBtn { margin-top: 10px; }
+#choose[data-view="solo"] #mp, #choose[data-view="room"] #togetherBtn, #choose[data-view="room"] #mpBack { display: none; }
+#choose[data-view="together"] :is(#carPick, #spec, #stats, #go, #setRow, #togetherBtn) { display: none; }
+#choose[data-view="together"] #mp { border-top: 0; margin-top: 0; padding-top: 0; }
+#choose[data-view="room"] :is(#lPrev, #lNext) { visibility: hidden; }
+#hostLevel .pick { margin: 6px 0 10px; }
 label { display: grid; gap: 4px; font-size: 13px; margin-top: 8px; }
 input { font: 500 16px Rubik, sans-serif; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff55; background: #ffffff14; color: #fff; min-height: 44px; width: 100%; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
