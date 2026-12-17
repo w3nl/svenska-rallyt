@@ -33,50 +33,122 @@ const TIMES = {
 // The levels, each a real Swedish landscape with its own name. The menu and ↑ ↓ follow this order; the key is
 // what is stored (best laps) and sent to other players, so never rename one. A level takes everything from its
 // season and may override any of it. Its own fields: name (a place name, the same in every language), desc,
-// season, time (a key of TIMES, "dag" if left out), seed (the decor's random numbers), track(a) (the road's distance from the centre at angle a), and
+// season, time (a key of TIMES, "dag" if left out), seed (the decor's random numbers), route (the road, see below; or
+// track(a), the road's distance from the centre at angle a, as the first levels had), and
 // optionally rise(u) the road's height in metres along the lap (u 0…1), hills the height of the hills beside the
 // road, peaks of the mountains far away, river { a angle, off offset, w half-width, col, bridge: "wood" | "arch" },
 // gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights), clouds (0 a
-// clear sky … 1 many clouds; the season and the time of day set it too), rain.
+// clear sky … 1 many clouds; the season and the time of day set it too), rain,
+// tunnels [[from, to], …] (lap fractions where the road goes through a mountain, with a rock cutting before and
+// after), sea (the coast on the east side: land beyond it drops into the sea).
+// wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
+// Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
+// headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
+// A route is drawn the way roads are designed: corner points [x, z, r] on the map (in metres; x is west, z north),
+// with straights between them and at every corner a bend of radius r that turns from one straight onto the next. A
+// hairpin is two corners close together, each turning about 90°. The lap starts halfway along the straight from the
+// first point to the second (the finish and the grid stand there), so make that one long.
+// routePath(route, n): n samples evenly along the lap as { x, z, tx, tz }, its length len, and how much room each
+// corner's bend leaves on its straights (room: metres, negative where two bends overlap; checked by the tests).
+function routePath(route, n) {
+  const N = route.length, P = (i) => route[(i + N) % N];
+  const corners = route.map((c, i) => {
+    const a = P(i - 1), b = P(i + 1), ux = c[0] - a[0], uz = c[1] - a[1], vx = b[0] - c[0], vz = b[1] - c[1];
+    const lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz), h0 = Math.atan2(ux, uz), turn = Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz);
+    const d = c[2] * Math.tan(Math.abs(turn) / 2); // from the corner point back to where the bend starts
+    return { x: c[0], z: c[1], r: c[2], h0, turn: -turn, d, lu, lv, ux: ux / lu, uz: uz / lu, vx: vx / lv, vz: vz / lv };
+  });
+  const room = corners.map((c, i) => c.lv - c.d - corners[(i + 1) % N].d);
+  // the pieces, from the start halfway along the first straight: straights and bends, each { x, z, h, len, sg, r }
+  const segs = [], c0 = corners[0], c1 = corners[1];
+  const s0x = c0.x + c0.vx * c0.lv / 2, s0z = c0.z + c0.vz * c0.lv / 2, h1 = Math.atan2(c0.vx, c0.vz);
+  segs.push({ x: s0x, z: s0z, h: h1, len: c0.lv / 2 - c1.d, sg: 0 });
+  for (let k = 1; k <= N; k++) {
+    const c = corners[k % N], nx = corners[(k + 1) % N];
+    const ax = c.x - c.ux * c.d, az = c.z - c.uz * c.d, h = Math.atan2(c.ux, c.uz);
+    segs.push({ x: ax, z: az, h, len: Math.abs(c.turn) * c.r, sg: Math.sign(c.turn), r: c.r });
+    const bx = c.x + c.vx * c.d, bz = c.z + c.vz * c.d, hv = Math.atan2(c.vx, c.vz);
+    segs.push({ x: bx, z: bz, h: hv, len: k === N ? c.lv / 2 - c.d : c.lv - c.d - nx.d, sg: 0 });
+  }
+  const len = segs.reduce((s, g) => s + g.len, 0), out = [];
+  let g = 0, from = 0;
+  for (let i = 0; i < n; i++) {
+    const d = i / n * len;
+    while (d > from + segs[g].len && g < segs.length - 1) { from += segs[g].len; g++; }
+    const sg = segs[g], s = d - from;
+    let x, z, h;
+    if (!sg.sg) { h = sg.h; x = sg.x + Math.sin(h) * s; z = sg.z + Math.cos(h) * s; }
+    else { h = sg.h + sg.sg * s / sg.r; x = sg.x + sg.sg * sg.r * (Math.cos(sg.h) - Math.cos(h)); z = sg.z + sg.sg * sg.r * (Math.sin(h) - Math.sin(sg.h)); }
+    out.push({ x, z, tx: Math.sin(h), tz: Math.cos(h) });
+  }
+  return { pts: out, len, room };
+}
+// 0 below 0, 1 above 1, and an S-curve between (for rise(u): a climb that starts and ends gently)
+function smooth01(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
 const LEVELS = {
   smaland: {
     name: "Småland", season: "sommar", seed: 11,
     desc: { nl: "Bossen, blauwe meren en rode huisjes", en: "Forests, blue lakes and red cottages", sv: "Skogar, blå sjöar och röda stugor" },
-    track: (a) => 160 + Math.sin(a * 3) * 48 + Math.cos(a * 2 + 1) * 32 + Math.sin(a * 5) * 14
+    route: [[300, -270, 70], [-220, -275, 90], [-420, -170, 70], [-360, -40, 40], [-430, 70, 45], [-310, 170, 40], [-380, 300, 45], [-130, 290, 60],
+      [-75, 110, 19], [-25, 110, 19], [20, 300, 55], [260, 290, 60], [230, 150, 40], [380, 60, 50], [420, -130, 70]],
+    river: { a: 0.05, off: -30, w: 5, col: 0x3f7fa6, bridge: "wood" },
+    wind: [225, 3.5]
   },
   varmland: {
     name: "Värmland", season: "vinter", seed: 29,
     desc: { nl: "Sneeuw, ijs en bevroren meren", en: "Snow, ice and frozen lakes", sv: "Snö, is och frusna sjöar" },
-    track: (a) => 150 + Math.sin(a * 2 + 0.5) * 42 + Math.cos(a * 3) * 36 + Math.sin(a * 6) * 10
+    route: [[360, -240, 100], [-260, -270, 130], [-430, -120, 90], [-380, 120, 110], [-420, 250, 22], [-370, 290, 22], [-250, 140, 60],
+      [-100, 200, 80], [20, 300, 60], [200, 260, 70], [240, 170, 22], [290, 195, 22], [420, 300, 25], [430, -60, 80]],
+    river: { a: 0.05, off: 50, w: 7, col: 0x35586c, bridge: "wood" },
+    wind: [20, 5]
   },
-  // the fells in late summer: a gravel road that climbs and drops, a mountain river under two wooden bridges
+  // the fells in late summer: a gravel road that climbs up a ladder of hairpins, through a tunnel in the ridge and
+// down again, over a mountain river on two wooden bridges
   jamtland: {
     name: "Jämtland", season: "sommar", seed: 47,
     desc: { nl: "Fjellen, grindweg en rendieren", en: "Fells, a gravel road and reindeer", sv: "Fjäll, grusväg och renar" },
     sky: 0x96c8ee, fog: [220, 820], hemi: [0xffffff, 0x63774a, 0.52], sun: [0xfff4dc, 0.78],
     ground: 0x7b9a4e, berm: 0xb5a586, road: 0x9c8b72, mark: 0x7f6f58, dust: 0xcdbb95,
     grip: [5.6, 4.2, 3, 1], max: [0.97, 0.78, 0.55, 0.5],
-    track: (a) => 165 + Math.sin(a * 2 + 1.2) * 44 + Math.cos(a * 3 + 0.4) * 30 + Math.sin(a * 5 + 2) * 14,
-    rise: (u) => 11 * Math.sin(u * Math.PI * 4 + 0.6) + 6 * Math.sin(u * Math.PI * 6 + 2.1),
-    hills: 26, peaks: 150, river: { a: 0.7, off: 30, w: 7, col: 0x4aa3bd, bridge: "wood" },
-    gravel: true, pines: 0.25, reindeer: true
+    route: [[340, -260, 70], [-200, -270, 70], [-430, -240, 45], [-400, -60, 60], [-160, -20, 20], [-140, 25, 20], [-380, 60, 20],
+      [-380, 110, 20], [-150, 140, 20], [-130, 185, 20], [-380, 220, 40], [-360, 310, 40], [0, 300, 70], [200, 200, 50], [380, 290, 60],
+      [430, 60, 60], [300, -60, 50]],
+    rise: (u) => -14 + 56 * smooth01((u - 0.18) / 0.3) - 56 * smooth01((u - 0.64) / 0.3) + 4 * Math.sin(u * Math.PI * 12),
+    hills: 26, peaks: 150, river: { a: 0.03, off: -160, w: 7, col: 0x4aa3bd, bridge: "wood" }, tunnels: [[0.55, 0.61]],
+    gravel: true, pines: 0.25, reindeer: true, wind: [270, 8]
   },
-  // the river valley: rolling hills and a wide river under two steel arch bridges
+  // the river valley: rolling hills and a wide river that the road crosses four times on steel arch bridges
   dalarna: {
     name: "Dalarna", season: "host", seed: 63,
     desc: { nl: "Rivierdal met stalen bruggen", en: "A river valley with steel bridges", sv: "Älvdal med stålbroar" },
-    track: (a) => 155 + Math.sin(a * 3 + 2) * 40 + Math.cos(a * 2) * 38 + Math.sin(a * 4 + 1) * 12,
-    rise: (u) => 6 * Math.sin(u * Math.PI * 6 + 1) + 4 * Math.sin(u * Math.PI * 10),
-    hills: 32, river: { a: 2.2, off: -20, w: 10, col: 0x3f7896, bridge: "arch" }, rain: true
+    route: [[380, -260, 70], [-200, -280, 90], [-420, -150, 60], [-400, 230, 70], [-250, 300, 60], [-120, 200, 40], [-60, -80, 35],
+      [60, -80, 35], [120, 200, 40], [250, 300, 60], [420, 220, 70], [430, -100, 60]],
+    rise: (u) => 6 * Math.sin(u * Math.PI * 10 + 1) + 4 * Math.sin(u * Math.PI * 16),
+    hills: 32, river: { a: 0.02, off: 60, w: 10, col: 0x3f7896, bridge: "arch" }, rain: true, wind: [200, 6]
   }
 };
-// polar night far up north: a winding road over the fells under the northern lights, reindeer by the road
+// polar night far up north: a winding road over the fells under the northern lights, through a tunnel and over
+// a river in its gorge twice, reindeer by the road
 LEVELS.abisko = {
   name: "Abisko", season: "vinter", time: "nacht", seed: 83,
   desc: { nl: "Poolnacht onder het noorderlicht", en: "Polar night under the northern lights", sv: "Polarnatt under norrskenet" },
-  track: (a) => 170 + Math.sin(a * 2 + 2.4) * 50 + Math.cos(a * 4 + 0.3) * 20 + Math.sin(a * 3 + 1) * 22,
-  rise: (u) => 7 * Math.sin(u * Math.PI * 2 + 0.3) + 5 * Math.sin(u * Math.PI * 8 + 1.2),
-  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true
+  route: [[400, -220, 90], [-300, -280, 110], [-430, -100, 70], [-330, 0, 25], [-370, 50, 25], [-430, 230, 70], [-200, 310, 70],
+    [-60, 150, 45], [100, 300, 60], [300, 250, 25], [270, 180, 25], [430, 20, 60]],
+  rise: (u) => 9 * Math.sin(u * Math.PI * 2 + 0.3) + 5 * Math.sin(u * Math.PI * 14 + 1.2),
+  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true, wind: [300, 9.5],
+  river: { a: -0.25, off: -10, w: 6, col: 0x22384c, bridge: "arch" }, tunnels: [[0.56, 0.615]]
+};
+// the High Coast: steep hills straight out of the sea, a road through two tunnels, and a hard wind off the sea
+LEVELS.hogakusten = {
+  name: "Höga Kusten", season: "sommar", seed: 97,
+  desc: { nl: "Steile kust, tunnels en harde zeewind", en: "A steep coast, tunnels and a hard sea wind", sv: "Brant kust, tunnlar och hård havsvind" },
+  sky: 0x9cc0d8, fog: [160, 620], hemi: [0xf4f8ff, 0x5c7448, 0.5], sun: [0xfff2dc, 0.7],
+  route: [[360, -240, 70], [-180, -280, 80], [-380, -180, 60], [-430, 20, 80], [-330, 160, 45], [-400, 280, 60], [-150, 300, 60],
+    [-80, 150, 30], [40, 220, 40], [200, 310, 60], [420, 200, 60], [330, 40, 40], [420, -80, 50]],
+  rise: (u) => 10 * Math.sin(u * Math.PI * 4 + 1.4) + 5 * Math.sin(u * Math.PI * 10 + 0.3),
+  hills: 34, peaks: 70, pines: 0.7, sea: true,
+  tunnels: [[0.4, 0.46], [0.6, 0.66]], river: { a: 0.4, off: -20, w: 9, col: 0x3d6f8e, bridge: "arch" },
+  clouds: 0.8, wind: [95, 14]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
@@ -113,5 +185,6 @@ const CARS = [
 
 const LAPS = 3;
 const W = 10; // road width in metres: a wide Swedish country road (real ones are 6-8 m), room for two cars side by side
-const M = 800; // samples along the track
+const M = 1200; // samples along the track
+const CTRL = 48; // the track's control points (every 7.5°), so a track(a) with quick waves gets its bends
 // @license-end

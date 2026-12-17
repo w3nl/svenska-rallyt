@@ -13,8 +13,10 @@ let mode = "menu", level = store.get("level", OLD_LEVEL[store.get("theme", "")] 
 // the car is saved by its name, so new cars in the list never change a saved choice; a number is from before
 { const c = store.get("car", ""), name = /^\d+$/.test(c) ? OLD_CARS[+c] : c; carI = Math.max(0, CARS.findIndex((d) => d.name === name)); }
 if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
-// best laps stored under the old season keys carry over to their level
-for (const [o, k] of Object.entries(OLD_LEVEL)) { const b = store.get("best-" + o, null); if (b !== null && store.get("best-" + k, null) === null) store.set("best-" + k, b); }
+// Best laps are stored as "lap-" + the level. The roads became twice as long (routes in data.js), so a best lap from
+// before ("best-" + the level or an old season) is of another road and could never be beaten: those go.
+const BEST = "lap-";
+try { for (const k of Object.keys(localStorage)) if (k.startsWith("rallyt-best-")) localStorage.removeItem(k); } catch (_) { /* no storage */ }
 if (!CARS[carI]) carI = 0;
 const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, w: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
 // the point the menu camera circles (menuFrame()); set: false makes it jump there, as on a new track
@@ -40,7 +42,7 @@ function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
   st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.vy = 0; st.gy = st.y; st.idx = i;
-  st.sunk = 0; $("splash").hidden = true;
+  st.sunk = 0; st.wt = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
 // The starting grid: two cars wide and staggered. Number 1 stands front left, 2 on the right half a car gap behind,
@@ -66,7 +68,7 @@ function setLevel(k, quiet) {
   level = k; store.set("level", k);
   levelInfo();
   buildWorld(k); menuPlace(true); camH = st.h; menuView.set = false;
-  st.best = +store.get("best-" + k, 0) || null;
+  st.best = +store.get(BEST + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
   if (netOn() && NET.code) showRoomLink(); // the invitation link in the address bar follows the track
@@ -82,6 +84,7 @@ function levelInfo() {
   const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
   $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
+  opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
@@ -493,6 +496,24 @@ function uiAction(a, from) {
 // Not FOV: the first build of this change declared that in world.js, and two declarations of one name stop the page.
 const CAM_FOV = 52, CAM_FOV_FAST = 16;
 
+// ---------- the wind ----------
+// The level's wind (T.wind: [from, m/s], from in compass degrees, north +z, east −x) with gusts that come and go
+// over the wind clock st.wt (the fixed steps since the car was last placed, so the same inputs drive the same
+// way). Returns where it blows to (x, z, in m/s) and how hard (ms). i: a road sample, whose shelter (a tunnel keeps
+// it all off, a rock cutting part of it) is taken into account; −1 for the open air (the flags).
+function windNow(i) {
+  const w = T.wind || [0, 0], a = w[0] * Math.PI / 180, g = st.wt || 0, gust = 1 + 0.16 * Math.sin(g * 0.47) + 0.09 * Math.sin(g * 1.31 + 2);
+  const sh = i >= 0 && typeof shelterK !== "undefined" ? shelterK[i] || 0 : 0, ms = w[1] * gust * (1 - sh);
+  return { x: Math.sin(a) * ms, z: -Math.cos(a) * ms, ms };
+}
+// the wind in words (Beaufort, roughly): calm, light, moderate, fresh, strong, gale; and from which of 8 directions
+function windWord(ms) { return t("wind" + [1.6, 5.5, 8, 10.8, 17.2, 1e9].findIndex((v) => ms < v)); }
+function windFrom(deg) { return t("dir" + Math.round(((deg % 360) + 360) % 360 / 45) % 8); }
+function windLine(L) {
+  const w = L.wind || [0, 0];
+  return "🌬 " + windWord(w[1]) + (w[1] >= 1.6 ? " " + t("windFrom", { dir: windFrom(w[0]) }) : "") + " · " + num(w[1], w[1] % 1 ? 1 : 0) + "\u00a0m/s";
+}
+
 // ---------- physics ----------
 // The engine: dv/dt = a·gas − b·v on tarmac. Full gas settles at the top speed (a/b), and from standstill
 // v(t) = top·(1 − e^(−b·t)), so b follows from the 0-100 time and a from the top speed.
@@ -502,6 +523,7 @@ function carEngine(c) {
 }
 function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
+  st.wt = (st.wt || 0) + dt; // the wind's clock (its gusts)
   const ctl = st.running && mode === "race" && !st.sunk;
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
@@ -526,6 +548,14 @@ function stepCar(dt) {
   const gy = heightAt(st.x, st.z, st.idx);
   const slope = (heightAt(st.x + fx * 2, st.z + fz * 2, st.idx) - gy) / 2;
   vf -= 9.8 * Math.sin(Math.atan(slope)) * dt;
+  // the wind: the drag works on the speed through the air, so a tailwind adds to the top speed and a headwind
+  // takes from it; a crosswind pushes the car sideways and the tyres' grip holds it (less so on ice, and a light
+  // car is pushed more). Only once rolling: a car standing still is not blown away.
+  const wn = windNow(st.idx), roll = Math.min(1, Math.abs(vf) / 8);
+  if (roll > 0) {
+    vf += eng.b * 0.5 * (wn.x * fx + wn.z * fz) * roll * dt;
+    vl += 0.3 * (wn.x * rx + wn.z * rz) * roll * Math.min(1.4, Math.max(0.7, 1100 / (C.kg || 1100))) * dt;
+  }
 
   // Steering turns the car, not its momentum: the velocity stays where it was in the world, so after a turn
   // part of it points sideways (slip). The tyres' grip then wears that sideways part down; on tarmac most of it
@@ -555,7 +585,7 @@ function stepCar(dt) {
   if (ni > M * 0.45 && ni < M * 0.55) st.half = true;
   if (prev > M * 0.8 && ni < M * 0.2 && st.half && st.running) {
     const lt = now - st.lapStart; st.laps.push(lt); st.lapStart = now; st.half = false;
-    if (st.best == null || lt < st.best) { st.best = lt; store.set("best-" + T.key, lt); }
+    if (st.best == null || lt < st.best) { st.best = lt; store.set(BEST + T.key, lt); }
     $("best").textContent = fmt(st.best);
     if (st.lap >= LAPS) finish(); else { st.lap++; sfx("lap"); }
   }
@@ -658,7 +688,8 @@ addEventListener("resize", resize);
 const STEP = 1 / 60;
 // how hard the car is pulled down onto the road after a crest (m/s², gravity with the springs), and how high it may leave it
 const CAR_FALL = 25, CAR_AIR = 0.12;
-let last = performance.now(), acc = 0, lastCount = 0, watchLost = 0;
+let last = performance.now(), acc = 0, lastCount = 0, watchLost = 0, tunDark = 0, windKey = "";
+const inTunnel = (i) => typeof tunnelK !== "undefined" && tunnelK[i] === 1;
 
 // a race on your own stands still while paused, also in the settings or controls opened from the pause card;
 // a shared race keeps going
@@ -685,8 +716,9 @@ function step() {
   if (frozen()) return;
   stepCar(STEP);
   driveTrain(STEP);
-  stepDust(STEP);
-  stepSnow(STEP, now, st.x, st.z);
+  const wn = windNow(-1);
+  stepDust(STEP, wn.x, wn.z);
+  stepSnow(STEP, now, st.x, st.z, wn.x, wn.z);
   // send our position to the others
   if (netOn() && NET.race && mode !== "menu" && mode !== "watch") {
     sendTimer -= STEP;
@@ -724,9 +756,16 @@ function render(alpha, real) {
       watchLost = 0;
       const g = w.p.mesh.group, gh = g.rotation.y;
       let d2 = gh - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
-      const D = port ? 24 : 17, H = port ? 30 : 19;
-      camera.position.lerp(new V3(g.position.x - Math.sin(camH) * D, g.position.y + H, g.position.z - Math.cos(camH) * D), Math.min(1, dt * 4));
-      camera.lookAt(g.position.x, g.position.y, g.position.z);
+      // high above the car, but in a tunnel low behind it, under the roof and between the walls
+      const wi = nearest(g.position.x, g.position.z, w.p.cur.i || 0, 60), low = inTunnel(wi);
+      const D = low ? 8 : port ? 24 : 17, H = low ? 4 : port ? 30 : 19;
+      const want = new V3(g.position.x - Math.sin(camH) * D, g.position.y + H, g.position.z - Math.cos(camH) * D);
+      if (low) {
+        const cs = S[nearest(want.x, want.z, wi, 30)], lat = (want.x - cs.x) * cs.nx + (want.z - cs.z) * cs.nz, keep = Math.max(-5, Math.min(5, lat)) - lat;
+        want.x += cs.nx * keep; want.z += cs.nz * keep; want.y = Math.min(want.y, Math.max(cs.y, g.position.y) + 5.6);
+      }
+      camera.position.lerp(want, Math.min(1, dt * (low ? 6 : 4)));
+      camera.lookAt(g.position.x, g.position.y + (low ? 1.2 : 0), g.position.z);
       $("watchBar").textContent = t("watching", { name: w.p.name || t("player"), lap: Math.min(w.p.cur.l, LAPS) + " / " + LAPS }) + (w.n > 1 ? "  ·  ◀ ▶" : "");
     } else if ((watchLost += dt) > 4 && !roomRace()) endWatch(); // the race is over
   } else if (mode === "menu" || (mode !== "race" && !st.running && countdown <= 0)) {
@@ -739,6 +778,13 @@ function render(alpha, real) {
     const cv = CAMS[SETTINGS.camera], D = port ? cv.port[0] : cv.D, H = port ? cv.port[1] : cv.H;
     const want = new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D);
     want.y = Math.max(want.y, groundY(want.x, want.z) + 1.2); // a low camera never dips into a hill behind the car
+    // in a tunnel (the car's or the camera's sample) the camera stays under the roof and between the walls
+    const ci = nearest(want.x, want.z, st.idx, 30), cs = S[ci];
+    if (inTunnel(ci) || inTunnel(st.idx)) {
+      want.y = Math.min(want.y, Math.max(cs.y, cy) + 5.6);
+      const lat = (want.x - cs.x) * cs.nx + (want.z - cs.z) * cs.nz, keep = Math.max(-5, Math.min(5, lat)) - lat;
+      want.x += cs.nx * keep; want.z += cs.nz * keep;
+    }
     camera.position.lerp(want, Math.min(1, dt * 6));
     // speed you can feel: a little shake, more on gravel and grass, and a wider view the faster you go
     const v = mode === "race" ? Math.abs(st.vf || 0) : 0, shake = Math.min(1, v / 50) * (st.surf === 1 || st.surf === 2 ? 0.09 : T.gravel || T.winter ? 0.05 : 0.025);
@@ -750,13 +796,26 @@ function render(alpha, real) {
   sun.position.set(cx + sa[0], cy + sa[1], cz + sa[2]); sun.target.position.set(cx, cy, cz);
   // headlights in the dusk and at night, on the car you drive or watch
   const lit = mode === "watch" ? w && w.p.mesh && w.p.mesh.group : me.group;
-  headLight.intensity = T.lamps && lit ? 2.6 * T.lamps : 0;
+  // in a tunnel the daylight fades (darkK of the followed car's sample) and the headlights come on
+  const li = mode === "watch" ? (lit ? nearest(lit.position.x, lit.position.z, w.p.cur.i || 0, 60) : 0) : st.idx;
+  tunDark += ((typeof darkK !== "undefined" ? darkK[li] || 0 : 0) - tunDark) * Math.min(1, dt * 3);
+  hemi.intensity = T.hemi[2] * (1 - 0.5 * tunDark); sun.intensity = T.sun[1] * (1 - 0.85 * tunDark);
+  headLight.intensity = lit ? 2.6 * Math.max(T.lamps || 0, 0.8 * tunDark) : 0;
   if (headLight.intensity) {
     const h = lit.rotation.y, p = lit.position;
     headLight.position.set(p.x + Math.sin(h) * 1.6, p.y + 0.9, p.z + Math.cos(h) * 1.6);
     headLight.target.position.set(p.x + Math.sin(h) * 24, p.y - 0.5, p.z + Math.cos(h) * 24);
   }
   stepSky(performance.now() / 1000);
+  // the HUD shows the wind you feel, as an arrow (up: it blows the way you drive, a tailwind) and its strength
+  // (the flags fly with the open air's wind in stepLife())
+  const feel = windNow(st.idx), along = feel.x * Math.sin(ch) + feel.z * Math.cos(ch), left = feel.x * Math.cos(ch) - feel.z * Math.sin(ch);
+  const wkey = Math.round(feel.ms) + ":" + Math.round(Math.atan2(-left, along) * 180 / Math.PI / 5) * 5;
+  if (wkey !== windKey) {
+    windKey = wkey; const [ms, deg] = wkey.split(":");
+    opt("windArrow", (el) => { el.style.transform = "rotate(" + deg + "deg)"; el.style.opacity = +ms ? 1 : 0.3; });
+    opt("windSpd", (el) => (el.textContent = ms + "\u00a0m/s"));
+  }
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
@@ -781,7 +840,7 @@ function render(alpha, real) {
 }
 
 // The route map: see-through, the road from above with north up (as you drive away from the camera at the start),
-// a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
+// the river and the lakes, bridges brown, tunnels dashed, a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
 // M, the 🗺 button or a controller's Select turns it on and off (SETTINGS.map). The road is drawn once per level.
 const mapView = { key: "", road: null, w: 0, h: 0, f: null, S: null };
 function mapSize() { return innerHeight <= 500 ? 110 : 150; } // the longest side in CSS pixels: smaller on a phone held sideways
@@ -798,7 +857,24 @@ function mapFit(cv) {
   const road = new Path2D();
   S.forEach((s, i) => { const [a, b] = mapView.f(s.x, s.z); i ? road.lineTo(a, b) : road.moveTo(a, b); });
   road.closePath();
-  Object.assign(mapView, { road, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+  // the tunnels: the road under the mountain, drawn dashed as on a real map
+  const tun = new Path2D();
+  if (typeof tunnelK !== "undefined") S.forEach((s, i) => {
+    if (!tunnelK[i]) return;
+    const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
+    tun.moveTo(a, b); tun.lineTo(c, e);
+  });
+  // the water under the road: the river (its line, as wide as it is) and the lakes; and the bridges over it
+  const water = new Path2D(), lakeP = new Path2D(), brid = new Path2D();
+  if (typeof riverLine !== "undefined" && riverLine) riverLine.pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
+  if (!T.winter) for (const l of lakes) { const [a, b] = mapView.f(l.x, l.z); lakeP.moveTo(a + l.r * k * dpr, b); lakeP.arc(a, b, l.r * k * dpr, 0, Math.PI * 2); }
+  if (typeof bridgeK !== "undefined") S.forEach((s, i) => {
+    if (!bridgeK[i] || !bridgeK[(i + 1) % M]) return;
+    const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
+    brid.moveTo(a, b); brid.lineTo(c, e);
+  });
+  const riverW = typeof riverLine !== "undefined" && riverLine ? Math.max(1.5, riverLine.w * 2 * k) : 0;
+  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
 }
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
@@ -812,8 +888,15 @@ function drawMap(cx, cz, w) {
   const g = cv.getContext("2d"), d = mapView.dpr, f = mapView.f;
   g.clearRect(0, 0, mapView.w, mapView.h);
   g.lineJoin = g.lineCap = "round";
+  if (mapView.water) {
+    g.fillStyle = g.strokeStyle = "rgba(90,170,230,0.7)";
+    if (mapView.riverW) { g.lineWidth = mapView.riverW * d; g.stroke(mapView.water); }
+    g.fill(mapView.lakeP);
+  }
   g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7 * d; g.stroke(mapView.road);
   g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);
+  if (mapView.brid) { g.strokeStyle = "#b98a52"; g.lineWidth = 3 * d; g.lineCap = "butt"; g.stroke(mapView.brid); g.lineCap = "round"; } // bridges in wood brown
+  if (mapView.tun) { g.strokeStyle = "#3a3a3a"; g.lineWidth = 3.4 * d; g.setLineDash([3 * d, 3 * d]); g.lineCap = "butt"; g.stroke(mapView.tun); g.setLineDash([]); g.lineCap = "round"; }
   // the start and finish line, across the road
   const s0 = S[0], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
   g.strokeStyle = "#ffd23f"; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();

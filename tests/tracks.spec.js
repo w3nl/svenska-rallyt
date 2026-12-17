@@ -20,7 +20,7 @@ test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season an
   await expect(page.locator("#lDesc")).toHaveText("☀ Summer · Fells, a gravel road and reindeer");
   await expect(page.locator("#lNum")).toHaveText("3/" + keys.length);
   const r = await page.evaluate(() => Object.entries(LEVELS).map(([k, L]) => ({ k, name: L.name, seed: L.seed, season: !!SEASONS[L.season],
-    desc: ["nl", "en", "sv"].every((l) => L.desc[l]), time: !L.time || !!TIMES[L.time], track: [0.3, 1.9, 4.4].map((a) => Math.round(L.track(a))).join() })));
+    desc: ["nl", "en", "sv"].every((l) => L.desc[l]), time: !L.time || !!TIMES[L.time], track: JSON.stringify(L.route || String(L.track)) })));
   expect(new Set(r.map((x) => x.name)).size).toBe(r.length);   // every level its own name
   expect(new Set(r.map((x) => x.track)).size).toBe(r.length);  // and its own route
   expect(new Set(r.map((x) => x.seed)).size).toBe(r.length); // and its own landscape
@@ -43,11 +43,14 @@ test("a level is its season plus its own fields; a new level in an existing seas
   expect(r.got[5]).toMatch(/\/\d+$/);
 });
 
-test("the old season keys carry over: the chosen track and best laps", async ({ page }) => {
-  await page.evaluate(() => { localStorage.removeItem("rallyt-level"); localStorage.setItem("rallyt-theme", "fjall"); localStorage.setItem("rallyt-best-fjall", "83.5"); });
+test("the old season keys still choose the track; best laps from the shorter roads before are dropped", async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.removeItem("rallyt-level"); localStorage.setItem("rallyt-theme", "fjall");
+    localStorage.setItem("rallyt-best-fjall", "83.5"); localStorage.setItem("rallyt-best-jamtland", "41.2");
+  });
   await page.reload();
   await page.waitForFunction(() => typeof level !== "undefined" && T && T.key);
-  expect(await page.evaluate(() => [level, st.best])).toEqual(["jamtland", 83.5]);
+  expect(await page.evaluate(() => [level, st.best, localStorage.getItem("rallyt-best-jamtland"), localStorage.getItem("rallyt-best-fjall")])).toEqual(["jamtland", null, null, null]);
 });
 
 test("Småland and Värmland stay flat; the Jämtland and Dalarna roads go up and down", async ({ page }) => {
@@ -67,8 +70,10 @@ test("uphill costs speed, downhill gives it, and the car follows the road's heig
   await page.evaluate(() => setLevel("jamtland", true));
   await startAndGo(page);
   const r = await page.evaluate(() => {
+    // the steepest stretch up and down over the 20-odd metres the car coasts
     let up = 0, down = 0, best = 0, worst = 0;
-    for (let i = 0; i < M; i++) { const d = S[(i + 40) % M].y - S[i].y; if (d > best) { best = d; up = i; } if (d < worst) { worst = d; down = i; } }
+    const k = Math.round(22 / Math.hypot(S[1].x - S[0].x, S[1].z - S[0].z));
+    for (let i = 0; i < M; i++) { const d = S[(i + k) % M].y - S[i].y; if (d > best) { best = d; up = i; } if (d < worst) { worst = d; down = i; } }
     const coast = (i) => {
       place(i); st.vx = Math.sin(st.h) * 15; st.vz = Math.cos(st.h) * 15;
       run(90); return [Math.hypot(st.vx, st.vz), Math.abs(st.y - heightAt(st.x, st.z, st.idx))];
@@ -76,7 +81,7 @@ test("uphill costs speed, downhill gives it, and the car follows the road's heig
     const [vUp, offUp] = coast(up), [vDown, offDown] = coast(down);
     return { vUp, vDown, offUp, offDown };
   });
-  expect(r.vUp).toBeLessThan(r.vDown - 3);
+  expect(r.vUp).toBeLessThan(r.vDown - 2); // some 13% at the steepest: about 1.2 m/s² each way
   expect(r.offUp).toBeLessThan(0.5);
   expect(r.offDown).toBeLessThan(0.5);
 });
@@ -113,15 +118,15 @@ test("driving fast downhill, the car stays on the road and does not float above 
   expect(above).toBeLessThan(0.05);
 });
 
-for (const th of ["jamtland", "dalarna"]) {
-  test(`${th}: the road crosses the river on two bridges, whose railings keep the car on the deck`, async ({ page }) => {
+for (const [th, n] of [["smaland", 2], ["varmland", 2], ["jamtland", 2], ["dalarna", 4], ["abisko", 2], ["hogakusten", 2]]) {
+  test(`${th}: the road crosses the river on ${n} bridges, whose railings keep the car on the deck`, async ({ page }) => {
     await page.evaluate((th) => setLevel(th, true), th);
     await startAndGo(page);
     const r = await page.evaluate(() => {
-      // bridges: runs of samples where the land under the road lies well below it
+      // the bridges (bridgeK), and under them the land well below the road
       const low = S.map((s) => groundY(s.x, s.z) < s.y - 2);
-      const starts = low.map((v, i) => v && !low[(i + M - 1) % M] ? i : -1).filter((i) => i >= 0);
-      const mid = starts.map((i) => { let n = 0; while (low[(i + n) % M]) n++; return (i + (n >> 1)) % M; });
+      const starts = [...bridgeK].map((v, i) => v && !bridgeK[(i + M - 1) % M] ? i : -1).filter((i) => i >= 0);
+      const mid = starts.map((i) => { let n = 0; while (bridgeK[(i + n) % M]) n++; return (i + (n >> 1)) % M; });
       // drive across the first bridge: the car stays at deck height, high above the water
       place((mid[0] - 25 + M) % M); st.vx = Math.sin(st.h) * 18; st.vz = Math.cos(st.h) * 18;
       let minAbove = 1e9;
@@ -134,7 +139,7 @@ for (const th of ["jamtland", "dalarna"]) {
       const lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
       return { bridges: starts.length, minAbove, lat, onDeck: Math.abs(st.y - S[st.idx].y) < 0.6 };
     });
-    expect(r.bridges).toBe(2);
+    expect(r.bridges).toBe(n);
     expect(r.minAbove).toBeGreaterThan(1.5);
     expect(r.lat).toBeLessThan(W_HALF_RAIL);
     expect(r.onDeck).toBe(true);
@@ -149,7 +154,7 @@ test("a lap counts on the mountain road too", async ({ page }) => {
     const go = () => { st.vx = Math.sin(st.h) * 20; st.vz = Math.cos(st.h) * 20; };
     place(Math.floor(M / 2)); run(1);
     place(M - 3); go(); run(30);
-    return [st.lap, st.laps.length, +localStorage.getItem("rallyt-best-jamtland") > 0];
+    return [st.lap, st.laps.length, +localStorage.getItem("rallyt-lap-jamtland") > 0];
   });
   expect(r).toEqual([2, 1, true]);
 });
@@ -190,4 +195,93 @@ test("the time of day belongs to the level: Abisko is night, with headlights, st
   expect(r.day).toEqual({ night: false, lamps: false, sky: false, aurora: false, dark: false });
   expect(r.night).toEqual({ night: true, lamps: true, sky: true, aurora: true, dark: true });
   await expect(page.locator("#lDesc")).toHaveText("❄ Winter · 🌙 Night · Polar night under the northern lights");
+});
+
+// Every road: a long lap with many bends (drawn as corner points with bends: routePath() in data.js), bends that fit
+// on their straights, stretches of road that keep apart, a straight at the start, bridges and tunnels in good places.
+test("every road is long and winding, its bends fit, its stretches keep apart, and it starts on a straight", async ({ page }) => {
+  const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
+    setLevel(k, true);
+    let len = 0; const gaps = [];
+    for (let i = 0; i < M; i++) gaps.push(Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z)), len += gaps[i];
+    const step = len / M, head = (i) => Math.atan2(S[(i + M) % M].tx, S[(i + M) % M].tz), dh = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    let turn = 0, kink = 0; for (let i = 0; i < M; i++) { const d = dh(head(i + 1), head(i)); turn += d; kink = Math.max(kink, d); }
+    let apart = 1e9;
+    for (let i = 0; i < M; i += 2) for (let j = 0; j < M; j += 2) if (Math.min(Math.abs(i - j), M - Math.abs(i - j)) * step > 160) apart = Math.min(apart, Math.hypot(S[i].x - S[j].x, S[i].z - S[j].z));
+    let start = 0; for (let i = -Math.round(120 / step); i < Math.round(60 / step); i++) start += dh(head(i + 1), head(i));
+    return { k, len, turns: turn / 2 / Math.PI, room: LEVELS[k].route ? Math.min(...routePath(LEVELS[k].route, M).room) : 0, apart, start, even: Math.max(...gaps) - Math.min(...gaps), kink };
+  }));
+  for (const x of r) {
+    expect(x.len, x.k).toBeGreaterThan(2500);         // twice as long as the first tracks
+    expect(x.turns, x.k).toBeGreaterThan(1.8);         // a plain loop turns once
+    expect(x.room, x.k).toBeGreaterThanOrEqual(0);     // no two bends overlap
+    expect(x.apart, x.k).toBeGreaterThan(55);          // also a hairpin's two legs
+    expect(x.start, x.k).toBeLessThan(0.02);           // the grid and the finish on a straight
+    expect(x.even, x.k).toBeLessThan(0.01);            // samples evenly along the road
+    expect(x.kink, x.k).toBeLessThan(0.15);            // no sharp kink anywhere
+  }
+});
+
+test("bridges lie on straight stretches away from the start and never in a tunnel; the river flows downhill through a valley", async ({ page }) => {
+  const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
+    setLevel(k, true);
+    let len = 0; for (let i = 0; i < M; i++) len += Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z);
+    const step = len / M, head = (i) => Math.atan2(S[(i + M) % M].tx, S[(i + M) % M].tz), dh = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const bridges = [];
+    for (let i = 0; i < M; i++) if (bridgeK[i] && !bridgeK[(i + M - 1) % M]) {
+      let n = 0; while (bridgeK[(i + n) % M]) n++;
+      bridges.push({ len: n * step, bend: dh(head(i + n), head(i)), fromStart: Math.min(i, M - i) * step });
+    }
+    const dry = S.every((s, i) => !(bridgeK[i] && shelterK[i] > 0));
+    // the river: its water never climbs along it, and the land beside it is lower than further away (away from the road)
+    let down = true, near = 0, far = 0, n = 0;
+    if (riverLine) {
+      const P = riverLine.pts, dir = P[0].y >= P[P.length - 1].y ? 1 : -1;
+      for (let i = 1; i < P.length; i++) if ((P[i].y - P[i - 1].y) * dir > 1e-9) down = false;
+      for (let i = 2; i < P.length - 2; i += 3) {
+        const a = P[i - 1], b = P[i + 1], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz), nx = -tz / l, nz = tx / l;
+        for (const side of [-1, 1]) {
+          const x1 = P[i].x + nx * side * (riverLine.w + 25), z1 = P[i].z + nz * side * (riverLine.w + 25), x2 = P[i].x + nx * side * 220, z2 = P[i].z + nz * side * 220;
+          if (roadDist(x1, z1) < 60 || roadDist(x2, z2) < 60 || Math.abs(x2) > 600 || Math.abs(z2) > 600) continue;
+          near += groundY(x1, z1); far += groundY(x2, z2); n++;
+        }
+      }
+    }
+    return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, valley: n ? (far - near) / n : 0 };
+  }));
+  for (const x of r) {
+    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(2); // every level crosses a river or goes through a mountain
+    for (const b of x.bridges) {
+      expect(b.len, x.k).toBeLessThan(90);
+      expect(b.bend, x.k).toBeLessThan(0.5);
+      expect(b.fromStart, x.k).toBeGreaterThan(300);
+    }
+    expect(x.dry, x.k).toBe(true);
+    expect(x.down, x.k).toBe(true);
+    if (x.bridges.length) expect(x.valley, x.k).toBeGreaterThan(3);
+  }
+});
+
+test("the land never rises over the road or its verges, also on steep stretches and between a hairpin's legs", async ({ page }) => {
+  const r = await page.evaluate(() => Object.keys(LEVELS).map((lv) => {
+    setLevel(lv, true);
+    let worst = -1, at = -1;
+    for (let i = 0; i < M; i++) {
+      if (tunnelK[i] || shelterK[i] > 0.05 || bridgeK[i]) continue; // the rock faces and bridges have tests of their own
+      const s = S[i];
+      for (const o of [-W / 2 - 3.5, -W / 2, 0, W / 2, W / 2 + 3.5]) {
+        const g = groundY(s.x + s.nx * o, s.z + s.nz * o) - s.y;
+        if (g > worst) { worst = g; at = i; }
+      }
+    }
+    return [lv, Math.round(worst * 100) / 100, at];
+  }));
+  // the verge is drawn 6 cm above the road's height, the road 14 cm: the land must stay below that
+  for (const [lv, worst, at] of r) expect(worst, `${lv} at sample ${at}`).toBeLessThan(0.05);
+});
+
+test("the route map shows the river, the lakes and the bridges", async ({ page }) => {
+  await page.evaluate(() => { SETTINGS.map = true; setLevel("dalarna", true); });
+  await startAndGo(page);
+  await expect.poll(() => page.evaluate(() => mapView.key.startsWith("dalarna") && mapView.water instanceof Path2D && mapView.brid instanceof Path2D && mapView.riverW > 0)).toBe(true);
 });

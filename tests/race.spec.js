@@ -138,7 +138,7 @@ test("changing the picture quality in a race keeps the car where it is", async (
     run(120, () => { input.gas = 1; }); input.gas = 0;
     const before = [st.x, st.z, st.idx, st.lap];
     pause(); openSettings("pauseCard");
-    SETTINGS.quality = "low"; applyQuality(true);
+    SETTINGS.quality = "high"; applyQuality(true); // the tests start at low quality
     return [before, [st.x, st.z, st.idx, st.lap]];
   });
   expect(r[1]).toEqual(r[0]);
@@ -172,6 +172,10 @@ test("the route map shows the road and the cars, and M, the button or Select tur
   await expect(page.locator("#map")).toBeHidden();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).map)).toBe(false);
   await expect(page.locator("#mapBtn")).toHaveAttribute("aria-pressed", "false");
+  // the button's icon is drawn in code (not every font has the 🗺 emoji): a visible picture, no text
+  const icon = await page.locator("#mapBtn svg").boundingBox();
+  expect(icon.width).toBeGreaterThan(12);
+  expect(await page.locator("#mapBtn").innerText()).toBe("");
   await page.locator("#mapBtn").click();
   await expect(page.locator("#map")).toBeVisible();
   await page.evaluate(() => uiAction("select", "pad"));
