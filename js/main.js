@@ -586,7 +586,11 @@ function stepCar(dt) {
   }
 
   // the body leans in corners and pitches under braking, gas and slopes
-  st.y += (gy - st.y) * Math.min(1, dt * 12);
+  // the car eases down onto lower ground (a softer ride over crests), but never sinks into the surface: going uphill
+  // fast, an eased height would lag under the road (at 185 km/h on a 10 % slope by some 40 cm)
+  const gyNow = heightAt(st.x, st.z, st.idx); // where the car is now, after this step's move (gy was before it)
+  st.y += (gyNow - st.y) * Math.min(1, dt * 12);
+  if (st.y < gyNow) st.y = gyNow;
   me.body.rotation.z += ((-vl * 0.012) - me.body.rotation.z) * Math.min(1, dt * 8);
   me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope)) - me.body.rotation.x) * Math.min(1, dt * 6);
   st.vf = vf; st.gas = gas;
@@ -838,7 +842,9 @@ function tick(ts) {
   const real = Math.max(0, (ts - last) / 1000); last = ts;
   pollInput();
   clock(real);
-  acc = Math.min(acc + real, 0.25); // after a long pause, do not try to catch up more than a quarter second
+  // after a long pause, do not try to catch up more than a quarter second; while the race stands still (paused on
+  // your own) the time between steps stands still too, or the car would be drawn sliding back and forth between them
+  if (!frozen()) acc = Math.min(acc + real, 0.25);
   while (acc >= STEP) { step(); acc -= STEP; }
   render(acc / STEP, real);
   requestAnimationFrame(tick);

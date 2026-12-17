@@ -81,6 +81,22 @@ test("uphill costs speed, downhill gives it, and the car follows the road's heig
   expect(r.offDown).toBeLessThan(0.5);
 });
 
+test("driving fast uphill, the car never sinks into the road", async ({ page }) => {
+  await page.evaluate(() => setLevel("jamtland", true));
+  await startAndGo(page);
+  const below = await page.evaluate(() => {
+    let up = 0, best = 0;
+    for (let i = 0; i < M; i++) { const d = S[(i + 40) % M].y - S[i].y; if (d > best) { best = d; up = i; } }
+    place(up); let worst = 0;
+    for (let k = 0; k < 60; k++) {
+      const s = S[nearest(st.x, st.z, st.idx, 40)]; st.h = Math.atan2(s.tx, s.tz); st.vx = s.tx * 55; st.vz = s.tz * 55; // about 200 km/h, along the road
+      run(1); worst = Math.max(worst, heightAt(st.x, st.z, st.idx) - st.y);
+    }
+    return worst;
+  });
+  expect(below).toBeLessThan(0.02);
+});
+
 for (const th of ["jamtland", "dalarna"]) {
   test(`${th}: the road crosses the river on two bridges, whose railings keep the car on the deck`, async ({ page }) => {
     await page.evaluate((th) => setLevel(th, true), th);

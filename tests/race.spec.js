@@ -72,6 +72,18 @@ test("a race on your own stands still while paused", async ({ page }) => {
   expect(r).toEqual(["pause", true, true, "race"]);
 });
 
+test("while paused the car is drawn standing still, not sliding between two steps", async ({ page }) => {
+  await startAndGo(page);
+  // drive, so the last two steps lie apart, then pause and watch the drawn car over real frames
+  await page.evaluate(() => { input.gas = 1; run(90); input.gas = 0; pause(); });
+  const spots = [];
+  for (let i = 0; i < 12; i++) {
+    spots.push(await page.evaluate(() => [me.group.position.x, me.group.position.z].map((n) => Math.round(n * 1000))));
+    await page.waitForTimeout(37);
+  }
+  expect(new Set(spots.map(String)).size).toBe(1);
+});
+
 test("Escape pauses, and the pause card opens the settings and comes back", async ({ page }) => {
   await startAndGo(page);
   await page.keyboard.press("Escape");

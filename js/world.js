@@ -717,6 +717,8 @@ function makeCar(def, label) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body);
   const paint = mat(def.col, { roughness: 0.5 }), roofM = mat(def.roof, { roughness: 0.5 }), glass = mat(0x24323f, { roughness: 0.1, transparent: true, opacity: 0.6 });
+  // a tailgate's glass where the body is behind it: the colour the see-through windows show, glossy
+  const tailGlass = mat(0x1c2733, { roughness: 0.12, metalness: 0.35 });
   const chrome = mat(0xd9dde2, { roughness: 0.25, metalness: 0.6 }), black = mat(0x18191c), rubber = mat(0x2a2b2e);
   const lampM = mat(0xfff3b0, { emissive: 0xffe08a, emissiveIntensity: 0.8 }), tailM = mat(0xff3030, { emissive: 0xaa0000 }), amber = mat(0xffa531, { emissive: 0x884400 });
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; body.add(o); return o; };
@@ -835,17 +837,20 @@ function makeCar(def, label) {
   else if (P.tail === "fin") for (const k of [-1, 1]) box(0.12, 0.34, 0.08, tailM, k * (Wd / 2 - 0.1), ty, tz(ty) + 0.04);
   else if (P.tail === "band") { box(Wd * 0.92, 0.18, 0.06, tailM, 0, ty, tz(ty)); box(Wd * 0.3, 0.2, 0.065, black, 0, ty, tz(ty) - 0.005); }
   else if (P.tail === "c30") {
-    // the glass tailgate: a black glass panel framed by a dark band with a round bottom, tall lights along the rear
-    // pillars that step out at the bottom, and red reflectors low in the bumper
-    // the glass is big: from just under the roof down to well below the belt, as wide as the lights let it be
-    // the glass is big: one dark pane from just under the roof, over the deck behind the glasshouse, down to well
-    // below the belt, as wide as the lights let it be; it stands a little outside the rounded body so it shows
-    const yB = belt - 0.34, glassBlack = mat(0x0c1218, { roughness: 0.04, metalness: 0.65 });
-    const gTop = cab[cab.length - 2][1] - 0.015, gMid = (foot + gTop) / 2;
-    const pane = (w, ya, za, yb, zb) => { const o = box(w, Math.hypot(yb - ya, zb - za) + 0.03, 0.04, glassBlack, 0, (ya + yb) / 2, (za + zb) / 2); o.rotation.x = Math.atan2(zb - za, yb - ya); };
-    const pts = [[yB, rz(yB) - 0.05, 2 * (halfAt(belt) - 0.25)], [bodyTopR + 0.03, rz(bodyTopR) - 0.1, 2 * (halfAt(belt) - 0.25)],
-      [foot - 0.01, rearCab(foot) - 0.09, 2 * (gx(foot + 0.05) - 0.17)], [gMid, rearCab(gMid) - 0.035, 2 * (gx(gMid) - 0.2)], [gTop, rearCab(gTop) - 0.035, 2 * (gx(gTop) - 0.22)]];
-    for (let i = 1; i < pts.length; i++) pane(Math.min(pts[i - 1][2], pts[i][2]), pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    // the glass tailgate: one big sloping window in tinted glass (tailGlass), straight from just under the roof down
+    // to a knee just behind the body's deck and from there down to well below the belt, as wide as the lights let
+    // it be, with tall lights along the rear pillars that step out at the bottom and red reflectors low in the
+    // bumper. Two straight panes, so no body colour shows between them; it stands outside the rounded body.
+    const yB = belt - 0.24, gTop = cab[cab.length - 2][1] - 0.015, yK = bodyTopR + 0.03;
+    // a box one wide made wa wide at its lower end and wb at its upper end (r128 geometry: a position attribute)
+    const taper = (o, wa, wb) => { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (a.getY(i) < 0 ? wa : wb)); a.needsUpdate = true; o.geometry.computeVertexNormals(); };
+    const pane = (wa, wb, ya, za, yb, zb) => { const o = box(1, Math.hypot(yb - ya, zb - za) + 0.04, 0.04, tailGlass, 0, (ya + yb) / 2, (za + zb) / 2); o.rotation.x = Math.atan2(zb - za, yb - ya); taper(o, wa, wb); };
+    const wK = 2 * (halfAt(belt) - 0.25);
+    // the lower pane is straight, so it is moved back until the rounded tail no longer pokes through it
+    let zB = rz(yB) - 0.04, zK = rz(yK) - 0.06;
+    for (let i = 0, back = 0; i <= 12; i++) { const y = yB + (yK - yB) * i / 12; back = Math.max(back, zB + (zK - zB) * i / 12 - (rz(y) - 0.03)); if (i === 12) { zB -= back; zK -= back; } }
+    pane(wK, wK, yB, zB, yK, zK);
+    pane(wK, 2 * (gx(gTop) - 0.22), yK, zK, gTop, rearCab(gTop) - 0.035);
     slab(Wd * 0.7, mat(0x3a3d42), 0, yB - 0.12, yB + 0.02, (y) => rz(y) - 0.006);
     for (const k of [-1, 1]) { const c = box(0.3, 0.08, 0.05, mat(0x3a3d42), k * Wd * 0.33, yB + 0.03, rz(yB + 0.03) - 0.006); c.rotation.z = -k * 0.55; }
     const top = cab[cab.length - 2][1] - 0.04, xL = (y) => gx(y) - 0.06;
@@ -929,7 +934,8 @@ function makeCar(def, label) {
   if (ex2.includes("fogs")) for (const k of [-1, 1]) { const f = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), lampM, k * Wd * 0.34, 0.37, fz(0.37) + 0.0); f.rotation.x = Math.PI / 2; }
   if (ex2.includes("lip")) box(Wd * 0.94, 0.04, 0.16, black, 0, 0.33, fz(0.34) - 0.04); // a front splitter
   if (ex2.includes("turbo")) { const sz = (P.wf + cab[0][0]) / 2; box(0.5, 0.06, 0.6, mat(0x2a2a2e), 0, topAt(sz) + 0.01, sz); }
-  if (ex2.includes("glasstail")) { const y1 = belt - 0.3, y2 = cab[cab.length - 1][1] + 0.12; box(Wd * 0.74, y2 - y1, 0.05, mat(0x10161c, { roughness: 0.08, metalness: 0.4 }), 0, (y1 + y2) / 2, rz((y1 + y2) / 2) - 0.01); }
+  // the glass tailgate goes on below the rear window down into the tail, in the same tinted glass, as one window
+  if (ex2.includes("glasstail")) { const y1 = belt - 0.3, y2 = cab[cab.length - 1][1] + 0.03; box(Wd * 0.74, y2 - y1, 0.05, tailGlass, 0, (y1 + y2) / 2, rz((y1 + y2) / 2) - 0.01); }
   // wheels: tyre, rim and hub cap; they turn in their arches
   [[-1, P.wf], [1, P.wf], [-1, P.wr], [1, P.wr]].forEach(([k, z]) => {
     const piv = new THREE.Group(); piv.position.set(k * (Wd / 2 - 0.16), R, z);
