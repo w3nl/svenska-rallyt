@@ -12,7 +12,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # the whole suite takes some 15 minutes on GitHub's runners (software WebGL); 30 leaves room for a slow day
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

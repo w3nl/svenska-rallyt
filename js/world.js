@@ -121,31 +121,68 @@ function buildWorld(key) {
   const spot = (m = 0) => [(rnd() - 0.5) * 2 * (bx + 40 + m), (rnd() - 0.5) * 2 * (bz + 100 + m)];
 
   // distance to the road; nb is then the land's base height there: the road's height carried out into the land
-  // (weighted by distance), so the land follows the road up and down
-  // (every sixth sample first, then the ones round every one of those that could hide a nearer sample, so two
-  // stretches of road side by side never confuse it; the base height from every twelfth)
+  // (weighted by distance), so the land follows the road up and down. This runs for every point of the land, so it
+  // looks things up: the samples sorted into cells of G metres (the nearest one is found ring by ring round the
+  // point), and the far base height (from every twelfth sample) worked out once on a grid and read between its points
   let nb = 0, ni = 0; // ni: the nearest sample
-  const coarse = new Float64Array(Math.ceil(M / 6)), reach = 3.5 * step, NEAR = 70; // NEAR: where the land takes the road's height sample by sample
+  const NEAR = 70; // where the land takes the road's height sample by sample
+  const G = 20, RMAX = 6, gx0 = -bx - 100, gz0 = -bz - 100, GW = Math.ceil((2 * bx + 200) / G) + 1, GH = Math.ceil((2 * bz + 200) / G) + 1;
+  const cells = Array.from({ length: GW * GH }, () => []);
+  S.forEach((s, i) => cells[Math.floor((s.z - gz0) / G) * GW + Math.floor((s.x - gx0) / G)].push(i));
+  const farY = (x, z) => { // the far base height straight from every twelfth sample
+    let sw = 0, sy = 0;
+    for (let i = 0; i < M; i += 12) { const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2, w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
+    return sy / sw;
+  };
+  // on the far grid also the distance to the road and the nearest sample, for points far from it (every sixth sample,
+  // then round the nearest of those)
+  const FG = 32, FN = Math.ceil(HALF * 2 / FG) + 1, far = hilly ? new Float32Array(FN * FN) : null;
+  const farD = new Float32Array(FN * FN), farI = new Uint16Array(FN * FN);
+  for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) {
+    const x = -HALF + i * FG, z = -HALF + j * FG, k = j * FN + i;
+    if (hilly) far[k] = farY(x, z);
+    let b = 1e18, c = 0;
+    for (let n = 0; n < M; n += 6) { const s = S[n], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; c = n; } }
+    for (let q = -5, c0 = c; q <= 5; q++) { const n = (c0 + q + M) % M, s = S[n], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; c = n; } }
+    farD[k] = Math.sqrt(b); farI[k] = c;
+  }
+  const farAt = (x, z) => {
+    const u = Math.max(0, Math.min(FN - 1.001, (x + HALF) / FG)), v = Math.max(0, Math.min(FN - 1.001, (z + HALF) / FG));
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j, k = j * FN + i;
+    return (far[k] * (1 - a) + far[k + 1] * a) * (1 - c) + (far[k + FN] * (1 - a) + far[k + FN + 1] * a) * c;
+  };
   const trackDist = (x, z) => {
-    let b = 1e9, sw = 0, sy = 0;
-    for (let i = 0; i < M; i += 6) {
-      const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; coarse[i / 6] = d; if (d < b) { b = d; ni = i; }
-      if (hilly && i % 12 === 0) { const w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
+    let b = 1e9;
+    const cx = Math.floor((x - gx0) / G), cz = Math.floor((z - gz0) / G);
+    const out = Math.max(gx0 - x, x - gx0 - GW * G, gz0 - z, z - gz0 - GH * G); // how far outside the grid
+    if (out < RMAX * G) for (let r = 0; r <= RMAX; r++) {
+      for (let j = cz - r; j <= cz + r; j++) {
+        if (j < 0 || j >= GH) continue;
+        const edge = j === cz - r || j === cz + r;
+        for (let i = cx - r; i <= cx + r; i += edge ? 1 : 2 * r || 1) {
+          if (i < 0 || i >= GW) continue;
+          for (const n of cells[j * GW + i]) { const s = S[n], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; ni = n; } }
+        }
+      }
+      if (b <= (r * G) ** 2) break; // every cell further out is at least r·G away
     }
-    const lim = (Math.sqrt(b) + reach) ** 2;
-    for (let j = 0; j < coarse.length; j++) if (coarse[j] <= lim) {
-      for (let k = -3; k <= 3; k++) { const i = (j * 6 + k + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; ni = i; } }
-    }
-    const dist = Math.sqrt(b);
-    nb = hilly ? sy / sw : 0;
+    let dist;
+    if (b > (RMAX * G) ** 2) { // far from the road, where a metre does not matter: read between the far grid's points
+      const u = Math.max(0, Math.min(FN - 1.001, (x + HALF) / FG)), v = Math.max(0, Math.min(FN - 1.001, (z + HALF) / FG));
+      const i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j, k = j * FN + i;
+      dist = (farD[k] * (1 - a) + farD[k + 1] * a) * (1 - c) + (farD[k + FN] * (1 - a) + farD[k + FN + 1] * a) * c;
+      ni = farI[(j + (c > 0.5)) * FN + i + (a > 0.5)];
+    } else dist = Math.sqrt(b);
+    nb = hilly ? farAt(x, z) : 0;
     if (hilly && dist < NEAR) {
       // near the road every sample within R counts (fading out towards R), so the land meets the road's own height
       // on a steep stretch and between the legs of a hairpin, where every twelfth sample is far too coarse
-      const R = dist + 60, r2 = (R + 6 * step) ** 2;
+      const R = dist + 60, rc = Math.ceil(R / G);
       let fw = 0, fy = 0;
-      for (let j = 0; j < coarse.length; j++) if (coarse[j] <= r2) {
-        for (let k = -3; k < 3; k++) {
-          const i = (j * 6 + k + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2;
+      for (let j = Math.max(0, cz - rc); j <= Math.min(GH - 1, cz + rc); j++) for (let i = Math.max(0, cx - rc); i <= Math.min(GW - 1, cx + rc); i++) {
+        for (const n of cells[j * GW + i]) {
+          const s = S[n], d = (s.x - x) ** 2 + (s.z - z) ** 2;
+          if (d >= R * R) continue;
           const w = (1 - smooth01((Math.sqrt(d) - R + 20) / 20)) / ((d + 4) * (d + 4)); fw += w; fy += w * s.y;
         }
       }
@@ -211,13 +248,16 @@ function buildWorld(key) {
       const order = pts[0].y >= pts[pts.length - 1].y ? pts : pts.slice().reverse();
       for (let i = 1; i < order.length; i++) order[i].y = Math.min(order[i].y, order[i - 1].y);
     }
-    river = { pts, w: R.w, dx, dz };
+    river = { pts, w: R.w, dx, dz, off: R.off };
   }
   riverLine = river && { pts: river.pts, w: river.w };
   // distance to the middle of the river (also in rd) and the water level there (ry); the river runs along (dx, dz),
   // so only its points within some 160 m along that line can be the nearest (further than that: far from the water)
   const riverAt = (x, z) => {
     rd = 1e9; if (!river) return rd;
+    // the river stays within 60 m of its line (R.off across it): further than its valley from that band, a bound will do
+    const lb = Math.abs(z * river.dx - x * river.dz - river.off) - 60;
+    if (lb > river.w + 270) return (rd = lb);
     const P = river.pts, tq = x * river.dx + z * river.dz;
     let lo = 0, hi = P.length - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (P[mid].t < tq) lo = mid + 1; else hi = mid; }

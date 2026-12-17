@@ -11,15 +11,20 @@ async function seed(page, { lang = "en", settings = null } = {}) {
   if (!page.errors) {
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
-    page.on("console", (m) => { if (m.type() === "error" && !/fonts\.(googleapis|gstatic)/.test(m.text())) page.errors.push(m.text()); });
+    page.on("console", (m) => {
+      if (m.type() !== "error" || /fonts\.(googleapis|gstatic)/.test(m.text())) return;
+      if (/manifest\.webmanifest$|favicon\.ico$/.test(page.url()) || /favicon\.ico/.test((m.location() || {}).url || "")) return; // the light page seed() starts on
+      page.errors.push(m.text());
+    });
   }
-  await page.goto("/?lang=" + lang);
+  // the storage is set on a light page of the same site (the web app's manifest), so the game itself loads only once
+  await page.goto("/manifest.webmanifest");
   await page.evaluate(([lang, settings]) => {
     localStorage.clear();
     localStorage.setItem("rallyt-lang", lang);
     if (settings) localStorage.setItem("rallyt-settings", JSON.stringify(settings));
   }, [lang, settings]);
-  await page.reload();
+  await page.goto("/?lang=" + lang);
   await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
 }
 
