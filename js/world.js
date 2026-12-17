@@ -125,7 +125,7 @@ function buildWorld(key) {
   // (every sixth sample first, then the ones round every one of those that could hide a nearer sample, so two
   // stretches of road side by side never confuse it; the base height from every twelfth)
   let nb = 0, ni = 0; // ni: the nearest sample
-  const coarse = new Float64Array(Math.ceil(M / 6)), reach = 3.5 * step;
+  const coarse = new Float64Array(Math.ceil(M / 6)), reach = 3.5 * step, NEAR = 70; // NEAR: where the land takes the road's height sample by sample
   const trackDist = (x, z) => {
     let b = 1e9, sw = 0, sy = 0;
     for (let i = 0; i < M; i += 6) {
@@ -136,8 +136,24 @@ function buildWorld(key) {
     for (let j = 0; j < coarse.length; j++) if (coarse[j] <= lim) {
       for (let k = -3; k <= 3; k++) { const i = (j * 6 + k + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; ni = i; } }
     }
+    const dist = Math.sqrt(b);
     nb = hilly ? sy / sw : 0;
-    return Math.sqrt(b);
+    if (hilly && dist < NEAR) {
+      // near the road every sample within R counts (fading out towards R), so the land meets the road's own height
+      // on a steep stretch and between the legs of a hairpin, where every twelfth sample is far too coarse
+      const R = dist + 60, r2 = (R + 6 * step) ** 2;
+      let fw = 0, fy = 0;
+      for (let j = 0; j < coarse.length; j++) if (coarse[j] <= r2) {
+        for (let k = -3; k < 3; k++) {
+          const i = (j * 6 + k + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2;
+          const w = (1 - smooth01((Math.sqrt(d) - R + 20) / 20)) / ((d + 4) * (d + 4)); fw += w; fy += w * s.y;
+        }
+      }
+      if (fw > 0) nb += (fy / fw - nb) * (1 - smooth01((dist - NEAR + 30) / 30));
+      // and right beside the road exactly its height (inside a bend the samples round it would pull it off)
+      nb += (S[ni].y - nb) * (1 - smooth01((dist - W / 2 - 2) / 10));
+    }
+    return dist;
   };
   roadDist = trackDist;
   const keep = []; // places kept free (lakes, houses, the start)

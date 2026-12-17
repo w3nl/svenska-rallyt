@@ -262,6 +262,24 @@ test("bridges lie on straight stretches away from the start and never in a tunne
   }
 });
 
+test("the land never rises over the road or its verges, also on steep stretches and between a hairpin's legs", async ({ page }) => {
+  const r = await page.evaluate(() => Object.keys(LEVELS).map((lv) => {
+    setLevel(lv, true);
+    let worst = -1, at = -1;
+    for (let i = 0; i < M; i++) {
+      if (tunnelK[i] || shelterK[i] > 0.05 || bridgeK[i]) continue; // the rock faces and bridges have tests of their own
+      const s = S[i];
+      for (const o of [-W / 2 - 3.5, -W / 2, 0, W / 2, W / 2 + 3.5]) {
+        const g = groundY(s.x + s.nx * o, s.z + s.nz * o) - s.y;
+        if (g > worst) { worst = g; at = i; }
+      }
+    }
+    return [lv, Math.round(worst * 100) / 100, at];
+  }));
+  // the verge is drawn 6 cm above the road's height, the road 14 cm: the land must stay below that
+  for (const [lv, worst, at] of r) expect(worst, `${lv} at sample ${at}`).toBeLessThan(0.05);
+});
+
 test("the route map shows the river, the lakes and the bridges", async ({ page }) => {
   await page.evaluate(() => { SETTINGS.map = true; setLevel("dalarna", true); });
   await startAndGo(page);
