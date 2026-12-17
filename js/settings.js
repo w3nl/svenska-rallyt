@@ -62,6 +62,7 @@ function buildSettings() {
     `<h2>${t("steering")}</h2>` +
     sw("setTilt", "tilt", "tiltSteer") +
     `<p class="help" id="tiltHelp">${t("tiltHelp")}</p>` +
+    (SETTINGS.tilt ? tiltSliders() : "") +
     `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
     `<button id="installBtn" class="ghost wide">${STANDALONE ? t("installedAlready") : t("install")}</button>` +
@@ -85,6 +86,9 @@ function buildSettings() {
       else setTimeout(() => { if (mode === "settings" && SETTINGS.tilt && !tilt.seen && document.getElementById("tiltHelp")) $("tiltHelp").textContent = t("tiltNone"); }, 1500);
     });
   };
+  document.querySelectorAll("#settings [data-tilt]").forEach((el) => (el.oninput = () => {
+    SETTINGS[el.dataset.tilt] = +el.value; saveSettings(); tiltUpdate(); showTiltNow();
+  }));
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
   document.querySelectorAll("#setQuality button").forEach((b) => (b.onclick = () => {
@@ -96,9 +100,30 @@ function buildSettings() {
   $("installBtn").onclick = installApp;
 }
 
+// the angles for steering by moving: each a slider, with what they make of the screen's tilt in a line below
+function tiltSliders() {
+  const row = (k) => { const [lo, hi, step] = TILT_RANGE[k];
+    return `<div class="setrow"><label for="set-${k}">${t(k)} <b id="val-${k}"></b></label><input type="range" id="set-${k}" data-tilt="${k}" min="${lo}" max="${hi}" step="${step}" value="${tiltSet(k)}"></div>`; };
+  return `<h3>${t("tiltPedals")}</h3>` + row("tiltRest") + row("tiltPedal") +
+    `<h3>${t("tiltWheel")}</h3>` + row("tiltSteer") + row("tiltDead") +
+    `<p class="help" id="tiltSpan"></p><p class="help" id="tiltNow"></p>`;
+}
+// the values beside the sliders, the ranges they give, and how the phone is held right now
+function showTiltNow() {
+  if (mode !== "settings" || !document.getElementById("tiltSpan")) return;
+  const deg = (v) => Math.round(v) + "°";
+  for (const k in TILT_DEFAULT) { const el = document.getElementById("val-" + k); if (el) el.textContent = deg(tiltSet(k)); }
+  const rest = tiltSet("tiltRest"), full = tiltSet("tiltPedal"), dead = tiltSet("tiltDead"), lock = tiltSet("tiltSteer");
+  $("tiltSpan").textContent = t("tiltSpan", {
+    b0: deg(Math.max(0, rest - full)), b1: deg(rest - dead), g0: deg(rest + dead), g1: deg(Math.min(90, rest + full)), s0: deg(dead), s1: deg(lock)
+  });
+  $("tiltNow").textContent = tilt.seen ? t("tiltNow", { p: deg(tilt.pitch), r: deg(Math.abs(tilt.roll)),
+    what: tilt.gas > 0 ? t("gas") : tilt.brake > 0 ? t("brake") : "–" }) : "";
+}
+
 // rebuild the screen (texts change with the language) and keep the focus where it was
 function refreshSettings(focusId) {
-  buildSettings();
+  buildSettings(); showTiltNow();
   const el = focusId && (focusId.startsWith("q:") ? document.querySelector(`#setQuality [data-q="${focusId.slice(2)}"]`)
     : focusId.startsWith("c:") ? document.querySelector(`#setCamera [data-cam="${focusId.slice(2)}"]`)
     : focusId.startsWith("l:") ? document.querySelector(`#setLangs [data-setlang="${focusId.slice(2)}"]`) : $(focusId));
@@ -106,7 +131,7 @@ function refreshSettings(focusId) {
 }
 
 function openSettings(from) {
-  settingsFrom = from; buildSettings(); showPanel("settings"); mode = "settings";
+  settingsFrom = from; buildSettings(); showTiltNow(); showPanel("settings"); mode = "settings";
   const first = document.querySelector("#settings button, #settings input"); if (first) first.focus();
 }
 function closeSettings() {

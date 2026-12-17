@@ -25,36 +25,49 @@ test("the touch buttons show in a race, and GAS drives", async ({ page }) => {
   await page.mouse.up();
 });
 
-test("steering by moving the phone: turn to steer, tip away for gas and towards you to brake", async ({ page }) => {
+test("steering by moving the phone: turn to steer, flat is gas, upright is brake, 45° stands still", async ({ page }) => {
   await page.context().grantPermissions(["accelerometer", "gyroscope", "magnetometer"]).catch(() => {});
-  // turning on in the settings hides ◀ ▶ and GAS in a race; REM and HAND stay
-  await page.locator("#settingsBtn").tap();
-  await page.locator("#setTilt").tap();
-  await expect(page.locator("#setTilt")).toHaveAttribute("aria-checked", "true");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).tilt)).toBe(true);
-  await page.locator("#settingsBack").tap();
-  // the screen held sideways (rotated 90°), tipped back 40° from upright, as held at the start
+  // the screen held sideways (rotated 90°); in landscape at 90° gamma is the tip of the screen (−90 upright … 0 flat)
+  // and beta the turn of the wheel
   const hold = (beta, gamma) => page.evaluate(([b, g]) => {
     Object.defineProperty(screen, "orientation", { value: { angle: 90 }, configurable: true });
     for (let i = 0; i < 12; i++) dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: b, gamma: g }));
     pollInput(); return { steer: input.steer, gas: input.gas, brake: input.brake };
   }, [beta, gamma]);
-  // landscape at 90°: gamma is the tip of the screen (−90 upright … 0 flat), beta the turn of the wheel
-  await hold(0, -50);
+  // turning on in the settings shows the angles; ◀ ▶ and GAS hide in a race, REM and HAND stay
+  await page.locator("#settingsBtn").tap();
+  await expect(page.locator("#set-tiltRest")).toHaveCount(0);
+  await page.locator("#setTilt").tap();
+  await expect(page.locator("#setTilt")).toHaveAttribute("aria-checked", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).tilt)).toBe(true);
+  await expect(page.locator("#set-tiltRest")).toHaveValue("45");
+  await expect(page.locator("#tiltSpan")).toContainText("0°–42°");
+  await expect(page.locator("#tiltSpan")).toContainText("48°–90°");
+  await hold(0, -30);
+  await expect(page.locator("#tiltNow")).toContainText("60°");
+  await page.locator("#settingsBack").tap();
   await page.locator("#go").tap();
   await page.evaluate(() => run(4 * 60));
   await expect(page.locator("#gas")).toBeHidden();
   await expect(page.locator("#padL")).toBeHidden();
   await expect(page.locator("#brk")).toBeVisible();
-  expect(await hold(0, -50)).toEqual({ steer: 0, gas: 0, brake: 0 });
-  const left = await hold(-30, -50), right = await hold(30, -50);
+  expect(await hold(0, -45)).toEqual({ steer: 0, gas: 0, brake: 0 });
+  const left = await hold(-30, -45), right = await hold(30, -45);
   expect(left.steer).toBeGreaterThan(0.9); expect(right.steer).toBeLessThan(-0.9);
-  const away = await hold(0, -25), back = await hold(0, -75);
-  expect(away.gas).toBeGreaterThan(0.9); expect(away.brake).toBe(0);
-  expect(back.brake).toBeGreaterThan(0.9); expect(back.gas).toBe(0);
-  // tipped away it drives
-  await hold(0, -25);
+  const flat = await hold(0, 0), upright = await hold(0, -90);
+  expect(flat.gas).toBeCloseTo(1, 2); expect(flat.brake).toBe(0);         // flat: full gas
+  expect(upright.brake).toBeCloseTo(1, 2); expect(upright.gas).toBe(0);   // upright: full brake
+  const half = await hold(0, -22.5);                                     // 67.5°: about half gas
+  expect(half.gas).toBeGreaterThan(0.4); expect(half.gas).toBeLessThan(0.6);
+  // flat, it drives
+  await hold(0, 0);
   expect(await page.evaluate(() => { const before = st.vf; run(60); return st.vf - before; })).toBeGreaterThan(2);
+  // the angles are the player's own: still at 60°, full after 20°, full lock at 15°
+  await page.evaluate(() => Object.assign(SETTINGS, { tiltRest: 60, tiltPedal: 20, tiltSteer: 15 }));
+  const still45 = await hold(0, -60);           // 30°: past 60° − 20°, full brake
+  expect(still45.gas).toBe(0); expect(still45.brake).toBeCloseTo(1, 2);
+  expect(await hold(0, -30)).toMatchObject({ gas: 0, brake: 0 });
+  expect((await hold(-16, -30)).steer).toBe(1);
 });
 
 test("the tilt angles: the same steering and pedals however the screen is turned", async ({ page }) => {

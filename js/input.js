@@ -89,11 +89,17 @@ function pollInput() {
 addEventListener("gamepadconnected", () => setDevice("pad"));
 
 // ---------- steering by moving the phone (SETTINGS.tilt) ----------
-// Hold the phone sideways like a steering wheel: turn it to steer, tip the top edge away from you for gas and
-// towards you to brake. The neutral tilt is where you hold it when a race starts or carries on (tiltCenter()), so
-// every grip works. The touch buttons ◀ ▶ and GAS are hidden then; REM and HAND stay.
-const TILT_STEER = 25, TILT_PEDAL = 18, TILT_DEAD = 3; // degrees: full lock, full pedal, nothing below this
-const tilt = { roll: 0, pitch: 0, center: null, seen: 0, steer: 0, gas: 0, brake: 0 };
+// Hold the phone sideways like a steering wheel: turn it to steer, tip it from upright (0°) to flat (90°) for the
+// pedals: at the rest angle (45° unless set) nothing, flatter is gas, more upright is brake and then reverse. The
+// angles are the player's own settings (tiltRest, tiltPedal, tiltSteer, tiltDead; TILT_DEFAULT, tiltSet()). The
+// touch buttons ◀ ▶ and GAS are hidden then; REM and HAND stay.
+const TILT_DEFAULT = { tiltRest: 45, tiltPedal: 45, tiltSteer: 25, tiltDead: 3 };
+const TILT_RANGE = { tiltRest: [15, 75, 5], tiltPedal: [10, 60, 5], tiltSteer: [10, 60, 5], tiltDead: [0, 10, 1] };
+function tiltSet(k) {
+  const v = +SETTINGS[k], r = TILT_RANGE[k];
+  return Number.isFinite(v) ? Math.max(r[0], Math.min(r[1], v)) : TILT_DEFAULT[k];
+}
+const tilt = { roll: 0, pitch: 0, seen: 0, steer: 0, gas: 0, brake: 0 };
 // the world's "up" seen from the screen (x right, y up, z out of the glass), from the device's angles and the
 // screen's rotation; the angles are the same on every phone, where the accelerometer's signs are not
 function tiltAngles(beta, gamma, screenAngle) {
@@ -107,18 +113,25 @@ function screenAngle() {
   const o = screen.orientation; if (o && typeof o.angle === "number") return o.angle;
   return typeof window.orientation === "number" ? window.orientation : 0;
 }
-function tiltCenter() { tilt.center = tilt.seen ? tilt.pitch : null; }
+// an angle past the dead zone, as 0…1 of the way to full
+function tiltEase(v, full, dead) {
+  const m = Math.abs(v); if (m <= dead) return 0;
+  return Math.sign(v) * Math.min(1, (m - dead) / Math.max(1, full - dead));
+}
+function tiltUpdate() {
+  const dead = tiltSet("tiltDead");
+  tilt.steer = tiltEase(tilt.roll, tiltSet("tiltSteer"), dead);
+  const p = tiltEase(tilt.pitch - tiltSet("tiltRest"), tiltSet("tiltPedal"), dead);
+  tilt.gas = Math.max(0, p); tilt.brake = Math.max(0, -p);
+}
 function onTilt(e) {
   if (e.beta == null || e.gamma == null) return;
   const a = tiltAngles(e.beta, e.gamma, screenAngle());
   const k = tilt.seen ? 0.5 : 1; // a little smoothing, as the sensor shakes in the hand
   tilt.roll += (a.roll - tilt.roll) * k; tilt.pitch += (a.pitch - tilt.pitch) * k;
   tilt.seen = performance.now();
-  if (tilt.center === null) tilt.center = tilt.pitch;
-  const ease = (v, full) => (Math.abs(v) <= TILT_DEAD ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - TILT_DEAD) / (full - TILT_DEAD)));
-  tilt.steer = ease(tilt.roll, TILT_STEER);
-  const p = ease(tilt.pitch - tilt.center, TILT_PEDAL);
-  tilt.gas = Math.max(0, p); tilt.brake = Math.max(0, -p);
+  tiltUpdate();
+  if (typeof showTiltNow === "function") showTiltNow();
 }
 addEventListener("deviceorientation", onTilt);
 // iPhones (and newer Chromes) ask the player first, and only from a tap: the settings switch calls this. Only a

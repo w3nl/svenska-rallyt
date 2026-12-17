@@ -183,10 +183,22 @@ const STR = {
   steering: { nl: "Besturing", en: "Steering", sv: "Styrning" },
   tiltSteer: { nl: "Sturen met bewegen", en: "Steer by moving", sv: "Styr genom att röra" },
   tiltHelp: {
-    nl: "Houd je telefoon liggend als een stuur: draai om te sturen, kantel de bovenkant van je af voor gas en naar je toe om te remmen. Hoe je hem bij de start houdt is het midden. REM en HAND blijven knoppen.",
-    en: "Hold your phone sideways like a steering wheel: turn it to steer, tip the top edge away from you for gas and towards you to brake. However you hold it at the start is the middle. BRAKE and HAND stay buttons.",
-    sv: "Håll telefonen på tvären som en ratt: vrid för att styra, luta överkanten bort från dig för gas och mot dig för att bromsa. Som du håller den vid starten är mitten. BROMS och HAND är kvar som knappar."
+    nl: "Houd je telefoon liggend als een stuur: draai om te sturen. Kantel hem voor gas en rem: plat (90°) is vol gas, rechtop (0°) vol remmen en achteruit, daartussen sta je stil. REM en HAND blijven knoppen.",
+    en: "Hold your phone sideways like a steering wheel: turn it to steer. Tip it for the pedals: flat (90°) is full gas, upright (0°) full brake and reverse, in between you stand still. BRAKE and HAND stay buttons.",
+    sv: "Håll telefonen på tvären som en ratt: vrid för att styra. Luta den för gas och broms: platt (90°) är full gas, upprätt (0°) full broms och back, däremellan står du still. BROMS och HAND är kvar som knappar."
   },
+  tiltPedals: { nl: "Gas en rem", en: "Gas and brake", sv: "Gas och broms" },
+  tiltWheel: { nl: "Sturen", en: "Steering", sv: "Styrning" },
+  tiltRest: { nl: "Stil bij", en: "Still at", sv: "Stilla vid" },
+  tiltPedal: { nl: "Vol gas of rem na", en: "Full gas or brake after", sv: "Full gas eller broms efter" },
+  tiltSteer: { nl: "Vol sturen bij", en: "Full lock at", sv: "Fullt rattutslag vid" },
+  tiltDead: { nl: "Speling", en: "Play", sv: "Glapp" },
+  tiltSpan: {
+    nl: "Remmen {b0}–{b1} · gas {g0}–{g1} (0° rechtop, 90° plat) · sturen {s0}–{s1}",
+    en: "Brake {b0}–{b1} · gas {g0}–{g1} (0° upright, 90° flat) · steering {s0}–{s1}",
+    sv: "Broms {b0}–{b1} · gas {g0}–{g1} (0° upprätt, 90° platt) · styrning {s0}–{s1}"
+  },
+  tiltNow: { nl: "Nu: {p} gekanteld, {r} gedraaid · {what}", en: "Now: tipped {p}, turned {r} · {what}", sv: "Nu: lutad {p}, vriden {r} · {what}" },
   tiltNo: { nl: "Geen toestemming voor de bewegingssensor; sturen gaat met de knoppen.", en: "No permission for the motion sensor; steer with the buttons.", sv: "Ingen tillåtelse för rörelsesensorn; styr med knapparna." },
   tiltNone: { nl: "Dit apparaat meldt geen beweging; op een telefoon of tablet werkt het wel.", en: "This device reports no motion; it works on a phone or tablet.", sv: "Den här enheten rapporterar ingen rörelse; på en telefon eller surfplatta fungerar det." },
   helpTilt: { nl: "Sturen met bewegen (instellingen): draai = sturen, van je af = gas, naar je toe = rem", en: "Steer by moving (settings): turn = steer, away = gas, towards you = brake", sv: "Styr genom att röra (inställningar): vrid = styr, bort = gas, mot dig = broms" },
