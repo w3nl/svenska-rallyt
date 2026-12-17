@@ -45,6 +45,13 @@
 <div class="pad" id="padL"><button data-k="left" data-i18n-aria="left" aria-label="Links">◀</button><button data-k="right" data-i18n-aria="right" aria-label="Rechts">▶</button></div>
 <div class="pad" id="padR"><button data-k="hand" data-i18n="hand">HAND</button><button id="brk" data-k="brake" data-i18n="brake">REM</button><button id="gas" data-k="gas" data-i18n="gas">GAS</button></div>
 
+<div id="intro" hidden>
+  <div id="introTitle" hidden><h1>Svenska Rallyt</h1><p data-i18n="introTag">Rally door Zweden, van zomermeren tot het noorderlicht</p></div>
+  <div id="introCap"></div>
+  <div id="introFade"></div>
+  <button id="introSkip" data-i18n="introSkip">Overslaan ⏭</button>
+</div>
+
 <div id="menu">
   <div class="panel" id="choose">
     <div class="head"><h1>Svenska Rallyt</h1><div id="langs" role="group" data-i18n-aria="language" aria-label="Taal"><button data-lang="nl" lang="nl">NL</button><button data-lang="en" lang="en">EN</button><button data-lang="sv" lang="sv">SV</button></div></div>
@@ -54,7 +61,7 @@
     <p id="spec"></p>
     <div id="stats"></div>
     <button class="start" id="go">Start</button>
-    <div class="row2" id="setRow"><button id="settingsBtn" class="ghost" data-i18n="settings">⚙ Instellingen</button><button id="helpBtn" class="ghost" data-i18n="controls">🎮 Besturing</button></div>
+    <div class="row2" id="setRow"><button id="settingsBtn" class="ghost" data-i18n="settings">⚙ Instellingen</button><button id="helpBtn" class="ghost" data-i18n="controls">🎮 Besturing</button><button id="introBtn" class="ghost" data-i18n="introBtn">🎬 Intro</button></div>
     <button id="togetherBtn" class="ghost wide" data-i18n="togetherOpen">👥 Samen racen</button>
 
     <div id="mp">
@@ -139,6 +146,7 @@
 <script src="js/input.js"></script>
 <script src="js/net.js"></script>
 <script src="js/help.js"></script>
+<script src="js/intro.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

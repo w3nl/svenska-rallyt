@@ -1,0 +1,372 @@
+#!/usr/bin/env node
+// `npm run video`: makes the promo video from the game itself, like Timmy's. Playwright plays short scenes: races
+// where an autopilot drives your car with the HUD on, shots filmed by the intro's cameras (js/intro.js, with a pack
+// of cars), the car picker, and a title and an end card. Every frame is drawn at the game's fixed time step and
+// taken from the page, and ffmpeg turns the frames into an MP4, with the game's own sound: its Web Audio is played
+// into an OfflineAudioContext whose clock follows the video (audioSetup()), rendered at the end and muxed in as AAC.
+//   docs/store-assets/video/rallyt-promo-<lang>.mp4         2560×1440 at 60 fps, with sound
+//   docs/store-assets/video/rallyt-promo-<lang>-silent.mp4  the same picture without sound
+// `npm run short` makes a vertical YouTube Short (1080×1920, under a minute) from a choice of the same scenes:
+//   docs/store-assets/video/rallyt-short-<lang>[-silent].mp4
+// Options (environment):
+//   LANGS=en,nl,sv   which languages (all three by default)
+//   SCENE=snow       only that scene, as a contact sheet (sheet-<scene>.jpg next to the videos), to tune a scene
+//   FPS=30           frames per second (60 by default; the game always steps at 60, so 30 takes two steps a frame)
+//   SCALE=1.5        the page's device scale (2 by default: 2560×1440; 1.5 gives 1920×1080)
+//   QUALITY=mid      the game's picture quality (high by default)
+//   PW_CHROMIUM=…    a Chromium that is already installed
+// Drawing is done in software (SwiftShader), so this takes a while: some minutes per second of video at 2K.
+const fs = require("fs"), os = require("os"), path = require("path");
+const { spawn, execFileSync } = require("child_process");
+const { chromium } = require("@playwright/test");
+
+const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-assets", "video");
+const PORT = 4197, BASE = `http://127.0.0.1:${PORT}/`;
+const SHORT = process.argv[2] === "short";
+const FPS = +process.env.FPS || 60, SCALE = +process.env.SCALE || 2, QUAL = process.env.QUALITY || "high";
+if (60 % FPS) throw new Error("FPS must divide 60 (60, 30, 20, …)");
+const STEPS_PER_FRAME = 60 / FPS;
+const FADE = Math.round(FPS / 5); // frames of fading in and out of a scene
+const SIZE = SHORT ? { w: 540, h: 960 } : { w: 1280, h: 720 };
+const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
+const URL_TEXT = "w3nl.github.io/svenska-rallyt";
+
+// The video's own lines, in the game's three languages ({n} is a number the game counts itself)
+const TEXT = {
+  tracks: { en: "{n} tracks through real Swedish landscapes", nl: "{n} banen door echte Zweedse landschappen", sv: "{n} banor genom riktiga svenska landskap" },
+  hairpins: { en: "Hairpins up the fells of Jämtland", nl: "Haarspeldbochten de fjell op in Jämtland", sv: "Hårnålskurvor uppför fjällen i Jämtland" },
+  snow: { en: "Drift on snow and ice", nl: "Driften op sneeuw en ijs", sv: "Glid fram på snö och is" },
+  cars: { en: "{n} classic Swedish-style rally cars", nl: "{n} klassieke Zweedse rallyauto's", sv: "{n} klassiska svenska rallybilar" },
+  gotland: { en: "Limestone gravel at dusk on Gotland", nl: "Kalksteengrind in de schemering op Gotland", sv: "Kalkstensgrus i skymningen på Gotland" },
+  together: { en: "Race your friends, straight from browser to browser", nl: "Race tegen je vrienden, rechtstreeks van browser naar browser", sv: "Tävla mot vänner, direkt från webbläsare till webbläsare" },
+  free: { en: "Free · no ads · no account", nl: "Gratis · geen reclame · geen account", sv: "Gratis · ingen reklam · inget konto" },
+  where: { en: "Play in your browser, on a computer, phone or tablet", nl: "Speel in je browser, op je computer, telefoon of tablet", sv: "Spela i webbläsaren, på dator, mobil eller surfplatta" }
+};
+
+// A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js) or `race` a race with the autopilot at
+// the wheel (level, car, camera, where on the lap `at`, how fast it may take the bends `pace`, `start` for the
+// countdown from the grid), or `menu` the car picker; `card` a title or end card over it; `cap` the caption (a key
+// of TEXT, or of the game's STR with `str`), and how long it lasts.
+const SCENES = [
+  { id: "title", card: "title", secs: 3.6, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
+  { id: "start", secs: 5.2, race: { lv: "smaland", car: "Falk", cam: "chase", start: true }, cap: "tracks" },
+  { id: "dalarna", secs: 4.4, film: { lv: "dalarna", at: "bridge", lead: 2.2, secs: 4.6, cam: "front", cars: ["Järv", "Björn"] }, cap: "intro2", str: true },
+  { id: "hairpins", secs: 4.6, race: { lv: "jamtland", car: "Lodjur", cam: "high", at: 0.265, pace: 0.85 }, cap: "hairpins" },
+  { id: "varmland", secs: 4.4, film: { lv: "varmland", at: 0.6, secs: 4.6, cam: "side", cars: ["Lodjur", "Uggla", "Älg"] }, cap: "intro3", str: true },
+  { id: "snow", secs: 4.6, race: { lv: "varmland", car: "Järv", cam: "chase", at: 0.29, pace: 0.9 }, cap: "snow" },
+  { id: "cars", secs: 5, menu: { lv: "smaland", every: 0.5 }, cap: "cars" },
+  { id: "abisko", secs: 4.6, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
+  { id: "tunnel", secs: 4.6, film: { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"] }, cap: "intro5", str: true },
+  { id: "gotland", secs: 4.6, race: { lv: "gotland", car: "Gulsparv", cam: "chase", at: 0.38, pace: 0.9 }, cap: "gotland" },
+  { id: "together", secs: 4.6, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
+  { id: "end", card: "end", secs: 4.6, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
+];
+// the short: under a minute, upright
+const SHORT_SCENES = [["title", 3], ["start", 5], ["dalarna", 4], ["hairpins", 4.2], ["snow", 4.2],
+  ["abisko", 4.2], ["tunnel", 4.4], ["gotland", 4.2], ["together", 4], ["end", 4]]
+  .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }));
+
+// ---------- in the page ----------
+// Set up before the game loads: no frames of its own (the script steps and draws), the clocks follow the video, and
+// the overlay for captions and cards.
+function pageSetup() {
+  window.requestAnimationFrame = () => 0;
+  let simT = 0;
+  const perf0 = performance.now(), DAY = Date.UTC(2026, 5, 20, 14, 0, 0); // midsummer afternoon: the animals' clock
+  performance.now = () => perf0 + simT * 1000;
+  Date.now = () => DAY + simT * 1000;
+  window.videoTime = (tm) => { simT = tm; };
+  window.addEventListener("DOMContentLoaded", () => {
+    const st = document.createElement("style");
+    st.textContent = `
+      #promo{position:fixed;inset:0;pointer-events:none;z-index:99;font-family:Rubik,system-ui,sans-serif}
+      #promoCap{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);padding:14px 30px;border-radius:16px;
+        background:#0b1d33e0;border-left:8px solid #fecc02;color:#fff;font-size:34px;font-weight:800;white-space:nowrap;
+        box-shadow:0 8px 30px #0006}
+      #promoCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        gap:18px;background:radial-gradient(ellipse at center,#0b1d3380,#0b1d33e8);color:#fff;text-align:center}
+      #promoCard img{width:170px;height:170px;border-radius:34px;box-shadow:0 10px 30px #0008}
+      #promoCard h1{margin:0;font-size:104px;line-height:1.05;font-weight:800;letter-spacing:1px;border-bottom:10px solid #fecc02}
+      #promoCard p{margin:0;font-size:34px;font-weight:500;color:#fecc02}
+      #promoCard small{font-size:26px;font-weight:500;color:#d6e4f2}
+      #promoCard .url{margin-top:10px;padding:10px 28px;border-radius:14px;background:#fecc02;color:#0b1d33;font-size:34px;font-weight:800}
+      #promo.race #promoCap{bottom:120px}
+      #promo.tall.race #promoCap{bottom:25%}
+      #promoFade{position:absolute;inset:0;background:#000;opacity:0}
+      #promo.tall #promoCap{white-space:normal;width:84%;box-sizing:border-box;text-align:center;bottom:25%;padding:12px 18px;font-size:28px;line-height:1.2}
+      #promo.tall #promoCard{padding:0 30px}
+      #promo.tall #promoCard img{width:140px;height:140px;border-radius:28px}
+      #promo.tall #promoCard h1{font-size:72px}
+      #promo.tall #promoCard p{font-size:28px}
+      #promo.tall #promoCard small{font-size:22px}
+      #promo.tall #promoCard .url{font-size:26px}
+      #introSkip,#introCap,#introFade,#introTitle,#tools,#fps,.pad,#rotate,#updateBox{visibility:hidden!important}`;
+    document.head.appendChild(st);
+    const d = document.createElement("div");
+    d.id = "promo";
+    d.innerHTML = '<div id="promoCard" hidden></div><div id="promoCap" hidden></div><div id="promoFade"></div>';
+    document.body.appendChild(d);
+  });
+  // The sound on the video's clock: AC becomes an OfflineAudioContext whose currentTime is the video's time, timers
+  // run on that clock too (pumped every frame), and nodes are never cut off early, since the whole graph is
+  // rendered at the end.
+  window.audioSetup = (secs) => {
+    const OC = new OfflineAudioContext(2, Math.ceil((secs + 1) * 44100), 44100);
+    AC = new Proxy(OC, {
+      get(o, k) {
+        if (k === "currentTime") return simT;
+        if (k === "state") return "running";
+        if (k === "resume" || k === "suspend") return () => Promise.resolve();
+        const v = o[k];
+        return typeof v === "function" ? v.bind(o) : v;
+      }
+    });
+    const top = OC.createGain(); top.gain.value = 0; top.connect(OC.destination); // the scenes' fades
+    master = OC.createGain(); master.connect(top);
+    engineBus = OC.createGain(); engineBus.connect(master);
+    fxBus = OC.createGain(); fxBus.connect(master);
+    EV = null; // the engine's voice is made again on this context
+    master.gain.value = 1; engineBus.gain.value = 1; fxBus.gain.value = 1;
+    for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
+      for (const k of ["start", "stop"]) if (Object.prototype.hasOwnProperty.call(proto, k)) {
+        const f = proto[k];
+        proto[k] = function (when, ...rest) { return f.call(this, when === undefined ? simT : when, ...rest); };
+      }
+    }
+    AudioNode.prototype.disconnect = function () {};
+    const timers = new Map();
+    let ids = 1;
+    window.setTimeout = (fn, ms = 0) => { const id = ids++; timers.set(id, { at: simT + ms / 1000, fn }); return id; };
+    window.setInterval = (fn, ms = 0) => { const id = ids++; timers.set(id, { at: simT + ms / 1000, fn, every: Math.max(ms, 10) / 1000 }); return id; };
+    window.clearTimeout = window.clearInterval = (id) => { timers.delete(id); };
+    window.audioClock = (tm) => {
+      simT = tm;
+      for (;;) {
+        let id = null, first = null;
+        for (const [k, v] of timers) if (v.at <= simT && (!first || v.at < first.at)) { id = k; first = v; }
+        if (!first) break;
+        if (first.every) first.at += first.every; else timers.delete(id);
+        try { first.fn(); } catch (e) { console.error(e.message); }
+      }
+    };
+    window.audioScene = (t0, t1) => {
+      const g = top.gain, f = Math.min(0.2, (t1 - t0) / 4);
+      g.setValueAtTime(0, t0); g.linearRampToValueAtTime(1, t0 + f);
+      g.setValueAtTime(1, t1 - f); g.linearRampToValueAtTime(0, t1);
+    };
+    window.audioRender = async () => {
+      const buf = await OC.startRendering();
+      const n = buf.length, ch = [buf.getChannelData(0), buf.getChannelData(1)];
+      let peak = 0;
+      for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(ch[c][i]));
+      // the game plays softly (it shares the speakers with everything else); a video may be louder: peak at -1 dB
+      const gain = peak > 0 ? Math.min(16, 0.89 / peak) : 1;
+      const wav = new DataView(new ArrayBuffer(44 + n * 4));
+      const str = (o, s) => { for (let i = 0; i < s.length; i++) wav.setUint8(o + i, s.charCodeAt(i)); };
+      str(0, "RIFF"); wav.setUint32(4, 36 + n * 4, true); str(8, "WAVEfmt "); wav.setUint32(16, 16, true);
+      wav.setUint16(20, 1, true); wav.setUint16(22, 2, true); wav.setUint32(24, 44100, true); wav.setUint32(28, 44100 * 4, true);
+      wav.setUint16(32, 4, true); wav.setUint16(34, 16, true); str(36, "data"); wav.setUint32(40, n * 4, true);
+      for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) wav.setInt16(44 + i * 4 + c * 2, Math.max(-1, Math.min(1, ch[c][i] * gain)) * 32767, true);
+      const bytes = new Uint8Array(wav.buffer);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return { wav: btoa(bin), peak, gain };
+    };
+  };
+}
+
+// In the page: start a scene. Leaves whatever the scene before it played (a film, a race), then builds this one.
+function startScene([sc, card, cap, t0, t1]) {
+  window.audioScene(t0, t1);
+  const c = document.getElementById("promoCard"), p = document.getElementById("promoCap");
+  c.hidden = !card; c.innerHTML = card || "";
+  p.hidden = !cap; p.textContent = cap || "";
+  document.getElementById("promo").classList.toggle("race", !!sc.race); // above the HUD's speed and gear
+  for (const k in input) input[k] = typeof input[k] === "boolean" ? false : 0;
+  if (INTRO) { // the film of the scene before: put away without going back to the menu's track
+    introClear(); INTRO = null;
+    document.body.classList.remove("inintro"); document.getElementById("intro").hidden = true;
+  }
+  if (mode !== "menu") { mode = "menu"; st.running = false; countdown = 0; document.getElementById("big").textContent = ""; document.body.classList.add("inmenu"); showPanel("choose"); }
+  window.scene = { sc, auto: null };
+  if (sc.film) {
+    openIntro(null, [sc.film]);
+    return;
+  }
+  if (sc.menu) {
+    if (T.key !== sc.menu.lv || level !== sc.menu.lv) setLevel(sc.menu.lv, true); else menuPlace(true);
+    window.scene.carAt = 0;
+    return;
+  }
+  const r = sc.race, ci = Math.max(0, CARS.findIndex((d) => d.name === r.car));
+  SETTINGS.camera = r.cam || "high";
+  if (T.key !== r.lv || level !== r.lv) setLevel(r.lv, true);
+  if (carI !== ci) setCar(ci);
+  st.best = null; document.getElementById("best").textContent = fmt(null);
+  startRace(true);
+  if (!r.start) { // a flying start somewhere on the lap, in the second lap, at the speed that bend allows
+    const road = filmRoad(), i = Math.floor(r.at * M), v = road.vb[i] * (r.pace || 0.9) * 0.9;
+    countdown = 0; document.getElementById("big").textContent = ""; st.running = true;
+    place(i); st.vx = Math.sin(st.h) * v; st.vz = Math.cos(st.h) * v; st.vf = v;
+    st.lap = 2; st.half = false; st.laps = [61.3 + r.at * 7]; st.lapStart = now - (r.at * 58 + 4);
+    st.best = st.laps[0]; document.getElementById("best").textContent = fmt(st.best);
+    camH = st.h;
+    for (let k = 0; k < 30; k++) { window.sceneDrive(); clock(1 / 60); step(); render(1, 1 / 60); } // the camera settles behind the car
+  }
+}
+
+// In the page: the autopilot for a race scene. It aims at the road some way ahead (further at speed) and drives at
+// the speed the road allows a little ahead (filmRoad() in intro.js), times the scene's pace.
+function sceneDrive() {
+  const s = window.scene; if (!s || !s.sc.race) return;
+  if (!s.road || s.road.lap !== filmRoad().lap) s.road = filmRoad();
+  const r = s.sc.race, road = s.road, v = Math.max(4, st.vf || 0), i = st.idx;
+  const p = S[(i + Math.round(5 + v * 0.38)) % M];
+  let d = Math.atan2(p.x - st.x, p.z - st.z) - st.h; d = Math.atan2(Math.sin(d), Math.cos(d));
+  let want = Infinity;
+  for (let k = 2; k < 22; k++) want = Math.min(want, road.vb[(i + k) % M]);
+  want *= r.pace || 0.9;
+  input.steer = Math.max(-1, Math.min(1, d * 2.4 - st.w * 0.25));
+  input.gas = !st.running ? 0 : st.vf < want ? 1 : st.vf < want + 2 ? 0.3 : 0;
+  input.brake = st.running && st.vf > want + 3 ? Math.min(1, (st.vf - want) / 6) : 0;
+  input.hand = false;
+}
+
+// In the page: one frame of a scene (f), with its steps
+function sceneFrame([f, frames, steps, fades, fade]) {
+  const s = window.scene, sc = s.sc;
+  if (sc.menu) { // the car picker: a new car every so often
+    const k = Math.floor(f / (sc.menu.every * 60 / steps));
+    if (k !== s.carAt) { s.carAt = k; setCar(carI + 1); }
+  }
+  for (let i = 0; i < steps; i++) { if (sc.race) window.sceneDrive(); clock(1 / 60); step(); }
+  render(1, steps / 60);
+  const k = Math.min(f, frames - 1 - f);
+  document.getElementById("promoFade").style.opacity = fades ? String(Math.max(0, 1 - k / fade)) : "0";
+}
+
+// ---------- recording ----------
+async function openGame(browser, lang, total, errors) {
+  const page = await browser.newPage({ viewport: { width: SIZE.w, height: SIZE.h }, deviceScaleFactor: SCALE });
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() !== "error" || /fonts\.(googleapis|gstatic)/.test(m.text())) return;
+    if (/favicon\.ico/.test((m.location() || {}).url || "") || /manifest\.webmanifest$/.test(page.url())) return; // the light page the storage is set on
+    errors.push(m.text());
+  });
+  await page.addInitScript(pageSetup);
+  await page.goto(BASE + "manifest.webmanifest");
+  await page.evaluate(([lang, q]) => {
+    localStorage.clear();
+    localStorage.setItem("rallyt-lang", lang);
+    localStorage.setItem("rallyt-intro", "1");
+    localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, fps: false, map: true, sound: true, volume: 80 }));
+  }, [lang, QUAL]);
+  await page.goto(BASE + "?lang=" + lang);
+  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");
+  await page.evaluate(() => document.fonts.ready);
+  if (SHORT) await page.evaluate(() => document.getElementById("promo").classList.add("tall"));
+  await page.evaluate((total) => window.audioSetup(total), total);
+  return page;
+}
+
+const secsOf = (scenes) => scenes.reduce((n, s) => n + Math.round(s.secs * FPS), 0) / FPS;
+const say = (key, lang, n) => TEXT[key][lang].replace("{n}", n);
+
+async function record(page, scenes, lang, tmp, sound) {
+  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", String(FPS), "-i", "-",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow", "-g", String(FPS / 2), "-bf", "2",
+    "-movflags", "+faststart", path.join(tmp, "video.mp4")], { stdio: ["pipe", "inherit", "inherit"] });
+  const done = new Promise((ok, fail) => { ff.on("error", fail); ff.on("close", (c) => (c === 0 ? ok() : fail(new Error("ffmpeg stopped with " + c)))); });
+  const put = (png) => (ff.stdin.write(png) ? null : new Promise((ok) => ff.stdin.once("drain", ok)));
+  const counts = await page.evaluate(() => ({ levels: Object.keys(LEVELS).length, cars: CARS.length }));
+  let n = 0;
+  const t0 = Date.now();
+  for (const sc of scenes) {
+    const frames = Math.round(sc.secs * FPS);
+    const cap = !sc.cap ? "" : sc.str ? await page.evaluate((k) => t(k), sc.cap) : say(sc.cap, lang, sc.cap === "cars" ? counts.cars : counts.levels);
+    const card = sc.card === "title" ? await titleCard(page) : sc.card === "end" ? endCard(lang) : "";
+    await page.evaluate(([t]) => window.videoTime(t), [n / FPS]);
+    await page.evaluate(`(${startScene})(${JSON.stringify([sc, card, cap, n / FPS, (n + frames) / FPS])})`);
+    for (let f = 0; f < frames; f++) {
+      await page.evaluate(([tm, args]) => { window.videoTime(tm); window.audioClock(tm); window.sceneFrameFn(args); },
+        [n / FPS, [f, frames, STEPS_PER_FRAME, true, FADE]]);
+      await put(await page.screenshot({ type: "png" }));
+      n++;
+    }
+    console.log(`  ${sc.id}: ${frames} frames (${((Date.now() - t0) / 1000).toFixed(0)} s so far)`);
+  }
+  ff.stdin.end();
+  await done;
+  if (!sound) return;
+  const audio = await page.evaluate(() => window.audioRender());
+  if (!(audio.peak > 0.005)) throw new Error("the sound track is silent");
+  fs.writeFileSync(path.join(tmp, "sound.wav"), Buffer.from(audio.wav, "base64"));
+  console.log(`  sound: peak ${audio.peak.toFixed(3)}, raised ${(20 * Math.log10(audio.gain)).toFixed(1)} dB`);
+}
+
+// the video and the sound become an MP4, made next to it first so a failed run never spoils the one there
+function encode(tmp, file) {
+  const part = path.join(tmp, "out.mp4");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(tmp, "video.mp4"), "-i", path.join(tmp, "sound.wav"),
+    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", part]);
+  fs.copyFileSync(part, file);
+  console.log("Video:", path.relative(ROOT, file), `(${(fs.statSync(file).size / 1e6).toFixed(1)} MB)`);
+}
+function silent(tmp, file) {
+  const part = path.join(tmp, "silent.mp4");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(tmp, "video.mp4"), "-map", "0:v", "-c:v", "copy", "-an", "-movflags", "+faststart", part]);
+  fs.copyFileSync(part, file);
+  console.log("Video:", path.relative(ROOT, file), `(${(fs.statSync(file).size / 1e6).toFixed(1)} MB, no sound)`);
+}
+
+async function titleCard(page) {
+  const tag = await page.evaluate(() => t("introTag"));
+  return `<img src="${ICON}" alt=""><h1>Svenska Rallyt</h1><p>${tag}</p>`;
+}
+function endCard(lang) {
+  return `<img src="${ICON}" alt=""><h1>Svenska Rallyt</h1><p>${TEXT.free[lang]}</p><small>${TEXT.where[lang]}</small><div class="url">${URL_TEXT}</div>`;
+}
+
+async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
+  const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+  let browser = null;
+  try {
+    for (let k = 0; k < 50; k++) { try { await fetch(BASE); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 100)); } }
+    browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
+    const only = process.env.SCENE, langs = (process.env.LANGS || "en,nl,sv").split(",");
+    const name = SHORT ? "rallyt-short" : "rallyt-promo";
+    const all = SHORT ? SHORT_SCENES : SCENES, scenes = all.filter((s) => !only || s.id === only);
+    if (!scenes.length) throw new Error("no scene " + only + "; there are " + all.map((s) => s.id).join(", "));
+    if (SHORT && !only && secsOf(scenes) >= 60) throw new Error(`the short is ${secsOf(scenes)} s, a minute or more`);
+    for (const lang of only ? [langs[0]] : langs) {
+      console.log(`${name}-${lang}: ${secsOf(scenes).toFixed(1)} s at ${FPS} fps, ${SIZE.w * SCALE}×${SIZE.h * SCALE}`);
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rallyt-video-"));
+      try { // the frames are removed afterwards, also when something fails
+        const errors = [];
+        const page = await openGame(browser, lang, secsOf(scenes), errors);
+        await page.evaluate(`window.sceneDrive = ${sceneDrive}; window.sceneFrameFn = ${sceneFrame};`);
+        await record(page, scenes, lang, tmp, !only);
+        await page.close();
+        if (errors.length) throw new Error("errors in the page:\n" + errors.join("\n"));
+        if (only) {
+          const sheet = path.join(OUT, `sheet-${SHORT ? "short-" : ""}${only}.jpg`);
+          execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(tmp, "video.mp4"),
+            "-vf", `select='not(mod(n\\,${Math.max(1, FPS / 2)}))',scale=${SHORT ? "180:320" : "426:240"},tile=${SHORT ? "6x2" : "3x4"}`, "-frames:v", "1", sheet]);
+          console.log("Contact sheet:", path.relative(ROOT, sheet));
+        } else {
+          encode(tmp, path.join(OUT, `${name}-${lang}.mp4`));
+          silent(tmp, path.join(OUT, `${name}-${lang}-silent.mp4`));
+        }
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+  } finally {
+    try { if (browser) await browser.close(); } finally { server.kill(); }
+  }
+}
+
+main().catch((e) => { console.error(e); process.exitCode = 1; });

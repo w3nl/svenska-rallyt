@@ -191,3 +191,15 @@ body.watching .gauge, body.watching .top, body.watching #tools, body.watching .p
 #rotate .phone span { position: absolute; left: 50%; bottom: 6px; width: 14px; height: 4px; margin-left: -7px; border-radius: 2px; background: var(--yellow); }
 @keyframes turn { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { #rotate .phone { transform: rotate(-90deg); } }
+
+/* the intro (js/intro.js): a film in the game's own world, with a caption, the game's name at the end and fades */
+#setRow { grid-template-columns: 1fr 1fr auto; }
+#choose[data-view="room"] #introBtn { display: none; }
+body.inintro #menu, body.inintro #fps { display: none !important; }
+#intro { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+#introCap { position: absolute; left: 50%; bottom: max(40px, calc(env(safe-area-inset-bottom) + 28px)); transform: translateX(-50%); max-width: 86vw; padding: 10px 22px; border-radius: 14px; background: #0b1d33d0; border-left: 6px solid var(--yellow); color: #fff; font-weight: 800; font-size: clamp(16px, 2.6vw, 30px); text-align: center; opacity: 0; }
+#introTitle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; text-shadow: 0 4px 24px #000a; }
+#introTitle h1 { margin: 0; font-size: clamp(44px, 9vw, 120px); font-weight: 800; color: #fff; letter-spacing: 1px; border-bottom: 8px solid var(--yellow); line-height: 1.05; }
+#introTitle p { margin: 0; font-size: clamp(16px, 2.4vw, 30px); font-weight: 500; color: var(--yellow); max-width: 80vw; }
+#introFade { position: absolute; inset: 0; background: #000; opacity: 1; }
+#introSkip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0008; color: #fff; font: 700 14px Rubik, sans-serif; padding: 9px 16px; z-index: 1; }

@@ -13,3 +13,6 @@ test-results/
 /android/keystore.jks
 /android/local.properties
 *.jks
+
+# contact sheets of one promo scene (SCENE=… npm run video), for tuning only
+docs/store-assets/video/sheet-*.jpg

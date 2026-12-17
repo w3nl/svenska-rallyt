@@ -119,7 +119,13 @@ $("lPrev").onclick = () => stepLevel(-1);
 $("lNext").onclick = () => stepLevel(1);
 $("prev").onclick = () => setCar(carI - 1);
 $("next").onclick = () => setCar(carI + 1);
-$("go").onclick = () => startRace(true);
+// the first Start on your own plays the intro first (intro.js; an older cached intro.js may be missing)
+function goRace() {
+  if (typeof wantIntro === "function" && wantIntro() && canStart()) openIntro(() => startRace(true));
+  else startRace(true);
+}
+$("go").onclick = goRace;
+opt("introBtn", (b) => (b.onclick = () => { if (typeof openIntro === "function") openIntro(null); }));
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
 // Two ways in: Host makes a room of your own (you pick the track and start the races), Join takes a code and
@@ -475,6 +481,7 @@ function uiAction(a, from) {
   // while "Turn your screen" covers the game, keys and a controller do nothing behind it (no start, no resume):
   // turn the screen, or tap one of its buttons
   if (rotateShown()) return;
+  if (mode === "intro") { if (typeof skipIntro === "function") skipIntro(); return; } // any key or button skips the intro
   if (mode === "menu") {
     const f = document.activeElement;
     if (f && f.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(f.type)) return; // typing a name or code
@@ -486,7 +493,7 @@ function uiAction(a, from) {
       else if (a === "left") setCar(carI - 1);
       else if (a === "right") setCar(carI + 1);
       else if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1);
-      else if (a === "ok" && from !== "keys" && menuMode() !== "together") startRace(true);
+      else if (a === "ok" && from !== "keys" && menuMode() !== "together") goRace();
     }
   } else if (mode === "watch") {
     if (a === "left") watchI--; else if (a === "right") watchI++;
@@ -762,6 +769,13 @@ function clock(real) {
 
 function step() {
   if (frozen()) return;
+  if (mode === "intro") { // the intro film (intro.js): its cars are planned ahead, the dust and snow drift as in a race
+    const f = typeof stepIntro === "function" ? stepIntro(STEP) : null, wn = windNow(-1);
+    stepDust(STEP, wn.x, wn.z);
+    stepSnow(STEP, now, camera.position.x, camera.position.z, wn.x, wn.z);
+    if (!f && mode === "intro") mode = "menu";
+    return;
+  }
   stepCar(STEP);
   driveTrain(STEP);
   const wn = windNow(-1);
@@ -788,16 +802,20 @@ function render(alpha, real) {
   let dh = st.h - st.ph; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const cx = lerp(st.px, st.x), cz = lerp(st.pz, st.z), cy = lerp(st.py, st.y), ch = st.ph + dh * alpha;
   me.group.position.set(cx, cy, cz); me.group.rotation.y = ch;
-  me.group.visible = !(spectator() && (mode === "menu" || mode === "watch")); // a spectator has no car on the track
+  // the intro (intro.js) places its own cars and camera and says where it looks; your car is not in it
+  const film = mode === "intro" && typeof introFrame === "function" ? introFrame(dt, alpha) : null;
+  me.group.visible = !film && !(spectator() && (mode === "menu" || mode === "watch")); // a spectator has no car on the track
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   stepGhosts(dt);
-  if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, cx, cz); // flags, spectators, animals, birds, clouds, rain
+  if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, film ? film.x : cx, film ? film.z : cz); // flags, spectators, animals, birds, clouds, rain
 
   // camera
   const port = innerHeight > innerWidth;
   const w = mode === "watch" ? watchInfo() : null;
-  if (mode === "watch") {
+  if (film) {
+    // the camera was set by introFrame()
+  } else if (mode === "watch") {
     // the world follows the level of the car you watch, also when its first position arrives after Watch was pressed
     if (w && w.p.cur.lv && w.p.cur.lv !== level) setLevel(w.p.cur.lv, true);
     if (w) {
@@ -838,14 +856,15 @@ function render(alpha, real) {
     const v = mode === "race" ? Math.abs(st.vf || 0) : 0, shake = Math.min(1, v / 50) * (st.surf === 1 || st.surf === 2 ? 0.09 : T.gravel || T.winter ? 0.05 : 0.025);
     camera.lookAt(cx + Math.sin(ch) * cv.ahead + (Math.random() - 0.5) * shake, cy + cv.up + (Math.random() - 0.5) * shake, cz + Math.cos(ch) * cv.ahead);
   }
-  const fov = CAM_FOV + CAM_FOV_FAST * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
+  const fov = film ? film.fov : CAM_FOV + CAM_FOV_FAST * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   const sa = T.sunAt || [-40, 70, -30];
-  sun.position.set(cx + sa[0], cy + sa[1], cz + sa[2]); sun.target.position.set(cx, cy, cz);
+  const fx = film ? film.x : cx, fy = film ? film.y : cy, fz = film ? film.z : cz;
+  sun.position.set(fx + sa[0], fy + sa[1], fz + sa[2]); sun.target.position.set(fx, fy, fz);
   // headlights in the dusk and at night, on the car you drive or watch
-  const lit = mode === "watch" ? w && w.p.mesh && w.p.mesh.group : me.group;
+  const lit = film ? film.lead : mode === "watch" ? w && w.p.mesh && w.p.mesh.group : me.group;
   // in a tunnel the daylight fades (darkK of the followed car's sample) and the headlights come on
-  const li = mode === "watch" ? (lit ? nearest(lit.position.x, lit.position.z, w.p.cur.i || 0, 60) : 0) : st.idx;
+  const li = film ? film.idx : mode === "watch" ? (lit ? nearest(lit.position.x, lit.position.z, w.p.cur.i || 0, 60) : 0) : st.idx;
   tunDark += ((typeof darkK !== "undefined" ? darkK[li] || 0 : 0) - tunDark) * Math.min(1, dt * 3);
   hemi.intensity = T.hemi[2] * (1 - 0.5 * tunDark); sun.intensity = T.sun[1] * (1 - 0.85 * tunDark);
   headLight.intensity = lit ? 2.6 * Math.max(T.lamps || 0, 0.8 * tunDark) : 0;
@@ -897,7 +916,8 @@ function render(alpha, real) {
     $("pos").textContent = ahead + 1 + " / " + (racers.length + 1);
   }
   drawMap(cx, cz, w);
-  if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0);
+  if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
+  else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0);
   else engineSound(rpm, g, st.gas, mode === "race" && st.running);
   countFps(real);
   renderer.render(scene, camera);
@@ -1010,6 +1030,7 @@ function tick(ts) {
 // false, and the app closes.
 window.appBack = () => {
   if (mode === "menu") return false;
+  if (mode === "intro") { if (typeof skipIntro === "function") skipIntro(); return true; }
   uiAction(mode === "race" ? "pause" : "back", "app");
   return true;
 };
