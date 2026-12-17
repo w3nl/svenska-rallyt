@@ -538,7 +538,9 @@ function buildWorld(key) {
     keep.push({ x, z, r: 4 });
   }
 
-  // gärdsgård: the diagonal wooden fence
+  // gärdsgård: the diagonal wooden fence. Every piece of it (one per road sample) is a box the car cannot slip
+  // through: a stone wall stands firm, a wooden piece breaks out of the fence (kind "fence") and falls, like a road
+  // post: its rails leave the instances (lift(true)) for a little mesh of their own, and a new race puts them back
   {
     const sticks = [];
     [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]].forEach(([a, b, side]) => {
@@ -547,17 +549,39 @@ function buildWorld(key) {
         if ((!river || riverAt(x, z) > river.w + 6) && !corr[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
-    // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same posts to hit
+    // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
+    const railG = new THREE.BoxGeometry(0.14, 0.14, 2.8), railM = mat(T.winter ? 0x6e5b4b : 0x8a7058);
     const fm = T.stonewall ? add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.9, step * 1.15), mat(0xb4ad9e, { flatShading: true }), sticks.length))
-      : add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 2.8), mat(T.winter ? 0x6e5b4b : 0x8a7058), sticks.length * 2));
+      : add(new THREE.InstancedMesh(railG, railM, sticks.length * 2));
+    // the two rails of a piece, relative to its foot (x, y, z) and turned h
+    const rails = (x, y, z, h, i, put) => {
+      dummy.position.set(x, y + 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); put(i * 2, dummy.matrix);
+      dummy.position.set(x, y + 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); put(i * 2 + 1, dummy.matrix);
+    };
+    const gone = new THREE.Matrix4().makeScale(0, 0, 0), setM = (k, m) => fm.setMatrixAt(k, m);
     sticks.forEach(([x, z, h, y], i) => {
       if (T.stonewall) {
         dummy.position.set(x, y + 0.3 + (i % 3) * 0.04, z); dummy.rotation.set((i % 5 - 2) * 0.02, h, (i % 4 - 1.5) * 0.03); dummy.scale.set(1, 0.9 + (i * 7 % 5) * 0.05, 1); dummy.updateMatrix(); fm.setMatrixAt(i, dummy.matrix);
+        obstacles.push({ x, z, r: step * 0.6 + 0.4, kind: "rock", hx: 0.4, hz: step * 0.58, rot: h });
       } else {
-        dummy.position.set(x, y + 0.9, z); dummy.rotation.set(0, h, 0); dummy.rotateX(-0.55); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); fm.setMatrixAt(i * 2, dummy.matrix);
-        dummy.position.set(x, y + 1.1, z); dummy.rotation.set(0, h + Math.PI / 2, 0); dummy.rotateX(-1.2); dummy.scale.set(1, 1, 0.45); dummy.updateMatrix(); fm.setMatrixAt(i * 2 + 1, dummy.matrix);
+        rails(x, y, z, h, i, setM);
+        const o = { x, z, r: step * 0.6 + 0.3, kind: "fence", hx: 0.25, hz: step * 0.55, rot: h };
+        o.lift = (on) => {
+          if (on) {
+            const g = add(new THREE.Group());
+            rails(0, 0, 0, 0, 0, (k, m) => { const r = new THREE.Mesh(railG, railM); r.applyMatrix4(m); r.castShadow = true; g.add(r); });
+            g.position.set(x, y, z); g.rotation.y = h;
+            fm.setMatrixAt(i * 2, gone); fm.setMatrixAt(i * 2 + 1, gone);
+            movable(o, g);
+          } else {
+            if (o.mesh) { world.remove(o.mesh); o.mesh = null; }
+            o.base = null; o.x = x; o.z = z;
+            rails(x, y, z, h, i, setM);
+          }
+          fm.instanceMatrix.needsUpdate = true;
+        };
+        obstacles.push(o);
       }
-      if (i % 3 === 0) obstacles.push({ x, z, r: T.stonewall ? 0.5 : 0.2, kind: T.stonewall ? "rock" : "post" });
       keep.push({ x, z, r: 1.5 });
     });
     fm.castShadow = true;
@@ -759,21 +783,60 @@ function buildWorld(key) {
     const people = [];
     const jackets = [0xd8322b, 0x006aa7, 0xfecc02, 0x2f6b3e, 0xf08a3c, 0x7a4fa8, 0x222428, 0xf4f1ea].map((c) => new THREE.Color(c));
     const skins = [0xf1c9a5, 0xe0ac87, 0xc58c64, 0x8d5a3b].map((c) => new THREE.Color(c));
-    const tape = [];
+    // Every crowd stands in a pen nobody can drive into: a row of small square straw bales along the road (kind
+    // "straw": it swallows a car's speed), a row of bales across at both ends and a wooden rail fence at the back
+    // (kind "rail"), with the red and white tape on little posts just behind the front row. Where the river comes
+    // near, that piece of the pen and the people at it are left out (the water is the barrier there).
+    const tape = [], bales = [], rails = [], PEN0 = W / 2 + 4.6, PEN1 = W / 2 + 11.2;
+    const dry = (x, z) => !river || riverAt(x, z) > river.w + 5;
+    const row = (ax, az, bx, bz, kind, list) => { // a straight piece from a to b: drawn, and one box to bump into
+      const L = Math.hypot(bx - ax, bz - az), h = Math.atan2(bx - ax, bz - az), x = (ax + bx) / 2, z = (az + bz) / 2;
+      if (!dry(x, z) || L < 0.1) return false;
+      list.push([x, z, h, L, hilly ? groundY(x, z) : 0]);
+      obstacles.push(kind === "straw" ? { x, z, r: L / 2 + 0.6, kind, hx: 0.35, hz: L / 2 + 0.15, rot: h } : { x, z, r: L / 2 + 0.4, kind, hx: 0.15, hz: L / 2 + 0.1, rot: h });
+      return true;
+    };
+    const at2 = (i, o) => { const s = S[(i + M) % M]; return [s.x + s.nx * o, s.z + s.nz * o]; };
     for (const [at, side] of spots) {
       for (const k of [-1, 1]) {
         if (side && k !== side) continue;
-        for (let j = 0; j < span; j += 1) {
-          const s = S[(at + j) % M], o1 = (W / 2 + 4.6) * k;
-          const tx1 = s.x + s.nx * o1, tz1 = s.z + s.nz * o1;
-          if (!river || riverAt(tx1, tz1) > river.w + 5) tape.push([tx1, tz1, Math.atan2(s.tx, s.tz), hilly ? groundY(tx1, tz1) : 0]);
+        // the ends of the pen, one sample beyond the first and last spectator
+        for (const e of [at - 1, at + span]) row(...at2(e, PEN0 * k), ...at2(e, PEN1 * k), "straw", bales);
+        for (let j = -1; j < span; j += 1) {
+          const i = at + j, front = row(...at2(i, PEN0 * k), ...at2(i + 1, PEN0 * k), "straw", bales);
+          row(...at2(i, PEN1 * k), ...at2(i + 1, PEN1 * k), "rail", rails);
+          const s = S[(i + M) % M], o1 = (PEN0 + 0.7) * k, tx1 = s.x + s.nx * o1, tz1 = s.z + s.nz * o1;
+          if (j < 0) continue;
+          if (dry(tx1, tz1)) tape.push([tx1, tz1, Math.atan2(s.tx, s.tz), hilly ? groundY(tx1, tz1) : 0]);
           if (rnd() < 0.5) continue;
           const o = (W / 2 + 6 + rnd() * 2.5) * k, x = s.x + s.nx * o + (rnd() - 0.5), z = s.z + s.nz * o + (rnd() - 0.5);
-          if (!free(x, z, 0)) continue;
+          if (!front || !free(x, z, 0)) continue;
           people.push({ x, z, face: Math.atan2(-s.nx * k, -s.nz * k), flag: rnd() < 0.18, h: 0.9 + rnd() * 0.2, y: hilly ? groundY(x, z) : 0 });
           obstacles.push({ x, z, r: 0.4, kind: "person" });
         }
       }
+    }
+    // the straw bales: small square ones, end to end along each piece, a little uneven
+    {
+      const n = bales.reduce((c, b) => c + Math.max(1, Math.round(b[3] / 1.05)), 0);
+      const bm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.42, 1), mat(T.winter ? 0xd9c58e : 0xe3c66e), n));
+      let c = 0;
+      bales.forEach(([x, z, h, L, y], q) => {
+        const m = Math.max(1, Math.round(L / 1.05)), fx = Math.sin(h), fz = Math.cos(h);
+        for (let j = 0; j < m; j++) {
+          const f = (j + 0.5) / m - 0.5, bx = x + fx * f * L, bz = z + fz * f * L;
+          dummy.position.set(bx, (hilly ? groundY(bx, bz) : y) + 0.21, bz); dummy.rotation.set(0, h + ((q + j) % 3 - 1) * 0.04, 0);
+          dummy.scale.set(1, 1, L / m / 1.05); dummy.updateMatrix(); bm.setMatrixAt(c++, dummy.matrix);
+        }
+      });
+      bm.castShadow = bm.receiveShadow = true;
+      // the rail fence at the back: posts and two rails
+      const rm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.1, 1), mat(0x8a7058), rails.length * 2));
+      const pm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 1.2, 0.12), mat(0x6e5b4b), rails.length));
+      rails.forEach(([x, z, h, L, y], q) => {
+        for (const [k, up] of [[0, 0.55], [1, 1.0]]) { dummy.position.set(x, y + up, z); dummy.rotation.set(0, h, 0); dummy.scale.set(1, 1, L + 0.1); dummy.updateMatrix(); rm.setMatrixAt(q * 2 + k, dummy.matrix); }
+        dummy.position.set(x - Math.sin(h) * L / 2, y + 0.6, z - Math.cos(h) * L / 2); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pm.setMatrixAt(q, dummy.matrix);
+      });
     }
     const legs = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.85, 0.26), mat(0x2b3242), people.length));
     const torso = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.52, 0.7, 0.32), mat(0xffffff), people.length));
@@ -949,7 +1012,7 @@ function reindeer(x, z, r, y, n) {
     b(0.05, 0.35, 0.05, k * 0.2, 1.1, 0.45, horn, head).rotation.set(0.6, 0, k * 0.2);
   }
   g.position.set(x, y, z); g.rotation.y = r; world.add(g);
-  const o = { x, z, r: 0.9, kind: "elk" }; obstacles.push(o);
+  const o = { x, z, r: 0.9, kind: "elk", m: 120 }; obstacles.push(o); // a reindeer weighs a quarter of a moose
   return { g, o, legs, head };
 }
 
@@ -980,7 +1043,12 @@ function bridges(wet, arch, gy) {
     for (const k of [-1, 1]) {
       const [x, y, z] = side(s, R * k);
       if (i % 2 === 0 || last) pole("rail", x, z, y - 0.1, y + 1.15, 0.18);
-      obstacles.push({ x, z, r: 0.3, kind: "post" }); // the railing
+      // the railing: a post, and a box along the rail to the next sample, so no gap is left to slip through
+      if (last) obstacles.push({ x, z, r: 0.3, kind: "post" });
+      else {
+        const [x2, , z2] = side(t, R * k), L = Math.hypot(x2 - x, z2 - z);
+        obstacles.push({ x: (x + x2) / 2, z: (z + z2) / 2, r: L / 2 + 0.5, kind: "post", hx: 0.2, hz: L / 2 + 0.1, rot: Math.atan2(x2 - x, z2 - z) });
+      }
     }
     // pillars where the land is well below the deck
     const [cx, , cz] = side(s, 0), low = gy(cx, cz);
@@ -1077,7 +1145,52 @@ function honeycomb() {
   return new THREE.CanvasTexture(c);
 }
 
-// Builds a car; returns { group, body, wheels }. Forward is +z.
+// Damage you can see on your own car (st.dmg and st.dents from collide.js): every dent pushes the body and roof in
+// round the point that was hit, along the hit, deepest in the middle and never more than DENT_MAX in all; badly bent,
+// the front's headlights or the rear's tail lights go out. repair: true puts the car back as it was built.
+const DENT_MAX = 0.32;
+function dentCar(car, dents, dmg, repair) {
+  if (!car || !car.shell) return;
+  for (const m of car.shell) {
+    const p = m.geometry.attributes.position;
+    if (!m.userData.orig) { if (repair) continue; m.userData.orig = p.array.slice(); }
+    const o = m.userData.orig;
+    if (repair) { p.array.set(o); p.needsUpdate = true; m.geometry.computeVertexNormals(); continue; }
+    for (const d of dents) {
+      const R = 0.55 + d.d * 1.2, depth = Math.min(0.22, d.d * 0.45);
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x - d.lx, z - d.lz);
+        if (r > R) continue;
+        const k = depth * (1 + Math.cos(Math.PI * r / R)) / 2 * (y > 0.25 ? 1 : 0.4);
+        let nx = x + d.nx * k, nz = z + d.nz * k, ny = y - k * 0.3;
+        // never further than DENT_MAX from where it was built
+        const ex = nx - o[i * 3], ey = ny - o[i * 3 + 1], ez = nz - o[i * 3 + 2], e = Math.hypot(ex, ey, ez);
+        if (e > DENT_MAX) { const f = DENT_MAX / e; nx = o[i * 3] + ex * f; ny = o[i * 3 + 1] + ey * f; nz = o[i * 3 + 2] + ez * f; }
+        p.setXYZ(i, nx, ny, nz);
+      }
+    }
+    p.needsUpdate = true; m.geometry.computeVertexNormals();
+  }
+  // the loose parts (bumpers, grille, lamps, mirrors, …) move with the dent where they sit
+  for (const c of car.body.children) {
+    if (car.shell.includes(c)) continue;
+    if (!c.userData.p0) { if (repair) continue; c.userData.p0 = c.position.clone(); }
+    const o = c.userData.p0;
+    if (repair) { c.position.copy(o); continue; }
+    for (const d of dents) {
+      const R = 0.55 + d.d * 1.2, r = Math.hypot(o.x - d.lx, o.z - d.lz);
+      if (r > R) continue;
+      const k = Math.min(0.22, d.d * 0.45) * (1 + Math.cos(Math.PI * r / R)) / 2;
+      c.position.x += d.nx * k; c.position.z += d.nz * k; c.position.y -= k * 0.3;
+      if (c.position.distanceTo(o) > DENT_MAX) c.position.sub(o).setLength(DENT_MAX).add(o);
+    }
+  }
+  const out = (mt, gone, on, off) => { mt.emissiveIntensity = gone ? 0 : on; mt.color.setHex(gone ? 0x3a3a3a : off); };
+  if (car.lampM) out(car.lampM, dmg && dmg.f > 0.5, 0.8, 0xfff3b0);
+  if (car.tailM) out(car.tailM, dmg && dmg.r > 0.5, 1, 0xff3030);
+}
+
+// Builds a car; returns { group, body, wheels, shell (the meshes a dent bends), lampM, tailM }. Forward is +z.
 function makeCar(def, label) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body);
@@ -1103,7 +1216,7 @@ function makeCar(def, label) {
   const bodyTop = Math.max(...P.body.map((q) => q[1]));
   const bodyPinch = (y) => (round ? 0.1 : 0.03) * smooth((y - 0.6) / (bodyTop - 0.6)) ** 2;
   const bev = round ? 0.09 : 0.04; // the rounded edge stands this far outside the profile
-  add(profileGeo(bodyPts, Wd, bev, round ? 3 : 1, bodyPinch), paint, 0, 0, 0);
+  const shell = [add(profileGeo(bodyPts, Wd, bev, round ? 3 : 1, bodyPinch), paint, 0, 0, 0)]; // dented by dentCar()
   const halfAt = (y) => Wd / 2 * (1 - bodyPinch(y));
 
   // the glasshouse, the roof on top and the pillars round the windows
@@ -1117,7 +1230,7 @@ function makeCar(def, label) {
   if (!open) add(profileGeo(cab.concat([[cab[cab.length - 1][0], cabBase], [cab[0][0], cabBase]]), cabW, 0, 0, cp), glass, 0, 0, 0);
   // new points: the car's own profile (shared by every build of this car) must stay as it is
   const top = cab.filter((q) => q[1] > roofY - 0.14), roofPts = top.map(([z, y]) => [z, y + 0.03]).concat(top.slice().reverse().map(([z, y]) => [z, y - 0.05]));
-  if (!open) add(profileGeo(roofPts, cabW * (1 - cabPinch) + 0.05, 0.02, 1), roofM, 0, 0, 0);
+  if (!open) shell.push(add(profileGeo(roofPts, cabW * (1 - cabPinch) + 0.05, 0.02, 1), roofM, 0, 0, 0));
   const beam = (m, ax, ay, az, bx, by, bz, w) => {
     const o = add(new THREE.BoxGeometry(w, w, Math.hypot(bx - ax, by - ay, bz - az) + w), m, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
     o.lookAt(body.localToWorld(new V3(bx, by, bz))); return o;
@@ -1326,7 +1439,7 @@ function makeCar(def, label) {
     piv.add(spin); group.add(piv); wheels.push(piv);
   });
   if (label) group.add(textSprite(label));
-  return { group, body, wheels };
+  return { group, body, wheels, shell, lampM, tailM };
 }
 
 // ---------- life: flags, spectators, animals, birds, clouds and rain ----------
@@ -1422,7 +1535,11 @@ function stepAnimals(time) {
       const f = Math.min(1, (v - l.wait - l.turn) / (l.walk || 1));
       x = l.x0 + (l.x1 - l.x0) * f; z = l.z0 + (l.z1 - l.z0) * f; h = l.h1; walked = 0.6 + f * l.walk * a.speed;
     }
-    g.position.set(x, groundY(x, z), z); g.rotation.y = h; a.o.x = x; a.o.z = z;
+    // pushed aside by a car (collide.js: sx, sz, the offset it walks back out of) and staggering a little
+    const o = a.o, sx = o.sx || 0, sz = o.sz || 0, sg = o.stagger || 0;
+    x += sx; z += sz;
+    g.position.set(x, groundY(x, z), z); g.rotation.y = h; o.x = x; o.z = z;
+    g.rotation.z = sg ? Math.sin(time * 9) * 0.25 * sg : 0;
     a.head.rotation.x = head;
     a.legs.forEach((leg, i) => (leg.rotation.x = walked ? Math.sin(walked * 2.2 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4 : 0));
   }

@@ -1,0 +1,185 @@
+// Damage, the wrong way, and the spectators' pens: a hit bends the car (and you see and feel it), a moose is heavy
+// but gives, driving against the lap shows a warning, and nobody in the crowd can be reached by a car.
+const { test, expect } = require("@playwright/test");
+const { seed, noErrors, startAndGo } = require("./helpers");
+
+test.beforeEach(async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => {
+    T.wind = [0, 0];
+    // drive at one obstacle 12 m ahead at `speed` m/s on an otherwise empty track (as in collide.spec.js)
+    window.crash = (kind, side = 0, extra = {}, speed = 20, n = 90) => {
+      place(100); repairCar();
+      const f = [Math.sin(st.h), Math.cos(st.h)], r = [Math.cos(st.h), -Math.sin(st.h)];
+      const ox = st.x + f[0] * 12 + r[0] * side, oz = st.z + f[1] * 12 + r[1] * side;
+      const o = Object.assign({ x: ox, z: oz, r: 0.45, kind }, extra);
+      const saved = obstacles; obstacles = [o];
+      st.vx = f[0] * speed; st.vz = f[1] * speed;
+      run(n);
+      obstacles = saved;
+      return { speed: Math.hypot(st.vx, st.vz), dmg: Object.assign({}, st.dmg), moved: Math.hypot(o.x - ox, o.z - oz), o };
+    };
+    // how far the body's vertices are from where they were built (the dents)
+    window.dentDepth = () => Math.max(0, ...me.shell.map((m) => {
+      const p = m.geometry.attributes.position.array, o = m.userData.orig; if (!o) return 0;
+      let d = 0; for (let i = 0; i < p.length; i++) d = Math.max(d, Math.abs(p[i] - o[i])); return d;
+    }));
+  });
+});
+test.afterEach(async ({ page }) => { noErrors(page); });
+
+test("a tree head-on bends the front: dents, less power, steam, the HUD shows it, and a new race repairs it", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const hit = crash("tree", 0);
+    const dented = dentDepth();
+    // full gas for four seconds from standstill on the road: the bent car is slower
+    const pull = () => { place(100); st.running = true; run(240, () => { input.gas = 1; }); input.gas = 0; return Math.hypot(st.vx, st.vz); };
+    const bent = pull();
+    render(1, 1 / 60);
+    const hud = !$("dmgBox").hidden, bar = parseFloat($("dmgBar").style.width);
+    const lamps = me.lampM.emissiveIntensity;
+    repairCar(); const whole = pull();
+    return { front: hit.dmg.f, side: hit.dmg.l + hit.dmg.rt, dented, bent, whole, hud, bar, lamps };
+  });
+  expect(r.front).toBeGreaterThan(0.2);
+  expect(r.side).toBe(0);
+  expect(r.dented).toBeGreaterThan(0.05);
+  expect(r.dented).toBeLessThan(0.33); // never more than DENT_MAX
+  expect(r.bent).toBeLessThan(r.whole * 0.97);
+  expect(r.hud).toBe(true);
+  expect(r.bar).toBeGreaterThan(5);
+  // a new race: as good as new
+  const n = await page.evaluate(() => { startRace(true); render(1, 1 / 60); return { d: carHealth(), dent: dentDepth(), hud: $("dmgBox").hidden, lamps: me.lampM.emissiveIntensity }; });
+  expect(n).toEqual({ d: 1, dent: 0, hud: true, lamps: 0.8 });
+});
+
+test("a nudge leaves no mark, a soft straw bale hardly any, and a bent side pulls the steering towards it", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const nudge = crash("tree", 0, {}, 2.5), straw = crash("straw", 0, { hx: 0.35, hz: 3, rot: 0 }, 20), tree = crash("tree", 0, {}, 20);
+    // drive straight with the left side bent: the car drifts to the left (+x is the car's left)
+    place(100); repairCar(); st.dmg.l = 1; st.running = true; const h0 = st.h;
+    const saved = mode; mode = "race";
+    run(120, () => { input.gas = 0.6; input.steer = 0; }); input.gas = 0;
+    const turned = st.h - h0;
+    mode = saved; st.running = false; repairCar();
+    return { nudge: nudge.dmg.f, straw: straw.dmg.f, tree: tree.dmg.f, turned };
+  });
+  expect(r.nudge).toBe(0);
+  expect(r.straw).toBeLessThan(r.tree * 0.25);
+  expect(r.turned).toBeGreaterThan(0.05);
+});
+
+test("a hit on the side bends that side", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    place(100); repairCar();
+    // the car slides sideways to its left (+x) into a tree at 15 m/s: the car is hit on its left side
+    const h = st.h, rx = Math.cos(h), rz = -Math.sin(h);
+    const saved = obstacles; obstacles = [{ x: st.x + rx * 2.2, z: st.z + rz * 2.2, r: 0.45, kind: "tree" }];
+    st.vx = rx * 15; st.vz = rz * 15; run(60); obstacles = saved;
+    return Object.assign({}, st.dmg);
+  });
+  expect(r.l).toBeGreaterThan(0.1);
+  expect(r.rt + r.f + r.r).toBe(0);
+});
+
+test("a moose is heavy but gives: the car is wrecked, the moose staggers aside and walks back", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const elk = crash("elk", 0, { r: 1.4 }, 20), rd = crash("elk", 0, { r: 0.9, m: 120 }, 20);
+    return { elkSpeed: elk.speed, elkMoved: elk.moved, elkDmg: elk.dmg.f, deerSpeed: rd.speed, deerMoved: rd.moved };
+  });
+  expect(r.elkSpeed).toBeLessThan(15);    // a moose takes much of 72 km/h
+  expect(r.elkSpeed).toBeGreaterThan(2);  // but it is not a wall
+  expect(r.elkMoved).toBeGreaterThan(0.5); // it is pushed aside
+  expect(r.elkDmg).toBeGreaterThan(0.3);
+  expect(r.deerSpeed).toBeGreaterThan(r.elkSpeed); // a reindeer is lighter
+  expect(r.deerMoved).toBeGreaterThan(r.elkMoved);
+  // an animal on a level walks back to where its walk has it
+  const back = await page.evaluate(() => {
+    setLevel("jamtland", true);
+    const a = life.animals[0], o = a.o; stepAnimals(1000); const x0 = o.x;
+    o.sx = 3; o.sz = 0; o.svx = 0; o.svz = 0; o.stagger = 1; stepAnimals(1000);
+    const pushed = o.x - x0;
+    run(60 * 12); stepAnimals(1000);
+    return { pushed, left: Math.abs(o.x - x0), still: o.stagger };
+  });
+  expect(back.pushed).toBeCloseTo(3, 1);
+  expect(back.left).toBeLessThan(0.1);
+  expect(back.still).toBe(0);
+});
+
+test("driving the wrong way shows a warning, and it goes once you turn round", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    place(200); st.running = true; st.h += Math.PI; // turned round on the road
+    const shown = () => { render(1, 1 / 60); return !$("wrongWay").hidden; };
+    const early = (run(20, () => { input.gas = 1; }), shown());
+    run(100, () => { input.gas = 1; input.steer = 0; });
+    const wrong = shown();
+    place(200); st.running = true; run(60, () => { input.gas = 1; });
+    const right = shown();
+    input.gas = 0;
+    return { early, wrong, right };
+  });
+  expect(r).toEqual({ early: false, wrong: true, right: false });
+  await expect(page.locator("#wrongWay")).toHaveText(/Wrong way/);
+});
+
+// On every level, drive flat out from the road at every spectator, straight and at an angle from either end of the
+// pen: the straw bales and the rail fence keep every car away from every person.
+test("nobody in the crowd can be reached: every spectator stands in a pen of straw bales and a fence", async ({ page }) => {
+  test.setTimeout(120_000);
+  const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
+    setLevel(k, true); T.wind = [0, 0];
+    const people = obstacles.filter((o) => o.kind === "person"), b = carBody(C), out = { k, people: people.length, reached: 0, tries: 0, straw: obstacles.filter((o) => o.kind === "straw").length };
+    for (let n = 0; n < people.length; n += 3) {
+      const p = people[n], i = nearest(p.x, p.z, 0, M / 2);
+      for (const di of [0, -12, 12]) {
+        const s = S[(i + di + M) % M];
+        place((i + di + M) % M); repairCar();
+        const h = Math.atan2(p.x - s.x, p.z - s.z); st.h = h; st.ph = h;
+        st.vx = Math.sin(h) * 30; st.vz = Math.cos(h) * 30; out.tries++;
+        for (let q = 0; q < 90; q++) {
+          run(1);
+          if (people.some((o) => Math.hypot(o.x - st.x, o.z - st.z) < 4 && contactCircle(st.x, st.z, st.h, b.a, b.b, o.x, o.z, o.r))) { out.reached++; break; }
+        }
+      }
+    }
+    return out;
+  }));
+  for (const l of r) {
+    expect(l.people, l.k).toBeGreaterThan(20);
+    expect(l.straw, l.k).toBeGreaterThan(50);
+    expect(l.reached, l.k + ": " + l.reached + " of " + l.tries).toBe(0);
+  }
+});
+
+test("the wooden fence breaks where you hit it, the stone wall does not, and there is no gap to slip through", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const drive = (o) => {
+      const s = S[nearest(o.x, o.z, 0, M / 2)], i = nearest(o.x, o.z, 0, M / 2);
+      place(i); repairCar();
+      // aim at the gap half a piece along, where the old fence (a post every third piece) let a car through
+      const tx = o.x + Math.sin(o.rot) * o.hz, tz = o.z + Math.cos(o.rot) * o.hz, h = Math.atan2(tx - st.x, tz - st.z);
+      st.h = st.ph = h; st.vx = Math.sin(h) * 18; st.vz = Math.cos(h) * 18;
+      const d0 = Math.hypot(tx - s.x, tz - s.z);
+      run(90);
+      return { through: (st.x - s.x) * Math.sin(h) + (st.z - s.z) * Math.cos(h) > d0 + 3, speed: Math.hypot(st.vx, st.vz) };
+    };
+    setLevel("smaland", true); T.wind = [0, 0];
+    const fences = obstacles.filter((o) => o.kind === "fence"), f = fences[Math.floor(fences.length / 3)];
+    const wood = drive(f), broke = fences.filter((o) => o.knocked).length;
+    resetDebris(); const back = fences.every((o) => !o.knocked && !o.mesh);
+    setLevel("gotland", true); T.wind = [0, 0];
+    const walls = obstacles.filter((o) => o.kind === "rock" && o.hx), stone = drive(walls[Math.floor(walls.length / 3)]);
+    return { fences: fences.length, wood, broke, back, walls: walls.length, stone, gotlandFences: obstacles.filter((o) => o.kind === "fence").length };
+  });
+  expect(r.fences).toBeGreaterThan(50);
+  expect(r.broke).toBeGreaterThan(0);  // you smash through, and lose speed doing it
+  expect(r.wood.speed).toBeLessThan(18);
+  expect(r.back).toBe(true);
+  expect(r.walls).toBeGreaterThan(50);
+  expect(r.stone.through).toBe(false); // the wall stops you
+  expect(r.stone.speed).toBeLessThan(6);
+  expect(r.gotlandFences).toBe(0);
+});

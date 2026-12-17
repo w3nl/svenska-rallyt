@@ -33,6 +33,8 @@ const STR = {
   brake: { nl: "REM", en: "BRAKE", sv: "BROMS" },
   gas: { nl: "GAS", en: "GAS", sv: "GAS" },
   inWater: { nl: "💦 Plons! In het water", en: "💦 Splash! Into the water", sv: "💦 Plask! I vattnet" },
+  wrongWay: { nl: "⟲ Verkeerde kant op!", en: "⟲ Wrong way!", sv: "⟲ Fel håll!" },
+  damage: { nl: "Schade", en: "Damage", sv: "Skador" },
   backSoon: { nl: "Je wordt zo weer op de weg gezet…", en: "You will be put back on the road in a moment…", sv: "Du sätts strax tillbaka på vägen…" },
   // the seasons (the keys of SEASONS)
   sommar: { nl: "Zomer", en: "Summer", sv: "Sommar" },

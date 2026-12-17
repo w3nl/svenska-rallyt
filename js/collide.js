@@ -6,21 +6,25 @@
 // Everything runs in the fixed step (collideStep() from stepCar()), so it is the same on every device.
 
 // e: bounce (restitution), mu: friction along the surface, m: mass in kg (Infinity: it does not move),
-// fx: what you see and hear
+// fx: what you see and hear, dmg: how much a hit with it bends the car (1: a tree or a rock; a straw bale or a
+// snowbank gives way and leaves the car almost whole)
 const MATERIAL = {
-  tree: { e: 0.12, mu: 0.7, m: Infinity, fx: "wood" },
-  post: { e: 0.2, mu: 0.5, m: Infinity, fx: "wood" },
-  rock: { e: 0.25, mu: 0.35, m: Infinity, fx: "stone" },
-  house: { e: 0.08, mu: 0.25, m: Infinity, fx: "wall" },
-  wall: { e: 0.1, mu: 0.18, m: Infinity, fx: "wall" }, // a tunnel's wall or a cutting's rock face: you scrape along it
-  elk: { e: 0.15, mu: 0.5, m: Infinity, fx: "thud" },
-  person: { e: 0.02, mu: 0.8, m: Infinity, fx: "thud" },
-  snowbank: { e: 0, mu: 0.95, m: Infinity, fx: "snow" },
-  water: { e: 0, mu: 0.95, m: Infinity, fx: "splash" },
-  snowman: { e: 0.05, mu: 0.4, m: 90, fx: "snow" },
-  hay: { e: 0.1, mu: 0.5, m: 260, fx: "hay" },
-  pole: { e: 0.1, mu: 0.3, m: 18, fx: "wood" }, // road posts and snow poles: they fall over (bridge railings are "post")
-  car: { e: 0.3, mu: 0.3, m: 1100, fx: "metal" }
+  tree: { e: 0.12, mu: 0.7, m: Infinity, fx: "wood", dmg: 1 },
+  post: { e: 0.2, mu: 0.5, m: Infinity, fx: "wood", dmg: 0.8 },
+  rock: { e: 0.25, mu: 0.35, m: Infinity, fx: "stone", dmg: 1 },
+  house: { e: 0.08, mu: 0.25, m: Infinity, fx: "wall", dmg: 1 },
+  wall: { e: 0.1, mu: 0.18, m: Infinity, fx: "wall", dmg: 0.8 }, // a tunnel's wall or a cutting's rock face: you scrape along it
+  elk: { e: 0.1, mu: 0.5, m: 450, fx: "thud", dmg: 3, shove: true }, // a moose (a reindeer is lighter: its own m): it gives and staggers, so less speed is taken than by a tree, but it comes over the bonnet: much damage for the speed taken
+  person: { e: 0.02, mu: 0.8, m: Infinity, fx: "thud", dmg: 0.3 }, // out of reach behind the straw bales
+  snowbank: { e: 0, mu: 0.95, m: Infinity, fx: "snow", dmg: 0.2 },
+  water: { e: 0, mu: 0.95, m: Infinity, fx: "splash", dmg: 0 },
+  straw: { e: 0.02, mu: 0.9, m: Infinity, fx: "hay", dmg: 0.15 }, // the square straw bales in front of the spectators
+  rail: { e: 0.15, mu: 0.5, m: Infinity, fx: "wood", dmg: 0.6 }, // the rail fence behind the spectators
+  snowman: { e: 0.05, mu: 0.4, m: 90, fx: "snow", dmg: 0.15 },
+  hay: { e: 0.1, mu: 0.5, m: 260, fx: "hay", dmg: 0.2 },
+  pole: { e: 0.1, mu: 0.3, m: 18, fx: "wood", dmg: 0.3 }, // road posts and snow poles: they fall over (bridge railings are "post")
+  fence: { e: 0.1, mu: 0.4, m: 70, fx: "wood", dmg: 0.5 }, // a piece of the wooden fence: it breaks out and falls
+  car: { e: 0.3, mu: 0.3, m: 1100, fx: "metal", dmg: 0.6 }
 };
 const FX_COLOUR = { wood: 0xc9a77c, stone: 0xb9b2a6, wall: 0xb7a48c, thud: 0xc9b48f, snow: 0xffffff, splash: 0xd6ecf7, hay: 0xe9d68a, metal: 0xd9d2c4 };
 
@@ -125,7 +129,8 @@ function collideStep(dt) {
   const body = carBody(C);
   const reach = body.a + 1;
   let hit = null;
-  const note = (j, fx, ct) => {
+  const note = (j, fx, ct, mtl) => {
+    damage(j / body.m, mtl ? mtl.dmg : 0.6, ct, body);
     if (!hit || j > hit.j) hit = { j, fx, x: ct.px, z: ct.pz };
   };
   for (const o of obstacles) {
@@ -137,16 +142,29 @@ function collideStep(dt) {
     if (!ct) continue;
     const mtl = MATERIAL[o.kind] || MATERIAL.tree;
     const M = o.m || mtl.m;
-    if (M === Infinity) {
+    if (mtl.shove) {
+      // an animal: heavy, but it gives: both share the momentum by their masses and the overlap, and it staggers
+      // aside (o.sx, o.sz: an offset from its walk that it walks back out of, stepShoves()). Only on this screen.
+      const share = M / (M + body.m);
+      st.x += ct.nx * ct.depth * share; st.z += ct.nz * ct.depth * share;
+      const j = impulse(ct, body, mtl, M, o.svx || 0, o.svz || 0);
+      o.sx = (o.sx || 0) - ct.nx * ct.depth * (1 - share); o.sz = (o.sz || 0) - ct.nz * ct.depth * (1 - share);
+      o.x -= ct.nx * ct.depth * (1 - share); o.z -= ct.nz * ct.depth * (1 - share);
+      if (j > 0) {
+        o.svx = (o.svx || 0) - ct.nx * j / M; o.svz = (o.svz || 0) - ct.nz * j / M;
+        o.stagger = Math.min(1, (o.stagger || 0) + j / M / 4);
+        note(j, mtl.fx, ct, mtl);
+      }
+    } else if (M === Infinity) {
       st.x += ct.nx * ct.depth; st.z += ct.nz * ct.depth; // out of the obstacle
       const j = impulse(ct, body, mtl, Infinity);
-      if (j > 0) note(j, mtl.fx, ct);
+      if (j > 0) note(j, mtl.fx, ct, mtl);
     } else {
       // something light: it takes the push and flies off; you lose as much speed as its mass takes
       const j = impulse(ct, body, mtl, M);
       if (j > 0) {
         knock(o, -ct.nx * j / M, -ct.nz * j / M, st.w);
-        note(j, mtl.fx, ct);
+        note(j, mtl.fx, ct, mtl);
         if (typeof shareKnock === "function") shareKnock(o); // the others see it fall too
       }
     }
@@ -165,12 +183,13 @@ function collideStep(dt) {
     const k = p.kick || { vx: 0, vz: 0 };
     const j = impulse(ct, body, MATERIAL.car, ob.m, Math.sin(g.rotation.y) * p.cur.v + k.vx, Math.cos(g.rotation.y) * p.cur.v + k.vz);
     if (j > 0) {
-      note(j, "metal", ct);
+      note(j, "metal", ct, MATERIAL.car);
       // show them being pushed right away; their own game pushes their car too, and its next positions take over
       p.kick = { vx: k.vx - ct.nx * j / ob.m, vz: k.vz - ct.nz * j / ob.m, ox: k.ox || 0, oz: k.oz || 0, t: performance.now() };
     }
   }
   stepKicks(dt);
+  stepShoves(dt);
   stepDebris(dt);
   return hit;
 }
@@ -188,6 +207,41 @@ function stepKicks(dt) {
     if (p.cur.t > k.t) { const f2 = Math.exp(-4 * dt); k.ox *= f2; k.oz *= f2; } // their own position shows it now
     if (Math.abs(k.ox) + Math.abs(k.oz) + Math.abs(k.vx) + Math.abs(k.vz) < 0.01) p.kick = null;
   }
+}
+
+// An animal you hit slides on a little (svx, svz die away quickly: hooves dig in), staggers, and then walks back
+// to where its walk has it (the offset sx, sz shrinks); stepAnimals() adds the offset to its walk.
+function stepShoves(dt) {
+  for (const a of life.animals) {
+    const o = a.o;
+    if (!o.sx && !o.sz && !o.svx && !o.svz && !o.stagger) continue;
+    o.sx += (o.svx || 0) * dt; o.sz += (o.svz || 0) * dt; o.x += (o.svx || 0) * dt; o.z += (o.svz || 0) * dt;
+    const k = Math.exp(-5 * dt); o.svx *= k; o.svz *= k;
+    const back = Math.exp(-0.4 * dt); o.x -= o.sx * (1 - back); o.z -= o.sz * (1 - back); o.sx *= back; o.sz *= back;
+    o.stagger = Math.max(0, (o.stagger || 0) - dt * 0.7);
+    if (Math.abs(o.sx) + Math.abs(o.sz) + Math.abs(o.svx) + Math.abs(o.svz) < 0.01 && !o.stagger) o.sx = o.sz = o.svx = o.svz = 0;
+  }
+}
+
+// ---------- damage ----------
+// st.dmg: how bent each side of the car is, 0 (whole) to 1 (wrecked): f front, r rear, l left, rt right. A hit
+// counts from DMG_SOFT m/s of speed taken away, so scraping a wall or nudging a post leaves no mark; a tree head-on
+// at 70 km/h bends the front about halfway. The front takes power (the engine and radiator sit there: up to
+// DMG_POWER of it) and, bent far, the headlights; a bent side pulls the steering towards it and costs grip. The car
+// always keeps going: a rally car limps to the finish. A new race repairs it (repairCar() in main.js).
+const DMG_SOFT = 3, DMG_SCALE = 30, DMG_HIT = 0.6, DMG_POWER = 0.45;
+function damage(dv, hard, ct, body) {
+  if (!st.dmg || dv <= DMG_SOFT || !hard) return 0;
+  const d = Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard);
+  // where on the car: front, rear, left or right, by the point of contact in the car's own frame
+  const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
+  const dx = ct.px - st.x, dz = ct.pz - st.z, lz = dx * fx + dz * fz, lx = dx * rx + dz * rz;
+  const zone = Math.abs(lz) / body.a > Math.abs(lx) / body.b ? (lz > 0 ? "f" : "r") : (lx > 0 ? "l" : "rt"); // the car's own +x is its left
+  st.dmg[zone] = Math.min(1, st.dmg[zone] + d);
+  // the dent, where it was hit (drawn: dentCar() in world.js), pushed in along the hit
+  st.dents = st.dents || [];
+  st.dents.push({ lx, lz, nx: ct.nx * rx + ct.nz * rz, nz: ct.nx * fx + ct.nz * fz, d });
+  return d;
 }
 
 // ---------- things you knock over ----------
