@@ -15,10 +15,20 @@
 
 const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
 const APP_ID = "nl.w3nl.svenska-rallyt";
+// The public Nostr relays through which players in a room find each other (after that the game goes browser to
+// browser). Trystero 0.21.6 would pick 5 from its own list of 2024, and many of those relays have since gone, so two
+// players could sit in the same room and never meet. These come from the list Trystero keeps today (0.27); everyone
+// uses all of them, so one living relay in common is enough. Changing the list changes where rooms meet: raise
+// NET_PROTO with it.
+const RELAYS = [
+  "relay.primal.net", "relay.nostr.net", "relay.snort.social", "relay.ditto.pub", "nostr-pub.wellorder.net",
+  "nostr.azzamo.net", "relay.nostr.com", "bucket.coracle.social", "nostr.data.haus", "nostr.sathoarder.com",
+  "relay.mostro.network", "yabu.me"
+].map((h) => "wss://" + h);
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 7;
+const NET_PROTO = 8;
 
 const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
@@ -108,9 +118,9 @@ async function netJoin(code, host) {
   if (NET.code !== code) return; // left or joined another room meanwhile
   if (typeof RTCPeerConnection === "undefined") { NET.code = ""; netStatus(t("noRtc")); return; }
   let room;
-  try { room = lib.joinRoom({ appId: APP_ID }, "kamer-v" + NET_PROTO + "-" + code); }
+  try { room = lib.joinRoom({ appId: APP_ID, relayUrls: RELAYS }, "kamer-v" + NET_PROTO + "-" + code); }
   catch (e) { NET.code = ""; netStatus(t("joinFailed")); return; }
-  NET.room = room; NET.selfId = lib.selfId; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null;
+  NET.room = room; NET.selfId = lib.selfId; NET.relays = lib.getRelaySockets || null; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null;
   // a fresh room: forget the old room's races (joining only happens from the menu, where no race is on)
   if (!racingNow()) { NET.race = ""; NET.top = ""; NET.epoch = 0; }
   NET.joinedAt = performance.now();
@@ -175,6 +185,12 @@ function netLeave() {
 }
 
 function netOn() { return !!NET.room; }
+// How many relays this tab reaches now ([open, all]); null when the library cannot tell. With none open, nobody can
+// find you; the room says so (onNetChange() in main.js).
+function relayCount() {
+  try { const all = Object.values(NET.relays ? NET.relays() : {}); return all.length ? [all.filter((w) => w && w.readyState === 1).length, all.length] : null; }
+  catch (_) { return null; }
+}
 function peerCount() { return Object.keys(NET.peers).length; }
 function netSend(name, data) { if (NET.room && NET.send[name]) { try { NET.send[name](data); } catch (_) {} } }
 
@@ -224,7 +240,7 @@ function stepGhosts(dt) {
 }
 // where a player stands on the starting grid, standing still
 function gridPose(id, order) {
-  const slot = gridSlot(order.indexOf(id) % 6, order.length < 2), s = S[slot.i];
+  const slot = gridSlot(order.indexOf(id), order.length), s = S[slot.i];
   return { x: s.x + s.nx * slot.side, z: s.z + s.nz * slot.side, h: Math.atan2(s.tx, s.tz), v: 0, s: 0, i: slot.i };
 }
 // @license-end

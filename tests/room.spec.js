@@ -29,10 +29,32 @@ test("a guest follows the room maker's track, waits for their start, and sees th
     const g = NET.peers.h.mesh.group;
     return { level, can: canStart(), arrows: $("lNext").disabled, seen: g.visible, apart: Math.round(Math.hypot(g.position.x - st.x, g.position.z - st.z) * 10) / 10 };
   });
-  expect(r).toEqual({ level: "jamtland", can: false, arrows: true, seen: true, apart: 6.4 });
+  expect(r).toEqual({ level: "jamtland", can: false, arrows: true, seen: true, apart: 7.5 });
   await expect(page.locator("#go")).toHaveText("Waiting for Anna to start…");
   await expect(page.locator("#go")).toBeDisabled();
   await expect(page.locator("#hostNote")).toContainText("Anna picks the track and starts the race");
+});
+
+test("the grid is two wide: each car stands behind the one two places ahead, on the same side", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const at = (n) => { const g = gridSlot(n, 5), p = S[g.i]; return { i: g.i, x: p.x + p.nx * g.side, z: p.z + p.nz * g.side, side: g.side }; };
+    const c = [0, 1, 2, 3, 4].map(at);
+    const along = (a, b) => (b.x - a.x) * S[a.i].tx + (b.z - a.z) * S[a.i].tz; // how far b is ahead of a
+    return {
+      sides: c.map((p) => Math.sign(p.side)),
+      behind: [along(c[1], c[0]) > 3, along(c[2], c[1]) > 3, along(c[3], c[1]) > 7, along(c[4], c[2]) > 7],
+      across: Math.round(Math.hypot(c[0].x - c[1].x, c[0].z - c[1].z)) < 9,
+      alone: gridSlot(0, 1).side,
+    };
+  });
+  expect(r).toEqual({ sides: [1, -1, 1, -1, 1], behind: [true, true, true, true], across: true, alone: 0 });
+});
+
+test("an empty room says how the search goes", async ({ page }) => {
+  await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 }, b: { readyState: 3 } }); onNetChange(); });
+  await expect(page.locator("#netStatus")).toContainText("Connected to 1 of 2 servers");
+  await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 3 } }); NET.joinedAt -= 9000; onNetChange(); });
+  await expect(page.locator("#netStatus")).toContainText("No connection to the servers");
 });
 
 test("the room maker starts for everyone; all count down from 3 and see each other, first on the grid, then driving", async ({ page }) => {

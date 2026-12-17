@@ -17,6 +17,8 @@ if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
 for (const [o, k] of Object.entries(OLD_LEVEL)) { const b = store.get("best-" + o, null); if (b !== null && store.get("best-" + k, null) === null) store.set("best-" + k, b); }
 if (!CARS[carI]) carI = 0;
 const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, w: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
+// the point the menu camera circles (menuFrame()); set: false makes it jump there, as on a new track
+const menuView = { x: 0, y: 0, z: 0, r: 0, set: false };
 let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
 
 function playerName() { return ($("name").value || "").trim().slice(0, 16) || t("player"); }
@@ -41,8 +43,21 @@ function place(i, side = 0) {
   st.sunk = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
-// starting grid: two side by side, three rows; alone you start in the middle of the road
-function gridSlot(n, alone) { return { i: [10, 10, 5, 5, 1, 1][n], side: alone ? 0 : n % 2 ? -3.2 : 3.2 }; }
+// The starting grid: two cars wide and staggered. Number 1 stands front left, 2 on the right half a car gap behind,
+// 3 behind 1, 4 behind 2, and so on: every car GRID_GAP behind the one before, so each column has a car every two
+// gaps. The front of the grid moves forward only when a long grid would reach back over the start line.
+const GRID_GAP = 4.5, GRID_SIDE = 2.6;
+function gridBack(from, metres) {
+  let i = from, d = 0;
+  while (d < metres && i > 1) { d += Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z); i--; }
+  return i;
+}
+function gridSlot(n, total) {
+  if (total < 2) return { i: 10, side: 0 };
+  let front = 10;
+  while (gridBack(front, (total - 1) * GRID_GAP) <= 1 && front < M / 4) front++;
+  return { i: gridBack(front, n * GRID_GAP), side: n % 2 ? -GRID_SIDE : GRID_SIDE };
+}
 const SUNK_TIME = 2.5; // seconds in the water before you are put back on the road
 function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 
@@ -50,7 +65,7 @@ function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 function setLevel(k, quiet) {
   level = k; store.set("level", k);
   levelInfo();
-  buildWorld(k); menuPlace(true); camH = st.h;
+  buildWorld(k); menuPlace(true); camH = st.h; menuView.set = false;
   st.best = +store.get("best-" + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
@@ -81,7 +96,7 @@ function followLeader() {
 let menuSlot = "";
 function menuPlace(force) {
   const order = netOn() ? lobbyOrder() : [], n = order.indexOf(NET.selfId);
-  const slot = n >= 0 && order.length > 1 ? gridSlot(n % 6, false) : { i: 10, side: 0 }, key = level + ":" + slot.i + ":" + slot.side;
+  const slot = n >= 0 && order.length > 1 ? gridSlot(n, order.length) : { i: 10, side: 0 }, key = level + ":" + slot.i + ":" + slot.side;
   if (!force && key === menuSlot) return;
   menuSlot = key; place(slot.i, slot.side);
 }
@@ -151,7 +166,7 @@ function onNetChange() {
   const on = netOn();
   $("mpOff").hidden = on; $("mpOn").hidden = !on;
   $("roomCode").textContent = NET.code;
-  $("netStatus").textContent = NET.status;
+  $("netStatus").textContent = NET.status || (on ? searchNote() : "");
   const L = on ? leader() : null, busy = on && !!roomRace(), watcher = spectator();
   // the three steps of a room: open (waiting for the start), a race on, the result of the last race
   const rows = resultRows(), phase = busy ? 2 : rows.length && NET.res ? 3 : 1;
@@ -177,6 +192,14 @@ function onNetChange() {
   }
   $("watchBtn").hidden = !busy;
   if (mode === "result") showResult();
+}
+// While nobody else is in the room: how the search goes, so a room that stays empty says why
+function searchNote() {
+  if (peerCount() || mode !== "menu") return "";
+  const rc = typeof relayCount === "function" ? relayCount() : null;
+  if (rc && !rc[0] && performance.now() - NET.joinedAt > 8000) return t("noRelays");
+  const base = rc ? t("relays", { n: rc[0], all: rc[1] }) + " · " : "";
+  return base + t(performance.now() - NET.joinedAt > 20000 ? "nobodyYet" : "searching");
 }
 // Everyone in the room: racers first, with their number (the grid order), then the spectators; each with what they
 // are (host: starts the races; guest: races; spectator: watches) and their car
@@ -291,7 +314,7 @@ function watchInfo() {
 function beginRace(lv, order, id) {
   NET.race = id || ""; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true);
-  const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
+  const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
   resetDebris(); // snowmen and hay bales back where they stood
@@ -596,9 +619,10 @@ function render(alpha, real) {
       $("watchBar").textContent = t("watching", { name: w.p.name || t("player"), lap: Math.min(w.p.cur.l, LAPS) + " / " + LAPS }) + (w.n > 1 ? "  ·  ◀ ▶" : "");
     } else if ((watchLost += dt) > 4 && !roomRace()) endWatch(); // the race is over
   } else if (mode === "menu" || (mode !== "race" && !st.running && countdown <= 0)) {
-    const a = performance.now() / 4000, D = port ? 11 : 9;
-    camera.position.set(cx + Math.sin(a) * D, cy + (port ? 5.5 : 4), cz + Math.cos(a) * D);
-    camera.lookAt(port ? cx : cx - Math.cos(a) * 2.2, cy + (port ? 1.8 : 1.2), port ? cz : cz + Math.sin(a) * 2.2);
+    // in a room's menu the camera circles the whole grid, so everyone who joined is in view at once
+    const f = menuFrame(cx, cy, cz, dt), a = performance.now() / 4000, D = (port ? 11 : 9) + f.r * 1.4, H = (port ? 5.5 : 4) + f.r * 0.6;
+    camera.position.set(f.x + Math.sin(a) * D, f.y + H, f.z + Math.cos(a) * D);
+    camera.lookAt(port ? f.x : f.x - Math.cos(a) * 2.2, f.y + (port ? 1.8 : 1.2), port ? f.z : f.z + Math.sin(a) * 2.2);
   } else {
     let d2 = ch - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
     const cv = CAMS[SETTINGS.camera], D = port ? cv.port[0] : cv.D, H = port ? cv.port[1] : cv.H;
@@ -643,6 +667,18 @@ function render(alpha, real) {
   renderer.render(scene, camera);
 }
 
+// What the menu camera circles: your car, or in a room the middle of every car on the grid (r: how far they spread;
+// a spectator has no car of their own), eased so the view glides when someone joins or leaves
+function menuFrame(cx, cy, cz, dt) {
+  const pts = spectator() ? [] : [[cx, cy, cz]];
+  if (netOn() && mode === "menu") for (const p of Object.values(NET.peers)) if (p.mesh && p.mesh.group.visible) { const g = p.mesh.group.position; pts.push([g.x, g.y, g.z]); }
+  if (!pts.length) pts.push([cx, cy, cz]);
+  const n = pts.length, x = pts.reduce((a, p) => a + p[0], 0) / n, y = pts.reduce((a, p) => a + p[1], 0) / n, z = pts.reduce((a, p) => a + p[2], 0) / n;
+  const r = Math.max(...pts.map((p) => Math.hypot(p[0] - x, p[2] - z)));
+  const k = menuView.set ? Math.min(1, dt * 3) : 1;
+  menuView.x += (x - menuView.x) * k; menuView.y += (y - menuView.y) * k; menuView.z += (z - menuView.z) * k; menuView.r += (r - menuView.r) * k; menuView.set = true;
+  return menuView;
+}
 function tick(ts) {
   const real = Math.max(0, (ts - last) / 1000); last = ts;
   pollInput();
