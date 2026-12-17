@@ -410,13 +410,19 @@ test("what you knock over falls for the others too: the same post, the same way;
     ];
     st.x = st.z = 1e5; // our own car far away, out of it
     const took = onKnock(msg), again = onKnock(msg);
+    // paused, the shared race goes on and your rolling car can still knock something over: that is shared too
+    mode = "pause"; sent.length = 0;
+    const Q = all[40]; st.x = Q.x - f[0] * 2; st.z = Q.z - f[1] * 2; st.vx = f[0] * 15; st.vz = f[1] * 15;
+    run(30); const paused = sent.some((m) => m[0] === "knock" && m[1].i === obstacles.indexOf(Q));
+    mode = "race";
     run(260);
-    return { msg: !!msg, i: msg && msg.i === i, odd, took, again, same: Math.hypot(P.x - end.x, P.z - end.z) };
+    return { msg: !!msg, i: msg && msg.i === i, odd, took, again, paused, same: Math.hypot(P.x - end.x, P.z - end.z) };
   });
   expect(r.msg).toBe(true);
   expect(r.i).toBe(true);
   expect(r.odd).toEqual([false, false, false, false, false, false]);
   expect(r.took).toBe(true);
   expect(r.again).toBe(false); // it lies there already
+  expect(r.paused).toBe(true);
   expect(r.same).toBeLessThan(0.05); // it lands where it landed on the racer's screen
 });

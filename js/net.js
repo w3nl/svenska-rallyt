@@ -206,7 +206,8 @@ function onKnock(d) {
 }
 // you knocked something over in a race of the room: tell the others which one and how it flies
 function shareKnock(o) {
-  if (!NET.room || !NET.race || mode !== "race") return;
+  // whenever the race goes on for you (also paused, in the settings or the help: a shared race does not stop), as pos
+  if (!NET.room || !NET.race || mode === "menu" || mode === "watch") return;
   const r = (n) => Math.round(n * 1000) / 1000;
   const b = o.base || o;
   netSend("knock", { i: obstacles.indexOf(o), x: r(b.x), z: r(b.z), vx: r(o.vx), vz: r(o.vz), w: r(o.w0 || 0), r: NET.race, lv: T.key });
