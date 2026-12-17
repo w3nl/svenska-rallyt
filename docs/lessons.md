@@ -87,7 +87,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Watch how long CI takes, not only whether it is green.** When the levels grew, the test job passed its 20-minute
   limit and was cancelled with no failing test to point at. Profiling showed most of a level's build went into the
   distance to the road for every point of the land (now looked up in a grid, `trackDist()`), and every test loaded the
-  game twice (`seed()` now sets the storage on a light page first). The suite went from 8.6 to 5.6 minutes here.
+  game twice (`seed()` now sets the storage on a light page first). That was not enough: on CI even a simple test
+  took 30 to 50 s, against 3 to 5 s here, because the game draws every frame in software at high quality (shadows,
+  grass) while the test runs. The tests now start at low quality unless they ask for another (`seed()`). The suite went
+  from 8.6 to 3.5 minutes here. Compare a test's time on CI with its time locally: a large gap points at drawing.
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.

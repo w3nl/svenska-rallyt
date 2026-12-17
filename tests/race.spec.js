@@ -138,7 +138,7 @@ test("changing the picture quality in a race keeps the car where it is", async (
     run(120, () => { input.gas = 1; }); input.gas = 0;
     const before = [st.x, st.z, st.idx, st.lap];
     pause(); openSettings("pauseCard");
-    SETTINGS.quality = "low"; applyQuality(true);
+    SETTINGS.quality = "high"; applyQuality(true); // the tests start at low quality
     return [before, [st.x, st.z, st.idx, st.lap]];
   });
   expect(r[1]).toEqual(r[0]);
