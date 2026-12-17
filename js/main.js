@@ -363,6 +363,7 @@ function beginRace(lv, order, id) {
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
   mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
   countdown = 3.99; lastCount = 4;
+  tiltCenter(); // the way the phone is held now is "no gas, no brake"
 }
 function pause() {
   if (mode !== "race") return;
@@ -371,7 +372,7 @@ function pause() {
   $("quit").textContent = t(netOn() ? "leave" : "toMenu");
   $("resume").focus();
 }
-function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
+function resume() { if (mode === "pause") { mode = "race"; showPanel(null); tiltCenter(); } }
 // a race on your own pauses when the page is hidden (another tab, another app on the phone)
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "race" && !netOn()) pause(); });
 function toMenu() {

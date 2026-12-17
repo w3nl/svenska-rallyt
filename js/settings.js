@@ -11,7 +11,7 @@ const STANDALONE = matchMedia("(display-mode: standalone)").matches || matchMedi
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: matchMedia("(pointer: coarse)").matches ? "mid" : "high",
-  fps: false, camera: "high", map: true
+  fps: false, camera: "high", map: true, tilt: false
 };
 const SETTINGS = (() => {
   try { return Object.assign({}, SETTINGS_DEFAULT, JSON.parse(localStorage.getItem("rallyt-settings") || "{}")); }
@@ -59,6 +59,9 @@ function buildSettings() {
     `<p class="help">${t("cameraHelp")}</p>` +
     sw("setMap", "map", "showMap") +
     sw("setFps", "fps", "showFps") +
+    `<h2>${t("steering")}</h2>` +
+    sw("setTilt", "tilt", "tiltSteer") +
+    `<p class="help" id="tiltHelp">${t("tiltHelp")}</p>` +
     `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
     `<button id="installBtn" class="ghost wide">${STANDALONE ? t("installedAlready") : t("install")}</button>` +
@@ -73,6 +76,15 @@ function buildSettings() {
   toggle("setEffects", "effects", applySound);
   toggle("setMap", "map");
   toggle("setFps", "fps", applyFps);
+  // steering by moving the phone: an iPhone first asks for the motion sensors, and only from this tap
+  $("setTilt").onclick = () => {
+    if (SETTINGS.tilt) { SETTINGS.tilt = false; saveSettings(); applyTilt(); refreshSettings("setTilt"); return; }
+    askTilt().then((ok) => {
+      SETTINGS.tilt = ok; saveSettings(); applyTilt(); refreshSettings("setTilt");
+      if (!ok) $("tiltHelp").textContent = t("tiltNo");
+      else setTimeout(() => { if (mode === "settings" && SETTINGS.tilt && !tilt.seen && document.getElementById("tiltHelp")) $("tiltHelp").textContent = t("tiltNone"); }, 1500);
+    });
+  };
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
   document.querySelectorAll("#setQuality button").forEach((b) => (b.onclick = () => {

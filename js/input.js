@@ -79,8 +79,55 @@ function pollInput() {
     if (sy && sy !== padStickPrev.y) uiAction(sy > 0 ? "down" : "up", "stick");
     padStickPrev = { x: sx, y: sy };
   }
+  if (tiltOn()) {
+    if (Math.abs(tilt.steer) > Math.abs(steer)) steer = tilt.steer;
+    gas = Math.max(gas, tilt.gas); brake = Math.max(brake, tilt.brake);
+  }
   input.steer = Math.max(-1, Math.min(1, steer));
   input.gas = gas; input.brake = brake; input.hand = hand;
 }
 addEventListener("gamepadconnected", () => setDevice("pad"));
+
+// ---------- steering by moving the phone (SETTINGS.tilt) ----------
+// Hold the phone sideways like a steering wheel: turn it to steer, tip the top edge away from you for gas and
+// towards you to brake. The neutral tilt is where you hold it when a race starts or carries on (tiltCenter()), so
+// every grip works. The touch buttons ◀ ▶ and GAS are hidden then; REM and HAND stay.
+const TILT_STEER = 25, TILT_PEDAL = 18, TILT_DEAD = 3; // degrees: full lock, full pedal, nothing below this
+const tilt = { roll: 0, pitch: 0, center: null, seen: 0, steer: 0, gas: 0, brake: 0 };
+// the world's "up" seen from the screen (x right, y up, z out of the glass), from the device's angles and the
+// screen's rotation; the angles are the same on every phone, where the accelerometer's signs are not
+function tiltAngles(beta, gamma, screenAngle) {
+  const r = Math.PI / 180, cb = Math.cos(beta * r);
+  const dx = -cb * Math.sin(gamma * r), dy = Math.sin(beta * r), dz = cb * Math.cos(gamma * r);
+  const a = (screenAngle || 0) * r, sx = dx * Math.cos(a) - dy * Math.sin(a), sy = dx * Math.sin(a) + dy * Math.cos(a);
+  // roll: turned like a wheel (+ is to the left); pitch: 0 upright, 90 lying flat with the screen up
+  return { roll: Math.asin(Math.max(-1, Math.min(1, sx))) / r, pitch: Math.atan2(dz, sy) / r };
+}
+function screenAngle() {
+  const o = screen.orientation; if (o && typeof o.angle === "number") return o.angle;
+  return typeof window.orientation === "number" ? window.orientation : 0;
+}
+function tiltCenter() { tilt.center = tilt.seen ? tilt.pitch : null; }
+function onTilt(e) {
+  if (e.beta == null || e.gamma == null) return;
+  const a = tiltAngles(e.beta, e.gamma, screenAngle());
+  const k = tilt.seen ? 0.5 : 1; // a little smoothing, as the sensor shakes in the hand
+  tilt.roll += (a.roll - tilt.roll) * k; tilt.pitch += (a.pitch - tilt.pitch) * k;
+  tilt.seen = performance.now();
+  if (tilt.center === null) tilt.center = tilt.pitch;
+  const ease = (v, full) => (Math.abs(v) <= TILT_DEAD ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - TILT_DEAD) / (full - TILT_DEAD)));
+  tilt.steer = ease(tilt.roll, TILT_STEER);
+  const p = ease(tilt.pitch - tilt.center, TILT_PEDAL);
+  tilt.gas = Math.max(0, p); tilt.brake = Math.max(0, -p);
+}
+addEventListener("deviceorientation", onTilt);
+// iPhones ask the player first, and only from a tap: the settings switch calls this
+function askTilt() {
+  const D = window.DeviceOrientationEvent;
+  if (D && typeof D.requestPermission === "function") return D.requestPermission().then((r) => r === "granted").catch(() => false);
+  return Promise.resolve(!!D);
+}
+function tiltOn() { return !!SETTINGS.tilt && tilt.seen > 0 && performance.now() - tilt.seen < 1000; }
+function applyTilt() { document.body.classList.toggle("tilt", !!SETTINGS.tilt); }
+applyTilt();
 // @license-end

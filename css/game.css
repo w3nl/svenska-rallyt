@@ -41,6 +41,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 body[data-dev="touch"]:not(.inmenu) .pad { display: flex; }
 .pad button { width: 68px; height: 68px; border-radius: 50%; border: 2px solid #fff9; background: #0005; color: #fff; font: 800 15px Rubik, sans-serif; touch-action: none; }
 .pad button.on { background: #fff7; }
+body.tilt #padL, body.tilt #gas { display: none; }
 #padL { left: max(14px, env(safe-area-inset-left)); } #padR { right: max(14px, env(safe-area-inset-right)); }
 #gas { background: #2f9e5a99; } #brk { background: #c4384a99; }
 .inmenu #hud, .inmenu #tools { display: none; }

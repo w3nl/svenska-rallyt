@@ -7,7 +7,7 @@ const MAP_ICON = '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" a
 const HELP = {
   keys: [["helpKeySteer", "←  →  /  A  D"], ["helpGas", "↑  /  W"], ["helpBrake", "↓  /  S"], ["helpHand", "Space"], ["helpReset", "R"], ["helpCamera", "C"], ["helpMap", "M"], ["helpPause", "Esc  /  P"], ["helpMenuMove", "Tab  /  Enter"]],
   pad: [["helpKeySteer", "🕹 L  /  ✚"], ["helpGas", "RT  /  A"], ["helpBrake", "LT  /  X"], ["helpHand", "B"], ["helpReset", "Y"], ["helpMap", "Select"], ["helpPause", "Start"], ["helpPadMenu", "✚  /  A  /  B"], ["helpPadSettings", "Start  /  Select"]],
-  touch: [["helpKeySteer", "◀  ▶"], ["helpGas", "GAS"], ["helpBrake", t("brake")], ["helpHand", "HAND"], ["helpReset", "↺"], ["helpMap", MAP_ICON], ["helpPause", "⏸"]]
+  touch: [["helpKeySteer", "◀  ▶"], ["helpGas", "GAS"], ["helpBrake", t("brake")], ["helpHand", "HAND"], ["helpReset", "↺"], ["helpMap", MAP_ICON], ["helpPause", "⏸"], ["helpTilt", "📱"]]
 };
 let helpFrom = "choose";
 
