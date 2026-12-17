@@ -52,10 +52,20 @@ function myHello() { return { name: playerName(), car: carI, level, r: NET.race,
 // race the room starts is watched). Chosen after joining with the two role buttons; kept when you change rooms.
 function spectator() { return netOn() && NET.role === "watch"; }
 function setRole(r) {
+  if (r === "race" && spectator() && roomRace()) return; // a race is on: you can race from the next one
   NET.role = r === "watch" ? "watch" : "race";
   netSend("hello", myHello());
   if (typeof onNetChange === "function") onNetChange();
   if (NET.role === "watch" && mode === "menu" && roomRace()) startWatch(); // a race is on: watch it right away
+}
+// Someone who joins while the room races can only watch that race (a started race is never joined halfway): the
+// first time others are heard after joining (NET.fresh, set in netJoin), a race on makes you a spectator (NET.late).
+// Once that race is over you are a racer again (onNetChange() in main.js), unless you pressed Watch yourself.
+function lateJoin(busy) {
+  if (!NET.fresh || !Object.values(NET.peers).some((p) => p.hello)) return false;
+  NET.fresh = false;
+  if (!busy || NET.role === "watch") return false;
+  NET.late = true; setRole("watch"); return true;
 }
 // The racers in the room, sorted by id: everyone computes the same list, so a racer's number (its place in this
 // list, from 1) is the same on every screen, and it is the order of the starting grid.
@@ -111,6 +121,7 @@ async function netJoin(code, host) {
   netLeave();
   NET.code = code;
   NET.host = roomHost(code, host);
+  NET.fresh = true; NET.late = false;
   netStatus(t("connecting")); // canStart() is false from here until the room is joined
   let lib;
   try { lib = await import(TRYSTERO_URL); }
@@ -168,7 +179,9 @@ async function netJoin(code, host) {
     const r = String(d.r || "");
     const p = NET.peers[id]; if (!p || !d || !r || r !== NET.res) return; // results of the race we drove or watched last
     if (!fin(d.total, 1e6) || !fin(d.best, 1e6) || d.total <= 0) return;
+    const first = !NET.results[id];
     NET.results[id] = { name: p.name, total: d.total, best: d.best };
+    if (first && typeof onPeerDone === "function") onPeerDone(id);
     if (typeof onNetChange === "function") onNetChange();
   });
   netStatus("");

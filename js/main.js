@@ -145,13 +145,15 @@ $("copy").onclick = async () => {
   setTimeout(() => ($("copy").textContent = t("copyLink")), 2500);
 };
 $("resume").onclick = () => resume();
-$("quit").onclick = () => toMenu();
+// In a room a race is not left for the menu: you finish it, or you leave the room (and so the race). To pick another
+// car or track mid-race, leave the room; the pause card only offers settings and controls.
+$("quit").onclick = () => { if (netOn()) netLeave(); toMenu(); };
 $("pauseBtn").onclick = () => pause();
 $("settingsBtn").onclick = () => openSettings("choose");
 $("watchBtn").onclick = () => startWatch();
 $("watchBack").onclick = () => stopWatch();
 $("asRacer").onclick = () => setRole("race");
-$("asWatcher").onclick = () => setRole("watch");
+$("asWatcher").onclick = () => { NET.late = false; setRole("watch"); }; // chosen yourself: stay a spectator
 // while in a room, check now and then whether a race started or ended (the Start and Watch buttons follow)
 // (and in the result, who is still driving and on which lap)
 setInterval(() => { if (netOn() && (mode === "menu" || mode === "result")) onNetChange(); }, 1000);
@@ -161,6 +163,7 @@ $("pHelp").onclick = () => openHelp("pauseCard");
 $("settingsBack").onclick = () => closeSettings();
 $("helpBack").onclick = () => closeHelp();
 $("reset").onclick = () => resetCar();
+opt("mapBtn", (b) => (b.onclick = () => { toggleMap(); b.blur(); }));
 
 function onNetChange() {
   const on = netOn();
@@ -171,6 +174,11 @@ function onNetChange() {
   // the three steps of a room: open (waiting for the start), a race on, the result of the last race
   const rows = resultRows(), phase = busy ? 2 : rows.length && NET.res ? 3 : 1;
   $("phases").querySelectorAll("li").forEach((li, i) => li.classList.toggle("on", i + 1 === phase));
+  // who comes in while a race is on watches it: they can race from the next race on (lateJoin() in net.js)
+  if (on && lateJoin(busy)) return; // setRole() drew the room again (or started watching)
+  if (!busy && NET.late && on) { NET.late = false; setRole("race"); return; } // that race is over: you race the next one
+  $("asRacer").disabled = busy && watcher;
+  opt("lateNote", (el) => (el.hidden = !(busy && watcher && NET.late)));
   $("asRacer").setAttribute("aria-pressed", String(!watcher)); $("asWatcher").setAttribute("aria-pressed", String(watcher));
   $("peers").innerHTML = on ? peerList(L) : "";
   $("lastRace").hidden = phase !== 3;
@@ -329,6 +337,7 @@ function pause() {
   if (mode !== "race") return;
   mode = "pause"; showPanel("pauseCard");
   $("pauseNote").hidden = !netOn();
+  $("quit").textContent = t(netOn() ? "leave" : "toMenu");
   $("resume").focus();
 }
 function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
@@ -350,6 +359,17 @@ function finish() {
   sfx("finish");
   st.total = total; NET.mine = { total, best };
   mode = "result"; document.body.classList.add("inmenu"); showResult();
+}
+// Someone finished while you still drive (or watch): a line in view for a few seconds with their place and time;
+// you drive on and finish the race yourself
+let toastTimer = 0;
+function onPeerDone(id) {
+  const el = document.getElementById("toast"), r = NET.results[id];
+  if (!el || !r || !(racingNow() || mode === "watch")) return;
+  const n = resultRows().indexOf(r) + 1;
+  el.innerHTML = esc(t("doneToast", { name: r.name || t("player"), n, time: fmt(r.total) })).replace(/^(🏁 )(.*?)(:)/, "$1<b>$2</b>$3");
+  el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 4000);
 }
 // The result of the last race you drove or watched: everyone who finished, fastest first (their position)
 function resultRows() {
@@ -420,11 +440,13 @@ function uiAction(a, from) {
   } else if (mode === "watch") {
     if (a === "left") watchI--; else if (a === "right") watchI++;
     else if (a === "camera") nextCamera();
+    else if (a === "map" || a === "select") toggleMap();
     else if (a === "back" || a === "pause") stopWatch();
   } else if (mode === "race") {
     if (a === "pause") pause();
     else if (a === "reset") resetCar();
     else if (a === "camera") nextCamera();
+    else if (a === "map" || a === "select") toggleMap();
   } else if (mode === "settings") {
     if (a === "back" || a === "pause") closeSettings(); else panelAction(a, from);
   } else if (mode === "help") {
@@ -664,11 +686,66 @@ function render(alpha, real) {
     const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length;
     $("pos").textContent = ahead + 1 + " / " + (racers.length + 1);
   }
+  drawMap(cx, cz, w);
   engineSound(rpm, g, st.gas, mode === "race" && st.running);
   countFps(real);
   renderer.render(scene, camera);
 }
 
+// The route map: see-through, the road from above with north up (as you drive away from the camera at the start),
+// a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
+// M, the 🗺 button or a controller's Select turns it on and off (SETTINGS.map). The road is drawn once per level.
+const mapView = { key: "", road: null, w: 0, h: 0, f: null, S: null };
+function mapSize() { return innerHeight <= 500 ? 110 : 150; } // the longest side in CSS pixels: smaller on a phone held sideways
+function toggleMap() { SETTINGS.map = !SETTINGS.map; saveSettings(); }
+function mapFit(cv) {
+  const css = mapSize(), dpr = Math.min(2, devicePixelRatio || 1);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const s of S) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
+  const pad = 10, k = Math.min((css - 2 * pad) / (x1 - x0 || 1), (css - 2 * pad) / (z1 - z0 || 1));
+  const w = Math.round(((x1 - x0) * k + 2 * pad)), h = Math.round(((z1 - z0) * k + 2 * pad));
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + "px"; cv.style.width = w + "px";
+  // seen from above with +z up the screen, +x lies to the left (the camera behind a car looking along +z sees it so)
+  mapView.f = (x, z) => [(x1 - x) * k * dpr + pad * dpr, (z1 - z) * k * dpr + pad * dpr];
+  const road = new Path2D();
+  S.forEach((s, i) => { const [a, b] = mapView.f(s.x, s.z); i ? road.lineTo(a, b) : road.moveTo(a, b); });
+  road.closePath();
+  Object.assign(mapView, { road, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+}
+function drawMap(cx, cz, w) {
+  const cv = document.getElementById("map");
+  if (!cv) return;
+  const show = !!SETTINGS.map && (mode === "race" || mode === "watch") && S.length > 1;
+  if (cv.hidden === show) cv.hidden = !show;
+  const b = document.getElementById("mapBtn");
+  if (b && b.getAttribute("aria-pressed") !== String(!!SETTINGS.map)) b.setAttribute("aria-pressed", String(!!SETTINGS.map));
+  if (!show) return;
+  if (mapView.key !== level + ":" + mapSize() || mapView.S !== S) mapFit(cv);
+  const g = cv.getContext("2d"), d = mapView.dpr, f = mapView.f;
+  g.clearRect(0, 0, mapView.w, mapView.h);
+  g.lineJoin = g.lineCap = "round";
+  g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7 * d; g.stroke(mapView.road);
+  g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);
+  // the start and finish line, across the road
+  const s0 = S[0], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
+  g.strokeStyle = "#ffd23f"; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();
+  const dot = (x, z, col, big) => {
+    const [a, b] = f(x, z);
+    g.beginPath(); g.arc(a, b, (big ? 5 : 3.6) * d, 0, Math.PI * 2);
+    g.fillStyle = col; g.fill(); g.lineWidth = (big ? 2 : 1.2) * d; g.strokeStyle = big ? "#fff" : "rgba(0,0,0,0.7)"; g.stroke();
+  };
+  const hex = (c) => "#" + (c >>> 0).toString(16).padStart(6, "0");
+  const follow = mode === "watch" && w && w.p ? w.p : null;
+  let mine = null;
+  if (netOn()) for (const p of Object.values(NET.peers)) {
+    const m = p.mesh && p.mesh.group;
+    if (!m || !m.visible) continue;
+    if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#fff"]; continue; }
+    dot(m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#ccc", false);
+  }
+  if (mode === "race") mine = [cx, cz, hex(CARS[carI].col)];
+  if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another
+}
 // What the menu camera circles: your car, or in a room the middle of every car on the grid (r: how far they spread;
 // a spectator has no car of their own), eased so the view glides when someone joins or leaves
 function menuFrame(cx, cy, cz, dt) {

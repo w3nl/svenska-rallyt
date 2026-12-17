@@ -346,3 +346,45 @@ test("the room still works on a page from the release before, without this relea
   });
   // noErrors() after the test: nothing threw
 });
+
+test("who joins while a race is on watches it, and races again once it is over", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.fresh = true; NET.role = "race";
+    peer("h", { host: true, name: "Anna", racing: "1:h", cur: { r: "1:h", l: 1, i: 50, f: false, lv: level, x: S[50].x, z: S[50].z, h: 0, v: 0, y: 0 } });
+    const during = { role: NET.role, mode, late: NET.late, racer: $("asRacer").disabled };
+    setRole("race"); // pressing Race while that race is on does nothing
+    const still = NET.role;
+    NET.peers.h.racing = ""; NET.peers.h.cur.f = true; stopWatch(); onNetChange();
+    return { during, still, after: { role: NET.role, late: NET.late, racer: $("asRacer").disabled } };
+  });
+  expect(r).toEqual({ during: { role: "watch", mode: "watch", late: true, racer: true }, still: "watch", after: { role: "race", late: false, racer: false } });
+});
+
+test("someone already in the room is not made a spectator by a race, and Watch chosen yourself stays", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    peer("h", { host: true, name: "Anna" }); // the first hello: no race on
+    NET.peers.h.racing = "1:h"; onNetChange();
+    const kept = NET.role;
+    $("asWatcher").click(); NET.peers.h.racing = ""; onNetChange();
+    return [kept, NET.role];
+  });
+  expect(r).toEqual(["race", "watch"]);
+});
+
+test("in a room, the pause card leaves the room instead of going to the menu", async ({ page }) => {
+  await page.evaluate(() => { NET.host = true; startRace(true); });
+  await page.evaluate(() => { run(240); pause(); });
+  await expect(page.locator("#quit")).toHaveText("Leave room");
+  await expect(page.locator("#pauseNote")).toContainText("Another car or track? Then leave the room.");
+  await page.locator("#quit").click();
+  expect(await page.evaluate(() => [netOn(), mode])).toEqual([false, "menu"]);
+  expect(await page.evaluate(() => [$("mpOff").hidden, $("mpOn").hidden])).toEqual([false, true]);
+});
+
+test("while you still drive, someone finishing shows up in view, and you drive on", async ({ page }) => {
+  await page.evaluate(() => { NET.host = true; peer("b", { name: "Bo" }); NET.peerAt = -1e9; startRace(true); });
+  await page.evaluate(() => { run(240); NET.results.b = { name: "Bo", total: 95.5, best: 30.1 }; onPeerDone("b"); });
+  await expect(page.locator("#toast")).toHaveText("🏁 Bo finished: place 1 · 1:35.50");
+  expect(await page.evaluate(() => { run(60, () => { input.gas = 1; }); return [mode, st.running, st.vf > 0]; })).toEqual(["race", true, true]);
+  await expect(page.locator("#toast")).toBeHidden({ timeout: 6000 });
+});

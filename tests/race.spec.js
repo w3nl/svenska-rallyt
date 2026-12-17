@@ -140,3 +140,26 @@ test("the menu leaves the race; a new race clears watching", async ({ page }) =>
   });
   expect(r).toEqual(["", false, "", false, "race"]);
 });
+
+test("the route map shows the road and the cars, and M, the button or Select turn it off and on", async ({ page }) => {
+  await expect(page.locator("#map")).toBeHidden(); // not in the menu
+  await page.evaluate(() => startRace(true));
+  await startAndGo(page);
+  await expect(page.locator("#map")).toBeVisible();
+  // your own dot: the pixel where the car stands is your car's colour, ringed in white
+  const px = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const [a, b] = mapView.f(st.x, st.z), d = document.getElementById("map").getContext("2d").getImageData(Math.round(a), Math.round(b), 1, 1).data;
+    return [d[0], d[1], d[2], d[3]];
+  });
+  expect(px[3]).toBe(255);
+  expect(px.slice(0, 3)).toEqual(await page.evaluate(() => [CARS[carI].col >> 16 & 255, CARS[carI].col >> 8 & 255, CARS[carI].col & 255]));
+  await page.keyboard.press("m");
+  await expect(page.locator("#map")).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).map)).toBe(false);
+  await expect(page.locator("#mapBtn")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#mapBtn").click();
+  await expect(page.locator("#map")).toBeVisible();
+  await page.evaluate(() => uiAction("select", "pad"));
+  await expect(page.locator("#map")).toBeHidden();
+});

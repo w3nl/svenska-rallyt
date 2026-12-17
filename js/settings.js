@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 9;
+const GAME_VERSION = 10;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -11,7 +11,7 @@ const STANDALONE = matchMedia("(display-mode: standalone)").matches || matchMedi
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: matchMedia("(pointer: coarse)").matches ? "mid" : "high",
-  fps: false, camera: "high"
+  fps: false, camera: "high", map: true
 };
 const SETTINGS = (() => {
   try { return Object.assign({}, SETTINGS_DEFAULT, JSON.parse(localStorage.getItem("rallyt-settings") || "{}")); }
@@ -57,6 +57,7 @@ function buildSettings() {
     `<p class="help">${t("qualityHelp")}</p>` +
     `<div class="setrow"><span>${t("camera")}</span><div class="seg3" id="setCamera">${cam}</div></div>` +
     `<p class="help">${t("cameraHelp")}</p>` +
+    sw("setMap", "map", "showMap") +
     sw("setFps", "fps", "showFps") +
     `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
@@ -70,6 +71,7 @@ function buildSettings() {
   toggle("setSound", "sound", applySound);
   toggle("setEngine", "engine", applySound);
   toggle("setEffects", "effects", applySound);
+  toggle("setMap", "map");
   toggle("setFps", "fps", applyFps);
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
