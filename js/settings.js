@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 23;
+const GAME_VERSION = 24;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -11,7 +11,7 @@ const STANDALONE = matchMedia("(display-mode: standalone)").matches || matchMedi
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: matchMedia("(pointer: coarse)").matches ? "mid" : "high",
-  fps: false, camera: "high", map: true
+  fps: false, camera: "high", map: true, tilt: false
 };
 const SETTINGS = (() => {
   try { return Object.assign({}, SETTINGS_DEFAULT, JSON.parse(localStorage.getItem("rallyt-settings") || "{}")); }

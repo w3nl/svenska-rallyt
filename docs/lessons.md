@@ -71,6 +71,12 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **An older release can meet newer files.** Globals that `render()` needs live in `main.js`, and new elements are
   looked up with `opt()`, so a page from before never crashes on a file from after.
 
+## Texts
+
+- **A text key used twice silently loses the first.** `STR` is one object literal, so a second `tiltSteer` (a slider's
+  label) replaced the switch's heading without any error; the screen said "Full lock at" over the switch. `npm run
+  check` now fails on a key that is there twice (`tools/check.js`).
+
 ## Tests
 
 - **A test must not depend on how many frames the machine draws.** The CI machine is slow and draws few frames; tests

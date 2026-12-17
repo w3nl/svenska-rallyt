@@ -64,6 +64,15 @@ test("the settings: the FPS counter goes on and stays on after a reload", async 
   await expect(page.locator("#fps")).toBeVisible();
 });
 
+test("a computer without a motion sensor does not offer steering by moving", async ({ page }) => {
+  await page.click("#settingsBtn");
+  await expect(page.locator("#setTilt")).toHaveCount(0);
+  await page.click("#settingsBack");
+  await page.click("#helpBtn");
+  await expect(page.locator("#setTilt")).toHaveCount(0);
+  await expect(page.locator("#set-tiltRest")).toHaveCount(0);
+});
+
 test("the settings: picture quality and sound are kept", async ({ page }) => {
   await page.click("#settingsBtn");
   await page.click('#setQuality [data-q="low"]');
