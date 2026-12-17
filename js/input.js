@@ -121,10 +121,11 @@ function onTilt(e) {
   tilt.gas = Math.max(0, p); tilt.brake = Math.max(0, -p);
 }
 addEventListener("deviceorientation", onTilt);
-// iPhones ask the player first, and only from a tap: the settings switch calls this
+// iPhones (and newer Chromes) ask the player first, and only from a tap: the settings switch calls this. Only a
+// clear "denied" keeps it off: Chrome may answer "prompt" and still send the angles
 function askTilt() {
   const D = window.DeviceOrientationEvent;
-  if (D && typeof D.requestPermission === "function") return D.requestPermission().then((r) => r === "granted").catch(() => false);
+  if (D && typeof D.requestPermission === "function") return D.requestPermission().then((r) => r !== "denied").catch(() => false);
   return Promise.resolve(!!D);
 }
 function tiltOn() { return !!SETTINGS.tilt && tilt.seen > 0 && performance.now() - tilt.seen < 1000; }

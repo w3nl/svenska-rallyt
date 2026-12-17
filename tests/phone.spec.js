@@ -26,6 +26,7 @@ test("the touch buttons show in a race, and GAS drives", async ({ page }) => {
 });
 
 test("steering by moving the phone: turn to steer, tip away for gas and towards you to brake", async ({ page }) => {
+  await page.context().grantPermissions(["accelerometer", "gyroscope", "magnetometer"]).catch(() => {});
   // turning on in the settings hides ◀ ▶ and GAS in a race; REM and HAND stay
   await page.locator("#settingsBtn").tap();
   await page.locator("#setTilt").tap();
