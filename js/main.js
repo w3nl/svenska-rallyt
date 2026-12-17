@@ -13,8 +13,10 @@ let mode = "menu", level = store.get("level", OLD_LEVEL[store.get("theme", "")] 
 // the car is saved by its name, so new cars in the list never change a saved choice; a number is from before
 { const c = store.get("car", ""), name = /^\d+$/.test(c) ? OLD_CARS[+c] : c; carI = Math.max(0, CARS.findIndex((d) => d.name === name)); }
 if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
-// best laps stored under the old season keys carry over to their level
-for (const [o, k] of Object.entries(OLD_LEVEL)) { const b = store.get("best-" + o, null); if (b !== null && store.get("best-" + k, null) === null) store.set("best-" + k, b); }
+// Best laps are stored as "lap-" + the level. The roads became twice as long (routes in data.js), so a best lap from
+// before ("best-" + the level or an old season) is of another road and could never be beaten: those go.
+const BEST = "lap-";
+try { for (const k of Object.keys(localStorage)) if (k.startsWith("rallyt-best-")) localStorage.removeItem(k); } catch (_) { /* no storage */ }
 if (!CARS[carI]) carI = 0;
 const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, w: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
 // the point the menu camera circles (menuFrame()); set: false makes it jump there, as on a new track
@@ -66,7 +68,7 @@ function setLevel(k, quiet) {
   level = k; store.set("level", k);
   levelInfo();
   buildWorld(k); menuPlace(true); camH = st.h; menuView.set = false;
-  st.best = +store.get("best-" + k, 0) || null;
+  st.best = +store.get(BEST + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
   if (netOn() && NET.code) showRoomLink(); // the invitation link in the address bar follows the track
@@ -583,7 +585,7 @@ function stepCar(dt) {
   if (ni > M * 0.45 && ni < M * 0.55) st.half = true;
   if (prev > M * 0.8 && ni < M * 0.2 && st.half && st.running) {
     const lt = now - st.lapStart; st.laps.push(lt); st.lapStart = now; st.half = false;
-    if (st.best == null || lt < st.best) { st.best = lt; store.set("best-" + T.key, lt); }
+    if (st.best == null || lt < st.best) { st.best = lt; store.set(BEST + T.key, lt); }
     $("best").textContent = fmt(st.best);
     if (st.lap >= LAPS) finish(); else { st.lap++; sfx("lap"); }
   }
@@ -838,7 +840,7 @@ function render(alpha, real) {
 }
 
 // The route map: see-through, the road from above with north up (as you drive away from the camera at the start),
-// tunnels dashed, a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
+// the river and the lakes, bridges brown, tunnels dashed, a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
 // M, the 🗺 button or a controller's Select turns it on and off (SETTINGS.map). The road is drawn once per level.
 const mapView = { key: "", road: null, w: 0, h: 0, f: null, S: null };
 function mapSize() { return innerHeight <= 500 ? 110 : 150; } // the longest side in CSS pixels: smaller on a phone held sideways
@@ -862,7 +864,17 @@ function mapFit(cv) {
     const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
     tun.moveTo(a, b); tun.lineTo(c, e);
   });
-  Object.assign(mapView, { road, tun, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+  // the water under the road: the river (its line, as wide as it is) and the lakes; and the bridges over it
+  const water = new Path2D(), lakeP = new Path2D(), brid = new Path2D();
+  if (typeof riverLine !== "undefined" && riverLine) riverLine.pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
+  if (!T.winter) for (const l of lakes) { const [a, b] = mapView.f(l.x, l.z); lakeP.moveTo(a + l.r * k * dpr, b); lakeP.arc(a, b, l.r * k * dpr, 0, Math.PI * 2); }
+  if (typeof bridgeK !== "undefined") S.forEach((s, i) => {
+    if (!bridgeK[i] || !bridgeK[(i + 1) % M]) return;
+    const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
+    brid.moveTo(a, b); brid.lineTo(c, e);
+  });
+  const riverW = typeof riverLine !== "undefined" && riverLine ? Math.max(1.5, riverLine.w * 2 * k) : 0;
+  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
 }
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
@@ -876,8 +888,14 @@ function drawMap(cx, cz, w) {
   const g = cv.getContext("2d"), d = mapView.dpr, f = mapView.f;
   g.clearRect(0, 0, mapView.w, mapView.h);
   g.lineJoin = g.lineCap = "round";
+  if (mapView.water) {
+    g.fillStyle = g.strokeStyle = "rgba(90,170,230,0.7)";
+    if (mapView.riverW) { g.lineWidth = mapView.riverW * d; g.stroke(mapView.water); }
+    g.fill(mapView.lakeP);
+  }
   g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7 * d; g.stroke(mapView.road);
   g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);
+  if (mapView.brid) { g.strokeStyle = "#b98a52"; g.lineWidth = 3 * d; g.lineCap = "butt"; g.stroke(mapView.brid); g.lineCap = "round"; } // bridges in wood brown
   if (mapView.tun) { g.strokeStyle = "#3a3a3a"; g.lineWidth = 3.4 * d; g.setLineDash([3 * d, 3 * d]); g.lineCap = "butt"; g.stroke(mapView.tun); g.setLineDash([]); g.lineCap = "round"; }
   // the start and finish line, across the road
   const s0 = S[0], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);

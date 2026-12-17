@@ -86,7 +86,7 @@ test("a lap round Höga Kusten goes through both tunnels between their walls and
   await startAndGo(page);
   const r = await page.evaluate(() => {
     let worst = 0, inTunnels = 0, dark = 0;
-    run(60 * 90, () => {
+    run(60 * 150, () => { // a lap of some 2.6 km
       // a simple driver: aim at the road a little ahead
       const s = S[(st.idx + 14) % M], want = Math.atan2(s.x - st.x, s.z - st.z);
       let d = want - st.h; d = Math.atan2(Math.sin(d), Math.cos(d));

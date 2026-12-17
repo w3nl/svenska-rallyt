@@ -78,6 +78,8 @@ let life = { flags: [], people: null, animals: [], birds: [], clouds: [] }, road
 // per road sample: tunnelK 1 inside a tunnel (0 outside), darkK how dark it is there (light fades in past the
 // portal), shelterK how much of the wind is kept off (1 in a tunnel, part of it in a rock cutting)
 const tunnelK = new Uint8Array(M), darkK = new Float32Array(M), shelterK = new Float32Array(M);
+const bridgeK = new Uint8Array(M); // 1 on a bridge over the river
+let riverLine = null; // the river's middle line { pts: [{ x, z, y }, …], w half-width } for the route map, or null
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
 let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
 
@@ -96,25 +98,43 @@ function buildWorld(key) {
   life = { flags: [], people: null, animals: [], birds: [], clouds: [] };
   const add = (o) => { world.add(o); return o; };
 
-  // the track: a closed spline, sampled M times; y is the road's height (flat unless the season has rise(u))
-  const ctrl = [];
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = T.track(a); ctrl.push(new V3(Math.cos(a) * r * 1.35, 0, Math.sin(a) * r)); }
-  const curve = new THREE.CatmullRomCurve3(ctrl, true, "centripetal");
+  // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
+  // drawn 1.35 times as wide as deep), sampled M times evenly along its length; y is the road's height (flat unless
+  // the level has rise(u))
+  // (or, with a route, its pace notes: routePath() in data.js)
   S = [];
-  for (let i = 0; i < M; i++) {
-    const p = curve.getPointAt(i / M), t = curve.getTangentAt(i / M);
-    S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x, y: T.rise ? T.rise(i / M) : 0 });
+  if (T.route) for (const p of routePath(T.route, M).pts) S.push({ x: p.x, z: p.z, tx: p.tx, tz: p.tz, nx: -p.tz, nz: p.tx, y: 0 });
+  else {
+    const ctrl = [];
+    for (let i = 0; i < CTRL; i++) { const a = i / CTRL * Math.PI * 2, r = T.track(a); ctrl.push(new V3(Math.cos(a) * r * 1.35, 0, Math.sin(a) * r)); }
+    const curve = new THREE.CatmullRomCurve3(ctrl, true, "centripetal");
+    for (let i = 0; i < M; i++) { const p = curve.getPointAt(i / M), t = curve.getTangentAt(i / M); S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x, y: 0 }); }
   }
+  if (T.rise) S.forEach((s, i) => (s.y = T.rise(i / M)));
   const hilly = !!T.rise;
+  // the lap's length, the metres between two samples, and n metres as a number of samples
+  const lapLen = S.reduce((sum, s, i) => sum + Math.hypot(S[(i + 1) % M].x - s.x, S[(i + 1) % M].z - s.z), 0), step = lapLen / M, sm = (m) => Math.max(1, Math.round(m / step));
+  // how far the land reaches: the track's box plus a margin, and the terrain round it (HALF metres each way, so that
+  // its edge stays hidden in the fog); decor is scattered over the box, more of it on a longer lap
+  const bx = Math.max(...S.map((s) => Math.abs(s.x))), bz = Math.max(...S.map((s) => Math.abs(s.z)));
+  const HALF = Math.max(800, Math.ceil((Math.max(bx, bz) + 760) / 50) * 50), fill = lapLen / 1400;
+  const spot = (m = 0) => [(rnd() - 0.5) * 2 * (bx + 40 + m), (rnd() - 0.5) * 2 * (bz + 100 + m)];
 
   // distance to the road; nb is then the land's base height there: the road's height carried out into the land
   // (weighted by distance), so the land follows the road up and down
-  let nb = 0, ni = 0; // ni: the nearest sample (of every fourth)
+  // (every sixth sample first, then the ones round every one of those that could hide a nearer sample, so two
+  // stretches of road side by side never confuse it; the base height from every twelfth)
+  let nb = 0, ni = 0; // ni: the nearest sample
+  const coarse = new Float64Array(Math.ceil(M / 6)), reach = 3.5 * step;
   const trackDist = (x, z) => {
     let b = 1e9, sw = 0, sy = 0;
-    for (let i = 0; i < M; i += 4) {
-      const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; ni = i; }
-      if (hilly) { const w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
+    for (let i = 0; i < M; i += 6) {
+      const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; coarse[i / 6] = d; if (d < b) { b = d; ni = i; }
+      if (hilly && i % 12 === 0) { const w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
+    }
+    const lim = (Math.sqrt(b) + reach) ** 2;
+    for (let j = 0; j < coarse.length; j++) if (coarse[j] <= lim) {
+      for (let k = -3; k <= 3; k++) { const i = (j * 6 + k + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; ni = i; } }
     }
     nb = hilly ? sy / sw : 0;
     return Math.sqrt(b);
@@ -123,20 +143,34 @@ function buildWorld(key) {
   const keep = []; // places kept free (lakes, houses, the start)
 
   // Tunnels: corr[i] is how deep the road lies in the mountain at sample i: 1 in the tunnel, falling to 0 along the
-  // rock cutting before and after it (CUT samples). The mountain over it rises TH metres above the road.
-  const corr = new Float32Array(M), CUT = 26, TH = 15;
-  tunnelK.fill(0); darkK.fill(0); shelterK.fill(0);
+  // rock cutting before and after it (CUT samples, some 45 m). The mountain over it rises TH metres above the road.
+  const corr = new Float32Array(M), CUT = sm(45), TH = 15;
+  tunnelK.fill(0); darkK.fill(0); shelterK.fill(0); bridgeK.fill(0);
   for (const [a, b] of T.tunnels || []) {
     const i0 = Math.round(a * M), i1 = Math.round(b * M);
     for (let i = i0 - CUT; i <= i1 + CUT; i++) {
       const j = (i + M) % M, out = i < i0 ? i0 - i : i > i1 ? i - i1 : 0, k = 1 - out / CUT;
       corr[j] = Math.max(corr[j], k * k * (3 - 2 * k));
-      if (!out) { tunnelK[j] = 1; darkK[j] = Math.min(1, Math.min(i - i0, i1 - i) / 10 + 0.25); }
+      if (!out) { tunnelK[j] = 1; darkK[j] = Math.min(1, Math.min(i - i0, i1 - i) * step / 18 + 0.25); }
       shelterK[j] = out ? 0.6 * corr[j] : 1;
     }
   }
   const tunnels = corr.some((v) => v > 0);
-  for (let i = 0; i < M; i += 5) if (corr[i] > 0.05) keep.push({ x: S[i].x, z: S[i].z, r: 30 });
+  // the ridge each tunnel goes through: high over the tunnel, running across the road some 170 m each way, and down
+  // to the road's level where the cutting ends (along: metres along the road from the tunnel's middle)
+  const ridges = (T.tunnels || []).map(([a, b]) => {
+    const i0 = Math.round(a * M), i1 = Math.round(b * M), c = S[Math.round((i0 + i1) / 2) % M];
+    return { x: c.x, z: c.z, tx: c.tx, tz: c.tz, half: (i1 - i0) * step / 2 + CUT * step };
+  });
+  const ridgeY = (x, z) => {
+    let h = 0;
+    for (const r of ridges) {
+      const along = Math.abs((x - r.x) * r.tx + (z - r.z) * r.tz), across = Math.abs((x - r.x) * r.tz - (z - r.z) * r.tx);
+      h = Math.max(h, TH * 1.6 * smooth01(1 - along / r.half) * (1 - smooth(90, 170, across)));
+    }
+    return h;
+  };
+  for (let i = 0; i < M; i += sm(9)) if (corr[i] > 0.05) keep.push({ x: S[i].x, z: S[i].z, r: 30 });
   // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
   const minX = Math.min(...S.map((s) => s.x)), seaY = Math.min(...S.map((s) => s.y)) - 4;
   const coastX = (z) => minX - 120 + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
@@ -145,24 +179,33 @@ function buildWorld(key) {
   let river = null, rd = 1e9, ry = 0;
   if (T.river) {
     const R = T.river, dx = Math.cos(R.a), dz = Math.sin(R.a), pts = [];
-    for (let t = -900; t <= 900; t += 10) {
+    for (let t = -HALF - 100; t <= HALF + 100; t += 10) {
       const off = R.off + Math.sin(t * 0.008 + R.a * 3) * 46 + Math.sin(t * 0.023 + 1) * 14;
       const x = dx * t - dz * off, z = dz * t + dx * off;
-      if (Math.abs(x) > 790 || Math.abs(z) > 790) continue;
-      trackDist(x, z); pts.push({ x, z, y: nb - 3.2 });
+      if (Math.abs(x) > HALF - 10 || Math.abs(z) > HALF - 10) continue;
+      trackDist(x, z); pts.push({ x, z, t, y: nb - 3.2 });
     }
     for (let pass = 0; pass < 6; pass++) {
       const ys = pts.map((q) => q.y);
       pts.forEach((q, i) => { let sum = 0, n = 0; for (let k = -3; k <= 3; k++) if (ys[i + k] !== undefined) { sum += ys[i + k]; n++; } q.y = sum / n; });
     }
     pts.forEach((q) => { trackDist(q.x, q.z); q.y = Math.min(q.y, nb - 2.8); });
-    river = { pts, w: R.w };
+    // water flows downhill: from the higher end on, the river never climbs again
+    if (pts.length) {
+      const order = pts[0].y >= pts[pts.length - 1].y ? pts : pts.slice().reverse();
+      for (let i = 1; i < order.length; i++) order[i].y = Math.min(order[i].y, order[i - 1].y);
+    }
+    river = { pts, w: R.w, dx, dz };
   }
-  // distance to the middle of the river (also in rd) and the water level there (ry)
+  riverLine = river && { pts: river.pts, w: river.w };
+  // distance to the middle of the river (also in rd) and the water level there (ry); the river runs along (dx, dz),
+  // so only its points within some 160 m along that line can be the nearest (further than that: far from the water)
   const riverAt = (x, z) => {
     rd = 1e9; if (!river) return rd;
-    const P = river.pts;
-    for (let i = 0; i < P.length - 1; i++) {
+    const P = river.pts, tq = x * river.dx + z * river.dz;
+    let lo = 0, hi = P.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (P[mid].t < tq) lo = mid + 1; else hi = mid; }
+    for (let i = Math.max(0, lo - 16), e = Math.min(P.length - 1, lo + 16); i < e; i++) {
       const a = P[i], b = P[i + 1], ex = b.x - a.x, ez = b.z - a.z;
       let k = ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez); k = k < 0 ? 0 : k > 1 ? 1 : k;
       const qx = a.x + ex * k - x, qz = a.z + ez * k - z, d = qx * qx + qz * qz;
@@ -174,7 +217,7 @@ function buildWorld(key) {
     (!T.sea || x > coastX(z) + 25 + pad);
 
   // road samples on a bridge: where the road or its verges come near the river
-  const wet = new Uint8Array(M);
+  const wet = bridgeK;
   if (river) {
     for (let i = 0; i < M; i++) { const s = S[i]; for (const k of [-1, 0, 1]) if (riverAt(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < river.w + 8) wet[i] = 1; }
     const w0 = wet.slice();
@@ -202,7 +245,7 @@ function buildWorld(key) {
   if (T.winter || T.gravel) { ribbon(-3.2, -2.2, 0.2, T.mark, 0.2, undefined, null, 0.12); ribbon(2.2, 3.2, 0.2, T.mark, 0.2, undefined, null, 0.12); }
   else {
     ribbon(W / 2 - 0.6, W / 2 - 0.3, 0.2, T.mark); ribbon(-W / 2 + 0.3, -W / 2 + 0.6, 0.2, T.mark);
-    ribbon(-0.08, 0.08, 0.2, T.mark, 0.2, undefined, [2, 8]); // the dashed centre line: 3 m of line, 9 m gap
+    ribbon(-0.08, 0.08, 0.2, T.mark, 0.2, undefined, [sm(3), sm(12)]); // the dashed centre line: 3 m of line, 9 m gap
   }
   // on a road that goes up and down, a skirt from the verge down into the land hides any gap
   if (hilly) for (const k of [-1, 1]) ribbon(k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, T.ground, -1, river ? (T.river.bridge === "arch" ? 0x8f8b84 : 0x6b5038) : undefined);
@@ -227,10 +270,16 @@ function buildWorld(key) {
     keep.push({ x: s.x, z: s.z, r: W });
   }
 
-  // lakes: water you cannot drive into in summer, ice to drift on in winter
-  for (let n = 0; n < 400 && lakes.length < 5; n++) {
-    const r = 16 + rnd() * 16, x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560;
-    if (trackDist(x, z) < r + W / 2 + 8 || !free(x, z, r + 6) || (river && rd < r + river.w + 25)) continue;
+  const hill = (x, z) => 0.5 + 0.5 * (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.013 - 0.7) * 0.6 + Math.sin(x * 0.023 + z * 0.019 + T.seed) * 0.3 + Math.cos(x * 0.047 - z * 0.041 + 2) * 0.1);
+  const ridge = (x, z) => {
+    const a = 1 - Math.abs(Math.sin(x * 0.0061 + z * 0.0023 + T.seed)), b = 1 - Math.abs(Math.sin(z * 0.0074 - x * 0.0031 + 1.7));
+    return a * a * 0.55 + b * b * 0.35 + (0.5 + 0.5 * Math.sin(x * 0.017 + z * 0.013)) * 0.1;
+  };
+  // lakes: water you cannot drive into in summer, ice to drift on in winter; they lie where the land is low (where
+  // the hills dip, not up in the mountains), so they never sit in a pit on a slope
+  for (let n = 0; n < 500 * fill && lakes.length < Math.round(5 * Math.min(fill, 1.4)); n++) {
+    const r = 16 + rnd() * 16, [x, z] = spot(), d = trackDist(x, z);
+    if (d < r + W / 2 + 8 || (T.peaks && d > 120) || hill(x, z) > 0.4 || !free(x, z, r + 6) || (river && riverAt(x, z) < r + river.w + 25)) continue;
     const y = nb;
     const shore = add(new THREE.Mesh(new THREE.CircleGeometry(r + 2.5, 22), mat(T.winter ? 0xffffff : 0xd9c79a)));
     shore.rotation.x = -Math.PI / 2; shore.position.set(x, y + 0.03, z);
@@ -250,29 +299,27 @@ function buildWorld(key) {
   // terrain: flat along the road and round the lakes, rolling hills further away, mountains far away (peaks),
   // and the river's bed cut into it
   const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-  const hill = (x, z) => 0.5 + 0.5 * (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.013 - 0.7) * 0.6 + Math.sin(x * 0.023 + z * 0.019 + T.seed) * 0.3 + Math.cos(x * 0.047 - z * 0.041 + 2) * 0.1);
-  const ridge = (x, z) => {
-    const a = 1 - Math.abs(Math.sin(x * 0.0061 + z * 0.0023 + T.seed)), b = 1 - Math.abs(Math.sin(z * 0.0074 - x * 0.0031 + 1.7));
-    return a * a * 0.55 + b * b * 0.35 + (0.5 + 0.5 * Math.sin(x * 0.017 + z * 0.013)) * 0.1;
-  };
   // the rock beside a tunnel's road (d metres from it, c how deep in the mountain): a steep face from the verge
   // up to 0.7 of the mountain, then up to its full height at 28 m; over a tunnel the mountain covers the road
   const rockY = (d, c, inside) => inside ? TH : d < W / 2 + 4.3 ? -0.3 + (d - W / 2 - 3.5) / 0.8 * (0.7 * TH * c + 0.3) : 0.7 * TH * c + (d - W / 2 - 4.3) / (23.7 - W / 2) * 0.3 * TH * c;
   let lastBase = 0; // the base height of the last groundY() call, for the colours
   // mesh: the terrain's own mesh, with a flat trench along a tunnel's road that the rock faces and the tunnel hide;
   // otherwise the height to stand on, where the rock beside a tunnel's road is solid
+  // A river runs in a valley: the hills and mountains fall away towards it (vy) over a couple of hundred metres.
   const terrainY = (x, z, mesh) => {
     const d = trackDist(x, z), f = smooth(W / 2 + 22, W / 2 + 95, d), c = tunnels ? corr[ni] : 0;
-    const m = c * smooth(20, 28, d) * (1 - smooth(70, 130, d));
+    const vy = river ? 0.12 + 0.88 * smooth(river.w + 10, river.w + 260, riverAt(x, z)) : 1;
+    // the mountain over a tunnel and beside its cuttings: near the road from how deep it lies (corr), further out the ridge
+    const m = tunnels ? Math.max(smooth(20, 28, d) * c * TH * (1 - smooth(45, 70, d)), smooth(20, 60, d) * ridgeY(x, z)) : 0;
     let h = lastBase = nb;
     if (f > 0 || m > 0) {
       let kl = 1;
       for (const l of lakes) kl = Math.min(kl, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
-      h += Math.min(f, kl) * hill(x, z) * (T.hills || 20) + m * kl * TH;
-      if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl;
+      h += Math.min(f, kl) * hill(x, z) * (T.hills || 20) * vy + m * kl;
+      if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl * vy;
       if (hilly) for (const l of lakes) h = l.y + (h - l.y) * smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z));
     } else if (!river && !hilly && !T.sea) return 0;
-    if (river && riverAt(x, z) < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
+    if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
     if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, coastX(z) - x);
     if (hilly && d < W / 2 + 3.5) h -= 0.35 * (1 - smooth(W / 2 + 1, W / 2 + 3.5, d)); // just under the road
     if (!mesh && c > 0.05 && d > W / 2 + 3.5 && d < 28) h = Math.max(h, nb + rockY(d, c, tunnelK[ni] && d > W / 2 + 2));
@@ -280,7 +327,7 @@ function buildWorld(key) {
   };
   groundY = (x, z) => terrainY(x, z, false);
   {
-    const N = river || T.peaks ? 200 : 160, g = new THREE.PlaneGeometry(1600, 1600, N, N);
+    const N = Math.round(HALF * 2 / (river || T.peaks ? 8 : 10)), g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = new THREE.Color(T.ground), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
@@ -320,12 +367,12 @@ function buildWorld(key) {
 
   // the sea: one sheet of water off the coast, with white crests driven by the wind
   if (T.sea) {
-    const x1 = minX - 60, wsea = x1 + 800;
-    const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, 1600), new THREE.MeshStandardMaterial({ color: 0x356a8e, roughness: 0.25, metalness: 0.2 })));
+    const x1 = minX - 60, wsea = x1 + HALF;
+    const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, HALF * 2), new THREE.MeshStandardMaterial({ color: 0x356a8e, roughness: 0.25, metalness: 0.2 })));
     sea.rotation.x = -Math.PI / 2; sea.position.set(x1 - wsea / 2, seaY, 0); sea.receiveShadow = true;
     const crest = [];
-    for (let n = 0; n < 600 && crest.length < 160; n++) {
-      const x = -800 + rnd() * (x1 + 800), z = (rnd() - 0.5) * 1500;
+    for (let n = 0; n < 600 * fill && crest.length < 160 * fill; n++) {
+      const x = -HALF + rnd() * (x1 + HALF), z = (rnd() - 0.5) * (HALF * 2 - 100);
       if (x < coastX(z) - 25) crest.push([x, z, 2 + rnd() * 5]);
     }
     const cm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 0.45), mat(0xf4f8fb), crest.length));
@@ -370,7 +417,7 @@ function buildWorld(key) {
       // the mountain over it: grass on a rounded back, a little uneven
       const back = [[-34, -1], [-22, 0.4], [-13, 1.1], [-WALL - 0.3, 1.5], [0, 1.8], [WALL + 0.3, 1.5], [13, 1.1], [22, 0.4], [34, -1]];
       strip(a, b, (i) => back.map(([d, y], k) => [d, TH + y + (k % 8 ? Math.sin(i * 0.13 + k * 1.7) * 0.8 : 0)]), new THREE.Color(T.ground).multiplyScalar(0.86), 0.1);
-      for (let j = a + 3; j < b; j += 6) { const s = S[j % M]; lamps.push([s.x, s.y + 7.45, s.z, Math.atan2(s.tx, s.tz)]); }
+      for (let j = a + 3; j < b; j += sm(12)) { const s = S[j % M]; lamps.push([s.x, s.y + 7.45, s.z, Math.atan2(s.tx, s.tz)]); }
       // the portals: rock round a concrete arch
       for (const [j, dir] of [[a, -1], [b, 1]]) {
         const s = S[(j + M) % M], e = W / 2 + 3.5, out = [[-e, -0.4], ...arch, [e, -0.4], [e + 0.8, 0.7 * TH], [28, TH], [-28, TH], [-e - 0.8, 0.7 * TH]];
@@ -397,8 +444,8 @@ function buildWorld(key) {
   }
 
   // falu-red cottages
-  [60, 190, 330, 470, 560, 700, 760].forEach((k, n) => {
-    const s = S[k], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
+  [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
+    const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
     if (!free(x, z, 5)) return;
     const rot = Math.atan2(s.tx, s.tz);
     house(x, z, rot, n, groundY(x, z));
@@ -408,7 +455,7 @@ function buildWorld(key) {
 
   // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn
   {
-    const s = S[22], x = s.x + s.nx * (W / 2 + 9), z = s.z + s.nz * (W / 2 + 9), g = new THREE.Group();
+    const s = S[sm(38)], x = s.x + s.nx * (W / 2 + 9), z = s.z + s.nz * (W / 2 + 9), g = new THREE.Group();
     if (T.autumn) {
       const wood = mat(0x7a6048);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.4, 0.22), wood); l.position.set(a * 1.1, 3.1, b * 1.1); l.rotation.set(-b * 0.06, 0, a * 0.06); g.add(l); });
@@ -437,8 +484,8 @@ function buildWorld(key) {
   // gärdsgård: the diagonal wooden fence
   {
     const sticks = [];
-    [[90, 150, 1], [400, 450, -1], [610, 670, 1]].forEach(([a, b, side]) => {
-      for (let i = a; i < b; i++) {
+    [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]].forEach(([a, b, side]) => {
+      for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
         if ((!river || riverAt(x, z) > river.w + 6) && !corr[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
@@ -455,8 +502,8 @@ function buildWorld(key) {
 
   // pines and birches
   const pines = [], birches = [];
-  for (let n = 0; n < 1200 && pines.length + birches.length < 560; n++) {
-    const x = (rnd() - 0.5) * 760, z = (rnd() - 0.5) * 600, d = trackDist(x, z);
+  for (let n = 0; n < 1200 * fill && pines.length + birches.length < 560 * fill; n++) {
+    const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
     (rnd() < (T.pines || 0.58) ? pines : birches).push({ x, z, y: groundY(x, z) - 0.3, s: 0.8 + rnd() * 0.7, r: rnd() * 6 });
     obstacles.push({ x, z, r: 0.45, kind: "tree" }); // the trunk: branches and needles give way
@@ -485,8 +532,8 @@ function buildWorld(key) {
   // rocks in summer, snow heaps in winter
   {
     const list = [];
-    for (let n = 0; n < 400 && list.length < 90; n++) {
-      const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+    for (let n = 0; n < 400 * fill && list.length < 90 * fill; n++) {
+      const [x, z] = spot(), d = trackDist(x, z);
       if (d > W / 2 + 4 && d < W / 2 + 18 && free(x, z, 1)) list.push([x, z, 0.5 + rnd() * 1.2, groundY(x, z)]);
     }
     const rm = add(new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(T.winter ? 0xf7f9fc : 0x9a948c), list.length));
@@ -498,19 +545,20 @@ function buildWorld(key) {
   }
 
   // moose near the road
-  for (let n = 0, c = 0; n < 300 && c < 6; n++) {
-    const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+  for (let n = 0, c = 0; n < 300 * fill && c < Math.round(6 * fill); n++) {
+    const [x, z] = spot(), d = trackDist(x, z);
     if (d < W / 2 + 9 || d > 40 || !free(x, z, 3)) continue;
     walker(elk(x, z, rnd() * 6, groundY(x, z)), 14, W / 2 + 9, 1.1); c++; keep.push({ x, z, r: 3 });
   }
 
   // herds of reindeer in the mountains
-  if (T.reindeer) for (let n = 0, c = 0; n < 300 && c < 5; n++) {
-    const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
-    if (d < W / 2 + 12 || d > 60 || !free(x, z, 6)) continue;
+  if (T.reindeer) for (let n = 0, c = 0; n < 300 * fill && c < Math.round(5 * fill); n++) {
+    const [x, z] = spot(), d = trackDist(x, z);
+    if (d < W / 2 + 19 || d > 66 || !free(x, z, 6)) continue; // the herd spreads up to 6.4 m round its centre
     c++; keep.push({ x, z, r: 7 });
     for (let j = 0, k = 3 + Math.floor(rnd() * 4); j < k; j++) {
       const rx = x + (rnd() - 0.5) * 9, rz = z + (rnd() - 0.5) * 9;
+      if (waterAt(rx, rz) != null) continue;
       walker(reindeer(rx, rz, rnd() * 6, groundY(rx, rz), j), 10, W / 2 + 12, 1.4);
     }
   }
@@ -518,8 +566,8 @@ function buildWorld(key) {
   // fly agarics in the autumn forest (small: you drive over them)
   if (T.autumn) {
     const list = [];
-    for (let n = 0; n < 600 && list.length < 160; n++) {
-      const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+    for (let n = 0; n < 600 * fill && list.length < 160 * fill; n++) {
+      const [x, z] = spot(), d = trackDist(x, z);
       if (d < W / 2 + 5 || d > 70 || !free(x, z, 0)) continue;
       for (let j = 0; j < 3; j++) { const mx = x + (rnd() - 0.5) * 1.6, mz = z + (rnd() - 0.5) * 1.6; list.push([mx, mz, 0.6 + rnd() * 0.7, groundY(mx, mz)]); }
     }
@@ -542,7 +590,7 @@ function buildWorld(key) {
   // falls, and a new race puts it back (lift(false))
   {
     const list = [];
-    for (let i = 0; i < M; i += 10) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
+    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
     const postG = new THREE.BoxGeometry(0.14, h, 0.14), bandG = new THREE.BoxGeometry(0.16, bandH, 0.16);
     const postM = mat(T.winter ? 0xd8322b : 0xf4f1ea), bandM = mat(T.winter ? 0xffffff : 0x1d1d22);
@@ -583,9 +631,9 @@ function buildWorld(key) {
   const seedBefore = seed;
   if (!T.winter && Q().lupins) {
     const gy = (x, z) => (hilly ? groundY(x, z) : 0);
-    const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass);
+    const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass * fill);
     const lupCols = [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6];
-    for (let n = 0; n < 70; n++) {
+    for (let n = 0; n < 70 * fill; n++) {
       const i = Math.floor(rnd() * M), k = rnd() < 0.5 ? -1 : 1, col = lupCols[Math.floor(rnd() * lupCols.length)];
       for (let j = 0; j < 10; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
@@ -593,8 +641,8 @@ function buildWorld(key) {
         if (free(x, z, 0) && !T.autumn) lup.push([x, z, col, 0.7 + rnd() * 0.6, gy(x, z)]);
       }
     }
-    for (let n = 0; n < 2600 && grass.length < grassMax; n++) {
-      const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 560, d = trackDist(x, z);
+    for (let n = 0; n < 2600 * fill && grass.length < grassMax; n++) {
+      const [x, z] = spot(), d = trackDist(x, z);
       if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0)) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
     }
     const spike = add(new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 1, 5), mat(0xffffff), lup.length));
@@ -632,16 +680,27 @@ function buildWorld(key) {
     }
   }
 
-  // spectators behind a tape at the start and at three corners
+  // spectators behind a tape at the start (both sides) and on the outside of the three sharpest corners (on land, apart)
   {
+    const span = sm(38), bend = (i) => { const a = S[(i - sm(15) + M) % M], b = S[(i + sm(15)) % M]; return Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); };
+    const spots = [[M - sm(35), 0]], taken = (i) => spots.some(([a]) => Math.min(Math.abs(a - i), M - Math.abs(a - i)) < M * 0.12);
+    for (let n = 0; n < 3; n++) {
+      let best = -1, bv = 0;
+      for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
+        const c = i + (span >> 1);
+        if (taken(c) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M]) continue;
+        const v = Math.abs(bend(c)); if (v > bv) { bv = v; best = i; }
+      }
+      if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
+    }
     const people = [];
     const jackets = [0xd8322b, 0x006aa7, 0xfecc02, 0x2f6b3e, 0xf08a3c, 0x7a4fa8, 0x222428, 0xf4f1ea].map((c) => new THREE.Color(c));
     const skins = [0xf1c9a5, 0xe0ac87, 0xc58c64, 0x8d5a3b].map((c) => new THREE.Color(c));
     const tape = [];
-    for (const at of [M - 20, 200, 420, 610]) {
+    for (const [at, side] of spots) {
       for (const k of [-1, 1]) {
-        if (at > 400 && k === 1) continue;
-        for (let j = 0; j < 22; j += 1) {
+        if (side && k !== side) continue;
+        for (let j = 0; j < span; j += 1) {
           const s = S[(at + j) % M], o1 = (W / 2 + 4.6) * k;
           const tx1 = s.x + s.nx * o1, tz1 = s.z + s.nz * o1;
           if (!river || riverAt(tx1, tz1) > river.w + 5) tape.push([tx1, tz1, Math.atan2(s.tx, s.tz), hilly ? groundY(tx1, tz1) : 0]);

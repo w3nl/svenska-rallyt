@@ -27,9 +27,12 @@ test("a guest follows the room maker's track, waits for their start, and sees th
     stepLevel(1); // a guest cannot pick another track
     frames(5);
     const g = NET.peers.h.mesh.group;
-    return { level, can: canStart(), arrows: $("lNext").disabled, seen: g.visible, apart: Math.round(Math.hypot(g.position.x - st.x, g.position.z - st.z) * 10) / 10 };
+    return { level, can: canStart(), arrows: $("lNext").disabled, seen: g.visible, apart: Math.hypot(g.position.x - st.x, g.position.z - st.z) };
   });
-  expect(r).toEqual({ level: "jamtland", can: false, arrows: true, seen: true, apart: 7.5 });
+  expect(r).toEqual({ level: "jamtland", can: false, arrows: true, seen: true, apart: expect.any(Number) });
+  // beside and GRID_GAP (4.5 m) behind: about 7.5 m, give or take where the road's samples fall
+  expect(r.apart).toBeGreaterThan(7);
+  expect(r.apart).toBeLessThan(8);
   await expect(page.locator("#go")).toHaveText("Waiting for Anna to start…");
   await expect(page.locator("#go")).toBeDisabled();
   await expect(page.locator("#hostNote")).toContainText("Anna picks the track and starts the race");
