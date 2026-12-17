@@ -199,7 +199,7 @@ function searchNote() {
   const rc = typeof relayCount === "function" ? relayCount() : null;
   if (rc && !rc[0] && performance.now() - NET.joinedAt > 8000) return t("noRelays");
   const base = rc ? t("relays", { n: rc[0], all: rc[1] }) + " · " : "";
-  return base + t(performance.now() - NET.joinedAt > 20000 ? "nobodyYet" : "searching");
+  return base + t(performance.now() - NET.joinedAt > 20000 ? "nobodyYet" : "searching", { code: NET.code });
 }
 // Everyone in the room: racers first, with their number (the grid order), then the spectators; each with what they
 // are (host: starts the races; guest: races; spectator: watches) and their car
@@ -209,8 +209,10 @@ function peerList(L) {
   for (const p of all) p.num = p.role === "watch" ? 0 : racerNumber(p.id);
   all.sort((a, b) => (a.num || 99) - (b.num || 99) || (a.id < b.id ? -1 : 1));
   return all.map((p) => {
-    const tag = p.lead ? "host" : p.role === "watch" ? "watcher" : "guest";
-    const tags = `<i class="tag ${tag}">${t("tag_" + tag)}</i>` + (p.lead && p.role === "watch" ? ` <i class="tag watcher">${t("tag_watcher")}</i>` : "");
+    // alone in a room you joined, you are a guest (you only lead once others are there to start for)
+    const lead = p.lead && !(p.me && !NET.host && !peerCount());
+    const tag = lead ? "host" : p.role === "watch" ? "watcher" : "guest";
+    const tags = `<i class="tag ${tag}">${t("tag_" + tag)}</i>` + (lead && p.role === "watch" ? ` <i class="tag watcher">${t("tag_watcher")}</i>` : "");
     const car = p.role === "watch" ? "" : " · " + esc(CARS[p.car] ? CARS[p.car].name : "");
     const ver = !p.me && p.v !== GAME_VERSION ? ` <i class="tag warn">⚠ ${p.v ? t("versionTag", { v: p.v }) : "?"}</i>` : "";
     return `<li${p.me ? ' class="me"' : ""}><span class="num">${p.num || "👀"}</span><b>${esc(p.name || "…")}</b>${p.me ? " (" + t("you") + ")" : ""} ${tags}${ver}${car}${p.racing ? " · " + t("onTrack") : ""}</li>`;

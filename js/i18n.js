@@ -74,7 +74,7 @@ const STR = {
   reloadNow: { nl: "🔄 Nu herladen", en: "🔄 Reload now", sv: "🔄 Ladda om nu" },
   relays: { nl: "Verbonden met {n} van {all} servers", en: "Connected to {n} of {all} servers", sv: "Ansluten till {n} av {all} servrar" },
   searching: { nl: "medespelers zoeken…", en: "looking for players…", sv: "letar efter spelare…" },
-  nobodyYet: { nl: "nog niemand gevonden. Zitten jullie in dezelfde kamer, op dezelfde versie?", en: "nobody found yet. Are you in the same room, on the same version?", sv: "ingen hittad än. Är ni i samma rum, med samma version?" },
+  nobodyYet: { nl: "nog niemand gevonden in kamer {code}. De ander moet met precies deze code meedoen (of met je uitnodigingslink), niet zelf een kamer hosten.", en: "nobody found yet in room {code}. The others must join with exactly this code (or your invitation link), not host a room of their own.", sv: "ingen hittad än i rum {code}. De andra måste gå med med exakt den här koden (eller din inbjudningslänk), inte starta ett eget rum." },
   noRelays: { nl: "⚠ Geen verbinding met de servers die spelers aan elkaar koppelen. Controleer je internet, of een firewall of adblocker die websockets tegenhoudt.", en: "⚠ No connection to the servers that bring players together. Check your internet, or a firewall or ad blocker that stops websockets.", sv: "⚠ Ingen anslutning till servrarna som för samman spelare. Kontrollera internet, eller en brandvägg eller annonsblockerare som stoppar websockets." },
   roomCode: { nl: "Kamercode", en: "Room code", sv: "Rumskod" },
   join: { nl: "Doe mee", en: "Join", sv: "Gå med" },

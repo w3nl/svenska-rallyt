@@ -50,11 +50,21 @@ test("the grid is two wide: each car stands behind the one two places ahead, on 
   expect(r).toEqual({ sides: [1, -1, 1, -1, 1], behind: [true, true, true, true], across: true, alone: 0 });
 });
 
+test("alone in a room you joined you are a guest; alone in your own room you are the host", async ({ page }) => {
+  const tag = () => page.locator("#peers li.me .tag").first();
+  await page.evaluate(() => onNetChange());
+  await expect(tag()).toHaveText("guest");
+  await page.evaluate(() => { NET.host = true; onNetChange(); });
+  await expect(tag()).toHaveText("host");
+});
+
 test("an empty room says how the search goes", async ({ page }) => {
   await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 }, b: { readyState: 3 } }); onNetChange(); });
   await expect(page.locator("#netStatus")).toContainText("Connected to 1 of 2 servers");
   await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 3 } }); NET.joinedAt -= 9000; onNetChange(); });
   await expect(page.locator("#netStatus")).toContainText("No connection to the servers");
+  await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 } }); NET.joinedAt -= 20000; onNetChange(); });
+  await expect(page.locator("#netStatus")).toContainText("nobody found yet in room ABCDE");
 });
 
 test("the room maker starts for everyone; all count down from 3 and see each other, first on the grid, then driving", async ({ page }) => {
