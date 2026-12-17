@@ -425,6 +425,7 @@ test("what you knock over falls for the others too: the same post, the same way;
   expect(r.again).toBe(false); // it lies there already
   expect(r.paused).toBe(true);
   expect(r.same).toBeLessThan(0.05); // it lands where it landed on the racer's screen
+});
 
 test("a spectator following a car through a tunnel watches from low behind it, under the roof", async ({ page }) => {
   const r = await page.evaluate(() => {

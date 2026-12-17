@@ -11,7 +11,7 @@ test("every level has its wind, and every flag flies downwind with it", async ({
     setLevel(k, true);
     const a = windNow(-1), q = new THREE.Quaternion();
     stepFlags(0, a.x, a.z, a.ms);
-    const dirs = flagList.map((f) => {
+    const dirs = life.flags.map((f) => {
       f.pivot.updateWorldMatrix(true, false);
       const v = new THREE.Vector3(1, 0, 0).applyQuaternion(f.pivot.getWorldQuaternion(q)), l = Math.hypot(v.x, v.z);
       return { along: (v.x * a.x + v.z * a.z) / l / a.ms, down: v.y };
@@ -131,4 +131,10 @@ test("an older cached page without the wind's elements still starts and draws", 
     for (let i = 0; i < 5; i++) render(1, 1 / 30);
   });
   expect(await page.evaluate(() => st.running)).toBe(true);
+});
+
+test("the route map shows Höga Kusten's tunnels, dashed", async ({ page }) => {
+  await page.evaluate(() => { SETTINGS.map = true; setLevel("hogakusten", true); });
+  await startAndGo(page);
+  await expect.poll(() => page.evaluate(() => mapView.key.startsWith("hogakusten") && mapView.tun instanceof Path2D)).toBe(true);
 });

@@ -82,9 +82,7 @@ function levelInfo() {
   const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
   $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
-  // (guarded: an older cached index.html next to this main.js has no wind line; the service worker falls back
-  // file by file)
-  if ($("lWind")) $("lWind").textContent = windLine(L);
+  opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
@@ -811,10 +809,10 @@ function render(alpha, real) {
   // (the flags fly with the open air's wind in stepLife())
   const feel = windNow(st.idx), along = feel.x * Math.sin(ch) + feel.z * Math.cos(ch), left = feel.x * Math.cos(ch) - feel.z * Math.sin(ch);
   const wkey = Math.round(feel.ms) + ":" + Math.round(Math.atan2(-left, along) * 180 / Math.PI / 5) * 5;
-  if (wkey !== windKey && $("windArrow") && $("windSpd")) {
+  if (wkey !== windKey) {
     windKey = wkey; const [ms, deg] = wkey.split(":");
-    $("windArrow").style.transform = "rotate(" + deg + "deg)"; $("windArrow").style.opacity = +ms ? 1 : 0.3;
-    $("windSpd").textContent = ms + "\u00a0m/s";
+    opt("windArrow", (el) => { el.style.transform = "rotate(" + deg + "deg)"; el.style.opacity = +ms ? 1 : 0.3; });
+    opt("windSpd", (el) => (el.textContent = ms + "\u00a0m/s"));
   }
 
   // HUD and engine
@@ -840,7 +838,7 @@ function render(alpha, real) {
 }
 
 // The route map: see-through, the road from above with north up (as you drive away from the camera at the start),
-// a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
+// tunnels dashed, a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
 // M, the 🗺 button or a controller's Select turns it on and off (SETTINGS.map). The road is drawn once per level.
 const mapView = { key: "", road: null, w: 0, h: 0, f: null, S: null };
 function mapSize() { return innerHeight <= 500 ? 110 : 150; } // the longest side in CSS pixels: smaller on a phone held sideways
@@ -857,7 +855,14 @@ function mapFit(cv) {
   const road = new Path2D();
   S.forEach((s, i) => { const [a, b] = mapView.f(s.x, s.z); i ? road.lineTo(a, b) : road.moveTo(a, b); });
   road.closePath();
-  Object.assign(mapView, { road, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+  // the tunnels: the road under the mountain, drawn dashed as on a real map
+  const tun = new Path2D();
+  if (typeof tunnelK !== "undefined") S.forEach((s, i) => {
+    if (!tunnelK[i]) return;
+    const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
+    tun.moveTo(a, b); tun.lineTo(c, e);
+  });
+  Object.assign(mapView, { road, tun, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
 }
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
@@ -873,6 +878,7 @@ function drawMap(cx, cz, w) {
   g.lineJoin = g.lineCap = "round";
   g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7 * d; g.stroke(mapView.road);
   g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);
+  if (mapView.tun) { g.strokeStyle = "#3a3a3a"; g.lineWidth = 3.4 * d; g.setLineDash([3 * d, 3 * d]); g.lineCap = "butt"; g.stroke(mapView.tun); g.setLineDash([]); g.lineCap = "round"; }
   // the start and finish line, across the road
   const s0 = S[0], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
   g.strokeStyle = "#ffd23f"; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();
