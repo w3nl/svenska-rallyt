@@ -58,15 +58,6 @@ function setRole(r) {
   if (typeof onNetChange === "function") onNetChange();
   if (NET.role === "watch" && mode === "menu" && roomRace()) startWatch(); // a race is on: watch it right away
 }
-// Someone who joins while the room races can only watch that race (a started race is never joined halfway): the
-// first time others are heard after joining (NET.fresh, set in netJoin), a race on makes you a spectator (NET.late).
-// Once that race is over you are a racer again (onNetChange() in main.js), unless you pressed Watch yourself.
-function lateJoin(busy) {
-  if (!NET.fresh || !Object.values(NET.peers).some((p) => p.hello)) return false;
-  NET.fresh = false;
-  if (!busy || NET.role === "watch") return false;
-  NET.late = true; setRole("watch"); return true;
-}
 // The racers in the room, sorted by id: everyone computes the same list, so a racer's number (its place in this
 // list, from 1) is the same on every screen, and it is the order of the starting grid.
 function racerOrder() {

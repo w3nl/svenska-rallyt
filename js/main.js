@@ -174,7 +174,7 @@ function onNetChange() {
   // the three steps of a room: open (waiting for the start), a race on, the result of the last race
   const rows = resultRows(), phase = busy ? 2 : rows.length && NET.res ? 3 : 1;
   $("phases").querySelectorAll("li").forEach((li, i) => li.classList.toggle("on", i + 1 === phase));
-  // who comes in while a race is on watches it: they can race from the next race on (lateJoin() in net.js)
+  // who comes in while a race is on watches it: they can race from the next race on (lateJoin())
   if (on && lateJoin(busy)) return; // setRole() drew the room again (or started watching)
   if (!busy && NET.late && on) { NET.late = false; setRole("race"); return; } // that race is over: you race the next one
   $("asRacer").disabled = busy && watcher;
@@ -200,6 +200,16 @@ function onNetChange() {
   }
   $("watchBtn").hidden = !busy;
   if (mode === "result") showResult();
+}
+// Someone who joins while the room races can only watch that race (a started race is never joined halfway): the
+// first time others are heard after joining (NET.fresh, set in netJoin), a race on makes you a spectator (NET.late).
+// Kept in main.js, its only caller, so a main.js next to an older cached net.js still works.
+// Once that race is over you are a racer again (onNetChange() in main.js), unless you pressed Watch yourself.
+function lateJoin(busy) {
+  if (!NET.fresh || !Object.values(NET.peers).some((p) => p.hello)) return false;
+  NET.fresh = false;
+  if (!busy || NET.role === "watch") return false;
+  NET.late = true; setRole("watch"); return true;
 }
 // While nobody else is in the room: how the search goes, so a room that stays empty says why
 function searchNote() {
