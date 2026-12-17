@@ -32,14 +32,14 @@ function buildMyCar() {
 function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) });
+  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "");
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.y = heightAt(st.x, st.z, i); st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.idx = i;
   st.sunk = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
@@ -592,6 +592,50 @@ function stepCar(dt) {
   st.vf = vf; st.gas = gas;
 }
 
+// The engines (a car's `engine`), for the sound: cyl cylinders (the firing note is rpm / 60 · cyl / 2), lope how
+// much an uneven beat at half engine order comes through (a narrow-angle V4 throbs, a five warbles, a six is smooth),
+// smooth the second harmonic, turbo (whistle and a hiss when you lift off), idle and red line in rpm. Kept in main.js
+// beside render(), which needs it (a main.js next to an older cached data.js still works: a car without `engine` is an i4).
+const ENGINES = {
+  v4: { cyl: 4, lope: 0.9, smooth: 0.3, turbo: false, idle: 850, red: 5500 },
+  i4: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: false, idle: 800, red: 6000 },
+  i4t: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: true, idle: 850, red: 6200 },
+  i5t: { cyl: 5, lope: 0.55, smooth: 0.5, turbo: true, idle: 750, red: 6500 },
+  v6t: { cyl: 6, lope: 0.25, smooth: 0.8, turbo: true, idle: 750, red: 6500 }
+};
+// The gearbox and the revs, for the sound and the HUD (the car's speed comes from carEngine(); the gears do not change
+// it). Each car has its own manual gearbox (`gears` in CARS) and engine (ENGINES); the final drive is chosen so the
+// red line comes at the top speed in top gear. Shifting is done for you: up near the red line under gas (earlier when
+// you cruise), down when the revs drop low, with a short pause while the clutch is out. Pulling away, the clutch slips:
+// the revs stay up until the wheels catch up. Before the start you can rev the engine.
+function gearing(c) {
+  const e = ENGINES[c.engine] || ENGINES.i4, g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
+  const final = (e.red * 0.97 / 60) * 2 * Math.PI * r / ((c.kmh / 3.6) * g[g.length - 1]);
+  return { e, g, r, final };
+}
+function gearRpm(gr, gear, v) { return Math.abs(v) / (2 * Math.PI * gr.r) * 60 * gr.g[gear - 1] * gr.final; }
+function driveTrain(dt) {
+  const gr = gearing(CARS[carI]), e = gr.e, top = gr.g.length, v = st.vf || 0;
+  const live = mode === "race" && st.running && !st.sunk && !st.finished;
+  const gas = live ? st.gas || 0 : mode === "race" && !st.running && !st.finished ? input.gas : 0;
+  st.gear = Math.min(top, Math.max(1, st.gear || 1));
+  st.shiftT = Math.max(0, (st.shiftT || 0) - dt);
+  let target;
+  if (!live) {
+    st.gear = 1;
+    target = e.idle + gas * (e.red * 0.8 - e.idle); // standing still: free revs
+  } else {
+    const at = gearRpm(gr, st.gear, v), up = gas > 0.3 ? e.red * 0.93 : e.red * 0.6;
+    if (st.shiftT <= 0 && st.gear < top && at > up) { st.gear++; st.shiftT = 0.18; }
+    else if (st.shiftT <= 0 && st.gear > 1 && at < e.red * (gas > 0.3 ? 0.42 : 0.3)) { st.gear--; st.shiftT = 0.14; }
+    target = Math.max(gearRpm(gr, st.gear, v), st.gear === 1 ? e.idle + gas * (e.red * 0.45 - e.idle) : e.idle);
+    if (st.shiftT > 0) target = Math.max(e.idle, target * (gas > 0.3 ? 0.97 : 1)); // clutch out: the revs fall to the new gear
+  }
+  target = Math.min(e.red * 1.02, target);
+  st.rpm = (st.rpm || e.idle) + (target - (st.rpm || e.idle)) * Math.min(1, dt * (st.shiftT > 0 ? 18 : live ? 14 : 6));
+  st.load = st.shiftT > 0 ? 0 : gas; // what the engine is asked for: the sound's voice under load
+}
+
 // where everyone is in the race: laps done plus the way round this lap
 function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + idx; }
 
@@ -629,6 +673,7 @@ function clock(real) {
 function step() {
   if (frozen()) return;
   stepCar(STEP);
+  driveTrain(STEP);
   stepDust(STEP);
   stepSnow(STEP, now, st.x, st.z);
   // send our position to the others
@@ -703,8 +748,8 @@ function render(alpha, real) {
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
-  const gears = [0, 40, 70, 105, 145, 185], g = Math.max(1, gears.filter((v) => kmh >= v).length);
-  const lo = gears[g - 1], hi = gears[g] || 240, rpm = Math.min(1, (kmh - lo) / (hi - lo)), dots = Math.round(rpm * 7);
+  const eng = ENGINES[CARS[carI].engine] || ENGINES.i4, rev = st.rpm || eng.idle, g = st.gear || 1;
+  const rpm = Math.max(0, Math.min(1, (rev - eng.idle) / (eng.red - eng.idle))), dots = Math.round(rpm * 7);
   $("spd").textContent = kmh + " " + t("kmh");
   $("gear").textContent = g + " " + "●".repeat(dots) + "○".repeat(7 - dots);
   $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;
@@ -717,7 +762,8 @@ function render(alpha, real) {
     $("pos").textContent = ahead + 1 + " / " + (racers.length + 1);
   }
   drawMap(cx, cz, w);
-  engineSound(rpm, g, st.gas, mode === "race" && st.running);
+  if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0);
+  else engineSound(rpm, g, st.gas, mode === "race" && st.running);
   countFps(real);
   renderer.render(scene, camera);
 }

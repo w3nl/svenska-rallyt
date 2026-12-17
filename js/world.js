@@ -837,9 +837,15 @@ function makeCar(def, label) {
   else if (P.tail === "c30") {
     // the glass tailgate: a black glass panel framed by a dark band with a round bottom, tall lights along the rear
     // pillars that step out at the bottom, and red reflectors low in the bumper
-    const yB = belt - 0.34, glassBlack = mat(0x0d1318, { roughness: 0.06, metalness: 0.5 });
-    slab(Wd * 0.6, glassBlack, 0, yB, bodyTopR, (y) => rz(y) - 0.012);
-    slab(cabW * 0.82, glassBlack, 0, foot + 0.01, cab[cab.length - 2][1] - 0.03, rearCab);
+    // the glass is big: from just under the roof down to well below the belt, as wide as the lights let it be
+    // the glass is big: one dark pane from just under the roof, over the deck behind the glasshouse, down to well
+    // below the belt, as wide as the lights let it be; it stands a little outside the rounded body so it shows
+    const yB = belt - 0.34, glassBlack = mat(0x0c1218, { roughness: 0.04, metalness: 0.65 });
+    const gTop = cab[cab.length - 2][1] - 0.015, gMid = (foot + gTop) / 2;
+    const pane = (w, ya, za, yb, zb) => { const o = box(w, Math.hypot(yb - ya, zb - za) + 0.03, 0.04, glassBlack, 0, (ya + yb) / 2, (za + zb) / 2); o.rotation.x = Math.atan2(zb - za, yb - ya); };
+    const pts = [[yB, rz(yB) - 0.05, 2 * (halfAt(belt) - 0.25)], [bodyTopR + 0.03, rz(bodyTopR) - 0.1, 2 * (halfAt(belt) - 0.25)],
+      [foot - 0.01, rearCab(foot) - 0.09, 2 * (gx(foot + 0.05) - 0.17)], [gMid, rearCab(gMid) - 0.035, 2 * (gx(gMid) - 0.2)], [gTop, rearCab(gTop) - 0.035, 2 * (gx(gTop) - 0.22)]];
+    for (let i = 1; i < pts.length; i++) pane(Math.min(pts[i - 1][2], pts[i][2]), pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
     slab(Wd * 0.7, mat(0x3a3d42), 0, yB - 0.12, yB + 0.02, (y) => rz(y) - 0.006);
     for (const k of [-1, 1]) { const c = box(0.3, 0.08, 0.05, mat(0x3a3d42), k * Wd * 0.33, yB + 0.03, rz(yB + 0.03) - 0.006); c.rotation.z = -k * 0.55; }
     const top = cab[cab.length - 2][1] - 0.04, xL = (y) => gx(y) - 0.06;
@@ -887,7 +893,8 @@ function makeCar(def, label) {
   c.fillStyle = "#111"; c.font = "800 34px Rubik, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(def.num, 32, 34);
   const nm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true });
   [-1, 1].forEach((k) => { const ny = Math.max(0.74, belt - 0.24), p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), nm); p.position.set(k * (halfAt(ny) + 0.02), ny, doorZ); p.rotation.y = k * Math.PI / 2; body.add(p); });
-  // extras, as whole words (lights is not lights2, lip is not bootlip): rally lamps, roof rack, mud flaps, spoiler, bonnet scoop, glass tailgate
+  // extras, as whole words (lights is not lights2, lip is not bootlip, spoiler is not roofspoiler): rally lamps, roof rack,
+  // mud flaps, rally wing, roof wing, roof spoiler, spoiler, bonnet scoop, glass tailgate
   const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
   if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
   if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
@@ -899,6 +906,18 @@ function makeCar(def, label) {
     const plate = box(cabW * 1.04, 0.06, 0.48, wm, 0, wy, wz); plate.rotation.x = -0.1;
     for (const k of [-1, 1]) { box(0.04, 0.16, 0.5, black, k * cabW * 0.53, wy + 0.02, wz); box(0.06, 0.22, 0.1, black, k * cabW * 0.3, wy - 0.13, wz + 0.1); }
     box(0.4, 0.05, 0.03, tailM, 0, wy - 0.03, wz - 0.28);
+  }
+  if (ex2.includes("roofwing")) {
+    // a big roof wing: from the end of the roof far back over the glass tailgate, with side fins and a brake light
+    // in gloss black, raised on its side fins so you look through the gap onto the glass
+    const wm = mat(0x111214, { roughness: 0.25, metalness: 0.2 }), y = roofY + 0.12, len = 0.5, zc = roofR - 0.2;
+    const plate = box(cabW * 0.96, 0.05, len, wm, 0, y, zc); plate.rotation.x = 0.12;
+    for (const k of [-1, 1]) box(0.05, 0.16, len * 0.95, wm, k * cabW * 0.47, y - 0.06, zc);
+    box(0.36, 0.035, 0.03, tailM, 0, y - 0.035, zc - len / 2 - 0.01);
+  }
+  if (ex2.includes("roofspoiler")) {
+    // a slim sporty roof spoiler: a short lip at the end of the roof over the tailgate, gently down
+    const sp = box(cabW * 0.86, 0.04, 0.2, mat(def.roof, { roughness: 0.5 }), 0, roofY - 0.01, roofR - 0.06); sp.rotation.x = 0.1;
   }
   if (ex2.includes("spoiler")) {
     // on a sloping hatch it sits on the slope; on an estate's upright tailgate at the end of the roof, tilted down

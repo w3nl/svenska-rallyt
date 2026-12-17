@@ -9,7 +9,7 @@ test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
   await expect(page.locator("#cName")).toHaveText("Lodjur");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#cName")).toHaveText("Varg");
-  await expect(page.locator("#spec")).toHaveText("220 km/h · 0-100 in 8.7 s");
+  await expect(page.locator("#spec")).toHaveText("220 km/h · 0-100 in 8.7 s · four-cylinder turbo · 5-speed");
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator("#cName")).toHaveText("Lodjur");
   await page.keyboard.press("ArrowDown");
@@ -38,9 +38,9 @@ test("every car builds: a shaped body, four wheels on the ground, and its descri
 });
 
 for (const [lang, start, settings, spec] of [
-  ["nl", "Start", "⚙ Instellingen", "145 km/u · 0-100 in 14,5 s"],
-  ["en", "Start", "⚙ Settings", "145 km/h · 0-100 in 14.5 s"],
-  ["sv", "Starta", "⚙ Inställningar", "145 km/h · 0–100 på 14,5 s"]
+  ["nl", "Start", "⚙ Instellingen", "145 km/u · 0-100 in 14,5 s · V4 · 4 versnellingen"],
+  ["en", "Start", "⚙ Settings", "145 km/h · 0-100 in 14.5 s · V4 · 4-speed"],
+  ["sv", "Starta", "⚙ Inställningar", "145 km/h · 0–100 på 14,5 s · V4 · 4-växlad"]
 ]) {
   test(`the menu in ${lang}`, async ({ page }) => {
     await seed(page, { lang });

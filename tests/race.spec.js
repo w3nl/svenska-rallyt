@@ -163,3 +163,36 @@ test("the route map shows the road and the cars, and M, the button or Select tur
   await page.evaluate(() => uiAction("select", "pad"));
   await expect(page.locator("#map")).toBeHidden();
 });
+
+test("each car has its own engine and manual gearbox: the red line comes at its top speed in top gear", async ({ page }) => {
+  const cars = await page.evaluate(() => CARS.map((c) => {
+    const gr = gearing(c);
+    return [c.name, c.engine in ENGINES, c.gears.length, Math.round(gearRpm(gr, c.gears.length, c.kmh / 3.6) / gr.e.red * 100)];
+  }));
+  for (const [name, known, , atTop] of cars) { expect(known, name).toBe(true); expect(atTop, name).toBe(97); }
+  const n = Object.fromEntries(cars.map(([name, , g]) => [name, g]));
+  expect([n.Lodjur, n.Varg, n.Falk, n.Järv]).toEqual([4, 5, 6, 6]);
+});
+
+test("pulling away the gearbox shifts up, the revs drop at each shift and never pass the red line", async ({ page }) => {
+  await page.evaluate(() => setCar(CARS.findIndex((c) => c.name === "Varg")));
+  await page.evaluate(() => startRace(true));
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const c = CARS[carI], red = ENGINES[c.engine].red, top = c.kmh / 3.6, log = [];
+    // full gas from standstill to top speed along the engine's own curve, one fixed step at a time
+    const e = carEngine(c);
+    for (let v = 0, i = 0; i < 60 * 60; i++) { v += (e.a - e.b * v) / 60; st.vf = v; st.gas = 1; driveTrain(1 / 60); log.push([st.gear, st.rpm]); }
+    const shifts = [];
+    for (let i = 1; i < log.length; i++) if (log[i][0] !== log[i - 1][0]) shifts.push([log[i - 1][0], log[i][0], log[i - 1][1], log[Math.min(log.length - 1, i + 15)][1]]);
+    st.vf = 0;
+    return { top: log[log.length - 1][0], max: Math.max(...log.map((l) => l[1])) / red, shifts, n: c.gears.length };
+  });
+  expect(r.top).toBe(r.n);
+  expect(r.shifts.length).toBe(r.n - 1);
+  expect(r.max).toBeLessThanOrEqual(1.02);
+  for (const [from, to, before, after] of r.shifts) { expect(to).toBe(from + 1); expect(after).toBeLessThan(before); }
+  // the HUD shows the gear and the revs
+  expect(await page.evaluate(() => { st.gear = 3; st.rpm = ENGINES[CARS[carI].engine].red; render(1, 1 / 60); return $("gear").textContent; })).toBe("3 ●●●●●●●");
+  expect(await page.evaluate(() => { try { engineVoice(ENGINES.i5t, 3000, 1, 1); return true; } catch (e) { return String(e); } })).toBe(true);
+});
