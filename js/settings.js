@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 6;
+const GAME_VERSION = 21;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -11,7 +11,7 @@ const STANDALONE = matchMedia("(display-mode: standalone)").matches || matchMedi
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: matchMedia("(pointer: coarse)").matches ? "mid" : "high",
-  fps: false, camera: "high"
+  fps: false, camera: "high", map: true
 };
 const SETTINGS = (() => {
   try { return Object.assign({}, SETTINGS_DEFAULT, JSON.parse(localStorage.getItem("rallyt-settings") || "{}")); }
@@ -57,6 +57,7 @@ function buildSettings() {
     `<p class="help">${t("qualityHelp")}</p>` +
     `<div class="setrow"><span>${t("camera")}</span><div class="seg3" id="setCamera">${cam}</div></div>` +
     `<p class="help">${t("cameraHelp")}</p>` +
+    sw("setMap", "map", "showMap") +
     sw("setFps", "fps", "showFps") +
     `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
@@ -70,6 +71,7 @@ function buildSettings() {
   toggle("setSound", "sound", applySound);
   toggle("setEngine", "engine", applySound);
   toggle("setEffects", "effects", applySound);
+  toggle("setMap", "map");
   toggle("setFps", "fps", applyFps);
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
@@ -147,7 +149,27 @@ function installHelp() {
 }
 
 // the service worker: installable and playable offline (not in a frame, and only over https or on this computer)
+// It serves one whole release from its cache (offline first); here the page asks for a newer release: when the
+// game opens (sw.js fetched past every HTTP cache), when it comes back to the front, and every half hour.
+// A new release installs in the background and takes over: newVersionReady() then reloads, or offers to.
 if ("serviceWorker" in navigator && !EMBEDDED && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
-  addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+  const hadWorker = !!navigator.serviceWorker.controller; // the first install of all is no update
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) newVersionReady(); });
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+      const check = () => reg.update().catch(() => {}); // offline: try again later
+      check();
+      setInterval(check, 30 * 60 * 1000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    }).catch(() => {});
+  });
+}
+// A new release is ready. In the menu and not in a room, the page simply reloads into it; otherwise (a race, a
+// room, a result) the menu shows a Reload button, and going back to the menu on your own reloads (toMenu()).
+let updateReady = false;
+function newVersionReady() {
+  updateReady = true;
+  if (typeof mode !== "undefined" && mode === "menu" && !(typeof netOn === "function" && netOn())) { location.reload(); return; }
+  const box = document.getElementById("updateBox"); if (box) box.hidden = false;
 }
 // @license-end

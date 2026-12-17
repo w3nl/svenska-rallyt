@@ -17,6 +17,8 @@ if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
 for (const [o, k] of Object.entries(OLD_LEVEL)) { const b = store.get("best-" + o, null); if (b !== null && store.get("best-" + k, null) === null) store.set("best-" + k, b); }
 if (!CARS[carI]) carI = 0;
 const st = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, w: 0, steer: 0, idx: 0, half: false, lap: 1, lapStart: 0, laps: [], best: null, running: false, finished: false, startIdx: 10 };
+// the point the menu camera circles (menuFrame()); set: false makes it jump there, as on a new track
+const menuView = { x: 0, y: 0, z: 0, r: 0, set: false };
 let C = CARS[carI], me = null, countdown = 0, now = 0, camH = 0, sendTimer = 0;
 
 function playerName() { return ($("name").value || "").trim().slice(0, 16) || t("player"); }
@@ -30,19 +32,32 @@ function buildMyCar() {
 function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) });
+  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "");
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.y = heightAt(st.x, st.z, i); st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.vy = 0; st.gy = st.y; st.idx = i;
   st.sunk = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
-// starting grid: two side by side, three rows; alone you start in the middle of the road
-function gridSlot(n, alone) { return { i: [10, 10, 5, 5, 1, 1][n], side: alone ? 0 : n % 2 ? -3.2 : 3.2 }; }
+// The starting grid: two cars wide and staggered. Number 1 stands front left, 2 on the right half a car gap behind,
+// 3 behind 1, 4 behind 2, and so on: every car GRID_GAP behind the one before, so each column has a car every two
+// gaps. The front of the grid moves forward only when a long grid would reach back over the start line.
+const GRID_GAP = 4.5, GRID_SIDE = 2.6;
+function gridBack(from, metres) {
+  let i = from, d = 0;
+  while (d < metres && i > 1) { d += Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z); i--; }
+  return i;
+}
+function gridSlot(n, total) {
+  if (total < 2) return { i: 10, side: 0 };
+  let front = 10;
+  while (gridBack(front, (total - 1) * GRID_GAP) <= 1 && front < M / 4) front++;
+  return { i: gridBack(front, n * GRID_GAP), side: n % 2 ? -GRID_SIDE : GRID_SIDE };
+}
 const SUNK_TIME = 2.5; // seconds in the water before you are put back on the road
 function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 
@@ -50,10 +65,11 @@ function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 function setLevel(k, quiet) {
   level = k; store.set("level", k);
   levelInfo();
-  buildWorld(k); menuPlace(true); camH = st.h;
+  buildWorld(k); menuPlace(true); camH = st.h; menuView.set = false;
   st.best = +store.get("best-" + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
+  if (netOn() && NET.code) showRoomLink(); // the invitation link in the address bar follows the track
 }
 function setCar(i) {
   carI = (i + CARS.length) % CARS.length; store.set("car", CARS[carI].name);
@@ -68,7 +84,7 @@ function levelInfo() {
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
 }
 function stepLevel(d) {
-  if (netOn() && leader()) return; // in a room the player who starts the races picks the track
+  if (netOn()) return; // a room keeps the track its host picked when hosting
   const k = Object.keys(LEVELS), i = k.indexOf(level); setLevel(k[(i + d + k.length) % k.length]);
 }
 // in a room's menu: take the track the race starter picked
@@ -80,7 +96,7 @@ function followLeader() {
 let menuSlot = "";
 function menuPlace(force) {
   const order = netOn() ? lobbyOrder() : [], n = order.indexOf(NET.selfId);
-  const slot = n >= 0 && order.length > 1 ? gridSlot(n % 6, false) : { i: 10, side: 0 }, key = level + ":" + slot.i + ":" + slot.side;
+  const slot = n >= 0 && order.length > 1 ? gridSlot(n, order.length) : { i: 10, side: 0 }, key = level + ":" + slot.i + ":" + slot.side;
   if (!force && key === menuSlot) return;
   menuSlot = key; place(slot.i, slot.side);
 }
@@ -91,46 +107,103 @@ $("next").onclick = () => setCar(carI + 1);
 $("go").onclick = () => startRace(true);
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
-// a typed code joins that room; an empty one, or New room, makes a room of your own, whose races you start
-$("join").onclick = () => { const c = $("code").value; netJoin(c || newRoomCode(), !c); };
-$("newCode").onclick = () => { $("code").value = newRoomCode(); netJoin($("code").value, true); };
+// Two ways in: Host makes a room of your own (you pick the track and start the races), Join takes a code and
+// rides along on the host's track (you choose only your car and name)
+$("join").onclick = () => {
+  const c = $("code").value.trim();
+  if (!c) { netStatus(t("needCode")); $("code").focus(); return; }
+  hideMismatch(); netJoin(c, false);
+};
+$("newCode").onclick = () => { hideMismatch(); $("code").value = newRoomCode(); netJoin($("code").value, true); };
+// Elements new in this release are looked up with opt(): the service worker can answer the page from an older
+// cached release while the scripts come fresh, and the game must still start then (see AGENTS.md)
+function opt(id, fn) { const el = $(id); if (el) fn(el); }
+// the version of the room a link came from, while its mismatch is shown (redrawn in a new language)
+let mismatchV = 0;
+opt("reload", (el) => (el.onclick = () => location.reload()));
+opt("updateBtn", (el) => (el.onclick = () => location.reload()));
+
+// The invitation link: the room, the host's track (a joiner loads it before connecting) and the game's version
+// (a joiner on another version is told so instead of joining; see the invite handling at the end of this file).
+// A guest's link carries the host's track too, also while the guest still looks at a result on the old one.
+function roomLink() {
+  const L = netOn() && leader(), lv = L && L.level ? L.level : level;
+  return location.origin + location.pathname + "?room=" + NET.code + "&level=" + encodeURIComponent(lv) + "&v=" + GAME_VERSION;
+}
+// the address bar shows the invitation link while in a room, so a link copied from there is right as well
+function showRoomLink() {
+  const want = roomLink().slice(location.origin.length);
+  if (location.pathname + location.search !== want) { try { history.replaceState(null, "", want); } catch (_) {} }
+}
+// players in the room on another version of the game (from their hello), so the room can warn about it
+function otherVersions() { return Object.values(NET.peers).filter((p) => p.hello && p.v !== GAME_VERSION); }
 $("leave").onclick = () => netLeave();
 $("copy").onclick = async () => {
-  const url = location.origin + location.pathname + "?room=" + NET.code;
+  const url = roomLink();
   try { await navigator.clipboard.writeText(url); $("copy").textContent = t("copied"); }
   catch (_) { $("copy").textContent = url; }
   setTimeout(() => ($("copy").textContent = t("copyLink")), 2500);
 };
 $("resume").onclick = () => resume();
-$("quit").onclick = () => toMenu();
+// In a room a race is not left for the menu: you finish it, or you leave the room (and so the race). To pick another
+// car or track mid-race, leave the room; the pause card only offers settings and controls.
+$("quit").onclick = () => { if (netOn()) netLeave(); toMenu(); };
 $("pauseBtn").onclick = () => pause();
 $("settingsBtn").onclick = () => openSettings("choose");
 $("watchBtn").onclick = () => startWatch();
 $("watchBack").onclick = () => stopWatch();
 $("asRacer").onclick = () => setRole("race");
-$("asWatcher").onclick = () => setRole("watch");
+$("asWatcher").onclick = () => { NET.late = false; setRole("watch"); }; // chosen yourself: stay a spectator
 // while in a room, check now and then whether a race started or ended (the Start and Watch buttons follow)
-setInterval(() => { if (netOn() && mode === "menu") onNetChange(); }, 1000);
+// (and in the result, who is still driving and on which lap)
+setInterval(() => { if (netOn() && (mode === "menu" || mode === "result")) onNetChange(); }, 1000);
 $("helpBtn").onclick = () => openHelp("choose");
 $("pSettings").onclick = () => openSettings("pauseCard");
 $("pHelp").onclick = () => openHelp("pauseCard");
 $("settingsBack").onclick = () => closeSettings();
 $("helpBack").onclick = () => closeHelp();
 $("reset").onclick = () => resetCar();
+opt("mapBtn", (b) => (b.onclick = () => { toggleMap(); b.blur(); }));
+
+// The menu has three views (#choose[data-view]): "solo" (track, car, Start, and Race together), "together" (before
+// a room: your name, Host a room with its track picker, or Join with a code) and "room" (in a room: the track to see,
+// your car until the race starts, the room). The track picker moves into the host part in "together".
+let togetherOpen = false;
+function menuMode() { return netOn() ? "room" : togetherOpen ? "together" : "solo"; }
+function showView() {
+  const c = $("choose"), v = menuMode(), slot = document.getElementById("hostLevel");
+  if (c.dataset.view === v) return;
+  c.dataset.view = v;
+  if (!slot || !document.getElementById("carPick")) return; // a page from the release before
+  if (v === "together") slot.appendChild($("levels")); else c.insertBefore($("levels"), $("carPick"));
+}
+function openTogether() { togetherOpen = true; showView(); opt("newCode", (b) => b.focus({ preventScroll: true })); }
+function closeTogether() { togetherOpen = false; hideMismatch(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
+opt("togetherBtn", (b) => (b.onclick = openTogether));
+opt("mpBack", (b) => (b.onclick = closeTogether));
 
 function onNetChange() {
   const on = netOn();
+  showView();
   $("mpOff").hidden = on; $("mpOn").hidden = !on;
   $("roomCode").textContent = NET.code;
-  $("netStatus").textContent = NET.status;
+  $("netStatus").textContent = NET.status || (on ? searchNote() : "");
   const L = on ? leader() : null, busy = on && !!roomRace(), watcher = spectator();
   // the three steps of a room: open (waiting for the start), a race on, the result of the last race
   const rows = resultRows(), phase = busy ? 2 : rows.length && NET.res ? 3 : 1;
   $("phases").querySelectorAll("li").forEach((li, i) => li.classList.toggle("on", i + 1 === phase));
+  // who comes in while a race is on watches it: they can race from the next race on (lateJoin())
+  if (on && lateJoin(busy)) return; // setRole() drew the room again (or started watching)
+  if (!busy && NET.late && on) { NET.late = false; setRole("race"); return; } // that race is over: you race the next one
+  $("asRacer").disabled = busy && watcher;
+  opt("lateNote", (el) => (el.hidden = !(busy && watcher && NET.late)));
   $("asRacer").setAttribute("aria-pressed", String(!watcher)); $("asWatcher").setAttribute("aria-pressed", String(watcher));
   $("peers").innerHTML = on ? peerList(L) : "";
   $("lastRace").hidden = phase !== 3;
   if (phase === 3) $("lastRace").innerHTML = `<b>${t("lastRace")}</b>` + resultList(rows);
+  const odd = on ? otherVersions() : [];
+  opt("versionNote", (el) => (el.textContent = odd.length ? t("versionWarn", { names: odd.map((p) => p.name || t("player")).join(", "), v: GAME_VERSION }) : ""));
+  if (on && NET.code) showRoomLink();
   $("hostNote").textContent = !on ? "" : L ? t("hostNote", { name: L.name || t("player") }) : peerCount() ? t("youStart") : "";
   const ready = canStart();
   $("go").disabled = !ready;
@@ -146,18 +219,39 @@ function onNetChange() {
   $("watchBtn").hidden = !busy;
   if (mode === "result") showResult();
 }
+// Someone who joins while the room races can only watch that race (a started race is never joined halfway): the
+// first time others are heard after joining (NET.fresh, set in netJoin), a race on makes you a spectator (NET.late).
+// Kept in main.js, its only caller, so a main.js next to an older cached net.js still works.
+// Once that race is over you are a racer again (onNetChange() in main.js), unless you pressed Watch yourself.
+function lateJoin(busy) {
+  if (!NET.fresh || !Object.values(NET.peers).some((p) => p.hello)) return false;
+  NET.fresh = false;
+  if (!busy || NET.role === "watch") return false;
+  NET.late = true; setRole("watch"); return true;
+}
+// While nobody else is in the room: how the search goes, so a room that stays empty says why
+function searchNote() {
+  if (peerCount() || mode !== "menu") return "";
+  const rc = typeof relayCount === "function" ? relayCount() : null;
+  if (rc && !rc[0] && performance.now() - NET.joinedAt > 8000) return t("noRelays");
+  const base = rc ? t("relays", { n: rc[0], all: rc[1] }) + " · " : "";
+  return base + t(performance.now() - NET.joinedAt > 20000 ? "nobodyYet" : "searching", { code: NET.code });
+}
 // Everyone in the room: racers first, with their number (the grid order), then the spectators; each with what they
 // are (host: starts the races; guest: races; spectator: watches) and their car
 function peerList(L) {
   const all = [{ id: NET.selfId, name: playerName(), car: carI, role: NET.role, me: true, lead: !L }]
-    .concat(Object.values(NET.peers).filter((p) => p.hello).map((p) => ({ id: p.id, name: p.name, car: p.car, role: p.role, racing: !!p.racing, lead: L === p })));
+    .concat(Object.values(NET.peers).filter((p) => p.hello).map((p) => ({ id: p.id, name: p.name, car: p.car, role: p.role, racing: !!p.racing, lead: L === p, v: p.v })));
   for (const p of all) p.num = p.role === "watch" ? 0 : racerNumber(p.id);
   all.sort((a, b) => (a.num || 99) - (b.num || 99) || (a.id < b.id ? -1 : 1));
   return all.map((p) => {
-    const tag = p.lead ? "host" : p.role === "watch" ? "watcher" : "guest";
-    const tags = `<i class="tag ${tag}">${t("tag_" + tag)}</i>` + (p.lead && p.role === "watch" ? ` <i class="tag watcher">${t("tag_watcher")}</i>` : "");
+    // alone in a room you joined, you are a guest (you only lead once others are there to start for)
+    const lead = p.lead && !(p.me && !NET.host && !peerCount());
+    const tag = lead ? "host" : p.role === "watch" ? "watcher" : "guest";
+    const tags = `<i class="tag ${tag}">${t("tag_" + tag)}</i>` + (lead && p.role === "watch" ? ` <i class="tag watcher">${t("tag_watcher")}</i>` : "");
     const car = p.role === "watch" ? "" : " · " + esc(CARS[p.car] ? CARS[p.car].name : "");
-    return `<li${p.me ? ' class="me"' : ""}><span class="num">${p.num || "👀"}</span><b>${esc(p.name || "…")}</b>${p.me ? " (" + t("you") + ")" : ""} ${tags}${car}${p.racing ? " · " + t("onTrack") : ""}</li>`;
+    const ver = !p.me && p.v !== GAME_VERSION ? ` <i class="tag warn">⚠ ${p.v ? t("versionTag", { v: p.v }) : "?"}</i>` : "";
+    return `<li${p.me ? ' class="me"' : ""}><span class="num">${p.num || "👀"}</span><b>${esc(p.name || "…")}</b>${p.me ? " (" + t("you") + ")" : ""} ${tags}${ver}${car}${p.racing ? " · " + t("onTrack") : ""}</li>`;
   }).join("");
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -238,7 +332,7 @@ function watchRace(id, lv, order) {
   const same = NET.res === id;
   NET.watch = id; NET.race = "";
   if (!same || !NET.order.length) NET.order = order;
-  if (!same) { NET.res = id; NET.mine = null; NET.results = {}; }
+  if (!same) { NET.res = id; NET.mine = null; NET.results = {}; resetDebris(); } // a new race: what was knocked over stands again
   for (const k in NET.peers) if (NET.peers[k].cur && NET.peers[k].cur.r !== id) { NET.peers[k].cur = null; NET.peers[k].shown = false; }
   watchI = 0; watchLost = 0; mode = "watch"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
@@ -258,7 +352,7 @@ function watchInfo() {
 function beginRace(lv, order, id) {
   NET.race = id || ""; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true);
-  const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")) % 6, order.length < 2);
+  const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
   resetDebris(); // snowmen and hay bales back where they stood
@@ -271,12 +365,14 @@ function pause() {
   if (mode !== "race") return;
   mode = "pause"; showPanel("pauseCard");
   $("pauseNote").hidden = !netOn();
+  $("quit").textContent = t(netOn() ? "leave" : "toMenu");
   $("resume").focus();
 }
 function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
 // a race on your own pauses when the page is hidden (another tab, another app on the phone)
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "race" && !netOn()) pause(); });
 function toMenu() {
+  if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
   const wasRacing = racingNow() || mode === "result";
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("watching"); NET.watch = "";
@@ -292,23 +388,42 @@ function finish() {
   st.total = total; NET.mine = { total, best };
   mode = "result"; document.body.classList.add("inmenu"); showResult();
 }
+// Someone finished while you still drive (or watch): a line in view for a few seconds with their place and time;
+// you drive on and finish the race yourself
+let toastTimer = 0;
+function onPeerDone(id) {
+  const el = document.getElementById("toast"), r = NET.results[id];
+  if (!el || !r || !(racingNow() || mode === "watch")) return;
+  const n = resultRows().indexOf(r) + 1;
+  el.innerHTML = esc(t("doneToast", { name: r.name || t("player"), n, time: fmt(r.total) })).replace(/^(🏁 )(.*?)(:)/, "$1<b>$2</b>$3");
+  el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 4000);
+}
 // The result of the last race you drove or watched: everyone who finished, fastest first (their position)
 function resultRows() {
   const rows = NET.mine ? [{ name: playerName() + " (" + t("you") + ")", total: NET.mine.total, best: NET.mine.best, me: true }] : [];
   return rows.concat(Object.values(NET.results)).sort((a, b) => a.total - b.total);
 }
+// The result screen: everyone who finished, then the racers of this race still on the track (in the room, no
+// result yet), furthest first, with their lap; it is drawn again whenever a result or a position comes in
+function standings() {
+  const driving = (NET.order || []).filter((id) => NET.peers[id] && !NET.results[id]).map((id) => {
+    const p = NET.peers[id], c = p.cur && p.cur.r === NET.res ? p.cur : null;
+    return { name: p.name || t("player"), driving: true, lap: c ? Math.min(c.l, LAPS) : 1, prog: c ? progress(c.l, c.i, false) : 0 };
+  }).sort((a, b) => b.prog - a.prog);
+  return resultRows().concat(driving);
+}
 function resultList(rows) {
-  return `<ol class="standings">${rows.map((r, i) => `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>`;
+  return `<ol class="standings">${rows.map((r, i) => r.driving
+    ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
+    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>`;
 }
 function showResult() {
   showPanel("result");
   const mine = !!NET.mine;
   $("resultTitle").textContent = mine ? t("finish") : t("phase3");
-  // still on the track: the racers of this race who are in the room and have not finished
-  const waiting = (NET.order || []).filter((id) => NET.peers[id] && !NET.results[id]).map((id) => NET.peers[id].name);
   $("resultBody").innerHTML =
-    `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(resultRows()) +
-    (waiting.length ? `<p class="help">${esc(t("stillRacing", { names: waiting.join(", ") }))}</p>` : "") +
+    `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p><p>${t("bestEver")} <b>${fmt(st.best)}</b></p>` : "");
 }
 $("back").onclick = () => toMenu();
@@ -342,22 +457,26 @@ function uiAction(a, from) {
   if (mode === "menu") {
     const f = document.activeElement;
     if (f && f.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(f.type)) return; // typing a name or code
-    if (a === "pause" && from !== "keys") openSettings("choose");
+    if (menuMode() === "together" && (a === "back" || a === "pause")) closeTogether();
+    else if (a === "pause" && from !== "keys") openSettings("choose");
     else if (a === "select") openHelp("choose");
     else if (from === "stick" || from === "pad" || from === "keys") {
-      if (a === "left") setCar(carI - 1);
+      if (menuMode() === "together") { if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1); }
+      else if (a === "left") setCar(carI - 1);
       else if (a === "right") setCar(carI + 1);
       else if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1);
-      else if (a === "ok" && from !== "keys") startRace(true);
+      else if (a === "ok" && from !== "keys" && menuMode() !== "together") startRace(true);
     }
   } else if (mode === "watch") {
     if (a === "left") watchI--; else if (a === "right") watchI++;
     else if (a === "camera") nextCamera();
+    else if (a === "map" || a === "select") toggleMap();
     else if (a === "back" || a === "pause") stopWatch();
   } else if (mode === "race") {
     if (a === "pause") pause();
     else if (a === "reset") resetCar();
     else if (a === "camera") nextCamera();
+    else if (a === "map" || a === "select") toggleMap();
   } else if (mode === "settings") {
     if (a === "back" || a === "pause") closeSettings(); else panelAction(a, from);
   } else if (mode === "help") {
@@ -466,11 +585,64 @@ function stepCar(dt) {
     return;
   }
 
+  // the height: the car rides on the surface, uphill and downhill, never in it and never floating above it. It
+  // has a vertical speed of its own: where the ground falls away faster than the car can follow (a sharp crest at
+  // speed) it leaves the road for a moment and comes down under firm gravity (springs and weight), at most a hand
+  // high; otherwise it moves with the ground. (An eased height lagged half a metre under the road uphill at speed,
+  // and as much above it downhill.)
+  const gyNow = heightAt(st.x, st.z, st.idx); // where the car is now, after this step's move (gy was before it)
+  const vyGround = Math.max(-20, Math.min(20, (gyNow - (st.gy == null ? gyNow : st.gy)) / dt)); st.gy = gyNow; // capped: a car put somewhere else does not jump
+  st.vy = (st.vy || 0) - CAR_FALL * dt; st.y += st.vy * dt;
+  if (st.y <= gyNow) { st.y = gyNow; st.vy = vyGround; } // on the ground: it moves with it
+  else if (st.y > gyNow + CAR_AIR) { st.y = gyNow + CAR_AIR; st.vy = Math.min(st.vy, vyGround); }
   // the body leans in corners and pitches under braking, gas and slopes
-  st.y += (gy - st.y) * Math.min(1, dt * 12);
   me.body.rotation.z += ((-vl * 0.012) - me.body.rotation.z) * Math.min(1, dt * 8);
   me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope)) - me.body.rotation.x) * Math.min(1, dt * 6);
   st.vf = vf; st.gas = gas;
+}
+
+// The engines (a car's `engine`), for the sound: cyl cylinders (the firing note is rpm / 60 · cyl / 2), lope how
+// much an uneven beat at half engine order comes through (a narrow-angle V4 throbs, a five warbles, a six is smooth),
+// smooth the second harmonic, turbo (whistle and a hiss when you lift off), idle and red line in rpm. Kept in main.js
+// beside render(), which needs it (a main.js next to an older cached data.js still works: a car without `engine` is an i4).
+const ENGINES = {
+  v4: { cyl: 4, lope: 0.9, smooth: 0.3, turbo: false, idle: 850, red: 5500 },
+  i4: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: false, idle: 800, red: 6000 },
+  i4t: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: true, idle: 850, red: 6200 },
+  i5t: { cyl: 5, lope: 0.55, smooth: 0.5, turbo: true, idle: 750, red: 6500 },
+  v6t: { cyl: 6, lope: 0.25, smooth: 0.8, turbo: true, idle: 750, red: 6500 }
+};
+// The gearbox and the revs, for the sound and the HUD (the car's speed comes from carEngine(); the gears do not change
+// it). Each car has its own manual gearbox (`gears` in CARS) and engine (ENGINES); the final drive is chosen so the
+// red line comes at the top speed in top gear. Shifting is done for you: up near the red line under gas (earlier when
+// you cruise), down when the revs drop low, with a short pause while the clutch is out. Pulling away, the clutch slips:
+// the revs stay up until the wheels catch up. Before the start you can rev the engine.
+function gearing(c) {
+  const e = ENGINES[c.engine] || ENGINES.i4, g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
+  const final = (e.red * 0.97 / 60) * 2 * Math.PI * r / ((c.kmh / 3.6) * g[g.length - 1]);
+  return { e, g, r, final };
+}
+function gearRpm(gr, gear, v) { return Math.abs(v) / (2 * Math.PI * gr.r) * 60 * gr.g[gear - 1] * gr.final; }
+function driveTrain(dt) {
+  const gr = gearing(CARS[carI]), e = gr.e, top = gr.g.length, v = st.vf || 0;
+  const live = mode === "race" && st.running && !st.sunk && !st.finished;
+  const gas = live ? st.gas || 0 : mode === "race" && !st.running && !st.finished ? input.gas : 0;
+  st.gear = Math.min(top, Math.max(1, st.gear || 1));
+  st.shiftT = Math.max(0, (st.shiftT || 0) - dt);
+  let target;
+  if (!live) {
+    st.gear = 1;
+    target = e.idle + gas * (e.red * 0.8 - e.idle); // standing still: free revs
+  } else {
+    const at = gearRpm(gr, st.gear, v), up = gas > 0.3 ? e.red * 0.93 : e.red * 0.6;
+    if (st.shiftT <= 0 && st.gear < top && at > up) { st.gear++; st.shiftT = 0.18; }
+    else if (st.shiftT <= 0 && st.gear > 1 && at < e.red * (gas > 0.3 ? 0.42 : 0.3)) { st.gear--; st.shiftT = 0.14; }
+    target = Math.max(gearRpm(gr, st.gear, v), st.gear === 1 ? e.idle + gas * (e.red * 0.45 - e.idle) : e.idle);
+    if (st.shiftT > 0) target = Math.max(e.idle, target * (gas > 0.3 ? 0.97 : 1)); // clutch out: the revs fall to the new gear
+  }
+  target = Math.min(e.red * 1.02, target);
+  st.rpm = (st.rpm || e.idle) + (target - (st.rpm || e.idle)) * Math.min(1, dt * (st.shiftT > 0 ? 18 : live ? 14 : 6));
+  st.load = st.shiftT > 0 ? 0 : gas; // what the engine is asked for: the sound's voice under load
 }
 
 // where everyone is in the race: laps done plus the way round this lap
@@ -484,6 +656,8 @@ addEventListener("resize", resize);
 // same on every device and a test can play exact steps (run()). Drawing happens in between and only reads.
 // The race clock and the countdown follow real time, also after the tab was in the background.
 const STEP = 1 / 60;
+// how hard the car is pulled down onto the road after a crest (m/s², gravity with the springs), and how high it may leave it
+const CAR_FALL = 25, CAR_AIR = 0.12;
 let last = performance.now(), acc = 0, lastCount = 0, watchLost = 0;
 
 // a race on your own stands still while paused, also in the settings or controls opened from the pause card;
@@ -510,6 +684,7 @@ function clock(real) {
 function step() {
   if (frozen()) return;
   stepCar(STEP);
+  driveTrain(STEP);
   stepDust(STEP);
   stepSnow(STEP, now, st.x, st.z);
   // send our position to the others
@@ -537,6 +712,7 @@ function render(alpha, real) {
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   stepGhosts(dt);
+  if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, cx, cz); // flags, spectators, animals, birds, clouds, rain
 
   // camera
   const port = innerHeight > innerWidth;
@@ -554,9 +730,10 @@ function render(alpha, real) {
       $("watchBar").textContent = t("watching", { name: w.p.name || t("player"), lap: Math.min(w.p.cur.l, LAPS) + " / " + LAPS }) + (w.n > 1 ? "  ·  ◀ ▶" : "");
     } else if ((watchLost += dt) > 4 && !roomRace()) endWatch(); // the race is over
   } else if (mode === "menu" || (mode !== "race" && !st.running && countdown <= 0)) {
-    const a = performance.now() / 4000, D = port ? 11 : 9;
-    camera.position.set(cx + Math.sin(a) * D, cy + (port ? 5.5 : 4), cz + Math.cos(a) * D);
-    camera.lookAt(port ? cx : cx - Math.cos(a) * 2.2, cy + (port ? 1.8 : 1.2), port ? cz : cz + Math.sin(a) * 2.2);
+    // in a room's menu the camera circles the whole grid, so everyone who joined is in view at once
+    const f = menuFrame(cx, cy, cz, dt), a = performance.now() / 4000, D = (port ? 11 : 9) + f.r * 1.4, H = (port ? 5.5 : 4) + f.r * 0.6;
+    camera.position.set(f.x + Math.sin(a) * D, f.y + H, f.z + Math.cos(a) * D);
+    camera.lookAt(port ? f.x : f.x - Math.cos(a) * 2.2, f.y + (port ? 1.8 : 1.2), port ? f.z : f.z + Math.sin(a) * 2.2);
   } else {
     let d2 = ch - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
     const cv = CAMS[SETTINGS.camera], D = port ? cv.port[0] : cv.D, H = port ? cv.port[1] : cv.H;
@@ -583,8 +760,8 @@ function render(alpha, real) {
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
-  const gears = [0, 40, 70, 105, 145, 185], g = Math.max(1, gears.filter((v) => kmh >= v).length);
-  const lo = gears[g - 1], hi = gears[g] || 240, rpm = Math.min(1, (kmh - lo) / (hi - lo)), dots = Math.round(rpm * 7);
+  const eng = ENGINES[CARS[carI].engine] || ENGINES.i4, rev = st.rpm || eng.idle, g = st.gear || 1;
+  const rpm = Math.max(0, Math.min(1, (rev - eng.idle) / (eng.red - eng.idle))), dots = Math.round(rpm * 7);
   $("spd").textContent = kmh + " " + t("kmh");
   $("gear").textContent = g + " " + "●".repeat(dots) + "○".repeat(7 - dots);
   $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;
@@ -596,16 +773,86 @@ function render(alpha, real) {
     const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length;
     $("pos").textContent = ahead + 1 + " / " + (racers.length + 1);
   }
-  engineSound(rpm, g, st.gas, mode === "race" && st.running);
+  drawMap(cx, cz, w);
+  if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0);
+  else engineSound(rpm, g, st.gas, mode === "race" && st.running);
   countFps(real);
   renderer.render(scene, camera);
 }
 
+// The route map: see-through, the road from above with north up (as you drive away from the camera at the start),
+// a stripe at the start line and a dot for every car, yours (or the one you watch) bigger with a white ring.
+// M, the 🗺 button or a controller's Select turns it on and off (SETTINGS.map). The road is drawn once per level.
+const mapView = { key: "", road: null, w: 0, h: 0, f: null, S: null };
+function mapSize() { return innerHeight <= 500 ? 110 : 150; } // the longest side in CSS pixels: smaller on a phone held sideways
+function toggleMap() { SETTINGS.map = !SETTINGS.map; saveSettings(); }
+function mapFit(cv) {
+  const css = mapSize(), dpr = Math.min(2, devicePixelRatio || 1);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const s of S) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
+  const pad = 10, k = Math.min((css - 2 * pad) / (x1 - x0 || 1), (css - 2 * pad) / (z1 - z0 || 1));
+  const w = Math.round(((x1 - x0) * k + 2 * pad)), h = Math.round(((z1 - z0) * k + 2 * pad));
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + "px"; cv.style.width = w + "px";
+  // seen from above with +z up the screen, +x lies to the left (the camera behind a car looking along +z sees it so)
+  mapView.f = (x, z) => [(x1 - x) * k * dpr + pad * dpr, (z1 - z) * k * dpr + pad * dpr];
+  const road = new Path2D();
+  S.forEach((s, i) => { const [a, b] = mapView.f(s.x, s.z); i ? road.lineTo(a, b) : road.moveTo(a, b); });
+  road.closePath();
+  Object.assign(mapView, { road, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+}
+function drawMap(cx, cz, w) {
+  const cv = document.getElementById("map");
+  if (!cv) return;
+  const show = !!SETTINGS.map && (mode === "race" || mode === "watch") && S.length > 1;
+  if (cv.hidden === show) cv.hidden = !show;
+  const b = document.getElementById("mapBtn");
+  if (b && b.getAttribute("aria-pressed") !== String(!!SETTINGS.map)) b.setAttribute("aria-pressed", String(!!SETTINGS.map));
+  if (!show) return;
+  if (mapView.key !== level + ":" + mapSize() || mapView.S !== S) mapFit(cv);
+  const g = cv.getContext("2d"), d = mapView.dpr, f = mapView.f;
+  g.clearRect(0, 0, mapView.w, mapView.h);
+  g.lineJoin = g.lineCap = "round";
+  g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7 * d; g.stroke(mapView.road);
+  g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);
+  // the start and finish line, across the road
+  const s0 = S[0], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
+  g.strokeStyle = "#ffd23f"; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();
+  const dot = (x, z, col, big) => {
+    const [a, b] = f(x, z);
+    g.beginPath(); g.arc(a, b, (big ? 5 : 3.6) * d, 0, Math.PI * 2);
+    g.fillStyle = col; g.fill(); g.lineWidth = (big ? 2 : 1.2) * d; g.strokeStyle = big ? "#fff" : "rgba(0,0,0,0.7)"; g.stroke();
+  };
+  const hex = (c) => "#" + (c >>> 0).toString(16).padStart(6, "0");
+  const follow = mode === "watch" && w && w.p ? w.p : null;
+  let mine = null;
+  if (netOn()) for (const p of Object.values(NET.peers)) {
+    const m = p.mesh && p.mesh.group;
+    if (!m || !m.visible) continue;
+    if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#fff"]; continue; }
+    dot(m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#ccc", false);
+  }
+  if (mode === "race") mine = [cx, cz, hex(CARS[carI].col)];
+  if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another
+}
+// What the menu camera circles: your car, or in a room the middle of every car on the grid (r: how far they spread;
+// a spectator has no car of their own), eased so the view glides when someone joins or leaves
+function menuFrame(cx, cy, cz, dt) {
+  const pts = spectator() ? [] : [[cx, cy, cz]];
+  if (netOn() && mode === "menu") for (const p of Object.values(NET.peers)) if (p.mesh && p.mesh.group.visible) { const g = p.mesh.group.position; pts.push([g.x, g.y, g.z]); }
+  if (!pts.length) pts.push([cx, cy, cz]);
+  const n = pts.length, x = pts.reduce((a, p) => a + p[0], 0) / n, y = pts.reduce((a, p) => a + p[1], 0) / n, z = pts.reduce((a, p) => a + p[2], 0) / n;
+  const r = Math.max(...pts.map((p) => Math.hypot(p[0] - x, p[2] - z)));
+  const k = menuView.set ? Math.min(1, dt * 3) : 1;
+  menuView.x += (x - menuView.x) * k; menuView.y += (y - menuView.y) * k; menuView.z += (z - menuView.z) * k; menuView.r += (r - menuView.r) * k; menuView.set = true;
+  return menuView;
+}
 function tick(ts) {
   const real = Math.max(0, (ts - last) / 1000); last = ts;
   pollInput();
   clock(real);
-  acc = Math.min(acc + real, 0.25); // after a long pause, do not try to catch up more than a quarter second
+  // after a long pause, do not try to catch up more than a quarter second; while the race stands still (paused on
+  // your own) the time between steps stands still too, or the car would be drawn sliding back and forth between them
+  if (!frozen()) acc = Math.min(acc + real, 0.25);
   while (acc >= STEP) { step(); acc -= STEP; }
   render(acc / STEP, real);
   requestAnimationFrame(tick);
@@ -615,6 +862,7 @@ function tick(ts) {
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
   carInfo(); levelInfo(); onNetChange();
+  if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
@@ -627,7 +875,24 @@ setLevel(level, true);
 st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 showPanel("choose");
 onNetChange();
+// An invitation link: ?room=CODE&level=KEY&v=VERSION. On another version of the game you are told so and do not
+// join (an older game reloads to update; a newer one asks the host to); otherwise the host's track loads first.
 const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");
-if (invite) { $("code").value = invite; $("mp").open = true; netJoin(invite); }
+const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
+if (invite) {
+  $("code").value = invite; togetherOpen = true; showView();
+  if (inviteV && inviteV !== GAME_VERSION) versionMismatch(inviteV);
+  else {
+    if (Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel) && inviteLevel !== level) setLevel(inviteLevel, true);
+    netJoin(invite);
+  }
+}
+function versionMismatch(theirs) {
+  mismatchV = theirs;
+  opt("versionBox", (el) => (el.hidden = false));
+  opt("versionMsg", (el) => (el.textContent = t(theirs > GAME_VERSION ? "versionOld" : "versionNew", { room: theirs, mine: GAME_VERSION })));
+  opt("reload", (el) => (el.hidden = !(theirs > GAME_VERSION)));
+}
+function hideMismatch() { mismatchV = 0; opt("versionBox", (el) => (el.hidden = true)); }
 requestAnimationFrame(tick);
 // @license-end

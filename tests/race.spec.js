@@ -72,6 +72,20 @@ test("a race on your own stands still while paused", async ({ page }) => {
   expect(r).toEqual(["pause", true, true, "race"]);
 });
 
+test("while paused the car is drawn standing still, not sliding between two steps", async ({ page }) => {
+  await startAndGo(page);
+  // drive, so the last two steps lie apart, then pause and watch the drawn car over real frames
+  await page.evaluate(() => { input.gas = 1; run(90); input.gas = 0; pause(); });
+  // the frame drawn just before the pause may still lie between two steps: from the first paused frame on it stands
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const spots = [];
+  for (let i = 0; i < 12; i++) {
+    spots.push(await page.evaluate(() => [me.group.position.x, me.group.position.z].map((n) => Math.round(n * 1000))));
+    await page.waitForTimeout(37);
+  }
+  expect(new Set(spots.map(String)).size).toBe(1);
+});
+
 test("Escape pauses, and the pause card opens the settings and comes back", async ({ page }) => {
   await startAndGo(page);
   await page.keyboard.press("Escape");
@@ -139,4 +153,60 @@ test("the menu leaves the race; a new race clears watching", async ({ page }) =>
     return afterMenu.concat([NET.watch, document.body.classList.contains("watching"), mode]);
   });
   expect(r).toEqual(["", false, "", false, "race"]);
+});
+
+test("the route map shows the road and the cars, and M, the button or Select turn it off and on", async ({ page }) => {
+  await expect(page.locator("#map")).toBeHidden(); // not in the menu
+  await page.evaluate(() => startRace(true));
+  await startAndGo(page);
+  await expect(page.locator("#map")).toBeVisible();
+  // your own dot: the pixel where the car stands is your car's colour, ringed in white
+  const px = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const [a, b] = mapView.f(st.x, st.z), d = document.getElementById("map").getContext("2d").getImageData(Math.round(a), Math.round(b), 1, 1).data;
+    return [d[0], d[1], d[2], d[3]];
+  });
+  expect(px[3]).toBe(255);
+  expect(px.slice(0, 3)).toEqual(await page.evaluate(() => [CARS[carI].col >> 16 & 255, CARS[carI].col >> 8 & 255, CARS[carI].col & 255]));
+  await page.keyboard.press("m");
+  await expect(page.locator("#map")).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).map)).toBe(false);
+  await expect(page.locator("#mapBtn")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#mapBtn").click();
+  await expect(page.locator("#map")).toBeVisible();
+  await page.evaluate(() => uiAction("select", "pad"));
+  await expect(page.locator("#map")).toBeHidden();
+});
+
+test("each car has its own engine and manual gearbox: the red line comes at its top speed in top gear", async ({ page }) => {
+  const cars = await page.evaluate(() => CARS.map((c) => {
+    const gr = gearing(c);
+    return [c.name, c.engine in ENGINES, c.gears.length, Math.round(gearRpm(gr, c.gears.length, c.kmh / 3.6) / gr.e.red * 100)];
+  }));
+  for (const [name, known, , atTop] of cars) { expect(known, name).toBe(true); expect(atTop, name).toBe(97); }
+  const n = Object.fromEntries(cars.map(([name, , g]) => [name, g]));
+  expect([n.Lodjur, n.Varg, n.Falk, n.Järv]).toEqual([4, 5, 6, 6]);
+});
+
+test("pulling away the gearbox shifts up, the revs drop at each shift and never pass the red line", async ({ page }) => {
+  await page.evaluate(() => setCar(CARS.findIndex((c) => c.name === "Varg")));
+  await page.evaluate(() => startRace(true));
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const c = CARS[carI], red = ENGINES[c.engine].red, top = c.kmh / 3.6, log = [];
+    // full gas from standstill to top speed along the engine's own curve, one fixed step at a time
+    const e = carEngine(c);
+    for (let v = 0, i = 0; i < 60 * 60; i++) { v += (e.a - e.b * v) / 60; st.vf = v; st.gas = 1; driveTrain(1 / 60); log.push([st.gear, st.rpm]); }
+    const shifts = [];
+    for (let i = 1; i < log.length; i++) if (log[i][0] !== log[i - 1][0]) shifts.push([log[i - 1][0], log[i][0], log[i - 1][1], log[Math.min(log.length - 1, i + 15)][1]]);
+    st.vf = 0;
+    return { top: log[log.length - 1][0], max: Math.max(...log.map((l) => l[1])) / red, shifts, n: c.gears.length };
+  });
+  expect(r.top).toBe(r.n);
+  expect(r.shifts.length).toBe(r.n - 1);
+  expect(r.max).toBeLessThanOrEqual(1.02);
+  for (const [from, to, before, after] of r.shifts) { expect(to).toBe(from + 1); expect(after).toBeLessThan(before); }
+  // the HUD shows the gear and the revs
+  expect(await page.evaluate(() => { st.gear = 3; st.rpm = ENGINES[CARS[carI].engine].red; render(1, 1 / 60); return $("gear").textContent; })).toBe("3 ●●●●●●●");
+  expect(await page.evaluate(() => { try { engineVoice(ENGINES.i5t, 3000, 1, 1); return true; } catch (e) { return String(e); } })).toBe(true);
 });

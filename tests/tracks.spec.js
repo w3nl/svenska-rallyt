@@ -81,6 +81,38 @@ test("uphill costs speed, downhill gives it, and the car follows the road's heig
   expect(r.offDown).toBeLessThan(0.5);
 });
 
+test("driving fast uphill, the car never sinks into the road", async ({ page }) => {
+  await page.evaluate(() => setLevel("jamtland", true));
+  await startAndGo(page);
+  const below = await page.evaluate(() => {
+    let up = 0, best = 0;
+    for (let i = 0; i < M; i++) { const d = S[(i + 40) % M].y - S[i].y; if (d > best) { best = d; up = i; } }
+    place(up); let worst = 0;
+    for (let k = 0; k < 60; k++) {
+      const s = S[nearest(st.x, st.z, st.idx, 40)]; st.h = Math.atan2(s.tx, s.tz); st.vx = s.tx * 55; st.vz = s.tz * 55; // about 200 km/h, along the road
+      run(1); worst = Math.max(worst, heightAt(st.x, st.z, st.idx) - st.y);
+    }
+    return worst;
+  });
+  expect(below).toBeLessThan(0.02);
+});
+
+test("driving fast downhill, the car stays on the road and does not float above it", async ({ page }) => {
+  await page.evaluate(() => setLevel("jamtland", true));
+  await startAndGo(page);
+  const above = await page.evaluate(() => {
+    let down = 0, best = 0;
+    for (let i = 0; i < M; i++) { const d = S[i].y - S[(i + 40) % M].y; if (d > best) { best = d; down = i; } }
+    place(down); let worst = 0;
+    for (let k = 0; k < 60; k++) {
+      const s = S[nearest(st.x, st.z, st.idx, 40)]; st.h = Math.atan2(s.tx, s.tz); st.vx = s.tx * 55; st.vz = s.tz * 55;
+      run(1); if (k >= 20) worst = Math.max(worst, st.y - heightAt(st.x, st.z, st.idx)); // after the jump of starting at full speed
+    }
+    return worst;
+  });
+  expect(above).toBeLessThan(0.05);
+});
+
 for (const th of ["jamtland", "dalarna"]) {
   test(`${th}: the road crosses the river on two bridges, whose railings keep the car on the deck`, async ({ page }) => {
     await page.evaluate((th) => setLevel(th, true), th);
@@ -151,7 +183,7 @@ test("the time of day belongs to the level: Abisko is night, with headlights, st
   const r = await page.evaluate(() => {
     const look = (k) => {
       setLevel(k, true); render(1, 1 / 60);
-      return { night: T.time === "nacht", lamps: headLight.intensity > 0, sky: !!sky, aurora: !!(sky && sky.userData.aurora), dark: scene.background.getHSL({}).l < 0.15 };
+      return { night: T.time === "nacht", lamps: headLight.intensity > 0, sky: !!(sky && sky.userData.stars), aurora: !!(sky && sky.userData.aurora), dark: scene.background.getHSL({}).l < 0.15 };
     };
     return { day: look("smaland"), night: look("abisko") };
   });

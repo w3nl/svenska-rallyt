@@ -1,10 +1,13 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: the service worker, so the game installs as an app and plays offline.
-// Network first (you always get the newest version when online), the cache when offline or when the network fails.
+// Offline first, one whole release at a time: every file of the game comes from the cache of this release (CACHE),
+// filled at install and never patched file by file, so a page never mixes files of two releases. Checking for a new
+// release is the browser's job and the page's (settings.js): it fetches sw.js past every HTTP cache when the game
+// opens, when it comes back to the front and every half hour. A changed sw.js (a new CACHE) installs the whole new
+// release beside the old one, then takes over; the page reloads into it, or offers to (see newVersionReady()).
 // Raise CACHE together with GAME_VERSION in js/settings.js on every change to the game, and put new files in CORE
-// (tools/check.js checks both). Every file is fetched past the browser's own HTTP cache: GitHub Pages lets it keep
-// files for 10 minutes, and right after an update a stale index.html or script could meet newer ones.
-const CACHE = "rallyt-v6";
+// (tools/check.js checks both): without a new CACHE nobody gets the change.
+const CACHE = "rallyt-v21";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js",
   "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/help.js", "js/main.js",
@@ -21,23 +24,17 @@ self.addEventListener("activate", (e) => {
     .then(() => self.clients.claim()));
 });
 
-// Network first: the newest files when the network answers well and in time. The cache holds one whole release,
-// filled when this version installs and never patched file by file, so offline you always get a coherent set.
-// A network that fails, answers with an error (such as 503) or takes longer than NET_WAIT gets the cached file.
-const NET_WAIT = 4000;
+// Offline first: the file from this release's cache; only what is not part of the release goes to the network.
+// A navigation (the page itself, with any ?room=… link) gets the release's index.html.
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return; // fonts and the P2P library: the browser's own way
   e.respondWith((async () => {
-    const cached = await caches.match(req, { ignoreSearch: true, cacheName: CACHE }) ||
-      (req.mode === "navigate" ? await caches.match("index.html", { cacheName: CACHE }) : undefined);
-    const net = fetch(req, { cache: "no-cache" });
-    if (!cached) return net; // not part of the release: the network decides
-    const timeout = new Promise((ok) => setTimeout(() => ok(null), NET_WAIT));
-    try {
-      const res = await Promise.race([net, timeout]);
-      return res && res.ok ? res : cached;
-    } catch (_) { return cached; }
+    const cache = await caches.open(CACHE);
+    // opening the game (with or without a room link) offline gives the game; another page (relays.html) its own
+    const path = new URL(req.url).pathname, game = path.endsWith("/") || path.endsWith("/index.html");
+    const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === "navigate" && game ? await cache.match("index.html") : undefined);
+    return hit || fetch(req);
   })());
 });
 // @license-end

@@ -164,3 +164,30 @@ test("a new race puts knocked things back where they stood", async ({ page }) =>
   });
   expect(r).toEqual([true, false, true, true]);
 });
+
+test("a road post falls over when you drive into it, you hardly slow down, and a new race stands it up again", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const P = obstacles.filter((o) => o.kind === "pole")[20], saved = obstacles, x0 = P.x, z0 = P.z;
+    place(100); const f = [Math.sin(st.h), Math.cos(st.h)];
+    st.x = P.x - f[0] * 12; st.z = P.z - f[1] * 12; st.vx = f[0] * 20; st.vz = f[1] * 20;
+    obstacles = [];
+    run(60); const free = Math.hypot(st.vx, st.vz); // the same run without the post
+    st.x = P.x - f[0] * 12; st.z = P.z - f[1] * 12; st.vx = f[0] * 20; st.vz = f[1] * 20; st.w = 0; st.h = Math.atan2(f[0], f[1]);
+    obstacles = [P];
+    run(60); const speed = Math.hypot(st.vx, st.vz);
+    run(240); // and let it land
+    const out = { lost: free - speed, knocked: P.knocked, own: !!P.mesh, tip: P.tip, flew: Math.hypot(P.x - P.base.x, P.z - P.base.z) };
+    obstacles = saved;
+    resetDebris();
+    out.back = !P.knocked && !P.mesh && P.x === x0 && P.z === z0;
+    return out;
+  });
+  expect(r.knocked).toBe(true);
+  expect(r.own).toBe(true);           // it left the row of instances for a mesh of its own, which falls
+  expect(r.tip).toBeCloseTo(Math.PI / 2, 2); // flat on the ground
+  expect(r.flew).toBeGreaterThan(1);
+  expect(r.flew).toBeLessThan(60);
+  expect(r.lost).toBeLessThan(1);      // of 20 m/s: a post is light
+  expect(r.lost).toBeGreaterThan(0.05); // but you do feel it
+  expect(r.back).toBe(true);
+});
