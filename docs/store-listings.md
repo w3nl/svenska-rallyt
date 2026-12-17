@@ -47,7 +47,7 @@ FIVE TRACKS, FIVE LANDSCAPES
 🍂 Dalarna: autumn colours in a river valley with steel arch bridges and a wet, slippery road.
 ✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
 
-TWELVE CARS, EACH WITH ITS OWN CHARACTER
+FOURTEEN CARS, EACH WITH ITS OWN CHARACTER
 From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
 
 REAL DRIFTING
@@ -94,7 +94,7 @@ VIJF BANEN, VIJF LANDSCHAPPEN
 🍂 Dalarna: herfstkleuren in een rivierdal met stalen boogbruggen en een natte, gladde weg.
 ✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
 
-TWAALF AUTO'S, ELK MET EEN EIGEN KARAKTER
+VEERTIEN AUTO'S, ELK MET EEN EIGEN KARAKTER
 Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
 
 ECHT DRIFTEN
@@ -141,7 +141,7 @@ FEM BANOR, FEM LANDSKAP
 🍂 Dalarna: höstfärger i en älvdal med bågbroar av stål och en våt, hal väg.
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 
-TOLV BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
+FJORTON BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
 Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
 
 RIKTIG DRIFTNING
