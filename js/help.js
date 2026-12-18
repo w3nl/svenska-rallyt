@@ -61,7 +61,7 @@ function buildHelp() {
   HELP.touch[2][1] = t("brake");
   $("helpBody").innerHTML = (tiltCan() ? tiltPanel() : "") + order.map((d) =>
     `<section data-dev-help="${d}"><h2>${t(title[d])}</h2><dl>${HELP[d].map(([what, key]) => `<dt>${key === MAP_ICON ? key : esc(key)}</dt><dd>${t(what)}</dd>`).join("")}</dl></section>`
-  ).join("") + `<h2>${t("helpTips")}</h2><ul>${["tip1", "tip2", "tip3", "tip4", "tip5"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
+  ).join("") + `<h2>${t("helpTips")}</h2><ul>${["tip1", "tip2", "tip3", "tip4", "tip5", "tip6"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
   if (tiltCan()) { wireTilt(); showTiltNow(); }
 }
 // rebuild the screen (a switch or the language changed) and keep the focus where it was

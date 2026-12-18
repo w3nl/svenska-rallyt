@@ -5,7 +5,7 @@
 
 const input = { steer: 0, gas: 0, brake: 0, hand: false }; // steer: +1 left … -1 right; gas/brake 0…1
 const keys = {}, touch = {};
-const KEYMAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "gas", KeyW: "gas", ArrowDown: "brake", KeyS: "brake", Space: "hand", ShiftLeft: "hand" };
+const KEYMAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "gas", KeyW: "gas", ArrowDown: "brake", KeyS: "brake", Space: "hand", ShiftLeft: "hand", KeyE: "rise", PageUp: "rise", KeyQ: "sink", PageDown: "sink" }; // rise and sink: the free camera
 const UIKEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Enter: "ok", Escape: "pause", KeyP: "pause", KeyR: "reset", KeyC: "camera", KeyM: "map", Backspace: "back" };
 
 function setDevice(d) { if (document.body.dataset.dev !== d) document.body.dataset.dev = d; }
