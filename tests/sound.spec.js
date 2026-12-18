@@ -3,10 +3,16 @@
 const { test, expect } = require("@playwright/test");
 const { seed, noErrors, startAndGo } = require("./helpers");
 
-test.beforeEach(async ({ page }) => { await seed(page); });
-test.afterEach(async ({ page }) => { noErrors(page); });
+const gameTest = test.extend({
+  async page({ page }, use) {
+    await seed(page);
+    await use(page);
+    noErrors(page);
+  }
+});
 
 test("the tyres: a rumble on tarmac, gravel crunches and throws stones, snow crunches softer, a slide on tarmac squeals", async ({ page }) => {
+  await page.addScriptTag({ path: require.resolve("../js/audio.js") });
   const r = await page.evaluate(() => ({
     still: tyreMix("gravel", 0, 0),
     road: tyreMix("road", 25, 0), slide: tyreMix("road", 25, 9), corner: tyreMix("road", 25, 4), spin: tyreMix("road", 25, 14),
@@ -30,9 +36,9 @@ test("the tyres: a rumble on tarmac, gravel crunches and throws stones, snow cru
   expect(r.slow.grain).toBeLessThan(r.gravel.grain);
 });
 
-test("what the tyres roll over follows the level and where the car is", async ({ page }) => {
+gameTest("what the tyres roll over follows the level and where the car is", async ({ page }) => {
   const r = await page.evaluate(() => {
-    const on = (lv) => { setLevel(lv, true); return [0, 1, 2, 3].map(tyreSurface); };
+    const on = (lv) => { if (lv !== level) setLevel(lv, true); return [0, 1, 2, 3].map(tyreSurface); };
     return { smaland: on("smaland"), jamtland: on("jamtland"), varmland: on("varmland") };
   });
   expect(r.smaland).toEqual(["road", "gravel", "gravel", "ice"]);
@@ -40,7 +46,7 @@ test("what the tyres roll over follows the level and where the car is", async ({
   expect(r.varmland).toEqual(["snow", "snow", "snow", "ice"]);
 });
 
-test("in a race the tyres sound with the car's speed and slide, and fall silent in the menu", async ({ page }) => {
+gameTest("in a race the tyres sound with the car's speed and slide, and fall silent in the menu", async ({ page }) => {
   await startAndGo(page);
   const r = await page.evaluate(() => {
     const calls = []; const real = tyreVoice;
@@ -60,7 +66,7 @@ test("in a race the tyres sound with the car's speed and slide, and fall silent 
   expect(r.menu[3]).toBe(0);
 });
 
-test("a gear change is heard: up and down, a turbo blows off its boost, and the whistle can be heard", async ({ page }) => {
+gameTest("a gear change is heard: up and down, a turbo blows off its boost, and the whistle can be heard", async ({ page }) => {
   const r = await page.evaluate(() => {
     unlockAudio(); engineGraph();
     const heard = []; const real = shiftSound;

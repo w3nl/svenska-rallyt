@@ -19,11 +19,13 @@ test("the first Start plays the intro, a key skips it and the race starts", asyn
   await expect(page.locator("#menu")).toBeHidden();
   await expect(page.locator("#hud")).toBeHidden();
   // the press that started it does not skip it; a later one does
-  await page.evaluate(() => { INTRO.at = performance.now(); uiAction("ok", "pad"); });
-  expect(await page.evaluate(() => mode)).toBe("intro");
-  await page.evaluate(() => { run(30); INTRO.at -= 1000; });
-  await page.keyboard.press("Escape");
-  expect(await page.evaluate(() => [mode, countdown > 0, !!INTRO, localStorage.getItem("rallyt-intro")])).toEqual(["race", true, false, "1"]);
+  expect(await page.evaluate(() => { INTRO.at = performance.now(); uiAction("ok", "pad"); return mode; })).toBe("intro");
+  const after = await page.evaluate(() => {
+    run(30); INTRO.at -= 1000;
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+    return [mode, countdown > 0, !!INTRO, localStorage.getItem("rallyt-intro")];
+  });
+  expect(after).toEqual(["race", true, false, "1"]);
   await expect(page.locator("#intro")).toBeHidden();
   // seen once: the next Start races straight away
   await page.evaluate(() => { toMenu(); document.getElementById("go").click(); });

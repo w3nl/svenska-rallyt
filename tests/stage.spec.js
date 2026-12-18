@@ -1,13 +1,10 @@
 // Stekenjokk, the point-to-point stage: driven once from its start to its finish, its road with two ends, the bare
 // fell above the tree line; in a tunnel the camera comes down and the sound echoes; the route map in the menu.
 const { test, expect } = require("@playwright/test");
-const { seed, startAndGo, noErrors } = require("./helpers");
+const { seed, startAndGo, installFrameStepper, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
-// render() n times for its camera, light and sound, without drawing each frame: hundreds of full frames in software
-// WebGL made the browser hang for the tests after these in CI
-const FRAMES = "window.frames_ = (n) => { const draw = renderer.render; renderer.render = () => {}; try { for (let k = 0; k < n; k++) render(1, 1 / 60); } finally { renderer.render = draw; } }";
 
 test("Stekenjokk is a stage: two ends far apart, a start and a finish, km instead of laps in the HUD and the menu", async ({ page }) => {
   await page.evaluate(() => setLevel("stekenjokk", true));
@@ -67,10 +64,10 @@ for (const lv of ["stekenjokk", "hogakusten"]) {
   test(`${lv}: in a tunnel a high camera comes down behind the car, and goes back up after`, async ({ page }) => {
     await page.evaluate((lv) => { SETTINGS.camera = "high"; setLevel(lv, true); }, lv);
     await startAndGo(page);
-    await page.evaluate(FRAMES);
+    await page.evaluate(installFrameStepper);
     const r = await page.evaluate(() => {
       const [a, b] = T.tunnels[0], mid = Math.round((a + b) / 2 * M), before = Math.round(a * M) - 60, last = T.tunnels[T.tunnels.length - 1][1];
-      const look = (i, n = 200) => { place(i); camH = st.h; frames_(n); return camera.position.y - st.y; };
+      const look = (i, n = 200) => { place(i); camH = st.h; frames(n); return camera.position.y - st.y; };
       const open = look(before - 150), inside = look(mid), after = look(Math.round(last * M) + 120); // past the last tunnel
       return { open, inside, after, cam: SETTINGS.camera, high: CAMS.high.H, low: CAMS.low.H };
     });
@@ -84,10 +81,10 @@ for (const lv of ["stekenjokk", "hogakusten"]) {
 test("the low camera stays the same in a tunnel", async ({ page }) => {
   await page.evaluate(() => { SETTINGS.camera = "low"; setLevel("stekenjokk", true); });
   await startAndGo(page);
-  await page.evaluate(FRAMES);
+  await page.evaluate(installFrameStepper);
   const y = await page.evaluate(() => {
     const [a, b] = T.tunnels[0]; place(Math.round((a + b) / 2 * M)); camH = st.h;
-    frames_(200);
+    frames(200);
     return camera.position.y - st.y;
   });
   expect(y).toBeCloseTo(2.4, 0);
@@ -96,9 +93,9 @@ test("the low camera stays the same in a tunnel", async ({ page }) => {
 test("in a tunnel the sound echoes off the walls, and outside it does not", async ({ page }) => {
   await page.evaluate(() => { unlockAudio(); setLevel("stekenjokk", true); });
   await startAndGo(page);
-  await page.evaluate(FRAMES);
+  await page.evaluate(installFrameStepper);
   const r = await page.evaluate(() => {
-    const at = (i) => { place(i); frames_(90); return [+tunEcho.toFixed(2), TE ? +TE.level.toFixed(2) : -1]; };
+    const at = (i) => { place(i); frames(90); return [+tunEcho.toFixed(2), TE ? +TE.level.toFixed(2) : -1]; };
     const [a, b] = T.tunnels[0];
     return { open: at(Math.round(0.3 * M)), inside: at(Math.round((a + b) / 2 * M)), out: at(Math.round(0.8 * M)), menu: (toMenu(), render(1, 1 / 60), TE.level) };
   });

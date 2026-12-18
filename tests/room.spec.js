@@ -1,7 +1,7 @@
 // Racing together in a room: who starts, seeing each other on the grid, the countdown together.
 // WebRTC does not run in the test browser, so the room is faked: NET.room set, messages caught in NET.send.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors } = require("./helpers");
+const { seed, installFrameStepper, noErrors } = require("./helpers");
 
 // a stand-in for the P2P library, so a link can really join (WebRTC does not run in the test browser), also when
 // the address bar holds a room's link and a test reloads the page
@@ -10,13 +10,13 @@ const fakeLib = "export function joinRoom() { return { makeAction() { return { s
 test.beforeEach(async ({ page }) => {
   await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
   await seed(page);
+  await page.evaluate(installFrameStepper, 1 / 30);
   await page.evaluate(() => {
     window.sent = [];
     Object.assign(NET, { room: { leave() {} }, code: "ABCDE", selfId: "me", joinedAt: -1e9, peerAt: -1e9, host: false });
     NET.send = { hello: (d) => sent.push(["hello", d]), start: (d) => sent.push(["start", d]), pos: () => {}, done: () => {} };
     // a player says hello, as getHello() in net.js would take it
     window.peer = (id, o) => { NET.peers[id] = Object.assign({ id, hello: true, car: 2, name: id, level, cur: null, seenAt: performance.now(), v: GAME_VERSION }, o); ghostMesh(NET.peers[id]); onNetChange(); };
-    window.frames = (n) => { for (let i = 0; i < n; i++) render(1, 1 / 30); };
   });
 });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -196,7 +196,7 @@ test("after joining you choose to race or to watch; a spectator watches the race
     const bar = $("watchBar").textContent;
     NET.peers.h.racing = ""; NET.peers.h.cur.f = true;
     NET.results.h = { name: "Anna", total: 95.5, best: 30.1 };
-    for (let i = 0; i < 50; i++) render(1, 0.1);
+    frames(50, 0.1);
     return { role: hello.role, grid, watching, bar, after: mode };
   });
   expect(r.role).toBe("watch");
@@ -513,18 +513,20 @@ test("a spectator following a car through a tunnel watches from low behind it, u
   const r = await page.evaluate(() => {
     peer("h", { host: true, name: "Anna" }); setRole("watch");
     remoteStart("hogakusten", ["h"], "1:h");
-    let i = 0; while (!tunnelK[i] || !tunnelK[i + 30]) i++;
-    const s = S[i + 15];
-    NET.peers.h.racing = "1:h";
-    NET.peers.h.cur = { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), v: 0, s: 0, l: 1, i: i + 15, f: false, r: "1:h", lv: "hogakusten", t: performance.now() };
-    frames(90);
-    const c = camera.position, k = nearest(c.x, c.z, i + 15, 40), cs = S[k];
-    return { mode, inside: tunnelK[k], up: c.y - cs.y, side: Math.abs((c.x - cs.x) * cs.nx + (c.z - cs.z) * cs.nz) };
+    const [a, b] = T.tunnels[0], i = Math.round((a + b) / 2 * M), s = S[i];
+    const p = NET.peers.h;
+    p.racing = "1:h";
+    p.cur = { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), v: 0, s: 0, l: 1, i, f: false, r: "1:h", lv: "hogakusten", t: performance.now() };
+    frames(90, 1 / 30, () => { p.cur.t = performance.now(); }); // the stationary racer keeps sending positions
+    const c = camera.position, k = nearest(c.x, c.z, i, 40), cs = S[k];
+    const behind = (s.x - c.x) * s.tx + (s.z - c.z) * s.tz;
+    return { mode, inside: tunnelK[k], up: c.y - cs.y, side: Math.abs((c.x - cs.x) * cs.nx + (c.z - cs.z) * cs.nz), behind };
   });
   expect(r.mode).toBe("watch");
   expect(r.inside).toBe(1);
   expect(r.up).toBeLessThan(6);    // under the vaulted roof (7.6 m)
   expect(r.side).toBeLessThan(5.5); // between the walls (7 m)
+  expect(r.behind).toBeGreaterThan(5);
 });
 
 test("a spectator can let the camera loose: fly, turn, rise, stay over the ground, and follow again", async ({ page }) => {
@@ -547,16 +549,16 @@ test("a spectator can let the camera loose: fly, turn, rise, stay over the groun
     const start = at(), yaw0 = freeCam.yaw;
     freeCam.pitch = 0; // level flight
     // fly forward for a second: along the way it looks
-    input.gas = 1; for (let i = 0; i < 30; i++) { fresh(); render(1, 1 / 30); } input.gas = 0;
+    input.gas = 1; frames(30, 1 / 30, fresh); input.gas = 0;
     const flown = at(), dir = [Math.sin(yaw0), Math.cos(yaw0)];
     const ahead = (flown.x - start.x) * dir[0] + (flown.z - start.z) * dir[1];
     // turn left, then rise with E
-    input.steer = 1; for (let i = 0; i < 15; i++) { fresh(); render(1, 1 / 30); } input.steer = 0;
+    input.steer = 1; frames(15, 1 / 30, fresh); input.steer = 0;
     const turned = freeCam.yaw - yaw0;
-    const y0 = camera.position.y; keys.rise = true; for (let i = 0; i < 15; i++) { fresh(); render(1, 1 / 30); } keys.rise = false;
+    const y0 = camera.position.y; keys.rise = true; frames(15, 1 / 30, fresh); keys.rise = false;
     const rose = camera.position.y - y0;
     // dive into the ground: it stays above it
-    freeCam.pitch = -1.35; input.gas = 1; for (let i = 0; i < 300; i++) { fresh(); render(1, 1 / 30); } input.gas = 0;
+    freeCam.pitch = -1.35; input.gas = 1; frames(300, 1 / 30, fresh); input.gas = 0;
     const over = camera.position.y - groundY(camera.position.x, camera.position.z);
     // ← → turn the free camera instead of picking another car; C goes back to following
     const w0 = watchI; uiAction("left", "keys"); const kept = watchI === w0;
@@ -576,7 +578,7 @@ test("a spectator can let the camera loose: fly, turn, rise, stay over the groun
     toggleFreeCam(true);
     NET.peers.h.racing = ""; NET.peers.h.cur.f = true;
     NET.results.h = { name: "Anna", total: 95.5, best: 30.1 };
-    for (let i = 0; i < 50; i++) render(1, 0.1);
+    frames(50, 0.1);
     return [mode, !!freeCam, document.body.classList.contains("freecam")];
   });
   expect(after).toEqual(["result", false, false]);

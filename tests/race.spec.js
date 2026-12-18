@@ -6,8 +6,7 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("the countdown starts the race, and gas drives the car", async ({ page }) => {
-  await page.evaluate(() => startRace(true));
-  expect(await page.evaluate(() => [mode, st.running])).toEqual(["race", false]);
+  expect(await page.evaluate(() => { startRace(true); return [mode, st.running]; })).toEqual(["race", false]);
   await startAndGo(page);
   // Lodjur on tarmac: v(t) = top·(1 − e^(−b·t)), about 22 km/h after 2 seconds of full gas
   const kmh = await page.evaluate(() => { run(120, () => { input.gas = 1; }); input.gas = 0; return st.vf * 3.6; });

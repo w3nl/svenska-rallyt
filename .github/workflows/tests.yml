@@ -12,8 +12,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # the whole suite takes some 15 minutes on GitHub's runners (software WebGL); 30 leaves room for a slow day
+    # Split the software WebGL load across runners: the full suite can exceed 30 minutes on one runner.
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -22,12 +26,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright test --shard=${{ matrix.shard }}/2
       - name: Keep the report when a test fails
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
