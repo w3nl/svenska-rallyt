@@ -41,9 +41,9 @@
 <script type="module">
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: which Nostr relays work for finding each other in a room. For every relay, two connections (two
-// players) open; one listens, the other sends a message just like Trystero 0.21.6 sends them: a signed ephemeral
-// event of kind 20000 + (sum of the topic's characters mod 10000), tagged x = the topic, a sha1 in hex of
-// "Trystero@<app id>@<room>". A relay works when it lets the message through from the one to the other. The game's
+// players) open; one listens, the other sends a message just like Trystero 0.27 sends them: a signed ephemeral
+// event of kind 20000 + (the topic's FNV-1a hash mod 10000), tagged x = the topic, a hash in hex of the app id and
+// the room. A relay works when it lets the message through from the one to the other. The game's
 // own list (RELAYS) is read from js/net.js, so this page always tests what the game uses.
 const SECP_URL = "https://cdn.jsdelivr.net/npm/@noble/secp256k1@1.7.1/+esm";
 const APP = "nl.w3nl.svenska-rallyt", WAIT = 8000, EXTRA = ["relay.damus.io", "nos.lol"];
@@ -102,13 +102,14 @@ function resetList() { $("list").value = [...GAME, ...EXTRA.filter((h) => !GAME.
 
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const sha = async (alg, s) => hex(await crypto.subtle.digest(alg, new TextEncoder().encode(s)));
-const strToNum = (str, limit) => str.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % limit;
+// Trystero 0.27's kind for a topic (topicToKind() in @trystero-p2p/nostr)
+const topicKind = (topic) => { let h = 2166136261; for (let i = 0; i < topic.length; i++) h = Math.imul(h ^ topic.charCodeAt(i), 16777619); return (h >>> 0) % 10000 + 20000; };
 const randId = () => hex(crypto.getRandomValues(new Uint8Array(8)));
 
 // one relay: [opened in ms, accepted (true, false or null when it said nothing), passed on in ms or null, a note]
 async function testRelay(h, secp) {
   const url = "wss://" + h, t0 = performance.now(), out = { open: null, ok: null, got: null, note: "" };
-  const topic = await sha("SHA-1", `Trystero@${APP}@relaytest-${randId()}`), kind = strToNum(topic, 10000) + 20000;
+  const topic = await sha("SHA-1", `Trystero@${APP}@relaytest-${randId()}`), kind = topicKind(topic);
   const priv = secp.utils.randomPrivateKey(), pub = hex(secp.schnorr.getPublicKey(priv));
   const socks = [];
   const note = (s) => { s = String(s || "").slice(0, 140); if (s && !out.note.includes(s)) out.note += (out.note ? " · " : "") + s; };

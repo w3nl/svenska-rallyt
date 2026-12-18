@@ -24,8 +24,12 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Read the library when players take long to meet.** Two players in one room sometimes waited minutes. Trystero
   0.21.6 answers an offer only once ICE gathering is complete (up to 5 s) but drops its own offer after 4.8 s, so one
   slow STUN server made every answer too late; and after a relay reconnects it never subscribes to the room again, so
-  an open tab slowly went deaf. `quickIce()` and `roomCheck()` in `js/net.js` work round both; a `leave()` also only
-  closes the room 0.1 s later, so wait for it (`NET.leaving`) before joining again.
+  an open tab slowly went deaf. We worked round both first and then moved to Trystero 0.27, which fixes them; a
+  `leave()` also takes a moment, so wait for it (`NET.leaving`) before joining again.
+- **An upgrade can drop an option without a word.** Trystero 0.27 reads its relays from `relayConfig.urls`, and
+  silently ignored our `relayUrls`, so the game used Trystero's own list instead of `RELAYS`. Only a test with a
+  stand-in relay that logged which relay each message took showed it. After upgrading a library, check that every
+  option you pass is still read.
 - **A spectator is not on the grid.** A rule like "show the grid when it has more than one car" assumed you are on
   it; for a spectator watching a single racer it hid the only car. Test the room from a spectator's side too.
 - **Test with two real windows.** WebRTC does not run in the test browser or some previews, so the room tests fake the
@@ -101,6 +105,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   test that passes only on retry is a bug.
 - **Check that a new test fails without the fix.** Run it once against the old code (for example with `git stash` on
   the fixed file); a test that passes either way proves nothing.
+- **Never expect text that the game redraws on a clock.** The room's search note counts seconds and is redrawn every
+  second; a test that expected "(7 s)" passed here and failed on slow CI, where it already said "(8 s)". Read such a
+  text at once in `page.evaluate()` (`searchNote()`), not with a waiting `toHaveText()`.
 - **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
   real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
 - **Watch how long CI takes, not only whether it is green.** When the levels grew, the test job passed its 20-minute

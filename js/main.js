@@ -268,12 +268,18 @@ function lateJoin(busy) {
   NET.late = true; setRole("watch"); return true;
 }
 // While nobody else is in the room: how the search goes, so a room that stays empty says why
+// Every step says what is going on: the servers and how long the search has taken, a player found and being connected,
+// a connection that failed and is being tried again, someone who left (NET.note, set in net.js, for a few seconds).
 function searchNote() {
-  if (peerCount() || mode !== "menu") return "";
+  if (mode !== "menu") return "";
+  const now = performance.now(), note = NET.note && now < NET.note.until ? t(NET.note.key, { name: NET.note.name || t("player") }) : "";
+  const found = Object.values(NET.peers).some((p) => !p.hello);
+  if (peerCount()) return found ? t("peerFound") : note;
   const rc = typeof relayCount === "function" ? relayCount() : null;
-  if (rc && !rc[0] && performance.now() - NET.joinedAt > 8000) return t("noRelays");
+  if (rc && !rc[0]) return now - NET.joinedAt > 8000 ? t("noRelays") : t("connectServers");
   const base = rc ? t("relays", { n: rc[0], all: rc[1] }) + " · " : "";
-  return base + t(performance.now() - NET.joinedAt > 20000 ? "nobodyYet" : "searching", { code: NET.code });
+  const s = Math.floor((now - (NET.aloneAt || NET.joinedAt)) / 1000);
+  return (note ? note + " · " : "") + base + t(s > 20 ? "nobodyYet" : "searching", { code: NET.code, s });
 }
 // Everyone in the room: racers first, with their number (the grid order), then the spectators; each with what they
 // are (host: starts the races; guest: races; spectator: watches) and their car

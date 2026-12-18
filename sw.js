@@ -7,7 +7,7 @@
 // release beside the old one, then takes over; the page reloads into it, or offers to (see newVersionReady()).
 // Raise CACHE together with GAME_VERSION in js/settings.js on every change to the game, and put new files in CORE
 // (tools/check.js checks both): without a new CACHE nobody gets the change.
-const CACHE = "rallyt-v33";
+const CACHE = "rallyt-v34";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js", "vendor/fonts/rubik-500.woff2", "vendor/fonts/rubik-800.woff2",
   "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/help.js", "js/intro.js", "js/main.js",
