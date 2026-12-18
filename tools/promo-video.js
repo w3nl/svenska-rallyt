@@ -14,8 +14,9 @@
 //   FPS=30           frames per second (60 by default; the game always steps at 60, so 30 takes two steps a frame)
 //   SCALE=1.5        the page's device scale (2 by default: 2560×1440; 1.5 gives 1920×1080)
 //   QUALITY=mid      the game's picture quality (high by default)
+//   JOBS=5           how many scenes are recorded at the same time (by default three for every four of the processor's threads, at most 8)
 //   PW_CHROMIUM=…    a Chromium that is already installed
-// Drawing is done in software (SwiftShader), so this takes a while: some minutes per second of video at 2K.
+// Drawing is done in software (SwiftShader), so this takes a while; the scenes are recorded side by side (JOBS).
 const fs = require("fs"), os = require("os"), path = require("path");
 const { spawn, execFileSync } = require("child_process");
 const { chromium } = require("@playwright/test");
@@ -110,11 +111,12 @@ function pageSetup() {
   // The sound on the video's clock: AC becomes an OfflineAudioContext whose currentTime is the video's time, timers
   // run on that clock too (pumped every frame), and nodes are never cut off early, since the whole graph is
   // rendered at the end.
-  window.audioSetup = (secs) => {
+  // A scene is recorded on a page of its own, so the sound's clock starts at the scene (base, in video time).
+  window.audioSetup = (secs, base) => {
     const OC = new OfflineAudioContext(2, Math.ceil((secs + 1) * 44100), 44100);
     AC = new Proxy(OC, {
       get(o, k) {
-        if (k === "currentTime") return simT;
+        if (k === "currentTime") return simT - base;
         if (k === "state") return "running";
         if (k === "resume" || k === "suspend") return () => Promise.resolve();
         const v = o[k];
@@ -130,7 +132,7 @@ function pageSetup() {
     for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
       for (const k of ["start", "stop"]) if (Object.prototype.hasOwnProperty.call(proto, k)) {
         const f = proto[k];
-        proto[k] = function (when, ...rest) { return f.call(this, when === undefined ? simT : when, ...rest); };
+        proto[k] = function (when, ...rest) { return f.call(this, when === undefined ? simT - base : when, ...rest); };
       }
     }
     AudioNode.prototype.disconnect = function () {};
@@ -154,23 +156,15 @@ function pageSetup() {
       g.setValueAtTime(0, t0); g.linearRampToValueAtTime(1, t0 + f);
       g.setValueAtTime(1, t1 - f); g.linearRampToValueAtTime(0, t1);
     };
-    window.audioRender = async () => {
-      const buf = await OC.startRendering();
-      const n = buf.length, ch = [buf.getChannelData(0), buf.getChannelData(1)];
-      let peak = 0;
-      for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(ch[c][i]));
-      // the game plays softly (it shares the speakers with everything else); a video may be louder: peak at -1 dB
-      const gain = peak > 0 ? Math.min(16, 0.89 / peak) : 1;
-      const wav = new DataView(new ArrayBuffer(44 + n * 4));
-      const str = (o, s) => { for (let i = 0; i < s.length; i++) wav.setUint8(o + i, s.charCodeAt(i)); };
-      str(0, "RIFF"); wav.setUint32(4, 36 + n * 4, true); str(8, "WAVEfmt "); wav.setUint32(16, 16, true);
-      wav.setUint16(20, 1, true); wav.setUint16(22, 2, true); wav.setUint32(24, 44100, true); wav.setUint32(28, 44100 * 4, true);
-      wav.setUint16(32, 4, true); wav.setUint16(34, 16, true); str(36, "data"); wav.setUint32(40, n * 4, true);
-      for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) wav.setInt16(44 + i * 4 + c * 2, Math.max(-1, Math.min(1, ch[c][i] * gain)) * 32767, true);
-      const bytes = new Uint8Array(wav.buffer);
+    // the scene's sound, raw (n samples a channel, interleaved 32-bit floats): it is made louder over the whole video
+    window.audioRender = async (n) => {
+      const buf = await OC.startRendering(), ch = [buf.getChannelData(0), buf.getChannelData(1)];
+      const out = new Float32Array(n * 2);
+      for (let i = 0; i < n && i < buf.length; i++) { out[i * 2] = ch[0][i]; out[i * 2 + 1] = ch[1][i]; }
+      const bytes = new Uint8Array(out.buffer);
       let bin = "";
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-      return { wav: btoa(bin), peak, gain };
+      return btoa(bin);
     };
   };
 }
@@ -246,7 +240,11 @@ function sceneFrame([f, frames, steps, fades, fade]) {
 }
 
 // ---------- recording ----------
-async function openGame(browser, lang, total, errors) {
+// Every scene starts afresh (its level, cars and camera are its own), so the scenes are recorded side by side, each
+// on a page of its own in one of JOBS browsers, and put together at the end: the picture with ffmpeg's concat, the
+// sound sample by sample. A page draws one frame at a time and uses little more than one core, so on a computer
+// with many cores this is many times faster than one page after another.
+async function openGame(browser, lang, secs, base, errors) {
   const page = await browser.newPage({ viewport: { width: SIZE.w, height: SIZE.h }, deviceScaleFactor: SCALE });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
@@ -266,56 +264,82 @@ async function openGame(browser, lang, total, errors) {
   await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");
   await page.evaluate(() => document.fonts.ready);
   if (SHORT) await page.evaluate(() => document.getElementById("promo").classList.add("tall"));
-  await page.evaluate((total) => window.audioSetup(total), total);
+  await page.evaluate(([secs, base]) => window.audioSetup(secs, base), [secs, base]);
+  await page.evaluate(`window.sceneDrive = ${sceneDrive}; window.sceneFrameFn = ${sceneFrame};`);
   return page;
 }
 
-const secsOf = (scenes) => scenes.reduce((n, s) => n + Math.round(s.secs * FPS), 0) / FPS;
 const say = (key, lang, n) => TEXT[key][lang].replace("{n}", n);
+const RATE = 44100; // the sound's samples a second: a whole number a frame at every FPS that divides 60
 
-async function record(page, scenes, lang, tmp, sound) {
+// One scene in one language (a job): its frames into job.video, its sound (raw floats) into job.sound
+async function recordScene(browser, job) {
+  const { sc, lang, frames, from } = job, secs = frames / FPS, errors = [];
+  const page = await openGame(browser, lang, secs, from / FPS, errors);
+  const cdp = await page.context().newCDPSession(page);
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", String(FPS), "-i", "-",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow", "-g", String(FPS / 2), "-bf", "2",
-    "-movflags", "+faststart", path.join(tmp, "video.mp4")], { stdio: ["pipe", "inherit", "inherit"] });
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow", "-g", String(FPS / 2), "-bf", "2", job.video],
+    { stdio: ["pipe", "inherit", "inherit"] });
   const done = new Promise((ok, fail) => { ff.on("error", fail); ff.on("close", (c) => (c === 0 ? ok() : fail(new Error("ffmpeg stopped with " + c)))); });
   const put = (png) => (ff.stdin.write(png) ? null : new Promise((ok) => ff.stdin.once("drain", ok)));
-  const counts = await page.evaluate(() => ({ levels: Object.keys(LEVELS).length, cars: CARS.length }));
-  let n = 0;
-  const t0 = Date.now();
-  for (const sc of scenes) {
-    const frames = Math.round(sc.secs * FPS);
+  try {
+    const counts = await page.evaluate(() => ({ levels: Object.keys(LEVELS).length, cars: CARS.length }));
     const cap = !sc.cap ? "" : sc.str ? await page.evaluate((k) => t(k), sc.cap) : say(sc.cap, lang, sc.cap === "cars" ? counts.cars : counts.levels);
     const card = sc.card === "title" ? await titleCard(page) : sc.card === "end" ? endCard(lang) : "";
-    await page.evaluate(([t]) => window.videoTime(t), [n / FPS]);
-    await page.evaluate(`(${startScene})(${JSON.stringify([sc, card, cap, n / FPS, (n + frames) / FPS])})`);
+    await page.evaluate(([tm]) => window.videoTime(tm), [from / FPS]);
+    await page.evaluate(`(${startScene})(${JSON.stringify([sc, card, cap, 0, secs])})`);
     for (let f = 0; f < frames; f++) {
+      const tm = (from + f) / FPS;
       await page.evaluate(([tm, args]) => { window.videoTime(tm); window.audioClock(tm); window.sceneFrameFn(args); },
-        [n / FPS, [f, frames, STEPS_PER_FRAME, true, FADE]]);
-      await put(await page.screenshot({ type: "png" }));
-      n++;
+        [tm, [f, frames, STEPS_PER_FRAME, true, FADE]]);
+      // straight from the browser (Playwright's screenshot does more than a video needs), PNG made for speed
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true });
+      await put(Buffer.from(shot.data, "base64"));
     }
-    console.log(`  ${sc.id}: ${frames} frames (${((Date.now() - t0) / 1000).toFixed(0)} s so far)`);
+    ff.stdin.end();
+    await done;
+    if (job.sound) fs.writeFileSync(job.sound, Buffer.from(await page.evaluate((n) => window.audioRender(n), frames * RATE / FPS), "base64"));
+    if (errors.length) throw new Error(`errors in the page (${lang}, ${sc.id}):\n` + errors.join("\n"));
+  } finally {
+    if (ff.exitCode === null) ff.kill();
+    await page.close();
   }
-  ff.stdin.end();
-  await done;
-  if (!sound) return;
-  const audio = await page.evaluate(() => window.audioRender());
-  if (!(audio.peak > 0.005)) throw new Error("the sound track is silent");
-  fs.writeFileSync(path.join(tmp, "sound.wav"), Buffer.from(audio.wav, "base64"));
-  console.log(`  sound: peak ${audio.peak.toFixed(3)}, raised ${(20 * Math.log10(audio.gain)).toFixed(1)} dB`);
+}
+
+// One language's scenes put together: the picture (no new encoding), and the sound made louder as a whole
+function assemble(tmp, jobs, name, lang) {
+  const list = path.join(tmp, `${lang}.txt`), video = path.join(tmp, `${lang}.mp4`), wav = path.join(tmp, `${lang}.wav`);
+  fs.writeFileSync(list, jobs.map((j) => `file '${j.video}'`).join("\n") + "\n");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", video]);
+  const parts = jobs.map((j) => { const b = fs.readFileSync(j.sound); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); });
+  let peak = 0;
+  for (const p of parts) for (let i = 0; i < p.length; i++) peak = Math.max(peak, Math.abs(p[i]));
+  if (!(peak > 0.005)) throw new Error("the sound track is silent");
+  // the game plays softly (it shares the speakers with everything else); a video may be louder: peak at -1 dB
+  const gain = Math.min(16, 0.89 / peak), n = parts.reduce((k, p) => k + p.length, 0);
+  const out = Buffer.alloc(44 + n * 2);
+  out.write("RIFF", 0); out.writeUInt32LE(36 + n * 2, 4); out.write("WAVEfmt ", 8); out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20); out.writeUInt16LE(2, 22); out.writeUInt32LE(RATE, 24); out.writeUInt32LE(RATE * 4, 28);
+  out.writeUInt16LE(4, 32); out.writeUInt16LE(16, 34); out.write("data", 36); out.writeUInt32LE(n * 2, 40);
+  let o = 44;
+  for (const p of parts) for (let i = 0; i < p.length; i++, o += 2) out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, p[i] * gain)) * 32767), o);
+  fs.writeFileSync(wav, out);
+  console.log(`  ${lang} sound: peak ${peak.toFixed(3)}, raised ${(20 * Math.log10(gain)).toFixed(1)} dB`);
+  encode(tmp, video, wav, path.join(OUT, `${name}-${lang}.mp4`));
+  silent(tmp, video, path.join(OUT, `${name}-${lang}-silent.mp4`));
 }
 
 // the video and the sound become an MP4, made next to it first so a failed run never spoils the one there
-function encode(tmp, file) {
+function encode(tmp, video, wav, file) {
   const part = path.join(tmp, "out.mp4");
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(tmp, "video.mp4"), "-i", path.join(tmp, "sound.wav"),
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-i", wav,
     "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", part]);
   fs.copyFileSync(part, file);
   console.log("Video:", path.relative(ROOT, file), `(${(fs.statSync(file).size / 1e6).toFixed(1)} MB)`);
 }
-function silent(tmp, file) {
+function silent(tmp, video, file) {
   const part = path.join(tmp, "silent.mp4");
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(tmp, "video.mp4"), "-map", "0:v", "-c:v", "copy", "-an", "-movflags", "+faststart", part]);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-map", "0:v", "-c:v", "copy", "-an", "-movflags", "+faststart", part]);
   fs.copyFileSync(part, file);
   console.log("Video:", path.relative(ROOT, file), `(${(fs.statSync(file).size / 1e6).toFixed(1)} MB, no sound)`);
 }
@@ -328,44 +352,60 @@ function endCard(lang) {
   return `<img src="${ICON}" alt=""><h1>Svenska Rallyt</h1><p>${TEXT.free[lang]}</p><small>${TEXT.where[lang]}</small><div class="url">${URL_TEXT}</div>`;
 }
 
+const clockText = (s) => (s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
+  const only = process.env.SCENE, langs = (process.env.LANGS || "en,nl,sv").split(",");
+  const name = SHORT ? "rallyt-short" : "rallyt-promo";
+  const all = SHORT ? SHORT_SCENES : SCENES;
+  if (only && !all.some((s) => s.id === only)) throw new Error("no scene " + only + "; there are " + all.map((s) => s.id).join(", "));
+  const frames = all.map((s) => Math.round(s.secs * FPS)), total = frames.reduce((a, b) => a + b, 0);
+  if (SHORT && !only && total / FPS >= 60) throw new Error(`the short is ${total / FPS} s, a minute or more`);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rallyt-video-"));
+  const jobs = [];
+  for (const lang of only ? [langs[0]] : langs) {
+    let from = 0;
+    all.forEach((sc, i) => {
+      if (!only || sc.id === only) jobs.push({ sc, lang, i, from, frames: frames[i],
+        video: path.join(tmp, `${lang}-${i}.mp4`), sound: only ? null : path.join(tmp, `${lang}-${i}.f32`) });
+      from += frames[i];
+    });
+  }
+  const JOBS = Math.max(1, Math.min(jobs.length, +process.env.JOBS || Math.min(8, Math.round(os.cpus().length * 0.75))));
+  const work = jobs.reduce((k, j) => k + j.frames, 0);
+  console.log(`${name}: ${(only ? [langs[0]] : langs).join(", ")}, ${only ? "scene " + only : (total / FPS).toFixed(1) + " s"} at ${FPS} fps, ` +
+    `${SIZE.w * SCALE}×${SIZE.h * SCALE}: ${work} frames, ${JOBS} at a time`);
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
-  let browser = null;
+  const browsers = [];
   try {
     for (let k = 0; k < 50; k++) { try { await fetch(BASE); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 100)); } }
-    browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
-    const only = process.env.SCENE, langs = (process.env.LANGS || "en,nl,sv").split(",");
-    const name = SHORT ? "rallyt-short" : "rallyt-promo";
-    const all = SHORT ? SHORT_SCENES : SCENES, scenes = all.filter((s) => !only || s.id === only);
-    if (!scenes.length) throw new Error("no scene " + only + "; there are " + all.map((s) => s.id).join(", "));
-    if (SHORT && !only && secsOf(scenes) >= 60) throw new Error(`the short is ${secsOf(scenes)} s, a minute or more`);
-    for (const lang of only ? [langs[0]] : langs) {
-      console.log(`${name}-${lang}: ${secsOf(scenes).toFixed(1)} s at ${FPS} fps, ${SIZE.w * SCALE}×${SIZE.h * SCALE}`);
-      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rallyt-video-"));
-      try { // the frames are removed afterwards, also when something fails
-        const errors = [];
-        const page = await openGame(browser, lang, secsOf(scenes), errors);
-        await page.evaluate(`window.sceneDrive = ${sceneDrive}; window.sceneFrameFn = ${sceneFrame};`);
-        await record(page, scenes, lang, tmp, !only);
-        await page.close();
-        if (errors.length) throw new Error("errors in the page:\n" + errors.join("\n"));
-        if (only) {
-          const sheet = path.join(OUT, `sheet-${SHORT ? "short-" : ""}${only}.jpg`);
-          execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(tmp, "video.mp4"),
-            "-vf", `select='not(mod(n\\,${Math.max(1, FPS / 2)}))',scale=${SHORT ? "180:320" : "426:240"},tile=${SHORT ? "6x2" : "3x4"}`, "-frames:v", "1", sheet]);
-          console.log("Contact sheet:", path.relative(ROOT, sheet));
-        } else {
-          encode(tmp, path.join(OUT, `${name}-${lang}.mp4`));
-          silent(tmp, path.join(OUT, `${name}-${lang}-silent.mp4`));
-        }
-      } finally {
-        fs.rmSync(tmp, { recursive: true, force: true });
+    const t0 = Date.now(), queue = jobs.slice().sort((a, b) => b.frames - a.frames); // the longest first, so none is left alone at the end
+    let made = 0, failed = null;
+    const worker = async () => {
+      const browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
+      browsers.push(browser); // each its own browser: its own drawing process
+      for (let job; !failed && (job = queue.shift());) {
+        try { await recordScene(browser, job); } catch (e) { failed = failed || e; break; }
+        made += job.frames;
+        const s = (Date.now() - t0) / 1000;
+        console.log(`  ${job.lang} ${job.sc.id}: ${job.frames} frames; ${Math.round(100 * made / work)}% after ${clockText(s)}` +
+          (made < work ? `, about ${clockText(s * (work - made) / made)} to go` : ""));
       }
+    };
+    await Promise.all(Array.from({ length: JOBS }, worker));
+    if (failed) throw failed;
+    if (only) {
+      const sheet = path.join(OUT, `sheet-${SHORT ? "short-" : ""}${only}.jpg`);
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", jobs[0].video,
+        "-vf", `select='not(mod(n\\,${Math.max(1, FPS / 2)}))',scale=${SHORT ? "180:320" : "426:240"},tile=${SHORT ? "6x2" : "3x4"}`, "-frames:v", "1", sheet]);
+      console.log("Contact sheet:", path.relative(ROOT, sheet));
+    } else {
+      for (const lang of langs) assemble(tmp, jobs.filter((j) => j.lang === lang).sort((a, b) => a.i - b.i), name, lang);
     }
   } finally {
-    try { if (browser) await browser.close(); } finally { server.kill(); }
+    try { await Promise.all(browsers.map((b) => b.close())); } finally { server.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }
   }
 }
 
