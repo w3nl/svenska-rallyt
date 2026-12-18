@@ -70,6 +70,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **The landscape has to make sense.** A river flows only downhill and lies in a valley (`riverLine`, the valley factor
   in `terrainY()`), a tunnel goes through a ridge across the road (`ridgeY`), lakes lie on low land. The tests in
   `tests/tracks.spec.js` check these rules, so a new level cannot break them.
+- **Check the foot of a waterfall in the game as well as on the map.** On Trollhättan's steep riverbank the usual
+  offset left the plunge pool visibly above the river. A negative `falls.bank` puts the foot in the water; check
+  both `waterAt()` and the height of the river bed there.
 - **Check hairpins and steep stretches from the player's camera.** The owner saw on one screenshot what no test caught:
   the land rose up to a metre over the road there, because its height came from every twelfth road sample, 30 m apart.
   Near the road every sample now counts, and right beside it the road's own height (`trackDist()`); a test checks that
@@ -103,6 +106,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Step frame logic without drawing every frame.** Software WebGL made bursts of frames slow enough that a fake
   racer's single position went stale during a spectator test. Use `installFrameStepper()` for camera, HUD and sound
   state, and refresh a simulated live racer's position before each step. For a pure audio mix, load only `audio.js`.
+  When testing the order of the level picker, dispatch the full cycle of key events in one browser evaluation so
+  Chromium does not draw each intermediate level. Keep real Playwright key and button actions for the wraparound.
 - **Find flaky tests by running under load.** `npx playwright test --workers=6 --repeat-each=2` on a small machine
   makes timing problems show up locally instead of once in a while on CI. Look for "retry #1" in the CI logs too: a
   test that passes only on retry is a bug.

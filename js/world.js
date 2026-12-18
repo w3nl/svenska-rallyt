@@ -456,6 +456,7 @@ function buildWorld(key) {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: T.river.col, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide }))).receiveShadow = true;
     bridges(wet, T.river.bridge === "arch", groundY);
+    if (T.locks) placeCanalLock(T.locks, river, wet, add);
   }
 
   // the sea: one sheet of water off the coast, with white crests driven by the wind
@@ -1055,27 +1056,60 @@ function reindeer(x, z, r, y, n) {
   return { g, o, legs, head };
 }
 
-// Bridges over the river: a deck under the road on every sample that is "wet", railings on both sides (which stop
-// the car), pillars down into the river bed, and in the arch style two steel arches with hangers overhead.
-// the waterfall: where it stands (life.falls { x, z, y, h, ... } for its animation and roar) and its meshes
-const FALLS_ROAR = 190; // metres: how far away the waterfall is heard
-function placeFalls(F, river, wet, keep, add) {
-  // the bridge: the middle of its span of road samples
+function riverByBridge(bridge, up, river, wet) {
   const spans = [];
   for (let i = 0; i < M; i++) if (wet[i] && !wet[(i + M - 1) % M]) { let n = 0; while (wet[(i + n) % M] && n < M) n++; spans.push(i + (n >> 1)); }
-  const at = spans[F.bridge || 0];
-  if (at === undefined) return;
+  const at = spans[bridge];
+  if (at === undefined) { console.error("No bridge " + bridge + " on " + T.key); return null; }
   const P = river.pts, s = S[at % M];
   let j = 0, b = 1e18;
   P.forEach((q, k) => { const d = (q.x - s.x) ** 2 + (q.z - s.z) ** 2; if (d < b) { b = d; j = k; } });
   // upstream is where the water comes from: the higher end
-  const dir = P[0].y >= P[P.length - 1].y ? -1 : 1, k = Math.max(1, Math.min(P.length - 2, j + dir * Math.round((F.up || 60) / 10)));
+  const dir = P[0].y >= P[P.length - 1].y ? -1 : 1, k = Math.max(1, Math.min(P.length - 2, j + dir * Math.round(up / 10)));
   const q = P[k], a = P[k - 1], c = P[k + 1], l = Math.hypot(c.x - a.x, c.z - a.z), rx = (c.x - a.x) / l, rz = (c.z - a.z) / l;
+  return { s, q, rx, rz };
+}
+
+function placeCanalLock(L, river, wet, add) {
+  const at = riverByBridge(L.bridge, L.up, river, wet);
+  if (!at) return;
+  const { q, rx, rz } = at;
+  const lock = add(new THREE.Group());
+  lock.name = "canalLock";
+  lock.position.set(q.x, q.y, q.z); lock.rotation.y = Math.atan2(rx, rz);
+  const stone = mat(0x64666a), coping = mat(0x989185), iron = mat(0x273b3b), timber = mat(0x463529), red = mat(0x8e3832);
+  const amber = mat(0xffc15c, { emissive: 0xff982e, emissiveIntensity: 1.4 });
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const block = (w, h, len, x, y, z, material) => {
+    const m = new THREE.Mesh(box, material);
+    m.scale.set(w, h, len); m.position.set(x, y, z); lock.add(m);
+    return m;
+  };
+  // The chamber and its two mitre gates sit in the existing water, away from the driving surface.
+  for (const k of [-1, 1]) {
+    block(2.4, 5, 44, k * 6.4, 0.25, 0, stone);
+    block(2.7, 0.35, 44, k * 6.4, 2.8, 0, coping);
+    for (const z of [-18, 18]) {
+      block(5.65, 4, 0.5, k * 2.6, 0.35, z + 0.85, timber).rotation.y = k * 0.315;
+      block(5.65, 0.22, 0.68, k * 2.6, 2.38, z + 0.85, red).rotation.y = k * 0.315;
+      block(0.5, 1.35, 0.5, k * 6.4, 3.55, z, iron);
+      block(0.46, 0.35, 0.46, k * 6.4, 4.35, z, amber);
+    }
+  }
+}
+
+// the waterfall: where it stands (life.falls { x, z, y, h, ... } for its animation and roar) and its meshes
+const FALLS_ROAR = 190; // metres: how far away the waterfall is heard
+function placeFalls(F, river, wet, keep, add) {
+  const at = riverByBridge(F.bridge || 0, F.up || 60, river, wet);
+  if (!at) return;
+  const { s, q, rx, rz } = at;
   // the bank where the land rises most
   const land = (sd) => { let y = 0; for (const d of [40, 70, 100]) y += groundY(q.x - rz * sd * d, q.z + rx * sd * d); return y; };
   const side = land(1) >= land(-1) ? 1 : -1, nx = -rz * side, nz = rx * side; // (nx, nz): from the river to the rock
   const h = F.h || 24, wy = q.y, wd = river.w;
-  const x0 = q.x + nx * (wd + 3), z0 = q.z + nz * (wd + 3); // the foot of the face, on the bank
+  const bank = wd + (F.bank ?? 3); // a negative offset lets the face spill straight into the river
+  const x0 = q.x + nx * bank, z0 = q.z + nz * bank;
   // the face looks at the bridge, so you see the water fall as you cross; the rock reaches back away from it
   const face = Math.atan2(s.x - x0, s.z - z0), bx = -Math.sin(face), bz = -Math.cos(face), RW = 34, RL = 80;
   for (const d of [12, 34, 58]) keep.push({ x: x0 + bx * d, z: z0 + bz * d, r: 22 });
@@ -1155,7 +1189,7 @@ function placeFalls(F, river, wet, keep, add) {
   grad.addColorStop(0, "rgba(255,255,255,0.9)"); grad.addColorStop(1, "rgba(255,255,255,0)"); g3.fillStyle = grad; g3.fillRect(0, 0, 64, 64);
   const softT = new THREE.CanvasTexture(soft), foam = [];
   // the plunge pool at the foot, running into the river
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(8, 24), new THREE.MeshStandardMaterial({ color: river.col || 0x3f86a8, roughness: 0.25, metalness: 0.15 }));
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(8, 24), new THREE.MeshStandardMaterial({ color: T.river.col, roughness: 0.25, metalness: 0.15 }));
   pool.rotation.x = -Math.PI / 2; pool.scale.set(1, 0.75, 1); pool.position.set(0, Math.max(0, groundY(x0, z0) - wy) + 0.08, 4); grp.add(pool);
   for (let i = 0; i < 3; i++) {
     const f = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: softT, transparent: true, opacity: 0.8, depthWrite: false }));
@@ -1185,6 +1219,7 @@ function fallsNear(cx, cz) {
   return Math.max(0, 1 - d / FALLS_ROAR) ** 2;
 }
 
+// A deck and railings over the water, pillars in the river bed and, in the arch style, steel arches with hangers.
 function bridges(wet, arch, gy) {
   const parts = {}, box = new THREE.BoxGeometry(1, 1, 1);
   const put = (kind) => (parts[kind] = parts[kind] || []).push(dummy.matrix.clone());
@@ -1816,8 +1851,8 @@ function buildBirdsAndClouds(add) {
     }
   }
   const n = Math.round((T.clouds || 0) * [14, 22, 32][q]);
-  const col = T.stars ? 0x39425a : T.lamps ? 0xf3c4a6 : T.winter ? 0xe6eaf0 : 0xffffff;
-  const cm = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: T.stars ? 0.2 : 0.7, roughness: 1, flatShading: true, fog: false, transparent: true, opacity: T.stars ? 0.7 : 0.95 });
+  const col = T.stars ? 0x39425a : T.overcast ? 0x7d8c99 : T.lamps ? 0xf3c4a6 : T.winter ? 0xe6eaf0 : 0xffffff;
+  const cm = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: T.stars ? 0.2 : T.overcast ? 0.4 : 0.7, roughness: 1, flatShading: true, fog: false, transparent: true, opacity: T.stars ? 0.7 : 0.95 });
   const pg = new THREE.DodecahedronGeometry(1, 0);
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(), parts = 4 + Math.floor(Math.random() * 4), sc = 10 + Math.random() * 12;
@@ -1909,7 +1944,7 @@ function buildSky() {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf4f1e2, fog: false }));
     moon.position.copy(sa); g.add(moon);
   }
-  if (!T.stars) {
+  if (!T.stars && !T.overcast) {
     // the sun where the light comes from, low and orange at dusk, with a soft glow round it
     const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(600), dusk = !!T.lamps;
     const disc = new THREE.Mesh(new THREE.SphereGeometry(dusk ? 20 : 15, 20, 14), new THREE.MeshBasicMaterial({ color: dusk ? 0xffb36b : 0xfff6dc, fog: false }));

@@ -8,8 +8,11 @@ test.afterEach(async ({ page }) => { noErrors(page); });
 test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season and track", async ({ page }) => {
   const keys = await page.evaluate(() => Object.keys(LEVELS));
   expect(keys.length).toBeGreaterThanOrEqual(5);
-  const seen = [];
-  for (let i = 0; i < keys.length; i++) { await page.keyboard.press("ArrowDown"); seen.push(await page.evaluate(() => level)); }
+  const seen = await page.evaluate(() => Object.keys(LEVELS).map(() => {
+    dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowDown" }));
+    dispatchEvent(new KeyboardEvent("keyup", { code: "ArrowDown" }));
+    return level;
+  }));
   expect(seen).toEqual([...keys.slice(1), keys[0]]);
   await page.keyboard.press("ArrowUp");
   expect(await page.evaluate(() => level)).toBe(keys[keys.length - 1]);
@@ -126,7 +129,7 @@ test("driving fast downhill, the car stays on the road and does not float above 
   expect(above).toBeLessThan(0.05);
 });
 
-for (const [th, n] of [["smaland", 2], ["varmland", 2], ["jamtland", 2], ["dalarna", 4], ["abisko", 2], ["hogakusten", 2]]) {
+for (const [th, n] of [["smaland", 2], ["varmland", 2], ["jamtland", 2], ["dalarna", 4], ["abisko", 2], ["hogakusten", 2], ["trollhattan", 2]]) {
   test(`${th}: the road crosses the river on ${n} bridges, whose railings keep the car on the deck`, async ({ page }) => {
     await page.evaluate((th) => setLevel(th, true), th);
     await startAndGo(page);
@@ -225,6 +228,40 @@ test("Gotland: a summer evening with headlights, the sea with its stacks, stone 
   expect(r.wall).toBeGreaterThan(30);
   expect(r.calm).toBeGreaterThan(0);
   expect(r.gale).toBeGreaterThan(r.calm * 3);
+});
+
+test("Trollhättan: headlights in the rain and mist, with the lock and waterfall beside the bridges", async ({ page }) => {
+  await page.click("#lPrev");
+  await expect(page.locator("#lName")).toHaveText("Trollhättan");
+  for (const [lang, text] of [
+    ["nl", "Göta älv, sluizen en waterval in de mist"],
+    ["sv", "Göta älv, slussar och fall i dimman"],
+    ["en", "Göta älv, locks and falls in the mist"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const crossings = S.filter((s, i) => bridgeK[i] && waterAt(s.x, s.z) !== null);
+    const lock = world.getObjectByName("canalLock"), falls = life.falls;
+    const bounds = new THREE.Box3().setFromObject(lock);
+    const clear = S.every((s) => bounds.distanceToPoint(new V3(s.x, lock.position.y, s.z)) > W / 2 + 3.5);
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    return {
+      raining: rain.visible, lamps: headLight.intensity > 0, mist: scene.fog.far < SEASONS.host.fog[1] && !sky.userData.sun,
+      lockInWater: waterAt(lock.position.x, lock.position.z) !== null, clear,
+      fallsIntoRiver: waterAt(falls.x, falls.z) !== null && groundY(falls.x, falls.z) < falls.y,
+      lockDistance: Math.min(...crossings.map((s) => distance(lock.position, s))),
+      fallsDistance: Math.min(...crossings.map((s) => distance(falls, s))),
+      roar: Math.max(...crossings.map((s) => fallsNear(s.x, s.z)))
+    };
+  });
+  expect(r).toMatchObject({ raining: true, lamps: true, mist: true, lockInWater: true, clear: true, fallsIntoRiver: true });
+  expect(r.lockDistance).toBeLessThan(80);
+  expect(r.fallsDistance).toBeLessThan(110);
+  expect(r.roar).toBeGreaterThan(0.35);
 });
 
 // Every road: a long lap with many bends (drawn as corner points with bends: routePath() in data.js), bends that fit

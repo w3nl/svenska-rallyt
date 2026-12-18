@@ -150,7 +150,7 @@ test("a waterfall pours off a rock ledge beside the river, upstream of the first
   expect(r.far).toBe(0);
   expect(r.water).toBe(true);         // its foot stands on the bank
   expect(r.road).toBeGreaterThan(30);
-  // only Stekenjokk has one
+  // the waterfall is removed when moving to a level without one
   await page.evaluate(() => setLevel("smaland", true));
   expect(await page.evaluate(() => life.falls)).toBeNull();
 });
