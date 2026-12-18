@@ -7,6 +7,7 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("every level has its wind, and every flag flies downwind with it", async ({ page }) => {
+  test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
     const a = windNow(-1), q = new THREE.Quaternion();

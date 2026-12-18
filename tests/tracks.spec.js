@@ -232,7 +232,7 @@ test("Gotland: a summer evening with headlights, the sea with its stacks, stone 
 });
 
 test("Trollhättan: headlights in the rain and mist, with the lock and waterfall beside the bridges", async ({ page }) => {
-  await page.click("#lPrev"); await page.click("#lPrev");
+  for (let n = 0; n < 3; n++) await page.click("#lPrev");
   await expect(page.locator("#lName")).toHaveText("Trollhättan");
   for (const [lang, text] of [
     ["nl", "Göta älv, sluizen en waterval in de mist"],
@@ -266,7 +266,7 @@ test("Trollhättan: headlights in the rain and mist, with the lock and waterfall
 });
 
 test("Roslagen: a 10 km stage up the archipelago coast, with skerries, boathouses, sailing boats and a lighthouse at the finish", async ({ page }) => {
-  await page.click("#lPrev");
+  await page.click("#lPrev"); await page.click("#lPrev");
   await expect(page.locator("#lName")).toHaveText("Roslagen");
   for (const [lang, text] of [
     ["nl", "Scherenkust, boothuizen en een vuurtoren"],
@@ -300,9 +300,82 @@ test("Roslagen: a 10 km stage up the archipelago coast, with skerries, boathouse
   expect(r.lighthouse).toBeLessThan(120);
 });
 
+test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.click("#lPrev");
+  await expect(page.locator("#lName")).toHaveText("Arjeplog");
+  for (const [lang, text] of [
+    ["nl", "Isväg over het meer, sprongen en een bevroren waterval"],
+    ["sv", "Isväg över sjön, hopp och ett fruset fall"],
+    ["en", "An ice road over the lake, jumps and a frozen waterfall"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  await expect(page.locator("#lLen")).toContainText("10");
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    // the ice road: a long run of road over the lake, flat, between snowbanks, with bare ice beyond them
+    const on = []; for (let i = 0; i < M; i++) if (iceK[i]) on.push(i);
+    const mid = S[on[on.length >> 1]], ice = on.map((i) => S[i].y);
+    const banks = obstacles.filter((o) => o.kind === "snowbank" && o.hx && iceK[nearest(o.x, o.z, on[0], M / 2)]).length;
+    const offRoad = [30, 70].every((d) => [-1, 1].every((k) => iceAt(mid.x + mid.nx * d * k, mid.z + mid.nz * d * k)));
+    const frozen = waterAt(mid.x + mid.nx * 60, mid.z + mid.nz * 60) === null;
+    const land = S.filter((s, i) => !iceK[i] && Math.abs(i - on[0]) > 60 && Math.abs(i - on[on.length - 1]) > 60).every((s) => !iceAt(s.x, s.z));
+    return {
+      stage: T.stage, len: T.len, iceLen: on.length * T.len / T.fin, flat: Math.max(...ice) - Math.min(...ice), banks, offRoad, frozen, land,
+      map: iceMap.pts.length, falls: life.falls.frozen, roar: fallsNear(life.falls.x, life.falls.z), smoke: life.smoke.length,
+      jumps: T.jumps.length, bridges: bridgeK.reduce((a, b) => a + b, 0) > 0
+    };
+  });
+  expect(r).toMatchObject({ stage: true, offRoad: true, frozen: true, land: true, falls: true, roar: 0, jumps: 3, bridges: true });
+  expect(r.len).toBeGreaterThan(9500);
+  expect(r.iceLen).toBeGreaterThan(800);
+  expect(r.flat).toBeLessThan(0.01);
+  expect(r.banks).toBeGreaterThan(200);
+  expect(r.map).toBeGreaterThan(500);
+  expect(r.smoke).toBeGreaterThan(0);
+  // in a race: off the ice road the car slides on bare ice, on it the snow on the ice grips less than a road
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60);
+    const on = []; for (let i = 0; i < M; i++) if (iceK[i]) on.push(i);
+    const i = on[on.length >> 1], s = S[i];
+    place(i); run(1);
+    const road = { surf: st.surf, ice: st.ice, sound: tyreSurface(st.surf) };
+    st.x = s.x + s.nx * 40; st.z = s.z + s.nz * 40; run(1);
+    const lake = { surf: st.surf, sunk: !!st.sunk };
+    place(Math.round(0.5 * M)); run(1);
+    return { road, lake, dry: { surf: st.surf, ice: st.ice } };
+  });
+  expect(d).toEqual({ road: { surf: 0, ice: true, sound: "ice" }, lake: { surf: 3, sunk: false }, dry: { surf: 0, ice: false } });
+  // over a jump at speed the car flies: off the ground for a good half second, over a metre up, and lands with a thump
+  const j = await page.evaluate(() => {
+    const out = [];
+    for (const u of T.jumps) {
+      const c = Math.round(u * M), s = S[c - 25];
+      place(c - 25); st.vx = s.tx * 30; st.vz = s.tz * 30;
+      let high = 0, air = 0, thump = 0;
+      run(240, () => {
+        const q = S[Math.min(M - 1, st.idx + 8)]; let e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; e = Math.atan2(Math.sin(e), Math.cos(e));
+        input.steer = Math.max(-1, Math.min(1, e * 3)); input.gas = 1;
+        high = Math.max(high, st.y - heightAt(st.x, st.z, st.idx)); if (st.air) air += 1 / 60; if (st.landT > 0.3) thump = 1;
+      });
+      out.push({ high, air, thump, past: st.idx > c + 10 });
+    }
+    input.gas = 0; input.steer = 0;
+    return out;
+  });
+  for (const x of j) {
+    expect(x.high).toBeGreaterThan(1);
+    expect(x.air).toBeGreaterThan(0.5);
+    expect(x).toMatchObject({ thump: 1, past: true });
+  }
+});
+
 // Every road: a long lap with many bends (drawn as corner points with bends: routePath() in data.js), bends that fit
 // on their straights, stretches of road that keep apart, a straight at the start, bridges and tunnels in good places.
 test("every road is long and winding, its bends fit, its stretches keep apart, and it starts on a straight", async ({ page }) => {
+  test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
     // a stage (T.stage) has two ends: nothing joins its last sample to the first, and it is not a loop
@@ -332,6 +405,7 @@ test("every road is long and winding, its bends fit, its stretches keep apart, a
 });
 
 test("bridges lie on straight stretches away from the start and never in a tunnel; the river flows downhill through a valley", async ({ page }) => {
+  test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
     let len = 0; for (let i = 0; i < M; i++) len += Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z);
@@ -372,6 +446,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
 });
 
 test("the land never rises over the road or its verges, also on steep stretches and between a hairpin's legs", async ({ page }) => {
+  test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((lv) => {
     setLevel(lv, true);
     let worst = -1, at = -1;

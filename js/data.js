@@ -48,7 +48,12 @@ const TIMES = {
 // treeline (metres: no trees above it, the bare fell's heath instead), shore (with sea: the coastline follows the
 // road's seaward edge, `coast` metres beyond it, so bays reach in where the road turns inland), skerries (granite
 // shores and islets with lone pines and sailing boats), boathouses (red sjöbodar with piers along the shore),
-// lighthouse (a lighthouse on the shore beyond the stage's finish, its beam turning), seaCol (the sea's colour).
+// lighthouse (a lighthouse on the shore beyond the stage's finish, its beam turning), seaCol (the sea's colour),
+// icelake { from, to, w } (a big frozen lake the road crosses on a ploughed ice road between snowbanks, from lap
+// fraction `from` to `to`, some w metres wide each way; rise(u) must keep the road flat over it), jumps [u, …] (kickers
+// on the road where the car really flies: a ramp up to a lip and a long drop after it, with a crowd and a warning
+// sign), sami (a Sami camp: kåtor with smoke from their fires, sleds and a reindeer fence), dome [top, glow] (a sky
+// that fades from the fog's colour at the horizon to `top` overhead, with a `glow` round the low sun).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -234,6 +239,32 @@ LEVELS.roslagen = {
     9 * smooth01((u - 0.88) / 0.08) + 1.5 * Math.sin(u * Math.PI * 30),
   hills: 18, pines: 0.85, sea: true, shore: true, seaCol: 0x3f86ad, coast: 70, skerries: true, boathouses: true, lighthouse: true,
   tunnels: [[0.503, 0.515]], river: { a: 0, off: -150, w: 6, col: 0x3a6a88, bridge: "wood" }, wind: [95, 8]
+};
+// Arjeplog in Lapland in the blue hour of a winter afternoon: a point-to-point stage of some 10 km. From the village
+// through snow-laden spruce forest and over the first jump, down onto the frozen lake and across it on a ploughed
+// ice road between snowbanks marked with little spruces, past the ice fishers; then up a ladder of hairpins, over
+// the river beside its frozen waterfall, past a Sami camp with its reindeer, over the big jump where the crowd
+// stands, twice more over the river and over a last jump to the finish. Snow falls lightly from a pink and blue sky.
+LEVELS.arjeplog = {
+  name: "Arjeplog", season: "vinter", time: "schemer", seed: 181, stage: true, samples: 3600,
+  desc: { nl: "Isväg over het meer, sprongen en een bevroren waterval", en: "An ice road over the lake, jumps and a frozen waterfall", sv: "Isväg över sjön, hopp och ett fruset fall" },
+  sky: 0xb4a7cc, fog: [150, 760], hemi: [0xcdd6f6, 0x737aa6, 0.62], sun: [0xffb391, 0.5], sunAt: [-60, 14, 95], lamps: 0.75,
+  dome: [0x3b4c8e, 0xf6a98f], clouds: 0.3, ground: 0xe4e9f4, road: 0xb0a8a4,
+  route: [[0, -1700, 0], [10, -1480, 90], [260, -1380, 70], [480, -1480, 60], [760, -1400, 70], [820, -1180, 60], [600, -1080, 50],
+    [380, -1180, 45], [160, -1080, 60], [60, -880, 60], [-300, -800, 250], [-680, -430, 300], [-640, -110, 200], [-420, 40, 50],
+    [-700, 100, 22], [-710, 160, 22], [-450, 210, 22], [-460, 270, 22], [-740, 340, 50], [-800, 580, 60], [-560, 680, 60],
+    [-250, 590, 50], [40, 700, 50], [300, 620, 50], [560, 700, 50], [820, 820, 60], [780, 1060, 60], [520, 1150, 50],
+    [260, 1060, 45], [0, 1180, 50], [-260, 1100, 50], [-520, 1180, 50], [-760, 1300, 60], [-700, 1520, 60], [-420, 1560, 50],
+    [-150, 1460, 50], [100, 1580, 50], [360, 1460, 50], [620, 1560, 60], [900, 1500, 0]],
+  // up from the village into the forest, down to the lake and flat across its ice, up the hairpins onto the high
+  // forest, over the river's valley and down again to the finish (jumps adds the three kickers)
+  rise: (u) => 8 + 6 * smooth01((u - 0.03) / 0.05) - 14 * smooth01((u - 0.14) / 0.07) + 26 * smooth01((u - 0.35) / 0.09) +
+    6 * smooth01((u - 0.5) / 0.06) - 10 * smooth01((u - 0.66) / 0.1) - 10 * smooth01((u - 0.88) / 0.1) +
+    2 * Math.sin(u * Math.PI * 34) * (1 - smooth01((u - 0.19) / 0.02) + smooth01((u - 0.35) / 0.02)),
+  hills: 24, peaks: 120, pines: 0.85, reindeer: true, sami: true,
+  icelake: { from: 0.222, to: 0.338, w: 250 }, jumps: [0.085, 0.615, 0.902],
+  river: { a: -0.85, off: 675, w: 7, col: 0x2f4f66, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 20, frozen: true },
+  wind: [340, 4]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];

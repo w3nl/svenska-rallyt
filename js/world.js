@@ -79,15 +79,20 @@ let life = { flags: [], people: null, animals: [], birds: [], clouds: [] }, road
 // portal), shelterK how much of the wind is kept off (1 in a tunnel, part of it in a rock cutting)
 let tunnelK = new Uint8Array(M), darkK = new Float32Array(M), shelterK = new Float32Array(M);
 let bridgeK = new Uint8Array(M); // 1 on a bridge over the river
+let iceK = new Uint8Array(M); // 1 on the ice road over a frozen lake (icelake)
 // a level with more road samples (samplesOf()) gets per-sample arrays of its own length
 function sampleArrays(n) {
   M = n;
   if (tunnelK.length === n) return;
-  tunnelK = new Uint8Array(n); darkK = new Float32Array(n); shelterK = new Float32Array(n); bridgeK = new Uint8Array(n);
+  tunnelK = new Uint8Array(n); darkK = new Float32Array(n); shelterK = new Float32Array(n); bridgeK = new Uint8Array(n); iceK = new Uint8Array(n);
 }
 let riverLine = null; // the river's middle line { pts: [{ x, z, y }, …], w half-width } for the route map, or null
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
 let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
+let iceAt = () => false; // whether (x, z) lies on the frozen big lake (icelake): the car slides on its ice
+let iceMap = null; // the frozen big lake for the route map: { pts: [[x, z], …] on a grid of `cell` metres }, or null
+// a jump (jumps in LEVELS): how high its lip stands over the road, the metres of ramp up to it and of drop after it
+const JUMP_H = 2.4, JUMP_UP = 26, JUMP_DOWN = 30;
 
 // buildWorld(key): the level LEVELS[key]; T is its season, then its time of day, then the level itself (later wins)
 function buildWorld(key) {
@@ -102,7 +107,7 @@ function buildWorld(key) {
   hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
   sun.color.setHex(T.sun[0]); sun.intensity = T.sun[1];
   seed = T.seed; obstacles = []; lakes = [];
-  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null };
+  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [] };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -118,7 +123,7 @@ function buildWorld(key) {
     for (let i = 0; i < M; i++) { const p = curve.getPointAt(i / M), t = curve.getTangentAt(i / M); S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x, y: 0 }); }
   }
   if (T.rise) S.forEach((s, i) => (s.y = T.rise(i / M)));
-  const hilly = !!T.rise;
+  const hilly = !!T.rise || !!T.jumps;
   // the lap's length, the metres between two samples, and n metres as a number of samples (a stage: its road from
   // the first sample to the last, nothing joins its ends)
   const lapLen = S.reduce((sum, s, i) => sum + (T.stage && i === M - 1 ? 0 : Math.hypot(S[(i + 1) % M].x - s.x, S[(i + 1) % M].z - s.z)), 0);
@@ -127,6 +132,15 @@ function buildWorld(key) {
   // the road's end, so there is room to stop after the line
   T.fin = T.stage ? M - 1 - sm(STAGE_RUNOUT) : 0;
   T.len = T.stage ? T.fin * step : lapLen;
+  // jumps: a kicker on the road at each lap fraction, JUMP_H metres high: a ramp that steepens up to its lip, so the
+  // car leaves it going up, and a long drop after it to land on (stepCar() in main.js lets the car fly there)
+  for (const u of T.jumps || []) {
+    const c = Math.round(u * M);
+    for (let i = c - sm(JUMP_UP); i <= c + sm(JUMP_DOWN); i++) {
+      const d = (i - c) * step, j = (i + M) % M;
+      S[j].y += d <= 0 ? JUMP_H * Math.max(0, 1 + d / JUMP_UP) ** 1.6 : JUMP_H * (1 - smooth01(d / JUMP_DOWN));
+    }
+  }
   // how far the land reaches: the track's box plus a margin, and the terrain round it (HALF metres each way, so that
   // its edge stays hidden in the fog); decor is scattered over the box, more of it on a longer lap
   const bx = Math.max(...S.map((s) => Math.abs(s.x))), bz = Math.max(...S.map((s) => Math.abs(s.z)));
@@ -253,6 +267,40 @@ function buildWorld(key) {
   const coastX = shoreX ? (z) => shoreX(z) - T.coast + 12 * Math.sin(z * 0.009 + 1) + 6 * Math.sin(z * 0.031)
     : (z) => minX - (T.coast || 120) + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
 
+  // the frozen big lake (icelake { from, to, w }): it lies round the road over the ice, less some way at both ends,
+  // so its shore crosses the road near `from` and `to`, and it reaches some w metres out each way, its shore
+  // wandering, with a couple of islands. lakeK(x, z) is 1 on the lake, 0 on land, between on the shore; iceY is the
+  // ice (the road over it lies on top). Land near the rest of the road stays land.
+  let lakeK = null, iceY = 0;
+  const lakeIsles = [];
+  iceK.fill(0); iceMap = null;
+  if (T.icelake) {
+    const L = T.icelake, i0 = Math.round(L.from * M), i1 = Math.round(L.to * M), mi = sm(L.w * 0.6), spine = [];
+    for (let i = i0 + mi; i <= i1 - mi; i += 3) spine.push(S[i]);
+    iceY = S[Math.round((i0 + i1) / 2)].y - 0.02;
+    const ss = (a, b, v) => smooth01((v - a) / (b - a)), R0 = L.w * 1.35;
+    const x0 = Math.min(...spine.map((s) => s.x)) - R0, x1 = Math.max(...spine.map((s) => s.x)) + R0;
+    const z0 = Math.min(...spine.map((s) => s.z)) - R0, z1 = Math.max(...spine.map((s) => s.z)) + R0;
+    // islands: off the road, on either side of the lake's middle
+    for (const [f, side] of [[0.3, 1], [0.7, -1]]) {
+      const s = spine[Math.round(f * (spine.length - 1))], o = (L.w * 0.45 + rnd() * L.w * 0.15) * side;
+      lakeIsles.push({ x: s.x + s.nx * o, z: s.z + s.nz * o, r: 16 + rnd() * 12 });
+    }
+    lakeK = (x, z) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1) return 0;
+      let b = 1e18;
+      for (const s of spine) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) b = d; }
+      const R = L.w * (0.8 + 0.18 * Math.sin(x * 0.007 + z * 0.005 + T.seed) + 0.1 * Math.sin(x * 0.019 - z * 0.023 + 1) + 0.04 * Math.sin(x * 0.05 + z * 0.043));
+      let k = 1 - ss(R - 45, R, Math.sqrt(b));
+      if (k <= 0) return 0;
+      for (const is of lakeIsles) k *= ss(is.r * 0.5, is.r + 22, Math.hypot(x - is.x, z - is.z));
+      const d = trackDist(x, z); // beside the road before and after the lake, the land stays
+      if (ni < i0 - sm(20) || ni > i1 + sm(20)) k *= ss(35, 90, d);
+      return k;
+    };
+    for (let i = i0 - sm(60); i <= i1 + sm(60); i++) if (lakeK(S[i].x, S[i].z) > 0.6) iceK[i] = 1;
+  }
+
   // the river: a meandering line right across the land, its water a few metres below the land
   let river = null, rd = 1e9, ry = 0;
   if (T.river) {
@@ -296,7 +344,7 @@ function buildWorld(key) {
     return (rd = Math.sqrt(rd));
   };
   const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + 5 + pad) &&
-    (!T.sea || x > coastX(z) + 25 + pad);
+    (!T.sea || x > coastX(z) + 25 + pad) && (!lakeK || lakeK(x, z) < 0.02);
 
   // road samples on a bridge: where the road or its verges come near the river
   const wet = bridgeK;
@@ -418,6 +466,16 @@ function buildWorld(key) {
     } else if (!river && !hilly && !T.sea) return 0;
     if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
     if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, coastX(z) - x);
+    // the frozen big lake: the land falls to a bed under its ice, from a low bank round it (not beside the road); to
+    // stand on (not the mesh), the ice itself
+    if (lakeK) {
+      const k = lakeK(x, z);
+      if (k > 0) {
+        const hl = Math.max(h, iceY + 2.2 * smooth(W / 2 + 6, W / 2 + 40, d));
+        h = hl + (iceY - 0.6 - hl) * k;
+        if (!mesh) h = Math.max(h, iceY);
+      }
+    }
     if (hilly && d < W / 2 + 3.5) h -= 0.35 * (1 - smooth(W / 2 + 1, W / 2 + 3.5, d)); // just under the road
     if (!mesh && c > 0.05 && d > W / 2 + 3.5 && d < 28) h = Math.max(h, nb + rockY(d, c, tunnelK[ni] && d > W / 2 + 2));
     return h;
@@ -453,6 +511,43 @@ function buildWorld(key) {
     ground.receiveShadow = true;
   }
 
+  // the frozen big lake's ice: one sheet over the lake (its edge runs under the bank), polished blue-grey where the wind
+  // swept it bare, white where the snow drifted, with cracks; the car slides on it (iceAt(), stepCar() in main.js)
+  if (lakeK) {
+    iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY;
+    const G2 = 8, xs = [], zs = [];
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < M; i += 6) { const s = S[i]; if (lakeK(s.x, s.z) > 0 || iceK[i]) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); } }
+    x0 -= T.icelake.w * 1.4; x1 += T.icelake.w * 1.4; z0 -= T.icelake.w * 1.4; z1 += T.icelake.w * 1.4;
+    for (let x = x0; x <= x1; x += G2) xs.push(x);
+    for (let z = z0; z <= z1; z += G2) zs.push(z);
+    const nx = xs.length, k = new Float32Array(nx * zs.length), pos = [], col = [], uv = [], idx = [], c = new THREE.Color();
+    const wa = (T.wind ? T.wind[0] : 0) * Math.PI / 180, ca = Math.cos(wa), sa = Math.sin(wa);
+    const bare = new THREE.Color(0xb4cde0), drift = new THREE.Color(0xf6f8fc);
+    zs.forEach((z, j) => xs.forEach((x, i) => {
+      k[j * nx + i] = lakeK(x, z);
+      pos.push(x, iceY, z);
+      // drifts lie along the wind (wa: where it comes from), the bare ice between them
+      const along = x * sa + z * ca, across = x * ca - z * sa;
+      const n = 0.5 + 0.35 * Math.sin(across * 0.045 + Math.sin(along * 0.012) * 2) + 0.25 * Math.sin(x * 0.021 - z * 0.017 + 1.3);
+      c.copy(bare).lerp(drift, Math.max(0, Math.min(1, n))); col.push(c.r, c.g, c.b);
+      uv.push(along / 60, across / 60);
+    }));
+    for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i;
+      if (Math.max(k[a], k[a + 1], k[a + nx], k[a + nx + 1]) > 0.25) idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
+    }
+    const ig = new THREE.BufferGeometry();
+    ig.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ig.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    ig.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); ig.setIndex(idx); ig.computeVertexNormals();
+    const ice = add(new THREE.Mesh(ig, new THREE.MeshStandardMaterial({ map: iceTex(), vertexColors: true, roughness: 0.22, metalness: 0.05 })));
+    ice.name = "lakeIce"; ice.receiveShadow = true;
+    // the map's lake: points on a grid where there is ice
+    const pts = [];
+    for (let z = z0; z <= z1; z += 12) for (let x = x0; x <= x1; x += 12) if (iceAt(x, z)) pts.push([x, z]);
+    iceMap = { pts, cell: 12 };
+  } else iceAt = () => false;
+
   // a waterfall (T.falls { bridge, up, h }): beside the river, `up` metres upstream of the level's bridge number
   // `bridge` (0 the first along the road), a rock face h metres high on the bank where the land rises most, with a
   // stream pouring over its edge into a foaming pool in the river; seen from that bridge
@@ -469,6 +564,18 @@ function buildWorld(key) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: T.river.col, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide }))).receiveShadow = true;
+    // in winter a shelf of ice along both banks, the dark water running open between them
+    if (T.winter) for (const k of [-1, 1]) {
+      const sp = [], si = [];
+      P.forEach((q, i) => {
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l * k, nz = (b.x - a.x) / l * k;
+        const inner = river.w * (0.55 + 0.25 * Math.sin(i * 0.9 + k) * Math.sin(i * 0.31));
+        sp.push(q.x + nx * inner, q.y + 0.05, q.z + nz * inner, q.x + nx * (river.w + 2.4), q.y + 0.05, q.z + nz * (river.w + 2.4));
+        if (i) { const A = (i - 1) * 2, C = i * 2; si.push(A, C, A + 1, A + 1, C, C + 1); }
+      });
+      const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeVertexNormals();
+      add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0xdfeaf3, roughness: 0.35, side: THREE.DoubleSide }))).receiveShadow = true;
+    }
     bridges(wet, T.river.bridge === "arch", groundY);
     if (T.locks) placeCanalLock(T.locks, river, wet, add);
   }
@@ -741,43 +848,71 @@ function buildWorld(key) {
   }
 
   // road posts in summer (white with a black band), red snow poles in winter. They are knocked over (kind "pole"):
-  // standing they are instances of one mesh; the one you hit leaves it (lift()) for a little mesh of its own that
-  // falls, and a new race puts it back (lift(false))
-  {
-    const list = [];
-    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
-    const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
-    const postG = new THREE.BoxGeometry(0.14, h, 0.14), bandG = new THREE.BoxGeometry(0.16, bandH, 0.16);
-    const postM = mat(T.winter ? 0xd8322b : 0xf4f1ea), bandM = mat(T.winter ? 0xffffff : 0x1d1d22);
-    const post = add(new THREE.InstancedMesh(postG, postM, list.length));
-    const band = add(new THREE.InstancedMesh(bandG, bandM, list.length));
-    const stand = (i, x, z, y) => {
-      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
-      dummy.position.set(x, y + h / 2, z); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = y + h - 0.2; dummy.updateMatrix(); band.setMatrixAt(i, dummy.matrix);
-    };
+  // standing they are instances of one mesh per part; the one you hit leaves them (lift()) for a little mesh of its
+  // own that falls, and a new race puts it back (lift(false)). parts: [geometry, material, height of its middle]
+  const poleRow = (list, parts, r) => {
+    const inst = parts.map(([g, m]) => add(new THREE.InstancedMesh(g, m, list.length)));
+    const stand = (i, x, z, y, rot) => parts.forEach(([, , py], n) => {
+      dummy.rotation.set(0, rot, 0); dummy.scale.setScalar(1); dummy.position.set(x, y + py, z); dummy.updateMatrix(); inst[n].setMatrixAt(i, dummy.matrix);
+    });
     const gone = new THREE.Matrix4().makeScale(0, 0, 0);
-    list.forEach(([x, z, y], i) => {
-      stand(i, x, z, y);
-      const o = { x, z, r: 0.14, kind: "pole" };
+    list.forEach(([x, z, y, rot = 0], i) => {
+      stand(i, x, z, y, rot);
+      const o = { x, z, r, kind: "pole" };
       o.lift = (on) => {
         if (on) {
           const g = add(new THREE.Group());
-          const p = new THREE.Mesh(postG, postM); p.position.y = h / 2; p.castShadow = true;
-          const b = new THREE.Mesh(bandG, bandM); b.position.y = h - 0.2;
-          g.add(p, b); g.position.set(x, y, z);
-          post.setMatrixAt(i, gone); band.setMatrixAt(i, gone);
+          parts.forEach(([pg, pm, py]) => { const p = new THREE.Mesh(pg, pm); p.position.y = py; p.castShadow = true; g.add(p); });
+          g.position.set(x, y, z); g.rotation.y = rot;
+          inst.forEach((m) => m.setMatrixAt(i, gone));
           movable(o, g);
         } else {
           if (o.mesh) { world.remove(o.mesh); o.mesh = null; }
           o.base = null; o.x = x; o.z = z;
-          stand(i, x, z, y);
+          stand(i, x, z, y, rot);
         }
-        post.instanceMatrix.needsUpdate = band.instanceMatrix.needsUpdate = true;
+        inst.forEach((m) => (m.instanceMatrix.needsUpdate = true));
       };
       obstacles.push(o);
     });
-    post.castShadow = true;
+    inst.forEach((m) => (m.castShadow = true));
+  };
+  {
+    const list = [];
+    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i] && !iceK[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
+    const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
+    poleRow(list, [[new THREE.BoxGeometry(0.14, h, 0.14), mat(T.winter ? 0xd8322b : 0xf4f1ea), h / 2],
+      [new THREE.BoxGeometry(0.16, bandH, 0.16), mat(T.winter ? 0xffffff : 0x1d1d22), h - 0.2]], 0.14);
+  }
+
+  // the ice road over the frozen lake: the snow ploughed off it lies in a low bank on either side (kind "snowbank": it
+  // swallows a car's speed, the way a rally car leans on it), with little spruces stuck in it to mark the way
+  // (granruskor, knocked over like the snow poles)
+  if (iceK.some((v) => v)) {
+    const runs = [];
+    for (let i = 0; i < M; i++) if (iceK[i] && !iceK[i - 1]) { let n = 0; while (iceK[i + n]) n++; runs.push([i, i + n - 1]); }
+    const bankC = new THREE.Color(0xf4f7fc), prof = [[W / 2 + 3, -0.1], [W / 2 + 3.9, 0.45], [W / 2 + 5, 0.75], [W / 2 + 6.4, 0.5], [W / 2 + 7.6, -0.3]];
+    const twigs = [];
+    for (const [a, b] of runs) for (const k of [-1, 1]) {
+      const pos = [], col = [], idx = [], n = prof.length;
+      for (let i = a; i <= b; i++) {
+        const s = S[i], wob = 0.12 * Math.sin(i * 0.7 + k) + 0.1 * Math.sin(i * 0.23);
+        prof.forEach(([d, y], m) => { pos.push(s.x + s.nx * d * k, s.y + y + (m > 0 && m < n - 1 ? wob : 0), s.z + s.nz * d * k); const f = 0.94 + 0.06 * Math.sin(i * 1.3 + m); col.push(bankC.r * f, bankC.g * f, bankC.b); });
+        if (i > a) for (let m = 0; m < n - 1; m++) { const A = (i - a - 1) * n + m, B = A + n; idx.push(A, B, A + 1, A + 1, B, B + 1); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.setIndex(idx); g.computeVertexNormals();
+      const bank = add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, flatShading: false })));
+      bank.castShadow = bank.receiveShadow = true;
+      for (let i = a; i < b; i += 2) {
+        const s = S[i], o = (W / 2 + 4.9) * k, hz = step * 1.15;
+        obstacles.push({ x: s.x + s.nx * o, z: s.z + s.nz * o, r: hz + 1.3, kind: "snowbank", hx: 1.2, hz, rot: Math.atan2(s.tx, s.tz) });
+      }
+      for (let i = a + sm(8); i < b; i += sm(22)) { const s = S[i], o = (W / 2 + 4) * k; twigs.push([s.x + s.nx * o, s.z + s.nz * o, s.y + 0.4, i * 1.7]); }
+    }
+    poleRow(twigs, [[new THREE.CylinderGeometry(0.04, 0.05, 1.7, 4), mat(0x5a4030), 0.85], [new THREE.ConeGeometry(0.42, 1.2, 6), mat(0x2c5a3a), 1.05],
+      [new THREE.ConeGeometry(0.28, 0.8, 6), mat(0x35683f), 1.55]], 0.3);
   }
 
   // lupins along the verge and tufts of grass (summer); how many depends on the quality setting, so they draw from
@@ -839,11 +974,13 @@ function buildWorld(key) {
   {
     const span = sm(38), bend = (i) => { const a = S[(i - sm(15) + M) % M], b = S[(i + sm(15)) % M]; return Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); };
     const spots = T.stage ? [[sm(3), 0], [T.fin - sm(32), 0]] : [[M - sm(35), 0]], taken = (i) => spots.some(([a]) => Math.min(Math.abs(a - i), M - Math.abs(a - i)) < M * 0.12);
+    // a crowd on both sides of every jump, along where the cars fly past and land
+    for (const u of T.jumps || []) spots.push([Math.round(u * M) - sm(6), 0]);
     for (let n = 0; n < 3; n++) {
       let best = -1, bv = 0;
       for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
         const c = i + (span >> 1);
-        if (taken(c) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M]) continue;
+        if (taken(c) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M]) continue;
         const v = Math.abs(bend(c)); if (v > bv) { bv = v; best = i; }
       }
       if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
@@ -943,6 +1080,20 @@ function buildWorld(key) {
     });
   }
 
+  // a warning sign before every jump, on the right: a red-rimmed yellow triangle with a crest on it
+  if (T.jumps) {
+    const face = new THREE.MeshStandardMaterial({ map: crestSign(), transparent: true, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide });
+    for (const u of T.jumps) {
+      const i = Math.round(u * M) - sm(110), s = S[(i + M) % M], o = -(W / 2 + 2.2), x = s.x + s.nx * o, z = s.z + s.nz * o, y = groundY(x, z);
+      const g = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), mat(0x9aa0a6)); post.position.y = 1.3; g.add(post);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), face); p.position.set(0, 2.45, 0.06); g.add(p);
+      g.traverse((m) => (m.castShadow = true));
+      g.position.set(x, y, z); g.rotation.y = Math.atan2(-s.tx, -s.tz); add(g); // its face to the cars coming
+      obstacles.push({ x, z, r: 0.1, kind: "post" });
+    }
+  }
+
   // a jetty with a rowing boat in summer, an ice-fishing hut in winter
   lakes.forEach((l) => {
     const a = rnd() * 6, dx = Math.cos(a), dz = Math.sin(a), g = new THREE.Group();
@@ -965,6 +1116,51 @@ function buildWorld(key) {
     g.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
     add(g);
   });
+
+  // on the frozen big lake: pines on its islands, and the ice fishers' camps: a hut, a fisher on a box by the hole
+  // with a short rod, and a kick-sled (spark) to come out on
+  if (lakeK) {
+    const tr = [];
+    for (const is of lakeIsles) for (let j = 0; j < 9; j++) {
+      const a = rnd() * 6.28, r = rnd() * is.r * 0.6, x = is.x + Math.cos(a) * r, z = is.z + Math.sin(a) * r;
+      if (!iceAt(x, z)) { tr.push([x, z, groundY(x, z), 0.7 + rnd() * 0.5]); obstacles.push({ x, z, r: 0.45, kind: "tree" }); }
+    }
+    const tt = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.45, 3, 5), mat(0x6b4a3a), tr.length));
+    const tl = add(new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 6, 7), mat(0x2f5a44), tr.length));
+    const tw = add(new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 3.6, 7), mat(0xffffff), tr.length));
+    tr.forEach(([x, z, y, k], i) => {
+      dummy.rotation.set(0, i, 0); dummy.scale.setScalar(k);
+      dummy.position.set(x, y + 1.5 * k, z); dummy.updateMatrix(); tt.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = y + 4.8 * k; dummy.updateMatrix(); tl.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = y + 7.4 * k; dummy.updateMatrix(); tw.setMatrixAt(i, dummy.matrix);
+    });
+    [tt, tl, tw].forEach((m) => (m.castShadow = true));
+    const wood = mat(0x7a6048), coat = [0x1f4f8a, 0xb3261e, 0x2f5a3a, 0x5a3a7a];
+    for (let n = 0, c = 0; n < 200 && c < 5; n++) {
+      const s = S[Math.floor(rnd() * M)], o = (40 + rnd() * 110) * (rnd() < 0.5 ? -1 : 1), x = s.x + s.nx * o, z = s.z + s.nz * o;
+      if (!iceAt(x, z) || lakeK(x, z) < 0.98 || roadDist(x, z) < 30 || !keep.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 > (q.r + 12) ** 2)) continue;
+      const g = new THREE.Group(), a = rnd() * 6.28;
+      const hut = new THREE.Mesh(new THREE.BoxGeometry(2, 1.9, 2.4), mat(c % 2 ? 0x1f4f8a : 0xb3261e)); hut.position.y = 0.95; g.add(hut);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.2, 2.7), mat(0xffffff)); roof.position.y = 2; g.add(roof);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 5), mat(0x333333)); pipe.position.set(0.6, 2.4, -0.6); g.add(pipe);
+      // the fisher on a box, bent over the hole, a rod in the hand
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.4), mat(0x3a5f8a)); box.position.set(2.6, 0.22, 0.6); g.add(box);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.34), mat(coat[c % 4])); body.position.set(2.6, 0.85, 0.75); body.rotation.x = 0.35; g.add(body);
+      const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.19, 1), mat(0xe0ac87)); head.position.set(2.6, 1.32, 0.95); g.add(head);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.3, 6), mat(0xd8322b)); hat.position.set(2.6, 1.52, 0.95); g.add(hat);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.7, 4), mat(0x222222)); rod.position.set(2.6, 0.75, 1.35); rod.rotation.x = 1.1; g.add(rod);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), mat(0x14283a)); hole.rotation.x = -Math.PI / 2; hole.position.set(2.6, 0.03, 1.75); g.add(hole);
+      // the kick-sled: a chair on two long runners
+      const sled = new THREE.Group(); sled.position.set(-2.2, 0, 1.2); sled.rotation.y = 0.4; g.add(sled);
+      for (const k of [-0.25, 0.25]) { const run = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 2.6), mat(0x9aa0a6)); run.position.set(k, 0.04, 0); sled.add(run); const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 0.05), wood); st2.position.set(k, 0.55, -0.5); st2.rotation.x = -0.2; sled.add(st2); }
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.45), wood); seat.position.set(0, 0.55, 0.2); sled.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.05), wood); back.position.set(0, 0.8, -0.05); sled.add(back);
+      g.traverse((m) => { m.castShadow = true; m.receiveShadow = true; });
+      g.position.set(x, iceY, z); g.rotation.y = a; add(g);
+      obstacles.push({ x, z, r: 1.6, kind: "house", hx: 1.05, hz: 1.25, rot: a });
+      keep.push({ x, z, r: 8 }); c++;
+    }
+  }
 
   // raukar: limestone sea stacks along the coast, most standing in the shallow water, a few on the shore; worn
   // pillars of stacked blocks, some wider at the top (they draw from rnd() only on a level that has them)
@@ -1024,6 +1220,7 @@ function buildWorld(key) {
   }
 
   if (T.sea && T.skerries) placeSkerries(coastX, seaY, fill, bz, add);
+  if (T.sami) placeSamiCamp(free, keep, add);
   if (T.sea && T.boathouses) placeBoathouses(coastX, seaY, free, keep, bz, add);
   if (T.sea && T.lighthouse) placeLighthouse(coastX, seaY, keep, add);
 
@@ -1031,6 +1228,118 @@ function buildWorld(key) {
   snow.visible = T.winter;
   rain.visible = !!T.rain;
   buildBirdsAndClouds(add);
+}
+
+// the warning sign for a jump: a yellow triangle with a red rim and a black crest with a car flying over it
+function crestSign() {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  const tri = (inset) => { g.beginPath(); g.moveTo(64, 8 + inset * 1.6); g.lineTo(122 - inset * 1.4, 112 - inset * 0.8); g.lineTo(6 + inset * 1.4, 112 - inset * 0.8); g.closePath(); };
+  g.lineJoin = "round"; g.fillStyle = "#d8322b"; tri(0); g.fill(); g.fillStyle = "#fecc02"; tri(12); g.fill();
+  g.fillStyle = "#1d1d22"; g.beginPath(); g.moveTo(34, 92); g.quadraticCurveTo(64, 52, 94, 92); g.closePath(); g.fill();
+  g.fillRect(52, 50, 26, 9); g.fillRect(57, 43, 15, 8); g.beginPath(); g.arc(57, 61, 4, 0, 7); g.arc(74, 61, 4, 0, 7); g.fill();
+  return new THREE.CanvasTexture(cv);
+}
+
+// the frozen lake's ice (a tile of 60 m): grey-blue with darker clear patches, white streaks of drifting snow and
+// fine cracks; its own random numbers, so rnd() stays the world's
+function iceTex() {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 512;
+  const g = cv.getContext("2d");
+  let q = 9173; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = "#dfe9f2"; g.fillRect(0, 0, 512, 512);
+  // the tile wraps, so everything is drawn again one tile over where it crosses an edge
+  const wrap = (fn) => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+  for (let i = 0; i < 26; i++) {
+    const x = r() * 512, y = r() * 512, rad = 30 + r() * 90, a = 0.08 + r() * 0.16;
+    wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(80,120,150,${a})`); gr.addColorStop(1, "rgba(80,120,150,0)"); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); });
+  }
+  for (let i = 0; i < 70; i++) {
+    const x = r() * 512, y = r() * 512, l = 40 + r() * 160, w = 2 + r() * 7, a = 0.25 + r() * 0.4;
+    wrap(() => { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, y, l, w, 0, 0, Math.PI * 2); g.fill(); });
+  }
+  for (let i = 0; i < 16; i++) {
+    let x = r() * 512, y = r() * 512, a = r() * Math.PI * 2;
+    const path = [[x, y]];
+    for (let j = 0; j < 7; j++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * (14 + r() * 30); y += Math.sin(a) * (14 + r() * 30); path.push([x, y]); }
+    wrap(() => {
+      for (const [col, wdt, dy] of [["rgba(40,60,80,0.35)", 2, 1], ["rgba(255,255,255,0.8)", 1, 0]]) {
+        g.strokeStyle = col; g.lineWidth = wdt; g.beginPath(); path.forEach(([px, py], n) => (n ? g.lineTo(px, py + dy) : g.moveTo(px, py + dy))); g.stroke();
+      }
+    });
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
+  return tex;
+}
+
+// a Sami camp (sami) in a clearing by the road: two kåtor (goahti: a six-sided cone of poles under a cover, the poles
+// sticking out at the top) with the glow of the fire in the door and smoke rising from the top (life.smoke,
+// stepLife()), a wood pile and a sled, and a round reindeer fence (rengärde) with a few reindeer inside
+function placeSamiCamp(free, keep, add) {
+  let at = null;
+  for (let u = 0.47; u < 0.57 && !at; u += 0.004) for (const k of [1, -1]) {
+    const s = S[Math.round(u * M)], o = (W / 2 + 46) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
+    if (!at && free(x, z, 30) && roadDist(x, z) > W / 2 + 40) at = { x, z, s, k };
+  }
+  if (!at) return;
+  const { x, z, s, k } = at, face = Math.atan2(-s.nx * k, -s.nz * k); // the doors to the road
+  life.smoke = [];
+  const pole = mat(0x6e5440), cover = [mat(0x6f6253), mat(0x7d6a52)], glow = new THREE.MeshBasicMaterial({ color: 0xffa040 });
+  const soft = document.createElement("canvas"); soft.width = soft.height = 64;
+  const g3 = soft.getContext("2d"), grad = g3.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,0.8)"); grad.addColorStop(1, "rgba(255,255,255,0)"); g3.fillStyle = grad; g3.fillRect(0, 0, 64, 64);
+  const smokeT = new THREE.CanvasTexture(soft);
+  [[-9, 0], [7, -5]].forEach(([dx, dz], n) => {
+    const cx = x + Math.cos(face) * dx + Math.sin(face) * dz, cz = z - Math.sin(face) * dx + Math.cos(face) * dz, y = groundY(cx, cz);
+    const g = new THREE.Group(), R = 2.9 + n * 0.4, H = 4.6 + n * 0.4;
+    const kc = new THREE.Mesh(new THREE.ConeGeometry(R, H, 6, 1, true), cover[n]); kc.position.y = H / 2; g.add(kc);
+    const snowcap = new THREE.Mesh(new THREE.ConeGeometry(R * 0.55, H * 0.4, 6, 1, true), mat(0xf4f7fb)); snowcap.position.y = H * 0.62; snowcap.scale.set(1.02, 1, 1.02); g.add(snowcap);
+    for (let p = 0; p < 6; p++) { // the poles, crossing at the top and sticking out
+      const a = p / 6 * Math.PI * 2 + 0.3, b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, H * 1.35, 4), pole);
+      b.position.set(Math.cos(a) * R * 0.28, H * 0.68, Math.sin(a) * R * 0.28); b.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55); g.add(b);
+    }
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.5), glow); door.position.set(0, 0.75, R * 0.88); door.rotation.x = -0.25; g.add(door);
+    g.traverse((m) => { m.castShadow = true; });
+    g.position.set(cx, y, cz); g.rotation.y = face; add(g);
+    obstacles.push({ x: cx, z: cz, r: R, kind: "house" }); keep.push({ x: cx, z: cz, r: R + 3 });
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeT, color: 0xc8c4c8, transparent: true, opacity: 0, depthWrite: false }));
+      add(m); life.smoke.push({ m, x: cx, y: y + H + 0.4, z: cz, ph: i / 6 + n * 0.37 });
+    }
+  });
+  // the wood pile and a sled (ahkio, a boat-shaped sled) by the kåtor
+  {
+    const wx = x + Math.cos(face) * -1, wz = z - Math.sin(face) * -1, y = groundY(wx, wz), g = new THREE.Group();
+    for (let i = 0; i < 12; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 6), mat(0x8a6a4c)); l.rotation.z = Math.PI / 2; l.position.set(0, 0.13 + Math.floor(i / 4) * 0.23, (i % 4) * 0.26 - 0.4 + (Math.floor(i / 4) % 2) * 0.13); g.add(l); }
+    const ah = new THREE.Mesh(taperBox(0.9, 0.45, 2.6, -0.2, -0.05, 1), mat(0x5a3a28)); ah.position.set(2.2, 0.23, 1.2); ah.rotation.y = 0.5; g.add(ah);
+    g.position.set(wx, y, wz); g.rotation.y = face; add(g);
+  }
+  // the reindeer fence: a ring of rails on posts behind the kåtor, a few reindeer inside
+  const fx = x - Math.sin(face) * 26, fz = z - Math.cos(face) * 26, FR = 15, nRail = 28;
+  if (!free(fx, fz, FR + 2)) return;
+  const rm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.1, 1), mat(0x7a6048), nRail * 2));
+  const pm = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.08, 1.5, 5), mat(0x5e4a36), nRail));
+  for (let i = 0; i < nRail; i++) {
+    const a0 = i / nRail * Math.PI * 2, a1 = (i + 1) / nRail * Math.PI * 2;
+    const ax = fx + Math.cos(a0) * FR, az = fz + Math.sin(a0) * FR, bx2 = fx + Math.cos(a1) * FR, bz2 = fz + Math.sin(a1) * FR;
+    const L = Math.hypot(bx2 - ax, bz2 - az), h = Math.atan2(bx2 - ax, bz2 - az), mx = (ax + bx2) / 2, mz = (az + bz2) / 2, y = groundY(mx, mz);
+    for (const [j, up] of [[0, 0.6], [1, 1.15]]) { dummy.position.set(mx, y + up, mz); dummy.rotation.set(0, h, 0); dummy.scale.set(1, 1, L + 0.1); dummy.updateMatrix(); rm.setMatrixAt(i * 2 + j, dummy.matrix); }
+    dummy.position.set(ax, groundY(ax, az) + 0.7, az); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pm.setMatrixAt(i, dummy.matrix);
+    obstacles.push({ x: mx, z: mz, r: L / 2 + 0.4, kind: "rail", hx: 0.15, hz: L / 2 + 0.1, rot: h });
+  }
+  keep.push({ x: fx, z: fz, r: FR + 3 });
+  for (let j = 0; j < 4; j++) {
+    const a = j * 1.6, rx = fx + Math.cos(a) * 4, rz = fz + Math.sin(a) * 4;
+    walker(reindeer(rx, rz, a, groundY(rx, rz), j), 6, 0, 1.2);
+  }
+}
+// the smoke from the kåtor: soft puffs that rise, drift with the wind, swell and fade (stepLife())
+function stepSmoke(t, wx, wz) {
+  for (const p of life.smoke || []) {
+    const k = (t * 0.09 + p.ph) % 1;
+    p.m.position.set(p.x + wx * k * 4, p.y + k * 14, p.z + wz * k * 4);
+    p.m.scale.setScalar(1.5 + k * 7); p.m.material.opacity = 0.5 * Math.sin(k * Math.PI) * (1 - k * 0.4);
+  }
 }
 
 // the archipelago (skerries): rounded humps of pink granite in the sea, most low and bare, some with a lone pine or
@@ -1252,8 +1561,8 @@ function placeFalls(F, river, wet, keep, add) {
     const back = Math.min(1, -z / RL), side = Math.min(1, Math.abs(x) / (RW / 2));
     return h * (1 - back ** 1.4) * (1 - side ** 5) - 1.3 * Math.exp(-((x / 2.6) ** 2)) * (1 - back) + 0.9 * n3(x * 0.2, 0, z * 0.2) * side;
   };
-  const I = 14, J = 16, pos = [], col = [], idx = [], dark = new THREE.Color(0x4d4a46), mid = new THREE.Color(0x77726a);
-  const heath = new THREE.Color(T.autumn ? 0x8a5a34 : 0x6b7040), moss = new THREE.Color(0x5d6b3a), wetC = new THREE.Color(0x2e3033);
+  const I = 14, J = 16, pos = [], col = [], idx = [], dark = new THREE.Color(T.winter ? 0x6a6872 : 0x4d4a46), mid = new THREE.Color(T.winter ? 0xa9a8b4 : 0x77726a);
+  const heath = new THREE.Color(T.winter ? 0xeef2f8 : T.autumn ? 0x8a5a34 : 0x6b7040), moss = new THREE.Color(T.winter ? 0xd8e0ea : 0x5d6b3a), wetC = new THREE.Color(F.frozen ? 0x9fc4dc : 0x2e3033);
   const vtx = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
   // the top: a grid; then the face and the sides as skirts from its rim down into the ground
   const top = [];
@@ -1286,6 +1595,7 @@ function placeFalls(F, river, wet, keep, add) {
   geo.setIndex(idx); geo.computeVertexNormals();
   const rock = new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); rock.castShadow = rock.receiveShadow = true; grp.add(rock);
   const edge = topY(0, 0);
+  if (F.frozen) { frozenFalls(F, grp, edge, wy, x0, z0, topY, RL); life.falls = { x: x0, z: z0, y: wy, h: edge, grp, sheets: [], foam: [], mist: [], side, frozen: true }; return; }
 
   // the water: a sheet that leaves the edge and curves out as it falls, a texture of streaks running down it
   const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256;
@@ -1331,6 +1641,40 @@ function placeFalls(F, river, wet, keep, add) {
   }
   life.falls = { x: x0, z: z0, y: wy, h: edge, grp, sheets, foam, mist, side };
 }
+// a waterfall frozen in the winter (falls.frozen): the water stopped as it fell, a curtain of pale blue ice down the
+// face, long icicles from the edge, a frozen pool at its foot under snow, and the stream on top a white channel
+function frozenFalls(F, grp, edge, wy, x0, z0, topY, RL) {
+  let q = 5151; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+  const ice = new THREE.MeshStandardMaterial({ color: 0xbfe0f2, emissive: 0x4a7a9a, emissiveIntensity: 0.25, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.88, flatShading: true });
+  const deep = new THREE.MeshStandardMaterial({ color: 0x8fc0dc, emissive: 0x2a5a7a, emissiveIntensity: 0.2, roughness: 0.15, metalness: 0.1, flatShading: true });
+  // the curtain: a bulging sheet of ice that hugs the face, wider at the foot where it piled up
+  const cg = new THREE.PlaneGeometry(7, edge + 1.5, 10, 18), cp = cg.attributes.position;
+  for (let i = 0; i < cp.count; i++) {
+    const y = cp.getY(i) + (edge + 1.5) / 2, fall = Math.max(0, (edge - y) / edge), x = cp.getX(i) * (1 + 0.6 * fall);
+    cp.setXYZ(i, x, y - 0.9, 0.6 + 1.4 * Math.sqrt(fall) + 0.5 * Math.sin(x * 2.1 + y * 0.9) * (1 - Math.abs(cp.getX(i)) / 4));
+  }
+  cg.computeVertexNormals();
+  grp.add(new THREE.Mesh(cg, deep));
+  // icicles: long cones hanging from the edge and from ledges down the face, in front of the curtain
+  const cone = new THREE.ConeGeometry(1, 1, 6), ic = [];
+  for (let i = 0; i < 46; i++) {
+    const x = (r() - 0.5) * 11, top = edge * (0.55 + r() * 0.5), len = 1.5 + r() * r() * edge * 0.8, w = 0.12 + r() * 0.35;
+    ic.push([x, Math.min(edge + 0.3, top), 1 + r() * 2.2 + (edge - top) * 0.12, w, Math.min(len, top + 0.6)]);
+  }
+  const im = new THREE.InstancedMesh(cone, ice, ic.length);
+  ic.forEach(([x, y, z, w, l], i) => { dummy.position.set(x, y - l / 2, z); dummy.rotation.set(Math.PI, i, 0); dummy.scale.set(w, l, w); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+  im.castShadow = true; grp.add(im);
+  // the frozen pool, with snow on it, and a mound of ice where the curtain meets it
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(8, 24), new THREE.MeshStandardMaterial({ color: 0xd6e8f4, roughness: 0.3, metalness: 0.1 }));
+  pool.rotation.x = -Math.PI / 2; pool.scale.set(1, 0.75, 1); pool.position.set(0, Math.max(0, groundY(x0, z0) - wy) + 0.1, 4); grp.add(pool);
+  const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), deep); mound.scale.set(4.5, 1.6, 2.4); mound.position.set(0, pool.position.y, 3); grp.add(mound);
+  // the stream on top: a white channel of snow over ice
+  const sg = new THREE.PlaneGeometry(4.2, RL * 0.8, 1, 16), sp = sg.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = -(sp.getY(i) + RL * 0.4); sp.setXYZ(i, x, Math.max(0.3, topY(x * 0.3, z)) + 0.12, z); }
+  sg.computeVertexNormals();
+  grp.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0xe4eef6, roughness: 0.35, side: THREE.DoubleSide })));
+  grp.name = "frozenFalls";
+}
 // the waterfall's water runs down, the foam swells, the mist rises (stepLife())
 function stepFalls(t) {
   const F = life.falls; if (!F) return;
@@ -1343,7 +1687,7 @@ function stepFalls(t) {
 }
 // how loud the waterfall is where the camera stands, 0…1
 function fallsNear(cx, cz) {
-  const F = life.falls; if (!F) return 0;
+  const F = life.falls; if (!F || F.frozen) return 0; // a frozen fall is silent
   const d = Math.hypot(cx - F.x, cz - F.z);
   return Math.max(0, 1 - d / FALLS_ROAR) ** 2;
 }
@@ -2051,6 +2395,7 @@ function stepLife(dt, t, cx, cz) {
     b.heel.rotation.z = -Math.sign(off || 1) * Math.min(0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
   }
   stepFalls(t);
+  stepSmoke(t, wn.x, wn.z);
   stepRain(Math.min(dt, 0.1), cx, cz, wn.x, wn.z);
 }
 
@@ -2083,6 +2428,21 @@ function buildSky() {
     const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(600);
     const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf4f1e2, fog: false }));
     moon.position.copy(sa); g.add(moon);
+  }
+  if (T.dome) {
+    // a sky that fades from the fog's colour at the horizon up to dome[0] overhead, warmer (dome[1]) round the low sun
+    const geo = new THREE.SphereGeometry(640, 32, 16), p = geo.attributes.position, col = new Float32Array(p.count * 3);
+    const hor = new THREE.Color(T.sky), top = new THREE.Color(T.dome[0]), warm = new THREE.Color(T.dome[1]), c = new THREE.Color();
+    const sd = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).setY(0).normalize();
+    for (let i = 0; i < p.count; i++) {
+      const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize(), up = Math.max(0, v.y);
+      const toSun = Math.max(0, (v.x * sd.x + v.z * sd.z) / (Math.hypot(v.x, v.z) || 1));
+      c.copy(hor).lerp(warm, toSun ** 3 * (1 - Math.min(1, up * 2.5)) * 0.85).lerp(top, Math.min(1, up * 1.6) ** 0.8);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const dome = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+    dome.renderOrder = -2; dome.name = "skyDome"; g.add(dome);
   }
   if (!T.stars && !T.overcast) {
     // the sun where the light comes from, low and orange at dusk, with a soft glow round it
