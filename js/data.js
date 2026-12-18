@@ -45,7 +45,10 @@ const TIMES = {
 // easternmost point, 120 if left out), raukar (limestone sea stacks along
 // the coast), mills (old wooden post mills whose sails turn in the wind), stonewall (low stone walls for the fences),
 // stage (a point-to-point stage: the route runs from its first point to its last, driven once from start to finish),
-// treeline (metres: no trees above it, the bare fell's heath instead).
+// treeline (metres: no trees above it, the bare fell's heath instead), shore (with sea: the coastline follows the
+// road's seaward edge, `coast` metres beyond it, so bays reach in where the road turns inland), skerries (granite
+// shores and islets with lone pines and sailing boats), boathouses (red sjöbodar with piers along the shore),
+// lighthouse (a lighthouse on the shore beyond the stage's finish, its beam turning), seaCol (the sea's colour).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -208,6 +211,29 @@ LEVELS.trollhattan = {
   rise: (u) => 7 + 7 * Math.cos((u - 0.06) * Math.PI * 2) + 3.4 * Math.sin(u * Math.PI * 6 + 0.7) + 1.4 * Math.sin(u * Math.PI * 12),
   hills: 25, pines: 0.65, river: { a: Math.PI / 2, off: 15, w: 15, col: 0x365764, bridge: "arch" },
   locks: { bridge: 0, up: 40 }, falls: { bridge: 1, up: 65, h: 18, bank: -3 }, wind: [225, 5.5]
+};
+// Roslagen: a point-to-point stage of some 10 km up the archipelago coast on a summer morning, the low sun over the
+// sea and a fresh sea breeze. Along the shore past red boathouses and granite skerries with a lone pine, twice
+// inland over the pink granite hills and through the pine woods (a ladder of hairpins, a tunnel in a ridge, a
+// bridge over a stream to its mouth), and back to the coast to the finish at the lighthouse
+LEVELS.roslagen = {
+  name: "Roslagen", season: "sommar", seed: 167, stage: true, samples: 3800,
+  desc: { nl: "Scherenkust, boothuizen en een vuurtoren", en: "Archipelago coast, boathouses and a lighthouse", sv: "Skärgårdskust, sjöbodar och en fyr" },
+  sky: 0xb4d8f0, fog: [200, 820], hemi: [0xfffaf0, 0x5d7448, 0.52], sun: [0xffe2b4, 0.78], sunAt: [-90, 32, 20], clouds: 0.3,
+  route: [[-640, -1560, 0], [-665, -1360, 100], [-610, -1210, 70], [-350, -1160, 60], [-100, -1280, 50], [200, -1210, 50], [450, -1340, 50],
+    [680, -1210, 50], [650, -960, 45], [400, -900, 22], [390, -840, 22], [640, -780, 22], [650, -720, 22], [420, -660, 30],
+    [150, -740, 45], [-150, -640, 50], [-400, -710, 55], [-660, -610, 70], [-690, -390, 80], [-630, -200, 60], [-690, 0, 70],
+    [-430, 120, 50], [-150, 40, 45], [100, 160, 50], [350, 70, 45], [600, 160, 50], [700, 390, 50], [480, 500, 40],
+    [200, 440, 40], [-50, 560, 45], [-300, 480, 45], [-500, 600, 50], [-660, 730, 60], [-400, 830, 50], [-100, 750, 45],
+    [200, 850, 50], [450, 750, 45], [690, 900, 50], [610, 1140, 50], [300, 1070, 40], [0, 1190, 45], [-300, 1120, 50],
+    [-560, 1190, 60], [-680, 1340, 70], [-640, 1560, 0]],
+  // low along the shore; up the granite hills inland (the hairpins), down to the coast and over the stream's mouth,
+  // up through the tunnel in the ridge and down again, a last loop over the hills and down to the lighthouse
+  rise: (u) => 2 + 9 * smooth01((u - 0.045) / 0.12) + 17 * smooth01((u - 0.18) / 0.08) - 26 * smooth01((u - 0.27) / 0.09) +
+    12 * smooth01((u - 0.425) / 0.07) - 12 * smooth01((u - 0.6) / 0.1) + 9 * smooth01((u - 0.73) / 0.06) -
+    9 * smooth01((u - 0.88) / 0.08) + 1.5 * Math.sin(u * Math.PI * 30),
+  hills: 18, pines: 0.85, sea: true, shore: true, seaCol: 0x3f86ad, coast: 70, skerries: true, boathouses: true, lighthouse: true,
+  tunnels: [[0.503, 0.515]], river: { a: 0, off: -150, w: 6, col: 0x3a6a88, bridge: "wood" }, wind: [95, 8]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];

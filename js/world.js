@@ -102,7 +102,7 @@ function buildWorld(key) {
   hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
   sun.color.setHex(T.sun[0]); sun.intensity = T.sun[1];
   seed = T.seed; obstacles = []; lakes = [];
-  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null };
+  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -240,7 +240,18 @@ function buildWorld(key) {
   // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
   const minX = Math.min(...S.map((s) => s.x)), seaY = Math.min(...S.map((s) => s.y)) - 4;
   // (coast: how far past the road's easternmost point the water begins, 120 m unless the level says)
-  const coastX = (z) => minX - (T.coast || 120) + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
+  // shore: the coast follows the road instead of a straight line, so that bays reach in wherever the road turns
+  // inland (the road's easternmost point within 160 m north or south, eased, never closer to the road than before)
+  let shoreX = null;
+  if (T.sea && T.shore) {
+    const z0 = -bz - 400, n = Math.ceil((2 * bz + 800) / 10) + 1, m = new Float32Array(n).fill(1e9);
+    for (const s of S) for (let k = Math.max(0, Math.floor((s.z - 160 - z0) / 10)); k <= Math.min(n - 1, Math.ceil((s.z + 160 - z0) / 10)); k++) m[k] = Math.min(m[k], s.x);
+    for (let k = 0; k < n; k++) if (m[k] > 1e8) m[k] = minX;
+    const e = Array.from(m, (v, k) => { let sum = 0, c = 0; for (let j = Math.max(0, k - 8); j <= Math.min(n - 1, k + 8); j++) { sum += m[j]; c++; } return Math.min(v, sum / c); });
+    shoreX = (z) => { const u = Math.max(0, Math.min(n - 1.001, (z - z0) / 10)), k = Math.floor(u); return e[k] + (e[k + 1] - e[k]) * (u - k); };
+  }
+  const coastX = shoreX ? (z) => shoreX(z) - T.coast + 12 * Math.sin(z * 0.009 + 1) + 6 * Math.sin(z * 0.031)
+    : (z) => minX - (T.coast || 120) + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
 
   // the river: a meandering line right across the land, its water a few metres below the land
   let river = null, rd = 1e9, ry = 0;
@@ -250,6 +261,7 @@ function buildWorld(key) {
       const off = R.off + Math.sin(t * 0.008 + R.a * 3) * 46 + Math.sin(t * 0.023 + 1) * 14;
       const x = dx * t - dz * off, z = dz * t + dx * off;
       if (Math.abs(x) > HALF - 10 || Math.abs(z) > HALF - 10) continue;
+      if (T.sea && x < coastX(z) - 40) continue; // it ends in the sea, not floating over it
       trackDist(x, z); pts.push({ x, z, t, y: nb - 3.2 });
     }
     for (let pass = 0; pass < 6; pass++) {
@@ -412,11 +424,11 @@ function buildWorld(key) {
   };
   groundY = (x, z) => terrainY(x, z, false);
   {
-    const N = Math.round(HALF * 2 / (river || T.peaks ? 8 : 10)), g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N);
+    const N = Math.round(HALF * 2 / Math.max(river || T.peaks ? 8 : 10, HALF / 210)), g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = new THREE.Color(T.ground), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
-    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e);
+    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true);
       p.setY(i, y);
@@ -430,6 +442,8 @@ function buildWorld(key) {
         if (T.treeline) c.lerp(heath, smooth(T.treeline - 4, T.treeline + 14, y) * (0.55 + 0.25 * n));
         if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
         if (river && rd < river.w + 4) c.lerp(bed, 0.7);
+        // the archipelago's bare pink granite: smooth slabs along the shore and on the tops of the hills
+        if (T.skerries) c.lerp(granite, Math.max(1 - smooth(4, 45, x - coastX(z)), smooth(7, 14, above + n * 4)) * (0.75 + 0.2 * n));
       }
       col.push(c.r, c.g, c.b);
     }
@@ -461,9 +475,23 @@ function buildWorld(key) {
 
   // the sea: one sheet of water off the coast, with white crests driven by the wind
   if (T.sea) {
-    const x1 = minX - 60, wsea = x1 + HALF;
-    const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, HALF * 2), new THREE.MeshStandardMaterial({ color: 0x356a8e, roughness: 0.25, metalness: 0.2 })));
+    let x1 = minX - 60; // as far east as the water reaches (into the bays on a shore level)
+    if (shoreX) for (let z = -HALF; z <= HALF; z += 10) x1 = Math.max(x1, coastX(z) + 50);
+    const wsea = x1 + HALF;
+    const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, HALF * 2), new THREE.MeshStandardMaterial({ color: T.seaCol || 0x356a8e, roughness: 0.25, metalness: 0.2 })));
     sea.rotation.x = -Math.PI / 2; sea.position.set(x1 - wsea / 2, seaY, 0); sea.receiveShadow = true;
+    if (shoreX) {
+      // the shallows: a band of lighter, greener water along the shore, fading out to sea
+      const pos = [], col = [], idx = [], deep = new THREE.Color(T.seaCol || 0x356a8e), lite = new THREE.Color(0x6fb3b8);
+      for (let z = -HALF, k = 0; z <= HALF; z += 10, k++) {
+        const c = coastX(z);
+        [[c + 30, 1], [c - 6, 1], [c - 40, 0]].forEach(([x, f]) => { pos.push(x, seaY + 0.03, z); const m = deep.clone().lerp(lite, f * 0.75); col.push(m.r, m.g, m.b); });
+        if (k) for (const j of [0, 1]) { const a = (k - 1) * 3 + j, b = k * 3 + j; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const sh = add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1, side: THREE.DoubleSide })));
+      sh.receiveShadow = true;
+    }
     const crest = [];
     for (let n = 0; n < 600 * fill && crest.length < 160 * fill; n++) {
       const x = -HALF + rnd() * (x1 + HALF), z = (rnd() - 0.5) * (HALF * 2 - 100);
@@ -995,10 +1023,111 @@ function buildWorld(key) {
     });
   }
 
+  if (T.sea && T.skerries) placeSkerries(coastX, seaY, fill, bz, add);
+  if (T.sea && T.boathouses) placeBoathouses(coastX, seaY, free, keep, bz, add);
+  if (T.sea && T.lighthouse) placeLighthouse(coastX, seaY, keep, add);
+
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
   snow.visible = T.winter;
   rain.visible = !!T.rain;
   buildBirdsAndClouds(add);
+}
+
+// the archipelago (skerries): rounded humps of pink granite in the sea, most low and bare, some with a lone pine or
+// two bent by the wind; and a few sailing boats out on the water (life.boats, moved in stepLife())
+// (they draw from rnd() only on a level that has them)
+function placeSkerries(coastX, seaY, fill, bz, add) {
+  const rocks = [], pines = [];
+  for (let n = 0; n < 900 && rocks.length < 90 * fill; n++) {
+    const z = (rnd() - 0.5) * 2 * (bz + 300), x = coastX(z) - 30 - rnd() * rnd() * 520;
+    const w = 3 + rnd() * rnd() * 22, h = 1.2 + rnd() * (1.5 + w * 0.2);
+    if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + w)) continue;
+    rocks.push([x, seaY - 0.4, z, w, h, rnd() * 6, 0.55 + rnd() * 0.4]);
+    if (w > 7 && rnd() < 0.55) for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) pines.push([x + (rnd() - 0.5) * w * 0.6, seaY - 0.4 + h * 0.8, z + (rnd() - 0.5) * w * 0.5, 0.6 + rnd() * 0.5]);
+  }
+  const rm = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat(0xa08c89, { roughness: 0.9, flatShading: true }), rocks.length));
+  rocks.forEach(([x, y, z, w, h, r, d], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r, 0); dummy.scale.set(w, h, w * d); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
+  rm.castShadow = true; rm.receiveShadow = true;
+  const trunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 4, 5), mat(0x5a4030), pines.length));
+  const crown = add(new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 3.6, 7), mat(0x2c5a36), pines.length));
+  pines.forEach(([x, y, z, k], i) => {
+    dummy.position.set(x, y + 2 * k, z); dummy.rotation.set(0, 0, 0.12); dummy.scale.setScalar(k); dummy.updateMatrix(); trunk.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x - 0.3 * k, y + 4.6 * k, z); dummy.updateMatrix(); crown.setMatrixAt(i, dummy.matrix);
+  });
+  trunk.castShadow = crown.castShadow = true;
+  // the boats: a white hull, a mast and a sail, out where the water is open
+  for (let n = 0; n < 7; n++) {
+    const z = (rnd() - 0.5) * 2 * bz, x = coastX(z) - 160 - rnd() * 380;
+    if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + 25)) continue;
+    const g = new THREE.Group(), heel = new THREE.Group(), white = mat(0xf4f4f0), sail = new THREE.Group();
+    g.add(heel);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 8), white); hull.position.y = 0.3; heel.add(hull);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 4), white); bow.rotation.set(Math.PI / 2, Math.PI / 4, 0); bow.scale.set(1, 1, 0.45); bow.position.set(0, 0.3, 5.2); heel.add(bow);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 7.5), mat(0x9a7a56)); deck.position.y = 0.82; heel.add(deck);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 11, 5), mat(0xd8d8d4)); mast.position.set(0, 6, 1.2); heel.add(mast);
+    sail.position.set(0, 1.5, 1.2); heel.add(sail);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, 9.5); sh.lineTo(-4.2, 0); sh.lineTo(0, 0);
+    const main = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat(0xfbfaf4, { side: THREE.DoubleSide })); main.rotation.y = Math.PI / 2; sail.add(main);
+    g.traverse((o) => { o.castShadow = true; });
+    g.position.set(x, seaY, z); add(g);
+    life.boats.push({ g, heel, sail, x, z, y: seaY, ph: rnd() * 6, r: 30 + rnd() * 50 });
+  }
+}
+
+// red boathouses (sjöbodar) on the shore, each with a short pier out into the water, their doors to the sea
+function placeBoathouses(coastX, seaY, free, keep, bz, add) {
+  const red = mat(0x9b2a22), white = mat(0xf2efe6), wood = mat(0x7a6650), dark = mat(0x2e2a2a);
+  let n = 0;
+  for (let z = -bz; z < bz && n < 14; z += 110 + rnd() * 170) {
+    // the first dry spot on the shore, its back on land
+    const x = [3, 8, 14].map((d) => coastX(z) + d).find((x) => waterAt(x + 8, z) == null) ?? coastX(z) + 3;
+    if (roadDist(x, z) < W / 2 + 25 || !keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + 8) ** 2) || waterAt(x + 8, z) != null) continue;
+    const y = Math.max(groundY(x, z), seaY + 0.4), g = new THREE.Group();
+    const b = (w, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    // the house on its stone foot, a gabled roof, white corners and a double door to the water (−x)
+    b(5, 1.2, 6, 0, y - 0.4, 0, mat(0x8d847a));
+    b(4.6, 3.2, 5.6, 0, y + 1.8, 0, red);
+    [[-2.3, -2.8], [2.3, -2.8], [-2.3, 2.8], [2.3, 2.8]].forEach(([cx, cz]) => b(0.22, 3.2, 0.22, cx, y + 1.8, cz, white));
+    b(0.12, 2.2, 2.4, -2.33, y + 1.3, 0, white); b(0.14, 2, 2.1, -2.36, y + 1.25, 0, mat(0x6b1a16));
+    const ang = 0.62;
+    [-1, 1].forEach((k) => { const r = b(5.6, 0.22, 3.6, 0, y + 4.1, k * 1.45, dark); r.rotation.x = k * ang; });
+    const sh = new THREE.Shape(); sh.moveTo(-2.8, 0); sh.lineTo(2.8, 0); sh.lineTo(0, 2.0); sh.lineTo(-2.8, 0);
+    const gg = new THREE.ExtrudeGeometry(sh, { depth: 4.6, bevelEnabled: false }); gg.translate(0, 0, -2.3); gg.rotateY(Math.PI / 2);
+    const gable = new THREE.Mesh(gg, red); gable.position.y = y + 3.4; gable.castShadow = true; g.add(gable);
+    // the pier: planks on posts out over the water, with a rowing boat beside it
+    const pl = 12 + rnd() * 8;
+    b(pl, 0.16, 2, -2.5 - pl / 2, seaY + 0.9, 0, wood);
+    for (let p = 0; p <= pl; p += 3) [-0.9, 0.9].forEach((q) => b(0.22, 2.6, 0.22, -2.5 - p, seaY - 0.3, q, wood));
+    const boat = b(3.6, 0.5, 1.3, -6 - rnd() * (pl - 6), seaY + 0.15, 1.9, rnd() < 0.5 ? mat(0x2f5b8a) : white);
+    boat.rotation.y = (rnd() - 0.5) * 0.3;
+    g.position.set(x, 0, z); g.rotation.y = (rnd() - 0.5) * 0.25; add(g);
+    obstacles.push({ x, z, r: 3.6, kind: "house", hx: 2.5, hz: 3, rot: g.rotation.y });
+    keep.push({ x, z, r: 9 });
+    n++;
+  }
+}
+
+// a lighthouse on the granite shore beyond the stage's finish: a white tower with a red band, its gallery and a
+// lantern whose beam turns round (life.beacon, stepLife())
+function placeLighthouse(coastX, seaY, keep, add) {
+  const f = S[T.stage ? Math.min(M - 1, T.fin + Math.round(M * 0.006)) : 0], z = f.z, x = coastX(z) + 10;
+  const y = Math.max(groundY(x, z), seaY + 0.5), g = new THREE.Group(), white = mat(0xf6f4ee), red = mat(0xb3261e);
+  const cyl = (r0, r1, h, py, m, seg = 16) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.y = py; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  cyl(5.5, 6.5, 2.5, y - 0.5, mat(0xa89080, { flatShading: true }), 9); // the granite it stands on
+  cyl(2.2, 2.8, 15, y + 8.2, white);
+  cyl(2.25, 2.4, 3, y + 11, red);
+  cyl(2.9, 2.9, 0.3, y + 15.85, mat(0x2a2a2a)); // the gallery
+  const lantern = cyl(1.4, 1.4, 2.2, y + 17.1, new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffd77a, emissiveIntensity: 1, roughness: 0.3 }), 10);
+  lantern.name = "lantern";
+  cyl(0.1, 1.7, 1.4, y + 18.9, red, 10);
+  // the beam: two long, pale cones from the lamp, turning
+  const beam = new THREE.Group(); beam.position.y = y + 17.1; g.add(beam);
+  const bm = new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  for (const k of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(4, 60, 12, 1, true), bm); c.rotation.z = k * Math.PI / 2; c.position.x = k * 30; beam.add(c); }
+  g.position.set(x, 0, z); g.name = "lighthouse"; add(g);
+  obstacles.push({ x, z, r: 3, kind: "house" });
+  keep.push({ x, z, r: 10 });
+  life.beacon = beam;
 }
 
 function house(x, z, rot, n, y = 0) {
@@ -1910,6 +2039,17 @@ function stepLife(dt, t, cx, cz) {
   }
   // the mills' sails turn with the wind
   for (const m of life.mills) m.rotation.z += dt * (0.15 + wn.ms * 0.09);
+  // the lighthouse's beam turns; the boats sail slow rounds, heeled over by the wind, their sails let out to it
+  if (life.beacon) life.beacon.rotation.y += dt * 0.9;
+  const now = Date.now() / 1000, wa = Math.atan2(wn.x, wn.z);
+  for (const b of (life.boats || [])) {
+    const a = now * 0.012 + b.ph;
+    b.g.position.set(b.x + Math.cos(a) * b.r, b.y + Math.sin(now * 1.3 + b.ph) * 0.12, b.z + Math.sin(a) * b.r);
+    b.g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+    const off = Math.atan2(Math.sin(wa - b.g.rotation.y), Math.cos(wa - b.g.rotation.y));
+    b.sail.rotation.y = Math.max(-1.3, Math.min(1.3, off * 0.5));
+    b.heel.rotation.z = -Math.sign(off || 1) * Math.min(0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
+  }
   stepFalls(t);
   stepRain(Math.min(dt, 0.1), cx, cz, wn.x, wn.z);
 }
