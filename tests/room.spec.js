@@ -72,8 +72,9 @@ test("an empty room says how the search goes", async ({ page }) => {
 
 test("the room says each step: searching with the seconds, a player found and connecting, a failed try, someone leaving", async ({ page }) => {
   const st = page.locator("#netStatus");
-  await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 } }); NET.joinedAt = performance.now() - 7500; onNetChange(); });
-  await expect(st).toHaveText("Connected to 1 of 1 servers · looking for players… (7 s)");
+  // read at once: the room redraws every second, and on a slow machine a second can pass before a check
+  const note = await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 } }); NET.joinedAt = performance.now() - 7500; return searchNote(); });
+  expect(note).toBe("Connected to 1 of 1 servers · looking for players… (7 s)");
   // Trystero has a connection, the hello has not come yet
   await page.evaluate(() => { NET.peers.x = { id: "x", cur: null }; onNetChange(); });
   await expect(st).toHaveText("Player found, connecting…");
@@ -87,8 +88,8 @@ test("the room says each step: searching with the seconds, a player found and co
   await page.evaluate(() => { setLang("sv"); onNetChange(); NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 5000 }; onNetChange(); });
   await expect(st).toHaveText("Bo lämnade rummet");
   // alone again: the search's seconds start afresh
-  await page.evaluate(() => { setLang("en"); NET.note = null; delete NET.peers.h; NET.aloneAt = performance.now() - 2500; onNetChange(); });
-  await expect(st).toHaveText("Connected to 1 of 1 servers · looking for players… (2 s)");
+  const again = await page.evaluate(() => { setLang("en"); NET.note = null; delete NET.peers.h; NET.aloneAt = performance.now() - 2500; return searchNote(); });
+  expect(again).toBe("Connected to 1 of 1 servers · looking for players… (2 s)");
 });
 
 test("the room maker starts for everyone; all count down from 3 and see each other, first on the grid, then driving", async ({ page }) => {

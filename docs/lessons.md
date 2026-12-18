@@ -105,6 +105,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   test that passes only on retry is a bug.
 - **Check that a new test fails without the fix.** Run it once against the old code (for example with `git stash` on
   the fixed file); a test that passes either way proves nothing.
+- **Never expect text that the game redraws on a clock.** The room's search note counts seconds and is redrawn every
+  second; a test that expected "(7 s)" passed here and failed on slow CI, where it already said "(8 s)". Read such a
+  text at once in `page.evaluate()` (`searchNote()`), not with a waiting `toHaveText()`.
 - **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
   real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
 - **Watch how long CI takes, not only whether it is green.** When the levels grew, the test job passed its 20-minute
