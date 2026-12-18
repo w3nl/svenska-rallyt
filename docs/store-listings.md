@@ -202,3 +202,32 @@ npm run store
 ```
 
 `tools/store-assets.js` starts the game on its own server, plays it in Chromium with Playwright (`npm ci` and `npx playwright install chromium` once, as for `npm test`; `PW_CHROMIUM=/path/to/chrome npm run store` uses a Chromium you already have), drives each scene with a small autopilot and writes the screenshots and the feature graphic for every language. It takes a few minutes. Run it again after a visible change to the game and commit the new pictures. The app icons (also the Android launcher icons) come from `npm run icons`.
+
+### The promo video and the YouTube Short
+
+```bash
+npm run video
+npm run short
+```
+
+`tools/promo-video.js` films the game itself, like Timmy's promo video: Playwright plays short scenes at the game's fixed time step and every frame goes straight to ffmpeg (as PNG, so nothing is compressed twice and no frame is stored on disk). The scenes are the `SCENES` list in the script: a title card, races where an autopilot drives your car with the HUD on (the countdown in Småland, the hairpins of Jämtland, snow in Värmland, gravel on Gotland), shots made with the intro's cameras and a pack of cars (`js/intro.js`: the bridge in Dalarna, Värmland from beside the road, the northern lights in Abisko, the tunnel on the High Coast, a drone over Småland), the car picker, and an end card with where to play. The captions are in the game's three languages; the lines of the video itself are `TEXT` in the script, the film captions come from the game's `STR`.
+
+The sound is the game's own (engines, countdown, bumps): the page's Web Audio plays into an `OfflineAudioContext` whose clock follows the video, rendered at the end and muxed in as AAC.
+
+It writes, per language (`en`, `nl`, `sv`):
+
+- `docs/store-assets/video/rallyt-promo-<lang>.mp4`: 2560×1440 (2K) at 60 fps, about 55 seconds, with sound; and `rallyt-promo-<lang>-silent.mp4`, the same picture without sound (copied, not encoded again), for places that play it muted.
+- `rallyt-short-<lang>.mp4` and `-silent.mp4` with `npm run short`: 1080×1920 at 60 fps, under a minute (the script stops if the scenes add up to a minute or more), captions a quarter up from the bottom, above what YouTube lays over a Short; its scenes are `SHORT_SCENES` (without the car picker, whose menu covers the car on an upright screen).
+
+It needs ffmpeg, and Playwright's Chromium as for `npm test` (`PW_CHROMIUM=/path/to/chrome` uses one you already have). Chromium draws in software here (SwiftShader), so a 2K frame takes about a second: count on roughly an hour per language for the promo. Options in the environment:
+
+```bash
+LANGS=nl npm run video                 # one language (en,nl,sv by default)
+FPS=30 SCALE=1.5 npm run video         # quicker: 1920×1080 at 30 fps
+SCENE=tunnel FPS=30 SCALE=1 npm run video   # one scene as a contact sheet, sheet-tunnel.jpg (not committed)
+QUALITY=mid npm run video              # the game's picture quality (high by default)
+```
+
+Run it again after a visible change to the levels, the cars or the intro, and check the scenes with `SCENE=…` after changing a route: the race scenes start at fixed places on the lap (`at`, a fraction of it).
+
+**YouTube:** one upload per language (the captions are in the picture), linked to each other in their descriptions. Upload the 2K files as they are: YouTube gives a 1440p upload its sharper encoding, also to people who watch at 1080p. Category *Gaming*; *altered or synthetic content*: no, everything is recorded from the game. The YouTube link can then go in Play Console's *Promo video* field.

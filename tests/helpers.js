@@ -22,6 +22,7 @@ async function seed(page, { lang = "en", settings = null } = {}) {
   await page.evaluate(([lang, settings]) => {
     localStorage.clear();
     localStorage.setItem("rallyt-lang", lang);
+    localStorage.setItem("rallyt-intro", "1"); // the intro was seen: the first Start races (tests/intro.spec.js plays it)
     // low picture quality unless a test asks for another: CI draws in software, and shadows and grass on every frame
     // slowed the whole suite down several times over (tests about the quality set it themselves)
     localStorage.setItem("rallyt-settings", JSON.stringify(Object.assign({ quality: "low" }, settings)));
