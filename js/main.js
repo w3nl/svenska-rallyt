@@ -752,6 +752,14 @@ function driveTrain(dt) {
   st.load = st.shiftT > 0 ? 0 : gas; // what the engine is asked for: the sound's voice under load
 }
 
+// what the tyres roll over, for their sound: st.surf (0 road, 1 verge, 2 terrain, 3 ice) and the level's road. A winter
+// road is packed snow; a summer verge and the land beside it are gravel and grit.
+function tyreSurface(surf) {
+  if (surf === 3) return "ice";
+  if (T.winter) return "snow";
+  return surf || T.gravel ? "gravel" : "road";
+}
+
 // where everyone is in the race: laps done plus the way round this lap
 function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + idx; }
 
@@ -952,7 +960,12 @@ function render(alpha, real) {
   }
   drawMap(cx, cz, w);
   if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
-  else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0);
+  else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
+  // the tyres on what they roll over (tyreVoice() in audio.js, new in this release: an older cached audio.js has none)
+  if (typeof tyreVoice === "function") {
+    const sp = Math.hypot(st.vx || 0, st.vz || 0), slip = (st.vx || 0) * Math.cos(st.h) - (st.vz || 0) * Math.sin(st.h);
+    tyreVoice(tyreSurface(st.surf), sp, slip, mode === "race" && !st.sunk && !film ? 1 : 0);
+  }
   else engineSound(rpm, g, st.gas, mode === "race" && st.running);
   countFps(real);
   renderer.render(scene, camera);

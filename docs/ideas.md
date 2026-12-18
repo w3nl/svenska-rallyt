@@ -26,7 +26,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 
 - **A ghost car of your best lap**: record the inputs per step (run-length coded) and play them back with the fixed time step; race against it, or share it in a room.
 - **Damage that shows** *(built: `dentCar()` in `js/world.js`, `grimeMat()` and `grimeCar()`)*: dents and a cracked window after hard bumps; mud on the car in summer, snow in winter.
-- **Gear changes you can hear**, a turbo whistle for Varg and Falk, and tyre noise on gravel and snow.
+- **Gear changes you can hear** *(built: `shiftSound()`, `tyreVoice()` in `js/audio.js`)*, a turbo whistle for Varg and Falk, and tyre noise on gravel and snow.
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 - **Lights at night** *(built: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`)*: a night stage with headlights and the car's rally lights lighting the road.
 
