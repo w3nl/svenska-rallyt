@@ -169,7 +169,13 @@ body[data-dev="touch"]:not(.inmenu) #fps { bottom: auto; top: max(58px, calc(env
 body.watching #watchBar { display: block; }
 #watchBack { display: none; position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0009; color: #fff; padding: 10px 16px; min-height: 44px; font-weight: 800; }
 body.watching #watchBack { display: block; }
+/* the spectator's free camera: its switch under Back, and on a touch screen the pads to fly with */
+#freeCam { display: none; position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 54px); right: max(12px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0009; color: #fff; padding: 10px 16px; min-height: 44px; font-weight: 800; }
+body.watching #freeCam { display: block; }
+body.freecam canvas:first-of-type { touch-action: none; cursor: grab; }
 body.watching .gauge, body.watching .top, body.watching #tools, body.watching .pad { display: none !important; }
+body[data-dev="touch"].watching.freecam .pad { display: flex !important; }
+body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe-area-inset-top)); white-space: normal; max-width: min(60vw, 520px); text-align: center; }
 #watchBox .help { margin-top: 4px; }
 #watchBox:has(#watchBtn[hidden]) { display: none; }
 /* a phone held sideways: the level's line and the car's description take less room, so Start stays in reach */

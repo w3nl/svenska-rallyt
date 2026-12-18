@@ -146,6 +146,12 @@ const STR = {
   language: { nl: "Taal", en: "Language", sv: "Språk" },
   raceBusy: { nl: "Er loopt een race", en: "A race is on", sv: "Ett lopp pågår" },
   watch: { nl: "👀 Meekijken", en: "👀 Watch", sv: "👀 Titta på" },
+  freeCamBtn: { nl: "🎥 Vrije camera", en: "🎥 Free camera", sv: "🎥 Fri kamera" },
+  followBtn: { nl: "👀 Volgen", en: "👀 Follow", sv: "👀 Följ" },
+  freeCam: { nl: "🎥 Vrije camera", en: "🎥 Free camera", sv: "🎥 Fri kamera" },
+  freeHint_keys: { nl: "W A S D vliegen · Q E omlaag en omhoog · slepen om te kijken · C volgen", en: "W A S D to fly · Q E down and up · drag to look · C to follow", sv: "W A S D för att flyga · Q E ner och upp · dra för att titta · C för att följa" },
+  freeHint_pad: { nl: "🕹 L draaien · RT LT vooruit en achteruit · 🕹 R kijken · Y volgen", en: "🕹 L to turn · RT LT forward and back · 🕹 R to look · Y to follow", sv: "🕹 L svänger · RT LT framåt och bakåt · 🕹 R tittar · Y för att följa" },
+  freeHint_touch: { nl: "◀ ▶ GAS REM vliegen · HAND omhoog · vegen om te kijken", en: "◀ ▶ GAS BRAKE to fly · HAND up · swipe to look", sv: "◀ ▶ GAS BROMS flyger · HAND upp · svep för att titta" },
   watching: { nl: "👀 Je kijkt mee: {name} · ronde {lap}", en: "👀 Watching {name} · lap {lap}", sv: "👀 Du tittar på {name} · varv {lap}" },
   roleAsk: { nl: "Hoe doe je mee?", en: "How do you take part?", sv: "Hur är du med?" },
   asRacer: { nl: "🏁 Racen", en: "🏁 Race", sv: "🏁 Köra" },
@@ -287,7 +293,8 @@ const STR = {
   tip2: { nl: "Een tik op de handrem laat de achterkant uitbreken: zo drift je door haarspeldbochten.", en: "A tap on the handbrake lets the rear step out: that is how you drift through hairpins.", sv: "Ett tryck på handbromsen får bakvagnen att släppa: så driftar du genom hårnålskurvor." },
   tip3: { nl: "Op grind, gras, sneeuw en ijs heb je minder grip. In de winter kun je over de bevroren meren.", en: "Gravel, grass, snow and ice have less grip. In winter you can cross the frozen lakes.", sv: "Grus, gräs, snö och is ger mindre grepp. På vintern kan du köra över de frusna sjöarna." },
   tip4: { nl: "Een ronde telt alleen als je de hele baan rondrijdt.", en: "A lap only counts if you drive all the way round.", sv: "Ett varv räknas bara om du kör hela vägen runt." },
-  tip5: { nl: "In Jämtland en Dalarna gaat de weg heuvel op en af: bergop kost snelheid, bergaf gaat het vanzelf. De rivier steek je over via de bruggen.", en: "In Jämtland and Dalarna the road goes up and down: uphill costs speed, downhill it comes by itself. Cross the river by the bridges.", sv: "I Jämtland och Dalarna går vägen upp och ner: uppför kostar fart, nedför går det av sig självt. Över älven kommer du på broarna." }
+  tip5: { nl: "In Jämtland en Dalarna gaat de weg heuvel op en af: bergop kost snelheid, bergaf gaat het vanzelf. De rivier steek je over via de bruggen.", en: "In Jämtland and Dalarna the road goes up and down: uphill costs speed, downhill it comes by itself. Cross the river by the bridges.", sv: "I Jämtland och Dalarna går vägen upp och ner: uppför kostar fart, nedför går det av sig självt. Över älven kommer du på broarna." },
+  tip6: { nl: "Kijk je mee met een race? Met 🎥 Vrije camera (C, of Y op een controller) vlieg je zelf over de baan: W A S D of de pijltjes om te vliegen, Q en E omlaag en omhoog, slepen om rond te kijken.", en: "Watching a race? 🎥 Free camera (C, or Y on a controller) lets you fly over the track yourself: W A S D or the arrow keys to fly, Q and E down and up, drag to look round.", sv: "Tittar du på ett race? Med 🎥 Fri kamera (C, eller Y på en handkontroll) flyger du själv över banan: W A S D eller piltangenterna för att flyga, Q och E ner och upp, dra för att se dig omkring." }
 };
 
 // a car's or a level's own text: an object with nl/en/sv

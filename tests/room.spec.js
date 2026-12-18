@@ -447,3 +447,58 @@ test("a spectator following a car through a tunnel watches from low behind it, u
   expect(r.up).toBeLessThan(6);    // under the vaulted roof (7.6 m)
   expect(r.side).toBeLessThan(5.5); // between the walls (7 m)
 });
+
+test("a spectator can let the camera loose: fly, turn, rise, stay over the ground, and follow again", async ({ page }) => {
+  await page.evaluate(() => {
+    peer("h", { host: true, name: "Anna" }); setRole("watch");
+    remoteStart("jamtland", ["h"], "1:h");
+    const s = S[40];
+    NET.peers.h.racing = "1:h";
+    NET.peers.h.cur = { x: s.x, z: s.z, h: 0, v: 20, s: 0, l: 1, i: 40, f: false, r: "1:h", lv: "jamtland", t: performance.now() };
+    frames(3);
+  });
+  await expect(page.locator("#freeCam")).toBeVisible();
+  await expect(page.locator("#freeCam")).toHaveText("🎥 Free camera");
+  await page.locator("#freeCam").click();
+  await expect(page.locator("#freeCam")).toHaveText("👀 Follow");
+  await expect(page.locator("#freeCam")).toHaveAttribute("aria-pressed", "true");
+  const r = await page.evaluate(() => {
+    const fresh = () => { NET.peers.h.cur.t = performance.now(); };
+    const at = () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z });
+    const start = at(), yaw0 = freeCam.yaw;
+    freeCam.pitch = 0; // level flight
+    // fly forward for a second: along the way it looks
+    input.gas = 1; for (let i = 0; i < 30; i++) { fresh(); render(1, 1 / 30); } input.gas = 0;
+    const flown = at(), dir = [Math.sin(yaw0), Math.cos(yaw0)];
+    const ahead = (flown.x - start.x) * dir[0] + (flown.z - start.z) * dir[1];
+    // turn left, then rise with E
+    input.steer = 1; for (let i = 0; i < 15; i++) { fresh(); render(1, 1 / 30); } input.steer = 0;
+    const turned = freeCam.yaw - yaw0;
+    const y0 = camera.position.y; keys.rise = true; for (let i = 0; i < 15; i++) { fresh(); render(1, 1 / 30); } keys.rise = false;
+    const rose = camera.position.y - y0;
+    // dive into the ground: it stays above it
+    freeCam.pitch = -1.35; input.gas = 1; for (let i = 0; i < 300; i++) { fresh(); render(1, 1 / 30); } input.gas = 0;
+    const over = camera.position.y - groundY(camera.position.x, camera.position.z);
+    // ← → turn the free camera instead of picking another car; C goes back to following
+    const w0 = watchI; uiAction("left", "keys"); const kept = watchI === w0;
+    uiAction("camera", "keys");
+    return { ahead, turned, rose, over, kept, free: !!freeCam, cls: document.body.classList.contains("freecam") };
+  });
+  expect(r.ahead).toBeGreaterThan(15);
+  expect(r.turned).toBeGreaterThan(0.5);
+  expect(r.rose).toBeGreaterThan(3);
+  expect(r.over).toBeGreaterThanOrEqual(1.4);
+  expect(r.kept).toBe(true);
+  expect(r.free).toBe(false);
+  expect(r.cls).toBe(false);
+  await expect(page.locator("#freeCam")).toHaveText("🎥 Free camera");
+  // flying again, then the race ends: the free camera ends with it
+  const after = await page.evaluate(() => {
+    toggleFreeCam(true);
+    NET.peers.h.racing = ""; NET.peers.h.cur.f = true;
+    NET.results.h = { name: "Anna", total: 95.5, best: 30.1 };
+    for (let i = 0; i < 50; i++) render(1, 0.1);
+    return [mode, !!freeCam, document.body.classList.contains("freecam")];
+  });
+  expect(after).toEqual(["result", false, false]);
+});
