@@ -6,6 +6,7 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season and track", async ({ page }) => {
+  test.setTimeout(150000); // it builds every level twice, and CI draws in software
   const keys = await page.evaluate(() => Object.keys(LEVELS));
   expect(keys.length).toBeGreaterThanOrEqual(5);
   const seen = await page.evaluate(() => Object.keys(LEVELS).map(() => {
@@ -231,7 +232,7 @@ test("Gotland: a summer evening with headlights, the sea with its stacks, stone 
 });
 
 test("Trollhättan: headlights in the rain and mist, with the lock and waterfall beside the bridges", async ({ page }) => {
-  await page.click("#lPrev");
+  await page.click("#lPrev"); await page.click("#lPrev");
   await expect(page.locator("#lName")).toHaveText("Trollhättan");
   for (const [lang, text] of [
     ["nl", "Göta älv, sluizen en waterval in de mist"],
@@ -262,6 +263,41 @@ test("Trollhättan: headlights in the rain and mist, with the lock and waterfall
   expect(r.lockDistance).toBeLessThan(80);
   expect(r.fallsDistance).toBeLessThan(110);
   expect(r.roar).toBeGreaterThan(0.35);
+});
+
+test("Roslagen: a 10 km stage up the archipelago coast, with skerries, boathouses, sailing boats and a lighthouse at the finish", async ({ page }) => {
+  await page.click("#lPrev");
+  await expect(page.locator("#lName")).toHaveText("Roslagen");
+  for (const [lang, text] of [
+    ["nl", "Scherenkust, boothuizen en een vuurtoren"],
+    ["sv", "Skärgårdskust, sjöbodar och en fyr"],
+    ["en", "Archipelago coast, boathouses and a lighthouse"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  await expect(page.locator("#lLen")).toContainText("10");
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const minX = Math.min(...S.map((s) => s.x)), lh = world.getObjectByName("lighthouse"), fin = S[T.fin];
+    // between its inland loops the road keeps coming back to the shore: a good share of it lies within 300 m of the sea
+    const shore = S.filter((s) => [110, 200, 300].some((d) => waterAt(s.x - d, s.z) != null)).length / M;
+    const boathouses = obstacles.filter((o) => o.kind === "house" && waterAt(o.x - 25, o.z) != null).length;
+    const beam = life.beacon.rotation.y; stepLife(1, 1, 0, 0);
+    const boat = life.boats[0], at = boat.g.position.clone(); stepLife(1, 2, 0, 0);
+    return {
+      stage: T.stage, len: T.len, sea: waterAt(minX - 300, 0) != null, shore, boathouses, boats: life.boats.length,
+      boatsAfloat: life.boats.every((b) => waterAt(b.g.position.x, b.g.position.z) != null),
+      lighthouse: Math.hypot(lh.position.x - fin.x, lh.position.z - fin.z), lhDry: waterAt(lh.position.x, lh.position.z) == null,
+      turns: life.beacon.rotation.y !== beam, sails: boat.g.position.distanceTo(at) > 0, tunnels: T.tunnels.length
+    };
+  });
+  expect(r).toMatchObject({ stage: true, sea: true, boatsAfloat: true, lhDry: true, turns: true, sails: true, tunnels: 1 });
+  expect(r.len).toBeGreaterThan(10000);
+  expect(r.shore).toBeGreaterThan(0.2);
+  expect(r.boathouses).toBeGreaterThan(5);
+  expect(r.boats).toBeGreaterThan(2);
+  expect(r.lighthouse).toBeLessThan(120);
 });
 
 // Every road: a long lap with many bends (drawn as corner points with bends: routePath() in data.js), bends that fit
