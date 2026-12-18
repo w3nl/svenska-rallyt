@@ -63,7 +63,9 @@ function engineGraph() {
   EV = { out, lp, fire, fireG, fire2, fire2G, cam, camG, wob, wobG, bp, nG, tw, twG, boost: 0, load: 0, t: AC.currentTime };
   return EV;
 }
-function engineVoice(e, rpm, load, level) {
+// gear: the gear the box is in (driveTrain() in main.js); a change is heard as a shift (shiftSound()). Left out (an
+// older main.js, the intro's film cars) nothing is heard for it.
+function engineVoice(e, rpm, load, level, gear) {
   const v = engineGraph();
   if (!v) return;
   const now = AC.currentTime, dt = Math.min(0.1, Math.max(0, now - v.t)), k = 0.03; v.t = now;
@@ -82,10 +84,105 @@ function engineVoice(e, rpm, load, level) {
   const want = e.turbo ? load * Math.max(0, Math.min(1, (rpm - e.red * 0.35) / (e.red * 0.4))) : 0;
   v.boost += (want - v.boost) * Math.min(1, dt * (want > v.boost ? 1.6 : 6));
   v.tw.frequency.setTargetAtTime(1800 + v.boost * 4200, now, 0.05);
-  v.twG.gain.setTargetAtTime(v.boost * 0.01, now, 0.05);
-  if (e.turbo && level && v.load > 0.6 && load < 0.1 && v.boost > 0.45) noise(0.2 * v.boost, 0.4, "highpass", 2800, 0.7);
+  v.twG.gain.setTargetAtTime(v.boost * TURBO_WHISTLE, now, 0.05);
+  // a gear change: the box's clunk, and a turbo blowing off the boost it had (the flutter of the classic Swedish turbos)
+  if (gear && v.gear && gear !== v.gear && level >= 1) shiftSound(gear > v.gear, e.turbo ? v.boost : 0);
+  // lifting off at boost without a shift lets it hiss
+  else if (e.turbo && level && v.load > 0.6 && load < 0.1 && v.boost > 0.45 && !(gear && gear !== v.gear)) noise(0.2 * v.boost, 0.4, "highpass", 2800, 0.7);
+  if (gear && gear !== v.gear && e.turbo) v.boost *= 0.35; // the blow-off dumps the boost; it spools up again in the new gear
+  v.gear = gear || 0;
   v.load = load;
   v.out.gain.setTargetAtTime(level || 0, now, 0.08);
+}
+
+// how loud the turbo's whistle is at full boost (it was 0.01 and hard to hear over the engine)
+const TURBO_WHISTLE = 0.028;
+// A gear change: up is the clutch's clunk and the lever going in; down adds a blip of the throttle (the revs rising to
+// meet the lower gear). A turbo with boost blows off: a burst of hiss that flutters (FLUTTER times a second) and dies.
+const FLUTTER = 22;
+function shiftSound(up, boost) {
+  if (!AC || !SETTINGS.sound || !SETTINGS.engine) return;
+  const now = AC.currentTime;
+  const clunk = (at, f, vol, len) => {
+    const n = Math.floor(AC.sampleRate * len), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    const src = AC.createBufferSource(), flt = AC.createBiquadFilter(), g = AC.createGain();
+    src.buffer = buf; flt.type = "bandpass"; flt.frequency.value = f; flt.Q.value = 2.5; g.gain.value = vol;
+    src.connect(flt).connect(g).connect(engineBus); src.start(now + at);
+  };
+  clunk(0, 420, 0.22, 0.05); clunk(0.07, 900, 0.12, 0.04); // the clutch out, the lever into the next gate
+  if (!up) { // a blip: a short rising growl
+    const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(90, now + 0.03); o.frequency.exponentialRampToValueAtTime(170, now + 0.12);
+    f.type = "lowpass"; f.frequency.value = 600;
+    g.gain.setValueAtTime(0.0001, now + 0.03); g.gain.exponentialRampToValueAtTime(0.05, now + 0.07); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    o.connect(f).connect(g).connect(engineBus); o.start(now + 0.03); o.stop(now + 0.2);
+  }
+  if (boost > 0.25) {
+    const len = 0.25 + boost * 0.3, n = Math.floor(AC.sampleRate * len), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      const tt = i / AC.sampleRate, flutter = 0.55 + 0.45 * Math.sin(2 * Math.PI * FLUTTER * tt * (1 + tt));
+      d[i] = (Math.random() * 2 - 1) * flutter * (1 - i / n) ** 1.5;
+    }
+    const src = AC.createBufferSource(), flt = AC.createBiquadFilter(), g = AC.createGain();
+    src.buffer = buf; flt.type = "bandpass"; flt.frequency.value = 2400; flt.Q.value = 0.8; g.gain.value = 0.09 * boost;
+    src.connect(flt).connect(g).connect(engineBus); src.start(now);
+  }
+}
+
+// The tyres on what they roll over, as three layers of noise mixed by tyreMix(): a rumble that every surface has, the
+// surface's own grain (gravel's crunch with stones pinging off the arches, snow's soft squeaky crunch, ice's hiss) and a
+// squeal when the car slides on tarmac. surface: "road" (tarmac), "gravel", "snow", "ice"; speed in m/s; slip the
+// sideways speed in m/s; level 1 in a race, 0 silent.
+const TYRE = {
+  road: { rumble: 0.012, grain: 0, gf: 1200, gq: 1, stones: 0, squeal: 1 },
+  gravel: { rumble: 0.03, grain: 0.05, gf: 1700, gq: 0.7, stones: 1, squeal: 0 },
+  snow: { rumble: 0.014, grain: 0.04, gf: 750, gq: 1.4, stones: 0, squeal: 0.25 },
+  ice: { rumble: 0.006, grain: 0.02, gf: 3200, gq: 0.6, stones: 0, squeal: 0 }
+};
+function tyreMix(surface, speed, slip) {
+  const T0 = TYRE[surface] || TYRE.road, v = Math.max(0, Math.min(1, speed / 40)), sl = Math.max(0, Math.min(1, (Math.abs(slip) - 2) / 8));
+  const moving = speed > 0.8 ? 1 : speed / 0.8;
+  return {
+    rumble: T0.rumble * moving * (0.3 + v),
+    grain: T0.grain * moving * (0.15 + v) * (1 + sl),
+    gf: T0.gf * (0.8 + 0.4 * v), gq: T0.gq,
+    stones: T0.stones * moving * v * (1 + sl), // stones thrown up per tick, as a chance
+    squeal: T0.squeal * sl * Math.min(1, speed / 8) * 0.08,
+    sf: 700 + 300 * sl
+  };
+}
+let TV = null;
+function tyreVoice(surface, speed, slip, level) {
+  if (!AC) return;
+  if (!TV) {
+    const gain = (x) => { const g = AC.createGain(); g.gain.value = x; return g; };
+    const loop = (fill) => {
+      const n = AC.sampleRate * 2, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = fill(i);
+      const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; src.start(); return src;
+    };
+    const out = gain(0); out.connect(fxBus);
+    let b = 0; // brown noise for the rumble
+    const rum = loop(() => (b = Math.max(-1, Math.min(1, b + (Math.random() * 2 - 1) * 0.08)))), rumF = AC.createBiquadFilter(), rumG = gain(0);
+    rumF.type = "lowpass"; rumF.frequency.value = 220; rum.connect(rumF).connect(rumG).connect(out);
+    // the grain: crackly noise (sparse sharp grains over a soft bed)
+    const grn = loop(() => (Math.random() < 0.08 ? Math.random() * 2 - 1 : (Math.random() * 2 - 1) * 0.25)), grnF = AC.createBiquadFilter(), grnG = gain(0);
+    grnF.type = "bandpass"; grn.connect(grnF).connect(grnG).connect(out);
+    const sq = AC.createOscillator(), sqW = AC.createOscillator(), sqWG = gain(25), sqF = AC.createBiquadFilter(), sqG = gain(0);
+    sq.type = "sawtooth"; sqW.frequency.value = 7; sqW.connect(sqWG).connect(sq.frequency);
+    sqF.type = "bandpass"; sqF.Q.value = 3; sq.connect(sqF).connect(sqG).connect(out); sq.start(); sqW.start();
+    TV = { out, rumG, grnF, grnG, sq, sqF, sqG };
+  }
+  const now = AC.currentTime, m = tyreMix(surface, speed, slip), on = level && SETTINGS.effects ? 1 : 0;
+  TV.out.gain.setTargetAtTime(on, now, 0.1);
+  TV.rumG.gain.setTargetAtTime(m.rumble, now, 0.08);
+  TV.grnG.gain.setTargetAtTime(m.grain, now, 0.08);
+  TV.grnF.frequency.setTargetAtTime(m.gf, now, 0.1); TV.grnF.Q.value = m.gq;
+  TV.sq.frequency.setTargetAtTime(m.sf, now, 0.1); TV.sqF.frequency.setTargetAtTime(m.sf * 2, now, 0.1); // on its second harmonic
+  TV.sqG.gain.setTargetAtTime(m.squeal, now, 0.06);
+  // now and then a stone pings off the wheel arch
+  if (on && Math.random() < m.stones * 0.12) tone(1800 + Math.random() * 2200, 0.03, "triangle", 0.015 + Math.random() * 0.02);
 }
 
 function tone(freq, dur, type = "square", vol = 0.12, slide = 0) {
