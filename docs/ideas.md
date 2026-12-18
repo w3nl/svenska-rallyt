@@ -33,6 +33,9 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 ## Tracks
 
 - **More stages**: a Gotland coast road along the sea *(built: Gotland)*, a mountain pass *(built: Stekenjokk, 7 km with two tunnels and a waterfall by the first bridge; more waterfalls could go on other rivers through `falls`)*, a forest stage with jumps.
+- **Trollhättan**: a level round the town on the Göta älv with its locks, the falls and the canal, home of the classic Swedish turbo hatchbacks and of many of their drivers and fans to this day. A route along the river and the locks, with a bridge over the falls.
+- **Round Göteborg**: a level for the fans of the boxy Swedish estates and saloons built there: the archipelago coast with its bare granite and red boathouses, or the forests and lakes inland.
+- **Waterfalls on other rivers** through `falls`: Jämtland has big ones (Tännforsen, for one).
 - **Height on the road itself**: crests and jumps, not only hills beside the road.
 - **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps. *(built: `stage` in `LEVELS`, Stekenjokk; a championship of several stages is still to do)*
 - **Weather**: rain and puddles in summer, fog, a sunset.
