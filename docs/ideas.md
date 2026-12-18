@@ -32,7 +32,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 
 ## Tracks
 
-- **More stages**: a Gotland coast road along the sea *(built: Gotland)*, a mountain pass *(built: Stekenjokk)*, a forest stage with jumps.
+- **More stages**: a Gotland coast road along the sea *(built: Gotland)*, a mountain pass *(built: Stekenjokk, 7 km with two tunnels and a waterfall by the first bridge; more waterfalls could go on other rivers through `falls`)*, a forest stage with jumps.
 - **Height on the road itself**: crests and jumps, not only hills beside the road.
 - **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps. *(built: `stage` in `LEVELS`, Stekenjokk; a championship of several stages is still to do)*
 - **Weather**: rain and puddles in summer, fog, a sunset.

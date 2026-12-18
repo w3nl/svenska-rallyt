@@ -77,8 +77,14 @@ let T, world, sky = null, S = [], obstacles = [], lakes = [];
 let life = { flags: [], people: null, animals: [], birds: [], clouds: [] }, roadDist = () => 1e9;
 // per road sample: tunnelK 1 inside a tunnel (0 outside), darkK how dark it is there (light fades in past the
 // portal), shelterK how much of the wind is kept off (1 in a tunnel, part of it in a rock cutting)
-const tunnelK = new Uint8Array(M), darkK = new Float32Array(M), shelterK = new Float32Array(M);
-const bridgeK = new Uint8Array(M); // 1 on a bridge over the river
+let tunnelK = new Uint8Array(M), darkK = new Float32Array(M), shelterK = new Float32Array(M);
+let bridgeK = new Uint8Array(M); // 1 on a bridge over the river
+// a level with more road samples (samplesOf()) gets per-sample arrays of its own length
+function sampleArrays(n) {
+  M = n;
+  if (tunnelK.length === n) return;
+  tunnelK = new Uint8Array(n); darkK = new Float32Array(n); shelterK = new Float32Array(n); bridgeK = new Uint8Array(n);
+}
 let riverLine = null; // the river's middle line { pts: [{ x, z, y }, …], w half-width } for the route map, or null
 let groundY = () => 0; // the terrain's height at (x, z); set by buildWorld()
 let waterAt = () => null; // the water level at (x, z) if there is open water there (a lake in summer, the river), else null
@@ -88,6 +94,7 @@ function buildWorld(key) {
   if (world) { scene.remove(world); disposeTree(world); }
   flagTex.tex = flagTex.mat = null; // a new texture with the new world (the old one went with disposeTree())
   const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
+  sampleArrays(samplesOf(L));
   world = new THREE.Group(); scene.add(world);
   sky = buildSky(); if (sky) world.add(sky);
   scene.background.setHex(T.sky); scene.fog.color.setHex(T.sky);
@@ -95,7 +102,7 @@ function buildWorld(key) {
   hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
   sun.color.setHex(T.sun[0]); sun.intensity = T.sun[1];
   seed = T.seed; obstacles = []; lakes = [];
-  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [] };
+  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -431,6 +438,11 @@ function buildWorld(key) {
     const ground = add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true })));
     ground.receiveShadow = true;
   }
+
+  // a waterfall (T.falls { bridge, up, h }): beside the river, `up` metres upstream of the level's bridge number
+  // `bridge` (0 the first along the road), a rock face h metres high on the bank where the land rises most, with a
+  // stream pouring over its edge into a foaming pool in the river; seen from that bridge
+  if (river && T.falls) placeFalls(T.falls, river, wet, keep, add);
 
   // the river's water, and bridges where the road crosses it
   if (river) {
@@ -1045,6 +1057,134 @@ function reindeer(x, z, r, y, n) {
 
 // Bridges over the river: a deck under the road on every sample that is "wet", railings on both sides (which stop
 // the car), pillars down into the river bed, and in the arch style two steel arches with hangers overhead.
+// the waterfall: where it stands (life.falls { x, z, y, h, ... } for its animation and roar) and its meshes
+const FALLS_ROAR = 190; // metres: how far away the waterfall is heard
+function placeFalls(F, river, wet, keep, add) {
+  // the bridge: the middle of its span of road samples
+  const spans = [];
+  for (let i = 0; i < M; i++) if (wet[i] && !wet[(i + M - 1) % M]) { let n = 0; while (wet[(i + n) % M] && n < M) n++; spans.push(i + (n >> 1)); }
+  const at = spans[F.bridge || 0];
+  if (at === undefined) return;
+  const P = river.pts, s = S[at % M];
+  let j = 0, b = 1e18;
+  P.forEach((q, k) => { const d = (q.x - s.x) ** 2 + (q.z - s.z) ** 2; if (d < b) { b = d; j = k; } });
+  // upstream is where the water comes from: the higher end
+  const dir = P[0].y >= P[P.length - 1].y ? -1 : 1, k = Math.max(1, Math.min(P.length - 2, j + dir * Math.round((F.up || 60) / 10)));
+  const q = P[k], a = P[k - 1], c = P[k + 1], l = Math.hypot(c.x - a.x, c.z - a.z), rx = (c.x - a.x) / l, rz = (c.z - a.z) / l;
+  // the bank where the land rises most
+  const land = (sd) => { let y = 0; for (const d of [40, 70, 100]) y += groundY(q.x - rz * sd * d, q.z + rx * sd * d); return y; };
+  const side = land(1) >= land(-1) ? 1 : -1, nx = -rz * side, nz = rx * side; // (nx, nz): from the river to the rock
+  const h = F.h || 24, wy = q.y, wd = river.w;
+  const x0 = q.x + nx * (wd + 3), z0 = q.z + nz * (wd + 3); // the foot of the face, on the bank
+  // the face looks at the bridge, so you see the water fall as you cross; the rock reaches back away from it
+  const face = Math.atan2(s.x - x0, s.z - z0), bx = -Math.sin(face), bz = -Math.cos(face), RW = 34, RL = 80;
+  for (const d of [12, 34, 58]) keep.push({ x: x0 + bx * d, z: z0 + bz * d, r: 22 });
+  for (const d of [6, 16, 28]) obstacles.push({ x: x0 + bx * d, z: z0 + bz * d, r: 10, kind: "rock" });
+
+  const grp = add(new THREE.Group()); grp.position.set(x0, wy, z0); grp.rotation.y = face; // local +z: towards the bridge
+  // the rock: a ledge h metres high at its face that slopes back down into the land, its sides falling away, and
+  // a channel down its middle where the stream runs to the edge
+  const n3 = (x, y, z) => Math.sin(x * 1.7 + y * 0.9) * Math.cos(z * 1.3 - y * 0.6) + 0.5 * Math.sin(x * 3.1 - z * 2.3 + y * 1.9);
+  const topY = (x, z) => { // z from 0 (the edge) back to −RL
+    const back = Math.min(1, -z / RL), side = Math.min(1, Math.abs(x) / (RW / 2));
+    return h * (1 - back ** 1.4) * (1 - side ** 5) - 1.3 * Math.exp(-((x / 2.6) ** 2)) * (1 - back) + 0.9 * n3(x * 0.2, 0, z * 0.2) * side;
+  };
+  const I = 14, J = 16, pos = [], col = [], idx = [], dark = new THREE.Color(0x4d4a46), mid = new THREE.Color(0x77726a);
+  const heath = new THREE.Color(T.autumn ? 0x8a5a34 : 0x6b7040), moss = new THREE.Color(0x5d6b3a), wetC = new THREE.Color(0x2e3033);
+  const vtx = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+  // the top: a grid; then the face and the sides as skirts from its rim down into the ground
+  const top = [];
+  for (let j = 0; j <= J; j++) for (let i = 0; i <= I; i++) {
+    const x = (i / I - 0.5) * RW * (1 + 0.15 * (j / J)), z = -((j / J) ** 1.2) * RL, y = Math.max(0, topY(x, z));
+    top.push(vtx(x, y, z, (y < 3 ? heath : j < 2 ? moss : n3(x, 1, z) > 0.2 ? moss : heath).clone().multiplyScalar(0.9 + 0.1 * n3(x, 2, z))));
+  }
+  for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) { const A = j * (I + 1) + i; idx.push(top[A], top[A + 1], top[A + I + 1], top[A + 1], top[A + I + 2], top[A + I + 1]); }
+  const rim = []; // the rim, round from the face's left corner along the face, up the right side and back down the left
+  for (let i = 0; i <= I; i++) rim.push(top[i]);
+  for (let j = 1; j <= J; j++) rim.push(top[j * (I + 1) + I]);
+  for (let j = J - 1; j >= 1; j--) rim.push(top[j * (I + 1)]);
+  const P3 = (k) => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]];
+  const skirt = rim.map((k, n) => {
+    const [x, y, z] = P3(k), onFace = n <= I, rows = [];
+    // a face of rock in rows down to the foot, rough and leaning back a little
+    for (let r = 1; r <= 4; r++) {
+      const f = r / 4, yy = y * (1 - f) - 3 * f, out = onFace ? 0.6 * n3(x * 0.5, yy * 0.4, 0) - 0.15 * (y - yy) * 0.1 : 0;
+      const c = onFace && Math.abs(x) < 4.5 ? wetC : n3(x, yy * 0.7, z) > 0.25 ? dark : mid;
+      rows.push(vtx(x + (onFace ? 0 : Math.sign(x) * 0.6 * f), yy, z + out + (onFace ? 0.4 * f : 0), c.clone()));
+    }
+    return [k, ...rows];
+  });
+  for (let n = 0; n < skirt.length - 1; n++) for (let r = 0; r < 4; r++) {
+    const a1 = skirt[n][r], b1 = skirt[n + 1][r], a2 = skirt[n][r + 1], b2 = skirt[n + 1][r + 1];
+    idx.push(a1, a2, b1, b1, a2, b2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const rock = new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); rock.castShadow = rock.receiveShadow = true; grp.add(rock);
+  const edge = topY(0, 0);
+
+  // the water: a sheet that leaves the edge and curves out as it falls, a texture of streaks running down it
+  const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256;
+  const g2 = cv.getContext("2d"); g2.fillStyle = "#cfe6f0"; g2.fillRect(0, 0, 64, 256);
+  let r0 = 4242; const rr = () => ((r0 = (r0 * 16807) % 2147483647) / 2147483647); // its own numbers: rnd() stays the world's
+  for (let i = 0; i < 90; i++) { g2.fillStyle = `rgba(${rr() < 0.5 ? "255,255,255" : "120,170,195"},${0.25 + rr() * 0.6})`; g2.fillRect(rr() * 64, rr() * 256, 1 + rr() * 3, 20 + rr() * 90); }
+  const sheets = [];
+  for (const [wdt, out, op, sp] of [[6.5, 0.2, 0.85, 1], [8, 0.9, 0.45, 1.45]]) {
+    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, edge / 14);
+    const sg = new THREE.PlaneGeometry(wdt, edge + 1.5, 4, 24), sp2 = sg.attributes.position;
+    for (let i = 0; i < sp2.count; i++) {
+      const y = sp2.getY(i) + (edge + 1.5) / 2, fall = Math.max(0, (edge - y) / edge); // 0 at the edge, 1 at the pool
+      const x = sp2.getX(i) * (1 + 0.35 * fall);
+      sp2.setXYZ(i, x, y - 0.9, out + 0.3 + 3.4 * Math.sqrt(fall) - 0.6 * fall);
+    }
+    sg.computeVertexNormals();
+    const m = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, emissive: 0x6f8a98, roughness: 0.25, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false }));
+    grp.add(m); sheets.push({ tex, sp });
+  }
+  // the stream on top, running down its channel to the edge (its texture runs too)
+  const sg2 = new THREE.PlaneGeometry(4.2, RL * 0.8, 1, 16), q2 = sg2.attributes.position;
+  for (let i = 0; i < q2.count; i++) { const x = q2.getX(i), z = -(q2.getY(i) + RL * 0.4); q2.setXYZ(i, x, Math.max(0.3, topY(x * 0.3, z)) + 0.12, z); }
+  sg2.computeVertexNormals();
+  const tex2 = new THREE.CanvasTexture(cv); tex2.wrapS = tex2.wrapT = THREE.RepeatWrapping; tex2.repeat.set(1, 3);
+  grp.add(new THREE.Mesh(sg2, new THREE.MeshStandardMaterial({ map: tex2, color: 0x9cc8dc, roughness: 0.2, metalness: 0.1, side: THREE.DoubleSide })));
+  sheets.push({ tex: tex2, sp: -0.35 });
+  // the pool: foam that swells and fades, and mist rising out of it
+  const soft = document.createElement("canvas"); soft.width = soft.height = 64;
+  const g3 = soft.getContext("2d"), grad = g3.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,0.9)"); grad.addColorStop(1, "rgba(255,255,255,0)"); g3.fillStyle = grad; g3.fillRect(0, 0, 64, 64);
+  const softT = new THREE.CanvasTexture(soft), foam = [];
+  // the plunge pool at the foot, running into the river
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(8, 24), new THREE.MeshStandardMaterial({ color: river.col || 0x3f86a8, roughness: 0.25, metalness: 0.15 }));
+  pool.rotation.x = -Math.PI / 2; pool.scale.set(1, 0.75, 1); pool.position.set(0, Math.max(0, groundY(x0, z0) - wy) + 0.08, 4); grp.add(pool);
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: softT, transparent: true, opacity: 0.8, depthWrite: false }));
+    f.rotation.x = -Math.PI / 2; f.position.set(0, pool.position.y + 0.05 + i * 0.02, 4.2); grp.add(f); foam.push(f);
+  }
+  const mist = [];
+  for (let i = 0; i < 9; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softT, transparent: true, opacity: 0, depthWrite: false }));
+    grp.add(m); mist.push({ m, ph: i / 9, dx: (rr() - 0.5) * 5 });
+  }
+  life.falls = { x: x0, z: z0, y: wy, h: edge, grp, sheets, foam, mist, side };
+}
+// the waterfall's water runs down, the foam swells, the mist rises (stepLife())
+function stepFalls(t) {
+  const F = life.falls; if (!F) return;
+  for (const s of F.sheets) s.tex.offset.y = (t * 1.3 * s.sp) % 1;
+  F.foam.forEach((f, i) => { const k = (t * 0.7 + i / 3) % 1; f.scale.setScalar(3 + 5 * k); f.material.opacity = 0.75 * (1 - k); });
+  for (const m of F.mist) {
+    const k = (t * 0.12 + m.ph) % 1;
+    m.m.position.set(m.dx * (1 + k), 0.8 + k * F.h * 0.45, 4.5 + k * 3.5); m.m.scale.setScalar(4 + k * 9); m.m.material.opacity = 0.45 * Math.sin(k * Math.PI);
+  }
+}
+// how loud the waterfall is where the camera stands, 0…1
+function fallsNear(cx, cz) {
+  const F = life.falls; if (!F) return 0;
+  const d = Math.hypot(cx - F.x, cz - F.z);
+  return Math.max(0, 1 - d / FALLS_ROAR) ** 2;
+}
+
 function bridges(wet, arch, gy) {
   const parts = {}, box = new THREE.BoxGeometry(1, 1, 1);
   const put = (kind) => (parts[kind] = parts[kind] || []).push(dummy.matrix.clone());
@@ -1735,6 +1875,7 @@ function stepLife(dt, t, cx, cz) {
   }
   // the mills' sails turn with the wind
   for (const m of life.mills) m.rotation.z += dt * (0.15 + wn.ms * 0.09);
+  stepFalls(t);
   stepRain(Math.min(dt, 0.1), cx, cz, wn.x, wn.z);
 }
 

@@ -12,22 +12,24 @@ const FRAMES = "window.frames_ = (n) => { const draw = renderer.render; renderer
 test("Stekenjokk is a stage: two ends far apart, a start and a finish, km instead of laps in the HUD and the menu", async ({ page }) => {
   await page.evaluate(() => setLevel("stekenjokk", true));
   await expect(page.locator("#lName")).toHaveText("Stekenjokk");
-  await expect(page.locator("#lDesc")).toHaveText(/3\.8 km stage$/);
+  const km = await page.evaluate(() => num(T.len / 1000, 1));
+  await expect(page.locator("#lLen")).toHaveText("🏁 A stage from start to finish · " + km + "\u00a0km");
+  await expect(page.locator("#lDesc")).not.toContainText("km");
   const r = await page.evaluate(() => ({
-    stage: !!T.stage, ends: Math.hypot(S[0].x - S[M - 1].x, S[0].z - S[M - 1].z), fin: T.fin, len: T.len,
+    M, stage: !!T.stage, ends: Math.hypot(S[0].x - S[M - 1].x, S[0].z - S[M - 1].z), fin: T.fin, len: T.len,
     runout: Math.hypot(S[M - 1].x - S[T.fin].x, S[M - 1].z - S[T.fin].z),
     straw: obstacles.filter((o) => o.kind === "straw" && (Math.hypot(o.x - S[0].x, o.z - S[0].z) < 6 || Math.hypot(o.x - S[M - 1].x, o.z - S[M - 1].z) < 6)).length,
     labels: [$("lap").previousElementSibling.textContent, $("best").previousElementSibling.textContent]
   }));
   expect(r.stage).toBe(true);
   expect(r.ends).toBeGreaterThan(500);
-  expect(r.fin).toBeLessThan(1200 - 20);
+  expect(r.fin).toBeLessThan(r.M - 20);
   expect(r.runout).toBeGreaterThan(80); // room to stop after the line
-  expect(r.len).toBeGreaterThan(3500);
+  expect(r.len).toBeGreaterThan(7000); // a long stage, twice a lap
   expect(r.straw).toBe(2); // bales across the road behind the start and at the end of the run-out
   expect(r.labels).toEqual(["Stage", "Best time"]);
   await startAndGo(page);
-  await expect(page.locator("#lap")).toHaveText(/^0\.\d \/ 3\.8 km$/);
+  await expect(page.locator("#lap")).toHaveText(new RegExp("^0\\.\\d / " + km.replace(".", "\\.") + " km$"));
   // back on a lap level, the HUD says laps again
   await page.evaluate(() => { toMenu(); setLevel("smaland", true); });
   expect(await page.evaluate(() => [$("lap").previousElementSibling.textContent, $("best").previousElementSibling.textContent])).toEqual(["Lap", "Best lap"]);
@@ -128,4 +130,30 @@ test("in the menu the route map shows the chosen level's road at the top right, 
   // in a race it follows the setting again
   await startAndGo(page);
   await expect(page.locator("#map")).toBeHidden();
+});
+
+test("a waterfall pours off a rock ledge beside the river, upstream of the first bridge, and roars when you come near", async ({ page }) => {
+  await page.evaluate(() => setLevel("stekenjokk", true));
+  const r = await page.evaluate(() => {
+    const F = life.falls, bridge = S.findIndex((s, i) => bridgeK[i]), b = S[bridge];
+    const off0 = F.sheets.map((x) => x.tex.offset.y); stepFalls(1.7);
+    return {
+      dist: Math.hypot(F.x - b.x, F.z - b.z), h: F.h, runs: F.sheets.every((x, i) => x.tex.offset.y !== off0[i]),
+      rock: obstacles.filter((o) => o.kind === "rock" && Math.hypot(o.x - F.x, o.z - F.z) < 40).length,
+      near: fallsNear(F.x, F.z), far: fallsNear(b.x + 900, b.z), water: waterAt(F.x, F.z) === null,
+      road: roadDist(F.x, F.z)
+    };
+  });
+  expect(r.dist).toBeGreaterThan(40);
+  expect(r.dist).toBeLessThan(140);   // seen from the bridge
+  expect(r.h).toBeGreaterThan(15);
+  expect(r.runs).toBe(true);          // the water runs down
+  expect(r.rock).toBeGreaterThan(0);  // the ledge stops a car
+  expect(r.near).toBe(1);
+  expect(r.far).toBe(0);
+  expect(r.water).toBe(true);         // its foot stands on the bank
+  expect(r.road).toBeGreaterThan(30);
+  // only Stekenjokk has one
+  await page.evaluate(() => setLevel("smaland", true));
+  expect(await page.evaluate(() => life.falls)).toBeNull();
 });

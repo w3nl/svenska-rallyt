@@ -85,6 +85,7 @@ body.tilt #padL, body.tilt #gas { display: none; }
 .pick.lv b i { font-style: normal; font-weight: 600; font-size: 12px; opacity: .6; }
 .pick.lv small { min-height: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pick.lv small#lWind { display: block; margin-top: 2px; color: #9fd6f2; }
+.pick.lv small#lLen { display: block; margin-top: 2px; color: #ffe08a; }
 #spec { margin: 8px 0 0; font-weight: 800; color: var(--yellow); }
 #stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; margin: 10px 0 4px; }
 #stats i { display: block; height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }

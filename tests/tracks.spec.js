@@ -18,6 +18,14 @@ test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season an
   await page.click("#lNext"); await page.click("#lNext");
   await expect(page.locator("#lName")).toHaveText("Jämtland");
   await expect(page.locator("#lDesc")).toHaveText("☀ Summer · Fells, a gravel road and reindeer");
+  // how far the race is: the laps times a lap's length, in all three languages
+  const lap = await page.evaluate(() => num(T.len / 1000, 1) + "\u00a0km = " + num(T.len * LAPS / 1000, 1) + "\u00a0km");
+  await expect(page.locator("#lLen")).toHaveText("🔁 3 laps × " + lap);
+  await page.evaluate(() => setLang("nl"));
+  await expect(page.locator("#lLen")).toHaveText("🔁 3 ronden × " + lap.replace(/\./g, ","));
+  await page.evaluate(() => setLang("sv"));
+  await expect(page.locator("#lLen")).toHaveText("🔁 3 varv × " + lap.replace(/\./g, ","));
+  await page.evaluate(() => setLang("en"));
   await expect(page.locator("#lNum")).toHaveText("3/" + keys.length);
   const r = await page.evaluate(() => Object.entries(LEVELS).map(([k, L]) => ({ k, name: L.name, seed: L.seed, season: !!SEASONS[L.season],
     desc: ["nl", "en", "sv"].every((l) => L.desc[l]), time: !L.time || !!TIMES[L.time], track: JSON.stringify(L.route || String(L.track)) })));

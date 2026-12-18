@@ -177,17 +177,23 @@ LEVELS.gotland = {
 // line (treeline) onto the bare, red-brown fell under snow-capped peaks, through a tunnel in a rock ridge, over a
 // couple of crests where the car goes light, and down again over the river to the finish
 LEVELS.stekenjokk = {
-  name: "Stekenjokk", season: "host", seed: 131, stage: true,
+  name: "Stekenjokk", season: "host", seed: 131, stage: true, samples: 2400,
   desc: { nl: "Bergpas in herfstkleuren", en: "A mountain pass in autumn colours", sv: "Fjällväg i höstfärger" },
   sky: 0x8cc4ee, fog: [240, 1000], hemi: [0xfff6ea, 0x6e5a3a, 0.52], sun: [0xffe6c0, 0.76], clouds: 0.35,
-  route: [[-480, -380, 0], [-200, -395, 80], [20, -315, 60], [230, -375, 50], [470, -280, 60], [460, -120, 45], [220, -80, 22],
-    [215, -25, 22], [460, 15, 22], [465, 70, 22], [250, 110, 40], [120, 250, 45], [230, 400, 50], [-60, 390, 70], [-230, 300, 50],
-    [-130, 170, 30], [-180, 60, 35], [-350, 10, 40], [-300, -160, 45], [-480, -190, 40], [-490, 300, 0]],
-  // the valley, the climb up the hairpins, the fell (with two crests to fly over) and the way down to the finish
-  rise: (u) => 64 * smooth01((u - 0.2) / 0.3) + 8 * smooth01((u - 0.55) / 0.12) - 44 * smooth01((u - 0.76) / 0.2) + 2.5 * Math.sin(u * Math.PI * 18) +
-    2.2 * Math.exp(-(((u - 0.045) / 0.006) ** 2)) + 2.6 * Math.exp(-(((u - 0.69) / 0.006) ** 2)),
-  hills: 30, peaks: 230, treeline: 40, pines: 0.5, reindeer: true, tunnels: [[0.595, 0.632]],
-  river: { a: -1.2, off: -240, w: 6, col: 0x3f86a8, bridge: "wood" }, wind: [300, 7]
+  route: [[-405, -740, 0], [-125, -755, 80], [95, -675, 60], [305, -735, 50], [545, -640, 60], [535, -480, 45],
+    [295, -440, 22], [290, -385, 22], [535, -345, 22], [540, -290, 22], [325, -250, 40], [195, -110, 45],
+    [305, 40, 50], [15, 30, 70], [-155, -60, 50], [-55, -190, 30], [-105, -300, 35], [-275, -350, 40],
+    [-225, -520, 45], [-405, -550, 40], [-535, -380, 50], [-445, -180, 45], [-545, 10, 50], [-375, 140, 50],
+    [-175, 200, 60], [-5, 140, 35], [155, 230, 40], [375, 180, 55], [545, 280, 50], [515, 460, 40], [255, 420, 24],
+    [240, 485, 22], [485, 530, 22], [495, 600, 22], [235, 650, 40], [105, 760, 40], [-55, 600, 45], [-225, 670, 50],
+    [-395, 740, 45], [-625, 525, 0]],
+  // the valley, the climb up the hairpins, the fell (a crest to fly over, the first tunnel), down past the lake
+  // country, up again to the high fell and the second tunnel, and down the last hairpins to the finish
+  rise: (u) => 64 * smooth01((u - 0.107) / 0.161) + 8 * smooth01((u - 0.295) / 0.064) - 44 * smooth01((u - 0.408) / 0.107) +
+    62 * smooth01((u - 0.53) / 0.17) - 45 * smooth01((u - 0.76) / 0.2) + 2.5 * Math.sin(u * Math.PI * 36) +
+    2.2 * Math.exp(-(((u - 0.024) / 0.003) ** 2)) + 2.6 * Math.exp(-(((u - 0.371) / 0.003) ** 2)),
+  hills: 30, peaks: 230, treeline: 40, pines: 0.5, reindeer: true, tunnels: [[0.318, 0.338], [0.703, 0.719]],
+  river: { a: -0.9, off: -300, w: 6, col: 0x3f86a8, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 28 }, wind: [300, 7]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
@@ -225,6 +231,10 @@ const CARS = [
 const LAPS = 3;
 const STAGE_RUNOUT = 120; // a point-to-point stage: metres of road after its finish line, to stop in
 const W = 10; // road width in metres: a wide Swedish country road (real ones are 6-8 m), room for two cars side by side
-const M = 1200; // samples along the track
+// samples along the track: 1200 on a lap (a sample every 2 to 3 m), more on a level with `samples` so a long stage
+// keeps the same spacing; buildWorld() sets M for the level it builds, so read it only once a level is built
+const M_LAP = 1200;
+let M = M_LAP;
+function samplesOf(L) { return (L && L.samples) || M_LAP; }
 const CTRL = 48; // the track's control points (every 7.5°), so a track(a) with quick waves gets its bends
 // @license-end

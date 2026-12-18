@@ -9,7 +9,7 @@ test.afterEach(async ({ page }) => { noErrors(page); });
 test("the tyres: a rumble on tarmac, gravel crunches and throws stones, snow crunches softer, a slide on tarmac squeals", async ({ page }) => {
   const r = await page.evaluate(() => ({
     still: tyreMix("gravel", 0, 0),
-    road: tyreMix("road", 25, 0), slide: tyreMix("road", 25, 9),
+    road: tyreMix("road", 25, 0), slide: tyreMix("road", 25, 9), corner: tyreMix("road", 25, 4), spin: tyreMix("road", 25, 14),
     gravel: tyreMix("gravel", 25, 0), snow: tyreMix("snow", 25, 0), ice: tyreMix("ice", 25, 0),
     slow: tyreMix("gravel", 8, 0)
   }));
@@ -17,6 +17,9 @@ test("the tyres: a rumble on tarmac, gravel crunches and throws stones, snow cru
   expect(r.road.grain).toBe(0);
   expect(r.road.squeal).toBe(0);
   expect(r.slide.squeal).toBeGreaterThan(0);
+  expect(r.corner.squeal).toBe(0); // fast through a bend the tyres hold on and hiss, they do not squeal
+  expect(r.spin.squeal).toBeGreaterThan(r.slide.squeal * 2); // a real slide squeals, more the further it goes
+  expect(r.spin.squeal).toBeLessThan(0.06);
   expect(r.gravel.grain).toBeGreaterThan(0);
   expect(r.gravel.stones).toBeGreaterThan(0);
   expect(r.gravel.rumble).toBeGreaterThan(r.road.rumble);

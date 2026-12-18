@@ -94,8 +94,7 @@ function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 // ---------- menus ----------
 function setLevel(k, quiet) {
   level = k; store.set("level", k);
-  levelInfo();
-  buildWorld(k); menuPlace(true); camH = st.h; menuView.set = false; stageLabels();
+  buildWorld(k); levelInfo(); menuPlace(true); camH = st.h; menuView.set = false; stageLabels();
   st.best = +store.get(BEST + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
@@ -110,10 +109,19 @@ function levelInfo() {
   const L = LEVELS[level], ks = Object.keys(LEVELS);
   $("lName").textContent = L.name;
   const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
-  const stage = L.stage && L.route ? " · " + t("stageLen", { km: num((routePath(L.route, M, true).len - STAGE_RUNOUT) / 1000, 1) }) : "";
-  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc) + stage;
+  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
   opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
+  opt("lLen", (el) => (el.textContent = lenLine(L)));
+}
+// how far the race is: a stage's distance from start to finish, or the laps times a lap's length
+const ROAD_LEN = {}; // per level, the T.len buildWorld() found
+function lenLine(L) {
+  if (T && T.key === level) ROAD_LEN[level] = T.len;
+  const len = ROAD_LEN[level];
+  if (!len) return "";
+  const km = (x) => num(x / 1000, 1);
+  return L.stage ? t("lenStage", { km: km(len) }) : t("lenLaps", { n: LAPS, km: km(len), tot: km(len * LAPS) });
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
@@ -1056,6 +1064,8 @@ function render(alpha, real) {
     tyreVoice(tyreSurface(st.surf), sp, slip, mode === "race" && !st.sunk && !film ? 1 : 0);
   }
   else engineSound(rpm, g, st.gas, mode === "race" && st.running);
+  // a waterfall roars when the camera comes near (new in this release: guarded for an older cached file)
+  if (typeof fallsVoice === "function" && typeof fallsNear === "function") fallsVoice(mode === "race" || mode === "watch" || film ? fallsNear(camera.position.x, camera.position.z) : 0);
   countFps(real);
   renderer.render(scene, camera);
 }

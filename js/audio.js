@@ -149,9 +149,26 @@ function tyreMix(surface, speed, slip) {
     grain: T0.grain * moving * (0.15 + v) * (1 + sl),
     gf: T0.gf * (0.8 + 0.4 * v), gq: T0.gq,
     stones: T0.stones * moving * v * (1 + sl), // stones thrown up per tick, as a chance
-    squeal: T0.squeal * sl * Math.min(1, speed / 8) * 0.08,
+    // hard cornering slides a few m/s sideways: that only hisses; a real squeal is kept for a proper slide
+    squeal: T0.squeal * Math.max(0, Math.min(1, (Math.abs(slip) - 4) / 9)) ** 2 * Math.min(1, speed / 8) * 0.05,
     sf: 700 + 300 * sl
   };
+}
+// a waterfall's roar: deep rushing noise, louder the nearer the camera (fallsNear() in world.js gives level 0…1)
+let FV = null;
+function fallsVoice(level) {
+  if (!AC) return;
+  if (!FV) {
+    if (level <= 0) return;
+    const n = AC.sampleRate * 3, buf = AC.createBuffer(2, n, AC.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = b * 0.97 + w * 0.03; d[i] = b * 6 + w * 0.35; } }
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lo = AC.createBiquadFilter(); lo.type = "lowpass"; lo.frequency.value = 1400;
+    const g = AC.createGain(); g.gain.value = 0;
+    src.connect(lo).connect(g).connect(fxBus); src.start();
+    FV = { g };
+  }
+  FV.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.16, AC.currentTime, 0.3);
 }
 let TV = null;
 function tyreVoice(surface, speed, slip, level) {
