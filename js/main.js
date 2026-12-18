@@ -512,8 +512,9 @@ function uiAction(a, from) {
       else if (a === "ok" && from !== "keys" && menuMode() !== "together") goRace();
     }
   } else if (mode === "watch") {
-    if (a === "left") watchI--; else if (a === "right") watchI++;
-    else if (a === "camera") nextCamera();
+    if (freeCam && (a === "left" || a === "right")) {} // they turn the free camera (flyCam())
+    else if (a === "left") watchI--; else if (a === "right") watchI++;
+    else if (a === "camera" || a === "reset") toggleFreeCam(); // C, or Y on a controller
     else if (a === "map" || a === "select") toggleMap();
     else if (a === "back" || a === "pause") stopWatch();
   } else if (mode === "race") {
@@ -540,6 +541,53 @@ const CAM_FOV = 52, CAM_FOV_FAST = 16;
 // because an older cached world.js would not have it
 const RALLY_BEAM = 3.2, rallyLight = new THREE.SpotLight(0xfff6dd, 0, 150, 0.32, 0.4, 1);
 scene.add(rallyLight, rallyLight.target);
+
+// ---------- the spectator's free camera ----------
+// While watching, 🎥 (C, or Y on a controller) lets the camera loose: it flies where you look, turned with the
+// steering (← →, ◀ ▶, the left stick), dragging or the right stick, forward and back with gas and brake, up and down
+// with Q and E, the mouse wheel or HAND. It goes faster the higher it is, stays over the ground (FREE_MIN above it)
+// and no further than FREE_OUT from the track. Back to following: the same button. Nothing of it is sent.
+const FREE_SPEED = 28, FREE_TURN = 1.5, FREE_RISE = 14, FREE_LOOK = 0.005, FREE_MIN = 1.5, FREE_TOP = 400, FREE_OUT = 600;
+let freeCam = null, freeDrag = null; // freeCam: { x, y, z, yaw, pitch, look, lookP, rise } while flying; null: following a car
+function toggleFreeCam(on = !freeCam) {
+  if (on && mode === "watch") {
+    const d = new V3(); camera.getWorldDirection(d);
+    freeCam = { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(Math.max(-1, Math.min(1, d.y))), look: 0, lookP: 0, rise: 0 };
+  } else freeCam = null;
+  freeDrag = null;
+  document.body.classList.toggle("freecam", !!freeCam);
+  opt("freeCam", (el) => { el.textContent = t(freeCam ? "followBtn" : "freeCamBtn"); el.setAttribute("aria-pressed", String(!!freeCam)); });
+}
+function flyCam(dt) {
+  const f = freeCam, pad = typeof getPad === "function" ? getPad() : null, k = typeof keys === "object" ? keys : {};
+  let rx = 0, ry = 0; // the right stick: look round
+  if (pad && pad.axes) { const a2 = pad.axes[2] || 0, a3 = pad.axes[3] || 0; rx = Math.abs(a2) > 0.15 ? a2 : 0; ry = Math.abs(a3) > 0.15 ? a3 : 0; }
+  f.yaw += (input.steer - rx) * FREE_TURN * dt + f.look;
+  f.pitch = Math.max(-1.35, Math.min(0.6, f.pitch - ry * FREE_TURN * dt + f.lookP));
+  f.look = f.lookP = 0;
+  const ground = groundY(f.x, f.z), sp = FREE_SPEED * (1 + Math.max(0, f.y - ground) / 40);
+  const go = (input.gas - input.brake) * sp * dt, up = (input.hand || k.rise ? 1 : 0) - (k.sink ? 1 : 0);
+  f.x += Math.sin(f.yaw) * Math.cos(f.pitch) * go; f.z += Math.cos(f.yaw) * Math.cos(f.pitch) * go;
+  f.y += Math.sin(f.pitch) * go + up * FREE_RISE * dt * (1 + Math.max(0, f.y - ground) / 60) + f.rise; f.rise = 0;
+  // within reach of the track, over the ground and under the clouds
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const s of S) { if (s.x < x0) x0 = s.x; if (s.x > x1) x1 = s.x; if (s.z < z0) z0 = s.z; if (s.z > z1) z1 = s.z; }
+  f.x = Math.max(x0 - FREE_OUT, Math.min(x1 + FREE_OUT, f.x)); f.z = Math.max(z0 - FREE_OUT, Math.min(z1 + FREE_OUT, f.z));
+  const floor = groundY(f.x, f.z) + FREE_MIN;
+  f.y = Math.max(floor, Math.min(floor + FREE_TOP, f.y));
+  camera.position.set(f.x, f.y, f.z);
+  camera.lookAt(f.x + Math.sin(f.yaw) * Math.cos(f.pitch), f.y + Math.sin(f.pitch), f.z + Math.cos(f.yaw) * Math.cos(f.pitch));
+}
+opt("freeCam", (el) => (el.onclick = () => { toggleFreeCam(); el.blur(); }));
+// look round by dragging (a mouse, a finger on the screen), up and down with the mouse wheel
+renderer.domElement.addEventListener("pointerdown", (e) => { if (freeCam) freeDrag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+addEventListener("pointermove", (e) => {
+  if (!freeCam || !freeDrag || e.pointerId !== freeDrag.id) return;
+  freeCam.look -= (e.clientX - freeDrag.x) * FREE_LOOK; freeCam.lookP -= (e.clientY - freeDrag.y) * FREE_LOOK;
+  freeDrag.x = e.clientX; freeDrag.y = e.clientY;
+});
+["pointerup", "pointercancel"].forEach((n) => addEventListener(n, (e) => { if (freeDrag && e.pointerId === freeDrag.id) freeDrag = null; }));
+renderer.domElement.addEventListener("wheel", (e) => { if (freeCam) { freeCam.rise -= e.deltaY * 0.05; e.preventDefault(); } }, { passive: false });
 
 // ---------- the wind ----------
 // The level's wind (T.wind: [from, m/s], from in compass degrees, north +z, east −x) with gusts that come and go
@@ -845,6 +893,7 @@ function render(alpha, real) {
   if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, film ? film.x : cx, film ? film.z : cz); // flags, spectators, animals, birds, clouds, rain
 
   // camera
+  if (freeCam && mode !== "watch") toggleFreeCam(false); // watching ended (a result, the menu, a race of your own)
   const port = innerHeight > innerWidth;
   const w = mode === "watch" ? watchInfo() : null;
   if (film) {
@@ -852,8 +901,12 @@ function render(alpha, real) {
   } else if (mode === "watch") {
     // the world follows the level of the car you watch, also when its first position arrives after Watch was pressed
     if (w && w.p.cur.lv && w.p.cur.lv !== level) setLevel(w.p.cur.lv, true);
-    if (w) {
-      watchLost = 0;
+    if (w) watchLost = 0;
+    if (freeCam) {
+      flyCam(dt);
+      $("watchBar").textContent = t("freeCam") + "  ·  " + t("freeHint_" + (document.body.dataset.dev || "keys"));
+      if (!w && (watchLost += dt) > 4 && !roomRace()) endWatch(); // the race is over
+    } else if (w) {
       const g = w.p.mesh.group, gh = g.rotation.y;
       let d2 = gh - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
       // high above the car, but in a tunnel low behind it, under the roof and between the walls
