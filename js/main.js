@@ -95,7 +95,7 @@ function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 function setLevel(k, quiet) {
   level = k; store.set("level", k);
   levelInfo();
-  buildWorld(k); menuPlace(true); camH = st.h; menuView.set = false;
+  buildWorld(k); menuPlace(true); camH = st.h; menuView.set = false; stageLabels();
   st.best = +store.get(BEST + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
@@ -110,7 +110,8 @@ function levelInfo() {
   const L = LEVELS[level], ks = Object.keys(LEVELS);
   $("lName").textContent = L.name;
   const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
-  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
+  const stage = L.stage && L.route ? " · " + t("stageLen", { km: num((routePath(L.route, M, true).len - STAGE_RUNOUT) / 1000, 1) }) : "";
+  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc) + stage;
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
   opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
 }
@@ -455,14 +456,14 @@ function resultRows() {
 function standings() {
   const driving = (NET.order || []).filter((id) => NET.peers[id] && !NET.results[id]).map((id) => {
     const p = NET.peers[id], c = p.cur && p.cur.r === NET.res ? p.cur : null;
-    return { name: p.name || t("player"), driving: true, lap: c ? Math.min(c.l, LAPS) : 1, prog: c ? progress(c.l, c.i, false) : 0 };
+    return { name: p.name || t("player"), driving: true, lap: c ? Math.min(c.l, LAPS) : 1, i: c ? c.i : 0, prog: c ? progress(c.l, c.i, false) : 0 };
   }).sort((a, b) => b.prog - a.prog);
   return resultRows().concat(driving);
 }
 function resultList(rows) {
   return `<ol class="standings">${rows.map((r, i) => r.driving
-    ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
-    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> ${fmt(r.total)} <small>${t("bestLapSmall", { t: fmt(r.best) })}</small></li>`).join("")}</ol>`;
+    ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${T.stage ? t("stillStage", { km: lapText(1, r.i) }) : t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
+    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
 }
 function showResult() {
   showPanel("result");
@@ -470,7 +471,7 @@ function showResult() {
   $("resultTitle").textContent = mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
-    (mine ? `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p><p>${t("bestEver")} <b>${fmt(st.best)}</b></p>` : "");
+    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` : "");
 }
 $("back").onclick = () => toMenu();
 
@@ -693,16 +694,16 @@ function stepCar(dt) {
   }
   vl = st.vx * rx2 + st.vz * rz2; vf = st.vx * fx2 + st.vz * fz2;
 
-  // laps: half way round, then over the line
+  // laps: half way round, then over the line; a stage (T.stage): half way along, then over its finish line (T.fin)
   const prev = st.idx, ni = nearest(st.x, st.z, st.idx, 40);
   if (ni > M * 0.45 && ni < M * 0.55) st.half = true;
-  if (prev > M * 0.8 && ni < M * 0.2 && st.half && st.running) {
+  if (T.stage ? prev < T.fin && ni >= T.fin && st.half && st.running : prev > M * 0.8 && ni < M * 0.2 && st.half && st.running) {
     const lt = now - st.lapStart; st.laps.push(lt); st.lapStart = now; st.half = false;
     if (st.best == null || lt < st.best) { st.best = lt; store.set(BEST + T.key, lt); }
     $("best").textContent = fmt(st.best);
-    if (st.lap >= LAPS) finish(); else { st.lap++; sfx("lap"); }
+    if (st.lap >= raceLaps()) finish(); else { st.lap++; sfx("lap"); }
   }
-  if (prev < M * 0.2 && ni > M * 0.8) st.half = false;
+  if (!T.stage && prev < M * 0.2 && ni > M * 0.8) st.half = false;
   st.idx = ni;
   // the wrong way: driving against the lap's direction (the road's tangent) for a moment shows #wrongWay
   const along = st.vx * S[ni].tx + st.vz * S[ni].tz;
@@ -816,6 +817,17 @@ function tyreSurface(surf) {
 
 // where everyone is in the race: laps done plus the way round this lap
 function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + idx; }
+// A point-to-point stage (T.stage) is driven once, from its start to its finish; a lap level LAPS times. Instead of
+// the lap the HUD shows how far along the stage you are (stageKm()), and the best time is the stage's.
+function raceLaps() { return T && T.stage ? 1 : LAPS; }
+function stageKm(i) { return num(Math.max(0, Math.min(i, T.fin)) / T.fin * T.len / 1000, 1); }
+function lapText(lap, i) { return T && T.stage ? stageKm(i) + " / " + num(T.len / 1000, 1) + " km" : Math.min(lap, LAPS) + " / " + LAPS; }
+// the HUD's labels follow the level: Lap and Best lap, or Stage and Best time
+function stageLabels() {
+  const set = (el, key) => { if (el && el.dataset.i18n !== key) { el.dataset.i18n = key; el.textContent = t(key); } };
+  set($("lap").previousElementSibling, T.stage ? "stage" : "lap");
+  set($("best").previousElementSibling, T.stage ? "bestTime" : "bestLap");
+}
 
 // ---------- loop ----------
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -833,6 +845,17 @@ const WRONG_SPEED = 3, WRONG_TIME = 1;
 const DMG_SHOW_TIME = 4;
 let last = performance.now(), acc = 0, lastCount = 0, watchLost = 0, tunDark = 0, windKey = "";
 const inTunnel = (i) => typeof tunnelK !== "undefined" && tunnelK[i] === 1;
+// A camera high above the car would end up in the tunnel's roof: from TUN_CAM_AHEAD metres before a tunnel until
+// TUN_CAM_AFTER metres past it the race camera glides down to the low camera (tunCam 0 … 1), and back up to the
+// camera you chose once out. tunEcho (0 … 1) is how much the car's sound echoes off the tunnel's walls (audio.js).
+const TUN_CAM_AHEAD = 45, TUN_CAM_AFTER = 20;
+let tunCam = 0, tunEcho = 0;
+function tunnelNear(i) {
+  if (typeof tunnelK === "undefined" || !T || !T.tunnels) return false;
+  const m = T.len / M, a = Math.round(TUN_CAM_AFTER / m), b = Math.round(TUN_CAM_AHEAD / m);
+  for (let k = -a; k <= b; k++) { const j = i + k; if ((T.stage ? j >= 0 && j < M : true) && tunnelK[(j + M) % M]) return true; }
+  return false;
+}
 
 // a race on your own stands still while paused, also in the settings or controls opened from the pause card;
 // a shared race keeps going
@@ -925,7 +948,7 @@ function render(alpha, real) {
       }
       camera.position.lerp(want, Math.min(1, dt * (low ? 6 : 4)));
       camera.lookAt(g.position.x, g.position.y + (low ? 1.2 : 0), g.position.z);
-      $("watchBar").textContent = t("watching", { name: w.p.name || t("player"), lap: Math.min(w.p.cur.l, LAPS) + " / " + LAPS }) + (w.n > 1 ? "  ·  ◀ ▶" : "");
+      $("watchBar").textContent = t(T.stage ? "watchingStage" : "watching", { name: w.p.name || t("player"), lap: lapText(w.p.cur.l, w.p.cur.i) }) + (w.n > 1 ? "  ·  ◀ ▶" : "");
     } else if ((watchLost += dt) > 4 && !roomRace()) endWatch(); // the race is over
   } else if (mode === "menu" || (mode !== "race" && !st.running && countdown <= 0)) {
     // in a room's menu the camera circles the whole grid, so everyone who joined is in view at once
@@ -934,7 +957,11 @@ function render(alpha, real) {
     camera.lookAt(port ? f.x : f.x - Math.cos(a) * 2.2, f.y + (port ? 1.8 : 1.2), port ? f.z : f.z + Math.sin(a) * 2.2);
   } else {
     let d2 = ch - camH; d2 = Math.atan2(Math.sin(d2), Math.cos(d2)); camH += d2 * Math.min(1, dt * 2.2);
-    const cv = CAMS[SETTINGS.camera], D = port ? cv.port[0] : cv.D, H = port ? cv.port[1] : cv.H;
+    // near a tunnel a camera higher than the low one glides down to it, and back up after (tunCam)
+    tunCam += ((mode === "race" || mode === "pause") && tunnelNear(st.idx) ? 1 : -1) * dt / 1.2; tunCam = Math.max(0, Math.min(1, tunCam));
+    const cv0 = CAMS[SETTINGS.camera], lo = CAMS.low, k = cv0.H > lo.H ? smooth01(tunCam) : 0, mix = (a, b) => a + (b - a) * k;
+    const cv = { ahead: mix(cv0.ahead, lo.ahead), up: mix(cv0.up, lo.up) };
+    const D = mix(port ? cv0.port[0] : cv0.D, port ? lo.port[0] : lo.D), H = mix(port ? cv0.port[1] : cv0.H, port ? lo.port[1] : lo.H);
     const want = new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D);
     want.y = Math.max(want.y, groundY(want.x, want.z) + 1.2); // a low camera never dips into a hill behind the car
     // in a tunnel (the car's or the camera's sample) the camera stays under the roof and between the walls
@@ -959,6 +986,9 @@ function render(alpha, real) {
   // in a tunnel the daylight fades (darkK of the followed car's sample) and the headlights come on
   const li = film ? film.idx : mode === "watch" ? (lit ? nearest(lit.position.x, lit.position.z, w.p.cur.i || 0, 60) : 0) : st.idx;
   tunDark += ((typeof darkK !== "undefined" ? darkK[li] || 0 : 0) - tunDark) * Math.min(1, dt * 3);
+  // and the sound echoes off its walls: it swells in quickly past the portal and fades out behind it
+  tunEcho += ((inTunnel(li) ? 1 : 0) - tunEcho) * Math.min(1, dt * 4);
+  if (typeof tunnelEcho === "function") tunnelEcho(mode === "race" || mode === "pause" || mode === "watch" || film ? tunEcho : 0);
   hemi.intensity = T.hemi[2] * (1 - 0.5 * tunDark); sun.intensity = T.sun[1] * (1 - 0.85 * tunDark);
   // the headlights and, on a car that has them, the rally lamps (a longer, narrower beam), each dimmer for every
   // lamp of its kind that is broken (dentCar() in world.js)
@@ -1008,7 +1038,7 @@ function render(alpha, real) {
     if (el.textContent !== txt) el.textContent = txt;
     el.hidden = !txt;
   });
-  $("lap").textContent = Math.min(st.lap, LAPS) + " / " + LAPS;
+  $("lap").textContent = lapText(st.lap, st.idx);
   $("time").textContent = fmt(st.running ? now - st.lapStart : 0);
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
   $("posBox").hidden = !racers.length;
@@ -1047,11 +1077,11 @@ function mapFit(cv) {
   mapView.f = (x, z) => [(x1 - x) * k * dpr + pad * dpr, (z1 - z) * k * dpr + pad * dpr];
   const road = new Path2D();
   S.forEach((s, i) => { const [a, b] = mapView.f(s.x, s.z); i ? road.lineTo(a, b) : road.moveTo(a, b); });
-  road.closePath();
+  if (!T.stage) road.closePath(); // a stage's road has two ends
   // the tunnels: the road under the mountain, drawn dashed as on a real map
   const tun = new Path2D();
   if (typeof tunnelK !== "undefined") S.forEach((s, i) => {
-    if (!tunnelK[i]) return;
+    if (!tunnelK[i] || (T.stage && i === M - 1)) return;
     const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
     tun.moveTo(a, b); tun.lineTo(c, e);
   });
@@ -1070,7 +1100,8 @@ function mapFit(cv) {
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
   if (!cv) return;
-  const show = !!SETTINGS.map && (mode === "race" || mode === "watch") && S.length > 1;
+  // in a race or watching as set (M, the 🗺 button); in the menu always, so you see how the chosen route runs
+  const show = (mode === "menu" || (!!SETTINGS.map && (mode === "race" || mode === "watch"))) && S.length > 1;
   if (cv.hidden === show) cv.hidden = !show;
   const b = document.getElementById("mapBtn");
   if (b && b.getAttribute("aria-pressed") !== String(!!SETTINGS.map)) b.setAttribute("aria-pressed", String(!!SETTINGS.map));
@@ -1088,9 +1119,11 @@ function drawMap(cx, cz, w) {
   g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);
   if (mapView.brid) { g.strokeStyle = "#b98a52"; g.lineWidth = 3 * d; g.lineCap = "butt"; g.stroke(mapView.brid); g.lineCap = "round"; } // bridges in wood brown
   if (mapView.tun) { g.strokeStyle = "#3a3a3a"; g.lineWidth = 3.4 * d; g.setLineDash([3 * d, 3 * d]); g.lineCap = "butt"; g.stroke(mapView.tun); g.setLineDash([]); g.lineCap = "round"; }
-  // the start and finish line, across the road
-  const s0 = S[0], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
-  g.strokeStyle = "#ffd23f"; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();
+  // the start and finish line, across the road (a stage: its start in yellow, its finish in white)
+  for (const [i, col] of T.stage ? [[0, "#ffd23f"], [T.fin, "#ffffff"]] : [[0, "#ffd23f"]]) {
+    const s0 = S[i], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
+    g.strokeStyle = col; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();
+  }
   const dot = (x, z, col, big) => {
     const [a, b] = f(x, z);
     g.beginPath(); g.arc(a, b, (big ? 5 : 3.6) * d, 0, Math.PI * 2);
@@ -1105,7 +1138,7 @@ function drawMap(cx, cz, w) {
     if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#fff"]; continue; }
     dot(m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#ccc", false);
   }
-  if (mode === "race") mine = [cx, cz, hex(CARS[carI].col)];
+  if (mode === "race" || (mode === "menu" && !spectator())) mine = [cx, cz, hex(CARS[carI].col)]; // in the menu: your car on the grid
   if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another
 }
 // What the menu camera circles: your car, or in a room the middle of every car on the grid (r: how far they spread;

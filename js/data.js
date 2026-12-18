@@ -42,7 +42,9 @@ const TIMES = {
 // tunnels [[from, to], …] (lap fractions where the road goes through a mountain, with a rock cutting before and
 // after), sea (the coast on the east side: land beyond it drops into the sea; coast: how many metres past the road's
 // easternmost point, 120 if left out), raukar (limestone sea stacks along
-// the coast), mills (old wooden post mills whose sails turn in the wind), stonewall (low stone walls for the fences).
+// the coast), mills (old wooden post mills whose sails turn in the wind), stonewall (low stone walls for the fences),
+// stage (a point-to-point stage: the route runs from its first point to its last, driven once from start to finish),
+// treeline (metres: no trees above it, the bare fell's heath instead).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -52,20 +54,24 @@ const TIMES = {
 // first point to the second (the finish and the grid stand there), so make that one long.
 // routePath(route, n): n samples evenly along the lap as { x, z, tx, tz }, its length len, and how much room each
 // corner's bend leaves on its straights (room: metres, negative where two bends overlap; checked by the tests).
-function routePath(route, n) {
+// open: a point-to-point stage instead of a lap: the road runs from the first point to the last (their r is not
+// used), sample 0 on the first point and the last sample on the last point, and nothing joins the two ends.
+function routePath(route, n, open) {
   const N = route.length, P = (i) => route[(i + N) % N];
   const corners = route.map((c, i) => {
     const a = P(i - 1), b = P(i + 1), ux = c[0] - a[0], uz = c[1] - a[1], vx = b[0] - c[0], vz = b[1] - c[1];
     const lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz), h0 = Math.atan2(ux, uz), turn = Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz);
-    const d = c[2] * Math.tan(Math.abs(turn) / 2); // from the corner point back to where the bend starts
-    return { x: c[0], z: c[1], r: c[2], h0, turn: -turn, d, lu, lv, ux: ux / lu, uz: uz / lu, vx: vx / lv, vz: vz / lv };
+    const end = open && (i === 0 || i === N - 1); // an open road's two ends have no bend
+    const d = end ? 0 : c[2] * Math.tan(Math.abs(turn) / 2); // from the corner point back to where the bend starts
+    return { x: c[0], z: c[1], r: c[2], h0, turn: end ? 0 : -turn, d, lu, lv, ux: ux / lu, uz: uz / lu, vx: vx / lv, vz: vz / lv };
   });
-  const room = corners.map((c, i) => c.lv - c.d - corners[(i + 1) % N].d);
-  // the pieces, from the start halfway along the first straight: straights and bends, each { x, z, h, len, sg, r }
+  const room = (open ? corners.slice(0, -1) : corners).map((c, i) => c.lv - c.d - corners[(i + 1) % N].d);
+  // the pieces, from the start halfway along the first straight (an open road: from its first point): straights and
+  // bends, each { x, z, h, len, sg, r }
   const segs = [], c0 = corners[0], c1 = corners[1];
-  const s0x = c0.x + c0.vx * c0.lv / 2, s0z = c0.z + c0.vz * c0.lv / 2, h1 = Math.atan2(c0.vx, c0.vz);
-  segs.push({ x: s0x, z: s0z, h: h1, len: c0.lv / 2 - c1.d, sg: 0 });
-  for (let k = 1; k <= N; k++) {
+  const s0x = open ? c0.x : c0.x + c0.vx * c0.lv / 2, s0z = open ? c0.z : c0.z + c0.vz * c0.lv / 2, h1 = Math.atan2(c0.vx, c0.vz);
+  segs.push({ x: s0x, z: s0z, h: h1, len: (open ? c0.lv : c0.lv / 2) - c1.d, sg: 0 });
+  for (let k = 1; k <= (open ? N - 2 : N); k++) {
     const c = corners[k % N], nx = corners[(k + 1) % N];
     const ax = c.x - c.ux * c.d, az = c.z - c.uz * c.d, h = Math.atan2(c.ux, c.uz);
     segs.push({ x: ax, z: az, h, len: Math.abs(c.turn) * c.r, sg: Math.sign(c.turn), r: c.r });
@@ -75,7 +81,7 @@ function routePath(route, n) {
   const len = segs.reduce((s, g) => s + g.len, 0), out = [];
   let g = 0, from = 0;
   for (let i = 0; i < n; i++) {
-    const d = i / n * len;
+    const d = i / (open ? n - 1 : n) * len;
     while (d > from + segs[g].len && g < segs.length - 1) { from += segs[g].len; g++; }
     const sg = segs[g], s = d - from;
     let x, z, h;
@@ -166,6 +172,23 @@ LEVELS.gotland = {
   hills: 14, pines: 0.75, gravel: true, sea: true, coast: 80, raukar: true, mills: true, stonewall: true,
   river: { a: 0, off: -60, w: 5, col: 0x4a6f86, bridge: "wood" }, wind: [235, 9]
 };
+// Stekenjokk, the wilderness road over the fells in the autumn's colours (ruska): a point-to-point stage (stage),
+// not a lap. From the start in a forest valley, over a mountain river, a ladder of hairpins climbs above the tree
+// line (treeline) onto the bare, red-brown fell under snow-capped peaks, through a tunnel in a rock ridge, over a
+// couple of crests where the car goes light, and down again over the river to the finish
+LEVELS.stekenjokk = {
+  name: "Stekenjokk", season: "host", seed: 131, stage: true,
+  desc: { nl: "Bergpas in herfstkleuren", en: "A mountain pass in autumn colours", sv: "Fjällväg i höstfärger" },
+  sky: 0x8cc4ee, fog: [240, 1000], hemi: [0xfff6ea, 0x6e5a3a, 0.52], sun: [0xffe6c0, 0.76], clouds: 0.35,
+  route: [[-480, -380, 0], [-200, -395, 80], [20, -315, 60], [230, -375, 50], [470, -280, 60], [460, -120, 45], [220, -80, 22],
+    [215, -25, 22], [460, 15, 22], [465, 70, 22], [250, 110, 40], [120, 250, 45], [230, 400, 50], [-60, 390, 70], [-230, 300, 50],
+    [-130, 170, 30], [-180, 60, 35], [-350, 10, 40], [-300, -160, 45], [-480, -190, 40], [-490, 300, 0]],
+  // the valley, the climb up the hairpins, the fell (with two crests to fly over) and the way down to the finish
+  rise: (u) => 64 * smooth01((u - 0.2) / 0.3) + 8 * smooth01((u - 0.55) / 0.12) - 44 * smooth01((u - 0.76) / 0.2) + 2.5 * Math.sin(u * Math.PI * 18) +
+    2.2 * Math.exp(-(((u - 0.045) / 0.006) ** 2)) + 2.6 * Math.exp(-(((u - 0.69) / 0.006) ** 2)),
+  hills: 30, peaks: 230, treeline: 40, pines: 0.5, reindeer: true, tunnels: [[0.595, 0.632]],
+  river: { a: -1.2, off: -240, w: 6, col: 0x3f86a8, bridge: "wood" }, wind: [300, 7]
+};
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
 // the keys before levels had their own names (stored best laps and the chosen track are carried over)
@@ -200,6 +223,7 @@ const CARS = [
 ];
 
 const LAPS = 3;
+const STAGE_RUNOUT = 120; // a point-to-point stage: metres of road after its finish line, to stop in
 const W = 10; // road width in metres: a wide Swedish country road (real ones are 6-8 m), room for two cars side by side
 const M = 1200; // samples along the track
 const CTRL = 48; // the track's control points (every 7.5°), so a track(a) with quick waves gets its bends

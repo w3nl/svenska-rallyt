@@ -103,7 +103,7 @@ function buildWorld(key) {
   // the level has rise(u))
   // (or, with a route, its pace notes: routePath() in data.js)
   S = [];
-  if (T.route) for (const p of routePath(T.route, M).pts) S.push({ x: p.x, z: p.z, tx: p.tx, tz: p.tz, nx: -p.tz, nz: p.tx, y: 0 });
+  if (T.route) for (const p of routePath(T.route, M, T.stage).pts) S.push({ x: p.x, z: p.z, tx: p.tx, tz: p.tz, nx: -p.tz, nz: p.tx, y: 0 });
   else {
     const ctrl = [];
     for (let i = 0; i < CTRL; i++) { const a = i / CTRL * Math.PI * 2, r = T.track(a); ctrl.push(new V3(Math.cos(a) * r * 1.35, 0, Math.sin(a) * r)); }
@@ -112,8 +112,14 @@ function buildWorld(key) {
   }
   if (T.rise) S.forEach((s, i) => (s.y = T.rise(i / M)));
   const hilly = !!T.rise;
-  // the lap's length, the metres between two samples, and n metres as a number of samples
-  const lapLen = S.reduce((sum, s, i) => sum + Math.hypot(S[(i + 1) % M].x - s.x, S[(i + 1) % M].z - s.z), 0), step = lapLen / M, sm = (m) => Math.max(1, Math.round(m / step));
+  // the lap's length, the metres between two samples, and n metres as a number of samples (a stage: its road from
+  // the first sample to the last, nothing joins its ends)
+  const lapLen = S.reduce((sum, s, i) => sum + (T.stage && i === M - 1 ? 0 : Math.hypot(S[(i + 1) % M].x - s.x, S[(i + 1) % M].z - s.z)), 0);
+  const step = lapLen / (T.stage ? M - 1 : M), sm = (m) => Math.max(1, Math.round(m / step));
+  // where the race ends: a lap ends where it started (sample 0); a stage at its finish, STAGE_RUNOUT metres before
+  // the road's end, so there is room to stop after the line
+  T.fin = T.stage ? M - 1 - sm(STAGE_RUNOUT) : 0;
+  T.len = T.stage ? T.fin * step : lapLen;
   // how far the land reaches: the track's box plus a margin, and the terrain round it (HALF metres each way, so that
   // its edge stays hidden in the fog); decor is scattered over the box, more of it on a longer lap
   const bx = Math.max(...S.map((s) => Math.abs(s.x))), bz = Math.max(...S.map((s) => Math.abs(s.z)));
@@ -291,7 +297,7 @@ function buildWorld(key) {
       const c = (onBridge !== undefined && wet[i] ? c2 : c1).clone(), f = 1 + patch * (Math.floor(i / 3) % 2 ? -1 : 1) * (0.4 + 0.6 * ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1); // not rnd(): the decor keeps its places
       c.multiplyScalar(f); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
     });
-    for (let i = 0; i < M; i++) { if (dash && i % dash[1] >= dash[0]) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+    for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -307,25 +313,40 @@ function buildWorld(key) {
   // on a road that goes up and down, a skirt from the verge down into the land hides any gap
   if (hilly) for (const k of [-1, 1]) ribbon(k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, T.ground, -1, river ? (T.river.bridge === "arch" ? 0x8f8b84 : 0x6b5038) : undefined);
 
-  // finish line and arch
-  {
-    const s = S[0], h = Math.atan2(s.tx, s.tz);
+  // the start and finish line with an arch over the road: one on a lap; on a stage the start at sample 0 (a plain
+  // white line) and the finish at T.fin (chequered), each with its own arch
+  const gate = (i, chequer) => {
+    const s = S[i], h = Math.atan2(s.tx, s.tz);
     const cv = document.createElement("canvas"); cv.width = 64; cv.height = 8;
     const c = cv.getContext("2d");
-    for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { c.fillStyle = (x + y) % 2 ? "#222" : "#fff"; c.fillRect(x * 4, y * 4, 4, 4); }
+    for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { c.fillStyle = chequer && (x + y) % 2 ? "#222" : "#fff"; c.fillRect(x * 4, y * 4, 4, 4); }
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter;
-    const line = add(new THREE.Mesh(new THREE.PlaneGeometry(W, 1.8), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })));
+    const line = add(new THREE.Mesh(new THREE.PlaneGeometry(W, chequer ? 1.8 : 0.6), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })));
     line.rotation.order = "YXZ"; line.rotation.set(-Math.PI / 2, h, 0); line.position.set(s.x, s.y + 0.22, s.z);
     const arch = new THREE.Group();
     [-1, 1].forEach((k) => {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), mat(0xffffff)); p.position.set(k * (W / 2 + 1.5), 4.5, 0); p.castShadow = true; arch.add(p);
       addFlag(arch, k * (W / 2 + 1.5), 8.95, 0, 2.4, 1.5, h);
     });
-    const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1.4, 0.5), mat(0x006aa7)); top.position.y = 6.6; top.castShadow = true; arch.add(top);
-    const yl = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 0.35, 0.55), mat(0xfecc02)); yl.position.y = 6.6; arch.add(yl);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1.4, 0.5), mat(chequer ? 0x006aa7 : 0xfecc02)); top.position.y = 6.6; top.castShadow = true; arch.add(top);
+    const yl = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 0.35, 0.55), mat(chequer ? 0xfecc02 : 0x006aa7)); yl.position.y = 6.6; arch.add(yl);
     arch.position.set(s.x, s.y, s.z); arch.rotation.y = h; add(arch);
     keep.push({ x: s.x, z: s.z, r: W });
-  }
+  };
+  if (T.stage) {
+    gate(0, false); gate(T.fin, true);
+    // the road's two ends: a row of straw bales across it just behind the start and at the end of the run-out
+    for (const [i, dir] of [[0, -1], [M - 1, 1]]) {
+      const s = S[i], h = Math.atan2(s.nx, s.nz), x = s.x + s.tx * dir * 4, z = s.z + s.tz * dir * 4, L = W + 7;
+      const g = add(new THREE.Group());
+      for (let k = 0; k < 2; k++) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, L), mat(T.winter ? 0xd9c58e : 0xe3c66e)); b.position.y = 0.3 + k * 0.6; b.castShadow = true; g.add(b);
+      }
+      g.position.set(x, s.y, z); g.rotation.y = h;
+      obstacles.push({ x, z, r: L / 2 + 0.6, kind: "straw", hx: 0.45, hz: L / 2, rot: h });
+      keep.push({ x, z, r: W });
+    }
+  } else gate(0, true);
 
   const hill = (x, z) => 0.5 + 0.5 * (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.013 - 0.7) * 0.6 + Math.sin(x * 0.023 + z * 0.019 + T.seed) * 0.3 + Math.cos(x * 0.047 - z * 0.041 + 2) * 0.1);
   const ridge = (x, z) => {
@@ -388,6 +409,7 @@ function buildWorld(key) {
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = new THREE.Color(T.ground), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
+    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true);
       p.setY(i, y);
@@ -397,6 +419,8 @@ function buildWorld(key) {
         const above = y - lastBase;
         c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - (T.peaks ? Math.min(above, 30) : y) * 0.003);
         if (T.autumn) c.lerp(leaf, Math.max(0, n) * 0.3);
+        // above the tree line the fell's heath: dwarf birch and blueberry bushes, red and brown in the autumn
+        if (T.treeline) c.lerp(heath, smooth(T.treeline - 4, T.treeline + 14, y) * (0.55 + 0.25 * n));
         if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
         if (river && rd < river.w + 4) c.lerp(bed, 0.7);
       }
@@ -592,7 +616,10 @@ function buildWorld(key) {
   for (let n = 0; n < 1200 * fill && pines.length + birches.length < 560 * fill; n++) {
     const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
-    (rnd() < (T.pines || 0.58) ? pines : birches).push({ x, z, y: groundY(x, z) - 0.3, s: 0.8 + rnd() * 0.7, r: rnd() * 6 });
+    // above the tree line (treeline, metres) the fell is bare; just below it only low mountain birches grow
+    const ty = groundY(x, z), up = T.treeline ? (ty - T.treeline) / 12 + 0.5 * Math.sin(x * 0.07 + z * 0.05) : -9;
+    if (up > 0) continue;
+    (rnd() < (T.pines || 0.58) * Math.min(1, -up) ? pines : birches).push({ x, z, y: ty - 0.3, s: (0.8 + rnd() * 0.7) * (up > -1 ? 0.75 : 1), r: rnd() * 6 });
     obstacles.push({ x, z, r: 0.45, kind: "tree" }); // the trunk: branches and needles give way
   }
   const pTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 5), mat(0x6b4a3a), pines.length));
@@ -770,7 +797,7 @@ function buildWorld(key) {
   // spectators behind a tape at the start (both sides) and on the outside of the three sharpest corners (on land, apart)
   {
     const span = sm(38), bend = (i) => { const a = S[(i - sm(15) + M) % M], b = S[(i + sm(15)) % M]; return Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); };
-    const spots = [[M - sm(35), 0]], taken = (i) => spots.some(([a]) => Math.min(Math.abs(a - i), M - Math.abs(a - i)) < M * 0.12);
+    const spots = T.stage ? [[sm(3), 0], [T.fin - sm(32), 0]] : [[M - sm(35), 0]], taken = (i) => spots.some(([a]) => Math.min(Math.abs(a - i), M - Math.abs(a - i)) < M * 0.12);
     for (let n = 0; n < 3; n++) {
       let best = -1, bv = 0;
       for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
@@ -1831,7 +1858,9 @@ function nearest(x, z, hint, range) {
 function heightAt(x, z, hint = 0, range = 40) {
   const i = nearest(x, z, hint, range), s = S[i];
   if (Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz) >= W / 2 + 3.5) return groundY(x, z);
-  const along = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[(i + (along >= 0 ? 1 : M - 1)) % M];
+  const along = (x - s.x) * s.tx + (z - s.z) * s.tz, j = i + (along >= 0 ? 1 : -1);
+  if (T.stage && (j < 0 || j >= M)) return s.y; // beyond a stage's ends
+  const o = S[(j + M) % M];
   return s.y + (o.y - s.y) * Math.min(1, Math.abs(along) / (Math.hypot(o.x - s.x, o.z - s.z) || 1));
 }
 // @license-end

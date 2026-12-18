@@ -45,7 +45,8 @@ body[data-dev="touch"] #dmgBox { top: max(90px, calc(env(safe-area-inset-top) + 
 #big { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: min(22vw, 160px); text-shadow: 0 4px 20px #0006; }
 #tools { position: fixed; top: max(58px, calc(env(safe-area-inset-top) + 52px)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
 #map { position: fixed; top: max(104px, calc(env(safe-area-inset-top) + 98px)); right: max(12px, env(safe-area-inset-right)); pointer-events: none; }
-.inmenu #map { display: none; }
+/* in the menu the route map shows the chosen level's road at the top right (drawMap() in main.js) */
+.inmenu #map { top: max(12px, calc(env(safe-area-inset-top) + 8px)); }
 #mapBtn[aria-pressed="false"] { opacity: 0.55; }
 #tools .icon, #help .icon { display: block; }
 #mapBtn { display: flex; align-items: center; justify-content: center; }
