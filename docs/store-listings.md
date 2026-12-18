@@ -229,6 +229,8 @@ QUALITY=mid npm run video              # the game's picture quality (high by def
 JOBS=4 npm run video                   # scenes at the same time (by default 3 for every 4 threads, at most 8)
 ```
 
+**On GitHub instead:** the workflow *Make the promo videos* (`.github/workflows/video.yml`) runs only when started by hand: Actions → *Make the promo videos* → *Run workflow*, with which videos (both, the promo or the Short), the languages, the frames per second and the size. Every language is a job on a runner of its own (free for this public repository), at about 20 to 25 minutes for a language at 2K and 60 fps; the videos come as artifacts of the run (`rallyt-promo-<lang>`, `rallyt-short-<lang>`, each with the silent file too), kept 90 days, and nothing is committed.
+
 Run it again after a visible change to the levels, the cars or the intro, and check the scenes with `SCENE=…` after changing a route: the race scenes start at fixed places on the lap (`at`, a fraction of it).
 
 **YouTube:** one upload per language (the captions are in the picture), linked to each other in their descriptions. Upload the 2K files as they are: YouTube gives a 1440p upload its sharper encoding, also to people who watch at 1080p. Category *Gaming*; *altered or synthetic content*: no, everything is recorded from the game. The YouTube link can then go in Play Console's *Promo video* field.
