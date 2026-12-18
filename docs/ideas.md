@@ -32,12 +32,13 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 
 ## Tracks
 
-- **More stages**: a Gotland coast road along the sea *(built: Gotland)*, a mountain pass *(built: Stekenjokk, 7 km with two tunnels and a waterfall by the first bridge; more waterfalls could go on other rivers through `falls`)*, a forest stage with jumps.
+- **More stages**: a Gotland coast road along the sea *(built: Gotland)*, a mountain pass *(built: Stekenjokk, 7 km with two tunnels and a waterfall by the first bridge; more waterfalls could go on other rivers through `falls`)*, a forest stage with jumps *(built: Arjeplog, a winter stage with three jumps, an ice road over a frozen lake and a frozen waterfall)*.
 - **Trollhättan** *(built)*: a 3.2 km lap inspired by the Göta älv, with two steel bridges, a canal lock with lit gates by one bridge and a waterfall by the other. The autumn road is wet and misty at dusk.
 - **Round Göteborg**: a level for the fans of the boxy Swedish estates and saloons built there: the archipelago coast with its bare granite and red boathouses, or the forests and lakes inland. *(the archipelago coast is built on the east coast instead: Roslagen, a stage with granite shores, skerries, boathouses, sailing boats and a lighthouse)*
-- **Waterfalls on other rivers** through `falls`: Jämtland has big ones (Tännforsen, for one).
-- **Height on the road itself**: crests and jumps, not only hills beside the road.
-- **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps. *(built: `stage` in `LEVELS`, Stekenjokk, Roslagen; a championship of several stages is still to do)*
+- **Waterfalls on other rivers** through `falls`: Jämtland has big ones (Tännforsen, for one). *(a frozen one in winter: `falls.frozen`, Arjeplog)*
+- **Height on the road itself**: crests and jumps, not only hills beside the road. *(built: `jumps` in `LEVELS`, where the car really flies; Arjeplog)*
+- **An ice road over a frozen lake** *(built: `icelake` in `LEVELS`, Arjeplog)*: ploughed snowbanks, little spruces marking the way, ice fishers; more could follow (a Rally Sweden stage over a lake in Värmland).
+- **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps. *(built: `stage` in `LEVELS`, Stekenjokk, Roslagen, Arjeplog; a championship of several stages is still to do)*
 - **Weather**: rain and puddles in summer; an overcast, misty dusk *(built: Trollhättan)*.
 - **Tunnels** in a new level: the road through a rock face or under a mountain, dark inside with lamps along the wall and the headlights on, the sound echoing, and daylight at the end. *(built: Jämtland, Abisko, Höga Kusten, Stekenjokk; the echo is `tunnelEcho()` in `js/audio.js`, and a high camera comes down to the low one near a tunnel, `tunCam` in `js/main.js`)*
 - **Animals that run away** *(built: `stepFlight()` in `js/collide.js`)*: a moose or a reindeer bolts from a car that comes near, away from the road, and walks back once it is calm; a reindeer is shyer than a moose.

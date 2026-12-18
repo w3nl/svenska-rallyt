@@ -131,3 +131,12 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.
+- **`trackDist()` also sets `nb` and `ni`.** It returns the distance to the road and leaves the land's base height
+  and the nearest sample in two shared variables, which `terrainY()` and much of the decor read straight after. A
+  helper that calls it (the frozen lake's `lakeK()`) must only ever do so for the same point its caller asked about,
+  or the caller reads another point's height.
+- **A jump needs the flight, not only the hump.** Raising the road into a crest only made the car go light for a
+  hand's height: the springs' pull (`CAR_FALL`) and the cap (`CAR_AIR`) keep a car on the road. A level with `jumps`
+  uses plain gravity and a higher cap, and the car must also stop driving, gripping and steering while it flies, or
+  it turns in mid-air as if on the road. Mark the flight until it touches down again (`st.air`), not by its height in
+  this step, or the landing's thump is missed.

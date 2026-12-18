@@ -30,7 +30,7 @@ const RELAYS = [
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 16; // add Roslagen, a level older games do not have
+const NET_PROTO = 17; // add Arjeplog (a level older games do not have, with jumps that let the car fly)
 
 const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.

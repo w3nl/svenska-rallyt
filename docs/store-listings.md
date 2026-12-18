@@ -40,7 +40,7 @@ Drift classic Swedish rally cars from summer lakes to the northern lights.
 ```text
 Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night.
 
-SEVEN TRACKS, SEVEN LANDSCAPES
+TRACKS ACROSS SWEDEN, EACH ITS OWN LANDSCAPE
 ☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
 ❄ Värmland: a snowy road and frozen lakes you can drift across on the ice, with much less grip.
 ⛰ Jämtland: a gravel road over the fells, up and down, across a mountain river, past herds of reindeer.
@@ -48,8 +48,9 @@ SEVEN TRACKS, SEVEN LANDSCAPES
 ✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
 🌊 Höga Kusten: a steep coast by the sea, two tunnels through the rock and a hard sea wind.
 🌅 Gotland: a summer evening on the island, limestone gravel roads between stone walls, windmills and sea stacks.
+🏁 And more: point-to-point stages over the fells, up the archipelago coast and across a frozen lake, with new ones on the way.
 
-FOURTEEN CARS, EACH WITH ITS OWN CHARACTER
+A GARAGE FULL OF CARS, EACH WITH ITS OWN CHARACTER
 From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
 
 REAL DRIFTING
@@ -89,7 +90,7 @@ Drift met Zweedse rallyauto's van zomermeren tot onder het noorderlicht.
 ```text
 Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht.
 
-ZEVEN BANEN, ZEVEN LANDSCHAPPEN
+BANEN DOOR HEEL ZWEDEN, ELK MET EEN EIGEN LANDSCHAP
 ☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
 ❄ Värmland: een besneeuwde weg en bevroren meren waar je overheen drift, met veel minder grip.
 ⛰ Jämtland: een grindweg over het fjell, bergop en bergaf, over een bergrivier, langs kuddes rendieren.
@@ -97,8 +98,9 @@ ZEVEN BANEN, ZEVEN LANDSCHAPPEN
 ✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
 🌊 Höga Kusten: een steile kust aan zee, twee tunnels door de rots en een harde zeewind.
 🌅 Gotland: een zomeravond op het eiland, kalkstenen grindwegen tussen stenen muurtjes, molens en zeezuilen.
+🏁 En meer: klassementsproeven over het fjell, langs de scherenkust en over een bevroren meer, en er komen er nog bij.
 
-VEERTIEN AUTO'S, ELK MET EEN EIGEN KARAKTER
+EEN GARAGE VOL AUTO'S, ELK MET EEN EIGEN KARAKTER
 Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
 
 ECHT DRIFTEN
@@ -138,7 +140,7 @@ Drifta klassiska svenska rallybilar från sommarsjöar till norrskenet.
 ```text
 Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten.
 
-SJU BANOR, SJU LANDSKAP
+BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
 ❄ Värmland: en snöig väg och frusna sjöar som du driftar över på isen, med mycket mindre grepp.
 ⛰ Jämtland: en grusväg över fjället, upp och ner, över en fjällälv, förbi renhjordar.
@@ -146,8 +148,9 @@ SJU BANOR, SJU LANDSKAP
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
 🌅 Gotland: en sommarkväll på ön, grusvägar av kalksten mellan stenmurar, väderkvarnar och raukar.
+🏁 Och mer: sträckor över fjället, längs skärgårdskusten och över en frusen sjö, och fler är på väg.
 
-FJORTON BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
+ETT GARAGE FULLT AV BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
 Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
 
 RIKTIG DRIFTNING

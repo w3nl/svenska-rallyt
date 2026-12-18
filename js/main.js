@@ -69,7 +69,7 @@ function carInfo() {
 function place(i, side = 0) {
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
-  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.vy = 0; st.gy = st.y; st.idx = i;
+  st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.vy = 0; st.gy = st.y; st.idx = i; st.air = false; st.landT = 0;
   st.sunk = 0; st.wt = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
 }
@@ -641,13 +641,18 @@ function stepCar(dt) {
   const s = S[st.idx], lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
   let surf = lat < W / 2 + 0.3 ? 0 : lat < W / 2 + 3.5 ? 1 : 2;
   if (T.winter && lakes.some((l) => (l.x - st.x) ** 2 + (l.z - st.z) ** 2 < l.r * l.r)) surf = 3;
+  // the frozen big lake: bare ice off the road; the ice road over it is packed snow on ice, slipperier than a road
+  if (surf === 2 && typeof iceAt === "function" && iceAt(st.x, st.z)) surf = 3;
+  st.ice = surf < 2 && typeof iceK !== "undefined" && iceK[st.idx] === 1;
   st.surf = surf;
   // damage (collide.js): a bent front costs power, a bent side grip, and pulls the steering towards it
   // a flat tyre (wheels 0 front right, 1 front left, 2 rear right, 3 rear left) drags, costs grip and pulls to its
   // side, the front ones most
   const dm = st.dmg || { f: 0, r: 0, l: 0, rt: 0 }, power = 1 - DMG_POWER * dm.f - 0.1 * dm.r;
   const flat = (dm.tyre || [0, 0, 0, 0]).map((v) => v > TYRE_FLAT), flats = flat.filter(Boolean).length;
-  const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 - 0.15 * Math.max(dm.l, dm.rt)) * (1 - 0.12 * flats);
+  const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 - 0.15 * Math.max(dm.l, dm.rt)) * (1 - 0.12 * flats) * (st.ice ? ICE_ROAD_GRIP : 1);
+  // in the air (over a jump) the wheels have nothing to push on, grip or steer with
+  const air = !!st.air;
   eng.a *= Math.max(0.5, power * (1 - 0.1 * flats)); // never below half: a Swedish car always gets home
   eng.b *= 1 + 0.1 * flats; // a tyre on its rim drags
   const pull = 0.14 * (dm.l - dm.rt) + 0.16 * ((flat[1] ? 1 : 0) - (flat[0] ? 1 : 0)) + 0.07 * ((flat[3] ? 1 : 0) - (flat[2] ? 1 : 0));
@@ -655,15 +660,15 @@ function stepCar(dt) {
   const target = ctl ? Math.max(-1, Math.min(1, input.steer + pull * Math.min(1, Math.abs(vf) / 10))) : 0;
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
-  if (gas) vf += vf < -0.5 ? 38 * gas * dt : eng.a * T.max[surf] * gas * dt; // gas while rolling backwards brakes first
-  if (brk) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
-  if (hand) vf -= vf * 0.9 * dt;
-  vf -= vf * (eng.b + [0, 0.25, 0.8, 0][surf]) * dt; // air and rolling drag, more on gravel and grass
-  if (!gas && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
+  if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * T.max[surf] * gas * dt; // gas while rolling backwards brakes first
+  if (brk && !air) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
+  if (hand && !air) vf -= vf * 0.9 * dt;
+  vf -= vf * (eng.b + (air ? 0 : [0, 0.25, 0.8, 0][surf])) * dt; // air and rolling drag, more on gravel and grass
+  if (!gas && !brk && !air) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
   // hills, on the road and off it: uphill slows you down, downhill speeds you up
   const gy = heightAt(st.x, st.z, st.idx);
   const slope = (heightAt(st.x + fx * 2, st.z + fz * 2, st.idx) - gy) / 2;
-  vf -= 9.8 * Math.sin(Math.atan(slope)) * dt;
+  if (!air) vf -= 9.8 * Math.sin(Math.atan(slope)) * dt;
   // the wind: the drag works on the speed through the air, so a tailwind adds to the top speed and a headwind
   // takes from it; a crosswind pushes the car sideways and the tyres' grip holds it (less so on ice, and a light
   // car is pushed more). Only once rolling: a car standing still is not blown away.
@@ -677,13 +682,13 @@ function stepCar(dt) {
   // part of it points sideways (slip). The tyres' grip then wears that sideways part down; on tarmac most of it
   // is turned into forward speed, on snow, ice or with the handbrake much less is, so the car slides.
   st.vx = fx * vf + rx * vl; st.vz = fz * vf + rz * vl;
-  st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * dt;
+  st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * (air ? 0.12 : 1) * dt;
   // spin from a hit (st.w, rad/s) turns the car too, and the tyres slow it down: quickly on tarmac, slowly on ice
   st.h += st.w * dt;
   st.w *= Math.exp(-(1 + gripBase * 0.5) * dt);
   const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
   vf = st.vx * fx2 + st.vz * fz2; vl = st.vx * rx2 + st.vz * rz2;
-  const grip = hand ? gripBase * 0.18 : gripBase, before = Math.hypot(vf, vl);
+  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase, before = Math.hypot(vf, vl);
   vl *= Math.exp(-grip * dt);
   // of the speed the sideways damping took away, give back a share as forward speed (never more than before)
   const after = Math.hypot(vf, vl), keep = after + (before - after) * Math.min(0.85, grip / 8);
@@ -760,14 +765,31 @@ function stepCar(dt) {
   // and as much above it downhill.)
   const gyNow = heightAt(st.x, st.z, st.idx); // where the car is now, after this step's move (gy was before it)
   const vyGround = Math.max(-20, Math.min(20, (gyNow - (st.gy == null ? gyNow : st.gy)) / dt)); st.gy = gyNow; // capped: a car put somewhere else does not jump
-  st.vy = (st.vy || 0) - CAR_FALL * dt; st.y += st.vy * dt;
-  if (st.y <= gyNow) { st.y = gyNow; st.vy = vyGround; } // on the ground: it moves with it
-  else if (st.y > gyNow + CAR_AIR) { st.y = gyNow + CAR_AIR; st.vy = Math.min(st.vy, vyGround); }
+  // A level with jumps lets the car really fly: under plain gravity (springs do not pull it down in the air), as
+  // high as the jump throws it, and it lands with a thump.
+  const jumps = !!(T.jumps && T.jumps.length);
+  st.vy = (st.vy || 0) - (jumps ? JUMP_FALL : CAR_FALL) * dt; st.y += st.vy * dt;
+  if (st.y <= gyNow) {
+    const impact = vyGround - st.vy; // how hard it comes down (m/s)
+    if (st.air && impact > LAND_HARD) {
+      const k = Math.min(1, (impact - LAND_HARD) / 6);
+      hitSound("snow", 0.3 + 0.7 * k); rumble(0.3 + 0.5 * k, 140);
+      for (const side of [-1, 1]) puff(st.x + rx2 * side * 0.9, st.z + rz2 * side * 0.9, 1 + k, undefined, gyNow);
+      st.landT = 0.35; st.landK = k;
+    }
+    st.y = gyNow; st.vy = vyGround; st.air = false; // on the ground: it moves with it
+  } else {
+    if (st.y > gyNow + (jumps ? JUMP_AIR : CAR_AIR)) { st.y = gyNow + (jumps ? JUMP_AIR : CAR_AIR); st.vy = Math.min(st.vy, vyGround); }
+    st.air = st.air || st.y > gyNow + 0.2; // flying until it touches down again (not a hand high over a crest)
+  }
+  st.landT = Math.max(0, (st.landT || 0) - dt);
   // the body leans in corners and pitches under braking, gas and slopes
   // and it sags onto a flat tyre's corner (+z rotation lifts the car's left, +x lowers the nose)
   const sagZ = 0.045 * ((flat[0] ? 1 : 0) + (flat[2] ? 1 : 0) - (flat[1] ? 1 : 0) - (flat[3] ? 1 : 0)), sagX = 0.035 * ((flat[0] || flat[1] ? 1 : 0) - (flat[2] || flat[3] ? 1 : 0));
   me.body.rotation.z += ((-vl * 0.012 + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
-  me.body.rotation.x += (((brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope) + sagX) - me.body.rotation.x) * Math.min(1, dt * 6);
+  // in the air the nose follows the way it flies (+x lowers the nose); after a hard landing it dips and bounces
+  const pitch = st.air ? -Math.atan2(st.vy, Math.max(5, Math.abs(vf))) * 0.7 : (brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope) + sagX;
+  me.body.rotation.x += (pitch + (st.landT ? 0.06 * st.landK * Math.sin(st.landT / 0.35 * Math.PI) : 0) - me.body.rotation.x) * Math.min(1, dt * (st.air ? 3 : 6));
   st.vf = vf; st.gas = gas;
 }
 
@@ -810,6 +832,7 @@ function driveTrain(dt) {
     else if (st.shiftT <= 0 && st.gear > 1 && at < e.red * (gas > 0.3 ? 0.42 : 0.3)) { st.gear--; st.shiftT = 0.14; }
     target = Math.max(gearRpm(gr, st.gear, v), st.gear === 1 ? e.idle + gas * (e.red * 0.45 - e.idle) : e.idle);
     if (st.shiftT > 0) target = Math.max(e.idle, target * (gas > 0.3 ? 0.97 : 1)); // clutch out: the revs fall to the new gear
+    if (st.air && gas > 0.3) target = Math.max(target, e.red * 0.96); // in the air the wheels spin free
   }
   target = Math.min(e.red * 1.02, target);
   st.rpm = (st.rpm || e.idle) + (target - (st.rpm || e.idle)) * Math.min(1, dt * (st.shiftT > 0 ? 18 : live ? 14 : 6));
@@ -819,7 +842,7 @@ function driveTrain(dt) {
 // what the tyres roll over, for their sound: st.surf (0 road, 1 verge, 2 terrain, 3 ice) and the level's road. A winter
 // road is packed snow; a summer verge and the land beside it are gravel and grit.
 function tyreSurface(surf) {
-  if (surf === 3) return "ice";
+  if (surf === 3 || st.ice) return "ice";
   if (T.winter) return "snow";
   return surf || T.gravel ? "gravel" : "road";
 }
@@ -848,6 +871,11 @@ addEventListener("resize", resize);
 const STEP = 1 / 60;
 // how hard the car is pulled down onto the road after a crest (m/s², gravity with the springs), and how high it may leave it
 const CAR_FALL = 25, CAR_AIR = 0.12;
+// on a level with jumps: gravity in the air, how high over the ground the car may fly, and how hard (m/s) a landing
+// must be to thump
+const JUMP_FALL = 14, JUMP_AIR = 3.5, LAND_HARD = 3;
+// the ice road over a frozen lake: packed snow on ice grips this much of a winter road
+const ICE_ROAD_GRIP = 0.62;
 // the wrong way: moving backwards along the lap faster than this (m/s) for WRONG_TIME seconds
 const WRONG_SPEED = 3, WRONG_TIME = 1;
 // how long the damage bar stays in view after a new hit (SETTINGS.damage "hit")
@@ -1062,7 +1090,7 @@ function render(alpha, real) {
   // the tyres on what they roll over (tyreVoice() in audio.js, new in this release: an older cached audio.js has none)
   if (typeof tyreVoice === "function") {
     const sp = Math.hypot(st.vx || 0, st.vz || 0), slip = (st.vx || 0) * Math.cos(st.h) - (st.vz || 0) * Math.sin(st.h);
-    tyreVoice(tyreSurface(st.surf), sp, slip, mode === "race" && !st.sunk && !film ? 1 : 0);
+    tyreVoice(tyreSurface(st.surf), sp, slip, mode === "race" && !st.sunk && !st.air && !film ? 1 : 0);
   }
   else engineSound(rpm, g, st.gas, mode === "race" && st.running);
   // a waterfall roars when the camera comes near (new in this release: guarded for an older cached file)
@@ -1106,7 +1134,10 @@ function mapFit(cv) {
     brid.moveTo(a, b); brid.lineTo(c, e);
   });
   const riverW = typeof riverLine !== "undefined" && riverLine ? Math.max(1.5, riverLine.w * 2 * k) : 0;
-  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+  // a frozen big lake (icelake): pale ice, one little square per point of its grid
+  const iceP = new Path2D();
+  if (typeof iceMap !== "undefined" && iceMap) { const c = iceMap.cell * k * dpr; for (const [x, z] of iceMap.pts) { const [a, b] = mapView.f(x, z); iceP.rect(a - c / 2, b - c / 2, c + 0.5, c + 0.5); } }
+  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, iceP, ice: typeof iceMap !== "undefined" && !!iceMap, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
 }
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
@@ -1121,6 +1152,7 @@ function drawMap(cx, cz, w) {
   const g = cv.getContext("2d"), d = mapView.dpr, f = mapView.f;
   g.clearRect(0, 0, mapView.w, mapView.h);
   g.lineJoin = g.lineCap = "round";
+  if (mapView.ice) { g.fillStyle = "rgba(205,228,245,0.75)"; g.fill(mapView.iceP); }
   if (mapView.water) {
     g.fillStyle = g.strokeStyle = "rgba(90,170,230,0.7)";
     if (mapView.riverW) { g.lineWidth = mapView.riverW * d; g.stroke(mapView.water); }

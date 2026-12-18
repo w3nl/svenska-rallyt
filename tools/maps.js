@@ -46,7 +46,7 @@ function drawLevel(key) {
   let lo = 1e9, hi = -1e9;
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
     const x = x1 - i * G, z = z1 - j * G, y = groundY(x, z), k = j * gw + i;
-    hs[k] = y; if (waterAt(x, z) !== null) wet[k] = 1;
+    hs[k] = y; if (waterAt(x, z) !== null) wet[k] = 1; else if (iceAt(x, z)) wet[k] = 2; // open water; the ice of a frozen big lake
     lo = Math.min(lo, y); hi = Math.max(hi, y);
   }
   const ramp = [[0, [62, 110, 64]], [0.25, [120, 158, 84]], [0.5, [196, 184, 120]], [0.7, [160, 124, 90]], [0.85, [140, 134, 126]], [1, [246, 248, 250]]];
@@ -56,7 +56,7 @@ function drawLevel(key) {
     const k = j * gw + i, y = hs[k];
     // light from the north-west (top left): slopes facing it lighter
     const dx = at(i + 1, j) - at(i - 1, j), dz = at(i, j + 1) - at(i, j - 1), shade = Math.max(0.55, Math.min(1.35, 1 + (dx + dz) * 0.09));
-    let c = wet[k] ? [70, 140, 200] : tint((y - lo) / Math.max(1, hi - lo)).map((v) => v * shade);
+    let c = wet[k] === 1 ? [70, 140, 200] : wet[k] === 2 ? [207, 230, 242] : tint((y - lo) / Math.max(1, hi - lo)).map((v) => v * shade);
     // contour lines every 5 m, darker every 25 m
     const band = Math.floor(y / 5);
     if (!wet[k] && (Math.floor(at(i + 1, j) / 5) !== band || Math.floor(at(i, j + 1) / 5) !== band)) c = c.map((v) => v * (band % 5 === 0 ? 0.62 : 0.82));
@@ -67,7 +67,7 @@ function drawLevel(key) {
   raster.getContext("2d").putImageData(img, 0, 0);
   g.fillStyle = "#1b2420"; g.fillRect(0, 0, cv.width, cv.height);
   g.imageSmoothingEnabled = true; g.drawImage(raster, 0, top, gw * G / PX, gh * G / PX);
-  // frozen lakes (no open water in winter): pale ice
+  // frozen lakes (no open water in winter): pale ice (the big frozen lake of an icelake level is drawn with the land)
   if (T.winter) for (const l of lakes) { const [a, b] = f(l.x, l.z); g.fillStyle = "#cfe6f2"; g.beginPath(); g.arc(a, b, l.r / PX, 0, Math.PI * 2); g.fill(); }
   // the road: dark edge, then the surface, bridges brown and tunnels dashed over it
   const line = (pick, width, colour, dash) => {
