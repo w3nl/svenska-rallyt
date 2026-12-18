@@ -77,7 +77,7 @@ gameTest("a gear change is heard: up and down, a turbo blows off its boost, and 
     const menu = (() => { heard.length = 0; engineVoice(ENGINES.i4t, 900, 0, 0.45, 1); engineVoice(ENGINES.i4t, 900, 0, 0.45, 2); return heard.length; })();
     const old = (() => { heard.length = 0; engineVoice(ENGINES.i4t, 5000, 1, 1); engineVoice(ENGINES.i4t, 5000, 1, 1); return heard.length; })();
     window.shiftSound = real;
-    const turbos = ["Varg", "Falk"].map((n) => ENGINES[CARS.find((c) => c.name === n).engine].turbo);
+    const turbos = ["Varg", "Falk", "Grönfink"].map((n) => ENGINES[CARS.find((c) => c.name === n).engine].turbo);
     return { ok: !!AC, turbo, plain, menu, old, turbos, whistle: TURBO_WHISTLE };
   });
   expect(r.ok).toBe(true);
@@ -87,6 +87,6 @@ gameTest("a gear change is heard: up and down, a turbo blows off its boost, and 
   expect(r.plain).toEqual([[true, 0]]); // no turbo, no blow-off
   expect(r.menu).toBe(0); // idling in the menu: no shifts heard
   expect(r.old).toBe(0); // no gear given (an older main.js): nothing heard
-  expect(r.turbos).toEqual([true, true]);
+  expect(r.turbos).toEqual([true, true, false]); // the green three-door has the 2.4 five-cylinder without a turbo
   expect(r.whistle).toBeGreaterThan(0.02);
 });

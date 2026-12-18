@@ -83,6 +83,7 @@ const STR = {
   eng_v4: { nl: "V4", en: "V4", sv: "V4" },
   eng_i4: { nl: "4-cilinder", en: "four-cylinder", sv: "fyrcylindrig" },
   eng_i4t: { nl: "4-cilinder turbo", en: "four-cylinder turbo", sv: "fyrcylindrig turbo" },
+  eng_i5: { nl: "2,4 5-cilinder", en: "2.4 five-cylinder", sv: "2,4 femcylindrig" },
   eng_i5t: { nl: "5-cilinder turbo", en: "five-cylinder turbo", sv: "femcylindrig turbo" },
   eng_v6t: { nl: "V6 turbo", en: "V6 turbo", sv: "V6 turbo" },
   gearsN: { nl: "{n} versnellingen", en: "{n}-speed", sv: "{n}-växlad" },
