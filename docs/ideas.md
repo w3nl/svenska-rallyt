@@ -25,10 +25,10 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **Natural collisions** *(built: `js/collide.js`)*: the car should react to what it hits instead of bouncing off a circle. A tree or a post stops you hard and spins the car round its corner; a house is a wall you slide along; a snowman or a hay bale gives way (it topples or scatters, and slows you less); another car is pushed with you, both cars sharing the momentum, with a spin when you hit a corner. Use the car's real shape (a box, not a circle), impulse with mass and spin, a small bounce, and sounds and dust that fit what you hit.
 
 - **A ghost car of your best lap**: record the inputs per step (run-length coded) and play them back with the fixed time step; race against it, or share it in a room.
-- **Damage that shows**: dents and a cracked window after hard bumps; mud on the car in summer, snow in winter.
+- **Damage that shows** *(built: `dentCar()` in `js/world.js`, `grimeMat()` and `grimeCar()`)*: dents and a cracked window after hard bumps; mud on the car in summer, snow in winter.
 - **Gear changes you can hear**, a turbo whistle for Varg and Falk, and tyre noise on gravel and snow.
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
-- **Lights at night**: a night stage with headlights and the car's rally lights lighting the road.
+- **Lights at night** *(built: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`)*: a night stage with headlights and the car's rally lights lighting the road.
 
 ## Tracks
 

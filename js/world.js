@@ -1235,6 +1235,35 @@ function dentCar(car, dents, dmg, repair) {
   });
 }
 
+// Mud or snow on a car: a see-through layer over the body, thickest low down and rising up the doors as uAmt (0…1)
+// grows, in speckles (a noise of the car's own coordinates), and with uSnow on the top surfaces too (snow on the
+// roof and bonnet). The amount and colour are set by grimeCar() in main.js; at 0 it draws nothing.
+function grimeMat() {
+  const m = new THREE.MeshLambertMaterial({ color: 0x5a4630, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const u = (m.userData.u = { uAmt: { value: 0 }, uSnow: { value: 0 } });
+  m.visible = false;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = "varying vec3 vGP; varying vec3 vGN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vGP = position; vGN = normal;");
+    sh.fragmentShader = `uniform float uAmt; uniform float uSnow; varying vec3 vGP; varying vec3 vGN;
+float gHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float gNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(gHash(i), gHash(i + vec3(1, 0, 0)), f.x), mix(gHash(i + vec3(0, 1, 0)), gHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(gHash(i + vec3(0, 0, 1)), gHash(i + vec3(1, 0, 1)), f.x), mix(gHash(i + vec3(0, 1, 1)), gHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  float gLine = 0.3 + 0.8 * uAmt;
+  float gLow = smoothstep(gLine, gLine - 0.4, vGP.y) * (0.6 + uAmt);
+  float gTop = uSnow * smoothstep(0.55, 0.9, normalize(vGN).y) * uAmt * 1.6;
+  float gN = gNoise(vGP * 7.0) * 0.6 + gNoise(vGP * 21.0) * 0.4;
+  float gM = max(gLow, gTop) - gN * 0.8;
+  if (gM < 0.04) discard;
+  diffuseColor.a *= clamp(gM * 2.5, 0.0, 0.92);`);
+  };
+  return m;
+}
+
 // Builds a car; returns { group, body, wheels, shell (the meshes a dent bends), lamps (the lamps' materials), brokenM
 // (a broken lamp), glassM (the windows' material), lampM, tailM }. Forward is +z.
 function makeCar(def, label) {
@@ -1434,10 +1463,12 @@ function makeCar(def, label) {
   // extras, as whole words (lights is not lights2, lip is not bootlip, spoiler is not roofspoiler): rally lamps, roof rack,
   // mud flaps, rally wing, roof wing, roof spoiler, spoiler, boot wing, bonnet scoop
   const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
-  if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
+  // the rally lamps share one material (rallyM), so they glow at night and break one by one like the headlights
+  const rallyM = mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 });
+  if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), rallyM, x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
   if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
   if (ex2.includes("flaps")) for (const k of [-1, 1]) for (const w of [P.wf, P.wr]) box(0.34, 0.34, 0.03, mat(0xc8102e), k * (Wd / 2 - 0.2), 0.2, w - R - 0.12);
-  if (ex2.includes("lights2")) for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 14), mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 }), k * 0.42, 0.66, fz(0.5) + 0.1); l.rotation.x = Math.PI / 2; const r2 = add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 14), black, k * 0.42, 0.66, fz(0.5) + 0.05); r2.rotation.x = Math.PI / 2; }
+  if (ex2.includes("lights2")) for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 14), rallyM, k * 0.42, 0.66, fz(0.5) + 0.1); l.rotation.x = Math.PI / 2; const r2 = add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 14), black, k * 0.42, 0.66, fz(0.5) + 0.05); r2.rotation.x = Math.PI / 2; }
   if (ex2.includes("wing")) {
     // a big rally wing above the tailgate on two uprights, with end plates and a brake light
     const wz = roofR - 0.12, wy = profileTop(cab, roofR + 0.05) + 0.18, wm = mat(def.roof, { roughness: 0.5 });
@@ -1485,7 +1516,13 @@ function makeCar(def, label) {
     piv.add(spin); group.add(piv); wheels.push(piv);
   });
   if (label) group.add(textSprite(label));
-  return { group, body, wheels, shell, lamps: [lampM, tailM, amber], brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM };
+  // mud or snow on the car (grimeCar() in main.js): an overlay on the body and roof that shares their geometry, so
+  // it follows the dents
+  const grime = shell.map((m) => { const g = new THREE.Mesh(m.geometry, grimeMat()); g.renderOrder = 1; m.add(g); return g; });
+  // the lamps that light the road (render() in main.js): headlights and rally lamps, dimmer as they break
+  const meshesOf = (m) => body.children.filter((c) => c.material === m);
+  group.userData.beams = { head: meshesOf(lampM), rally: meshesOf(rallyM) };
+  return { group, body, wheels, shell, lamps: [lampM, tailM, amber, rallyM], brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM, rallyM, grime };
 }
 
 // ---------- life: flags, spectators, animals, birds, clouds and rain ----------

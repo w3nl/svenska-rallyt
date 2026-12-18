@@ -35,9 +35,25 @@ function buildMyCar() {
 // a car as good as new: no damage (st.dmg, collide.js), no dents, lamps on; on every race start and back in the menu
 function repairCar() {
   st.dmg = { f: 0, r: 0, l: 0, rt: 0, glass: 0, tyre: [0, 0, 0, 0] }; st.dents = []; st.wrongT = 0; st.hpSeen = 1; st.hpAt = 0;
+  st.dirt = 0; // and clean: no mud or snow (grimeCar())
   if (typeof dentCar === "function") dentCar(me, [], null, true);
 }
 // how whole the car still is, 1 to 0 (the HUD's damage bar): the front counts most, it holds the engine
+// mud and snow (grimeMat() in world.js): how fast st.dirt (0 clean … 1 caked) grows per second at 25 m/s, on dry
+// tarmac, a gravel road, wet or snowy tarmac (and ice), the verge and the open land
+const DIRT_ROAD = 0.002, DIRT_GRAVEL = 0.025, DIRT_SNOW = 0.015, DIRT_VERGE = 0.06, DIRT_OFF = 0.09;
+// draws st.dirt on a car: mud in the colour of the level's dust, darker and wetter off a gravel road, or in winter
+// snow, which also lies on the roof and bonnet
+function grimeCar(car, d) {
+  const col = T.winter ? T.dust : new THREE.Color(T.dust).lerp(new THREE.Color(0x3a2a1a), T.gravel ? 0.35 : 0.6).getHex();
+  for (const g of car.grime) {
+    const m = g.material, u = m.userData.u;
+    m.visible = d > 0.01; u.uAmt.value = d; u.uSnow.value = T.winter ? 1 : 0;
+    if (m.color.getHex() !== col) m.color.setHex(col);
+  }
+}
+// the share of a car's lamps of one kind that still work (none at all gives `none`)
+function beamShare(list, none) { return list.length ? list.filter((m) => !m.userData.m0).length / list.length : none; }
 function carHealth() {
   const d = st.dmg; if (!d) return 1;
   const flats = (d.tyre || []).filter((v) => v > TYRE_FLAT).length;
@@ -520,6 +536,10 @@ function uiAction(a, from) {
 // its only user: an old cached world.js next to this main.js (the service worker falls back file by file) still works.
 // Not FOV: the first build of this change declared that in world.js, and two declarations of one name stop the page.
 const CAM_FOV = 52, CAM_FOV_FAST = 16;
+// the rally lamps' beam: further and narrower than the headlights (headLight in world.js); here, beside render(),
+// because an older cached world.js would not have it
+const RALLY_BEAM = 3.2, rallyLight = new THREE.SpotLight(0xfff6dd, 0, 150, 0.32, 0.4, 1);
+scene.add(rallyLight, rallyLight.target);
 
 // ---------- the wind ----------
 // The level's wind (T.wind: [from, m/s], from in compass degrees, north +z, east −x) with gusts that come and go
@@ -637,6 +657,12 @@ function stepCar(dt) {
 
   // dust or snow spray, and steam from a badly bent front
   const speed = Math.hypot(st.vx, st.vz);
+  // mud (or snow in winter) builds up on the car as it drives (grimeCar() draws it): fast off the road, slowly on a
+  // gravel road, wet or snowy tarmac, hardly at all on dry tarmac; sliding throws up more
+  if (speed > 3 && !st.sunk) {
+    const rate = [T.gravel ? DIRT_GRAVEL : T.winter ? DIRT_SNOW : T.rain ? DIRT_SNOW : DIRT_ROAD, DIRT_VERGE, DIRT_OFF, DIRT_SNOW][surf];
+    st.dirt = Math.min(1, (st.dirt || 0) + rate * Math.min(1.5, speed / 25) * (1 + Math.min(1, Math.abs(vl) / 6)) * dt);
+  }
   // smoke from under the bonnet: a wisp of white steam once the front is bent, thicker and greyer the worse it gets,
   // black from a wrecked engine (it still runs: a Swedish car always gets home)
   if (dm.f > 0.25 && Math.random() < 0.03 + (dm.f - 0.25) * 0.18) {
@@ -867,12 +893,21 @@ function render(alpha, real) {
   const li = film ? film.idx : mode === "watch" ? (lit ? nearest(lit.position.x, lit.position.z, w.p.cur.i || 0, 60) : 0) : st.idx;
   tunDark += ((typeof darkK !== "undefined" ? darkK[li] || 0 : 0) - tunDark) * Math.min(1, dt * 3);
   hemi.intensity = T.hemi[2] * (1 - 0.5 * tunDark); sun.intensity = T.sun[1] * (1 - 0.85 * tunDark);
-  headLight.intensity = lit ? 2.6 * Math.max(T.lamps || 0, 0.8 * tunDark) : 0;
-  if (headLight.intensity) {
-    const h = lit.rotation.y, p = lit.position;
-    headLight.position.set(p.x + Math.sin(h) * 1.6, p.y + 0.9, p.z + Math.cos(h) * 1.6);
-    headLight.target.position.set(p.x + Math.sin(h) * 24, p.y - 0.5, p.z + Math.cos(h) * 24);
+  // the headlights and, on a car that has them, the rally lamps (a longer, narrower beam), each dimmer for every
+  // lamp of its kind that is broken (dentCar() in world.js)
+  const lampsOn = lit ? Math.max(T.lamps || 0, 0.8 * tunDark) : 0, beams = (lit && lit.userData.beams) || null;
+  headLight.intensity = lampsOn ? 2.6 * lampsOn * (beams ? beamShare(beams.head, 1) : 1) : 0;
+  rallyLight.intensity = lampsOn && beams ? RALLY_BEAM * lampsOn * beamShare(beams.rally, 0) : 0;
+  if (lit) {
+    const h = lit.rotation.y, p = lit.position, sx = Math.sin(h), cz2 = Math.cos(h);
+    headLight.position.set(p.x + sx * 1.6, p.y + 0.9, p.z + cz2 * 1.6);
+    headLight.target.position.set(p.x + sx * 24, p.y - 0.5, p.z + cz2 * 24);
+    rallyLight.position.set(p.x + sx * 2, p.y + 0.8, p.z + cz2 * 2);
+    rallyLight.target.position.set(p.x + sx * 60, p.y - 0.5, p.z + cz2 * 60);
   }
+  // at night the lamps themselves glow brighter on the car you follow
+  if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 0.8 + 1.4 * lampsOn : m === me.lampM ? 0.8 : 0.6;
+  if (me && me.grime) grimeCar(me, st.dirt || 0);
   stepSky(performance.now() / 1000);
   // the HUD shows the wind you feel, as an arrow (up: it blows the way you drive, a tailwind) and its strength
   // (the flags fly with the open air's wind in stepLife())
