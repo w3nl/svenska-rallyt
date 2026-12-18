@@ -22,7 +22,7 @@ on:
         options: ["60", "30"]
         default: "60"
       scale:
-        description: "Size: 2 is 2560×1440 (the Short 1080×1920), 1.5 is 1920×1080, 1 is 1280×720"
+        description: "Size: 2 = promo 2560×1440, Short 1080×1920; 1.5 = 1920×1080 and 810×1440; 1 = 1280×720 and 540×960"
         type: choice
         options: ["2", "1.5", "1"]
         default: "2"

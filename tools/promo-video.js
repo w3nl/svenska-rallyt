@@ -12,7 +12,8 @@
 //   LANGS=en,nl,sv   which languages (all three by default)
 //   SCENE=snow       only that scene, as a contact sheet (sheet-<scene>.jpg next to the videos), to tune a scene
 //   FPS=30           frames per second (60 by default; the game always steps at 60, so 30 takes two steps a frame)
-//   SCALE=1.5        the page's device scale (2 by default: 2560×1440; 1.5 gives 1920×1080)
+//   SCALE=1.5        the page's device scale: 2 (default) 2560×1440, the Short 1080×1920; 1.5 1920×1080 and 810×1440;
+//                    1 1280×720 and 540×960 (see docs/store-listings.md)
 //   QUALITY=mid      the game's picture quality (high by default)
 //   JOBS=5           how many scenes are recorded at the same time (by default three for every four of the processor's threads, at most 8)
 //   PW_CHROMIUM=…    a Chromium that is already installed
