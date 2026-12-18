@@ -190,6 +190,7 @@ function collideStep(dt) {
   }
   stepKicks(dt);
   stepShoves(dt);
+  stepFlight(dt);
   stepDebris(dt);
   return hit;
 }
@@ -220,6 +221,64 @@ function stepShoves(dt) {
     const back = Math.exp(-0.4 * dt); o.x -= o.sx * (1 - back); o.z -= o.sz * (1 - back); o.sx *= back; o.sz *= back;
     o.stagger = Math.max(0, (o.stagger || 0) - dt * 0.7);
     if (Math.abs(o.sx) + Math.abs(o.sz) + Math.abs(o.svx) + Math.abs(o.svz) < 0.01 && !o.stagger) o.sx = o.sz = o.svx = o.svz = 0;
+  }
+}
+
+// ---------- animals that run away ----------
+// A moose or a reindeer that a moving car comes near runs away from it: away from every car near it, so mostly away
+// from the road, at a gallop (FLEE_SPEED), and never onto the road, into the water or further than FLEE_MAX from its
+// own walk (where that way is shut it turns aside, and else it stands). Once no car has come near for FLEE_CALM
+// seconds it walks back (FLEE_HOME) to its walk. How near is near grows with the car's speed; a reindeer is shyer
+// (FLEE_SHY) and quicker than a moose. Every car you see counts: yours and the other players' as they are drawn, so
+// each screen sees much the same, but nothing of it is sent. It lives in the animal's obstacle (o.fx, o.fz: the
+// offset from its walk; o.fvx, o.fvz how fast it runs; o.run how far, for the legs); stepAnimals() draws it.
+const FLEE_NEAR = 26, FLEE_SHY = 1.5, FLEE_SPEED = 8, FLEE_MAX = 45, FLEE_CALM = 3, FLEE_HOME = 1.2;
+function fleeCars() {
+  const cars = [], v = Math.hypot(st.vx || 0, st.vz || 0);
+  if (v > 2 && typeof me !== "undefined" && me && me.group.visible) cars.push([st.x, st.z, v]);
+  for (const id in NET.peers) {
+    const p = NET.peers[id], g = p.mesh && p.mesh.group;
+    if (g && g.visible && p.cur && Math.abs(p.cur.v || 0) > 2) cars.push([g.position.x, g.position.z, Math.abs(p.cur.v)]);
+  }
+  return cars;
+}
+function stepFlight(dt) {
+  if (typeof life === "undefined" || !life.animals || !life.animals.length) return;
+  const cars = fleeCars();
+  for (const a of life.animals) {
+    const o = a.o, shy = o.m && o.m < 300 ? FLEE_SHY : 1;
+    let ax = 0, az = 0, fear = 0;
+    for (const [cx, cz, v] of cars) {
+      const dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz), r = FLEE_NEAR * shy * Math.min(1.5, 0.6 + v / 25);
+      if (d < r && d > 0.01) { const w = (r - d) / r; ax += dx / d * w; az += dz / d * w; fear = Math.max(fear, w); }
+    }
+    if (fear && Math.hypot(ax, az) > 1e-3) { const L = Math.hypot(ax, az); o.fdx = ax / L; o.fdz = az / L; o.calm = FLEE_CALM; }
+    else o.calm = Math.max(0, (o.calm || 0) - dt);
+    o.fx = o.fx || 0; o.fz = o.fz || 0;
+    let vx = 0, vz = 0;
+    if (o.calm > 0 && o.fdx != null) {
+      // away, or as near to away as the land allows: never closer to the road than its walk keeps, never wet, never far
+      const sp = FLEE_SPEED * (shy > 1 ? 1.25 : 1), base = Math.atan2(o.fdx, o.fdz), look = Math.max(1, sp * 0.5);
+      for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) {
+        const h = base + turn, ux = Math.sin(h), uz = Math.cos(h), nx = o.x + ux * look, nz = o.z + uz * look;
+        if (Math.hypot(o.fx + ux * look, o.fz + uz * look) > FLEE_MAX || !animalOk(nx, nz, a.minD)) continue;
+        vx = ux * sp; vz = uz * sp; break;
+      }
+    } else if (o.fx || o.fz) {
+      // calm again: walk back to its walk
+      const d = Math.hypot(o.fx, o.fz);
+      if (d < 0.05) { o.x -= o.fx; o.z -= o.fz; o.fx = o.fz = 0; }
+      else { vx = -o.fx / d * FLEE_HOME; vz = -o.fz / d * FLEE_HOME; }
+    }
+    // it takes a moment to get going, and to stop
+    const k = Math.min(1, dt * 3);
+    o.fvx = (o.fvx || 0) + (vx - (o.fvx || 0)) * k; o.fvz = (o.fvz || 0) + (vz - (o.fvz || 0)) * k;
+    if (Math.abs(o.fvx) + Math.abs(o.fvz) < 1e-3 && !vx && !vz) { o.fvx = o.fvz = 0; continue; }
+    // the step itself must keep it off the road and dry too (a turn of the run can point it back)
+    const sx = o.fvx * dt, sz = o.fvz * dt;
+    if (!animalOk(o.x + sx, o.z + sz, a.minD) && !(o.calm <= 0 && (o.fx || o.fz))) { o.fvx = o.fvz = 0; continue; }
+    o.fx += sx; o.fz += sz; o.x += sx; o.z += sz;
+    o.run = (o.run || 0) + Math.hypot(sx, sz);
   }
 }
 

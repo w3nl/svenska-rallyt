@@ -113,3 +113,64 @@ test("every player builds the same world, whatever their quality, and sees the a
     expect(r[lv].moves).toBe(true);
   }
 });
+
+test("a moose or a reindeer runs away from a car that comes near, never onto the road, and walks back once it is calm", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = {};
+    const pick = { smaland: (a) => !a.o.m, jamtland: (a) => a.o.m < 300 }; // a moose in Småland, a reindeer in Jämtland
+    for (const lv of ["smaland", "jamtland"]) {
+      setLevel(lv, true); stepAnimals(1e6);
+      const a = life.animals.find(pick[lv]), o = a.o, home = [o.x, o.z];
+      // a car 12 m off, coming at it: between the animal and the road (its nearest road sample)
+      const s = S[nearest(o.x, o.z, 0, M)], toRoad = [s.x - o.x, s.z - o.z], L = Math.hypot(...toRoad);
+      const car = [o.x + toRoad[0] / L * 12, o.z + toRoad[1] / L * 12];
+      const near = () => Math.hypot(o.x - car[0], o.z - car[1]);
+      const d0 = near();
+      st.x = car[0]; st.z = car[1]; st.vx = -toRoad[0] / L * 20; st.vz = -toRoad[1] / L * 20; // 72 km/h towards it
+      let closest = 1e9, wet = 0;
+      for (let i = 0; i < 180; i++) { // three seconds
+        stepFlight(1 / 60);
+        closest = Math.min(closest, roadDist(o.x, o.z) - a.minD);
+        if (waterAt(o.x, o.z) != null) wet++;
+      }
+      const ran = near() - d0, off = Math.hypot(o.fx, o.fz);
+      stepAnimals(1e6); // drawn where it ran, galloping away from the car
+      const drawn = Math.hypot(a.g.position.x - o.x, a.g.position.z - o.z), fast = Math.hypot(o.fvx, o.fvz);
+      // the car stops: after a while the animal is calm and walks back to its walk
+      st.vx = st.vz = 0;
+      for (let i = 0; i < 60 * 90; i++) stepFlight(1 / 60);
+      stepAnimals(1e6);
+      out[lv] = { shy: !!(o.m && o.m < 300), ran, off, fast, drawn, closest, wet, back: Math.hypot(o.fx, o.fz), home: Math.hypot(o.x - home[0], o.z - home[1]) };
+    }
+    // a car standing still frightens nobody
+    setLevel("smaland", true); stepAnimals(1e6);
+    const o = life.animals[0].o; st.x = o.x + 6; st.z = o.z; st.vx = st.vz = 0;
+    for (let i = 0; i < 120; i++) stepFlight(1 / 60);
+    out.still = Math.hypot(o.fx || 0, o.fz || 0);
+    // a shy reindeer runs from a car 45 m off, a moose stays put
+    const from45 = (lv, want) => {
+      setLevel(lv, true); stepAnimals(1e6);
+      const a = life.animals.find(want), o = a.o, s = S[nearest(o.x, o.z, 0, M)], L = Math.hypot(s.x - o.x, s.z - o.z);
+      st.x = o.x + (s.x - o.x) / L * 45; st.z = o.z + (s.z - o.z) / L * 45; st.vx = 20; st.vz = 0;
+      for (let i = 0; i < 60; i++) stepFlight(1 / 60);
+      st.vx = 0; return Math.hypot(o.fx || 0, o.fz || 0);
+    };
+    out.reach = { moose: from45("smaland", pick.smaland), reindeer: from45("jamtland", pick.jamtland) };
+    return out;
+  });
+  for (const lv of ["smaland", "jamtland"]) {
+    const x = r[lv];
+    expect(x.ran).toBeGreaterThan(8);        // it got away from the car
+    expect(x.fast).toBeGreaterThan(5);       // at a gallop
+    expect(x.drawn).toBeLessThan(0.01);      // drawn where the car would hit it
+    expect(x.closest).toBeGreaterThanOrEqual(-0.01); // never nearer the road than its own walk keeps
+    expect(x.wet).toBe(0);
+    expect(x.off).toBeLessThanOrEqual(45);
+    expect(x.back).toBe(0);                  // calm again: back on its walk
+    expect(x.home).toBeLessThan(0.05);
+  }
+  expect(r.jamtland.shy).toBe(true);          // Jämtland's animals are reindeer
+  expect(r.still).toBe(0);
+  expect(r.reach.moose).toBe(0);
+  expect(r.reach.reindeer).toBeGreaterThan(0.3);
+});

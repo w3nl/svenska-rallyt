@@ -1618,13 +1618,16 @@ function stepAnimals(time) {
       const f = Math.min(1, (v - l.wait - l.turn) / (l.walk || 1));
       x = l.x0 + (l.x1 - l.x0) * f; z = l.z0 + (l.z1 - l.z0) * f; h = l.h1; walked = 0.6 + f * l.walk * a.speed;
     }
-    // pushed aside by a car (collide.js: sx, sz, the offset it walks back out of) and staggering a little
-    const o = a.o, sx = o.sx || 0, sz = o.sz || 0, sg = o.stagger || 0;
-    x += sx; z += sz;
+    // pushed aside by a car (collide.js: sx, sz, the offset it walks back out of) and staggering a little, and running
+    // from a car (stepFlight() in collide.js: fx, fz, how far it ran from its walk), at a gallop, head up
+    const o = a.o, sx = o.sx || 0, sz = o.sz || 0, sg = o.stagger || 0, rv = Math.hypot(o.fvx || 0, o.fvz || 0);
+    x += sx + (o.fx || 0); z += sz + (o.fz || 0);
+    if (rv > 0.3) { h = Math.atan2(o.fvx, o.fvz); head = rv > 3 ? -0.2 : 0; walked = 0.6 + (o.run || 0) * (rv > 3 ? 0.9 : 1); }
     g.position.set(x, groundY(x, z), z); g.rotation.y = h; o.x = x; o.z = z;
     g.rotation.z = sg ? Math.sin(time * 9) * 0.25 * sg : 0;
     a.head.rotation.x = head;
-    a.legs.forEach((leg, i) => (leg.rotation.x = walked ? Math.sin(walked * 2.2 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4 : 0));
+    const stride = rv > 3 ? 0.75 : 0.4; // a gallop takes longer strides
+    a.legs.forEach((leg, i) => (leg.rotation.x = walked ? Math.sin(walked * 2.2 + (i === 0 || i === 3 ? 0 : Math.PI)) * stride : 0));
   }
 }
 
