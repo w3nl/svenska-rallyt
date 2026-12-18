@@ -5,6 +5,9 @@ const { seed, startAndGo, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
+// render() n times for its camera, light and sound, without drawing each frame: hundreds of full frames in software
+// WebGL made the browser hang for the tests after these in CI
+const FRAMES = "window.frames_ = (n) => { const draw = renderer.render; renderer.render = () => {}; try { for (let k = 0; k < n; k++) render(1, 1 / 60); } finally { renderer.render = draw; } }";
 
 test("Stekenjokk is a stage: two ends far apart, a start and a finish, km instead of laps in the HUD and the menu", async ({ page }) => {
   await page.evaluate(() => setLevel("stekenjokk", true));
@@ -62,9 +65,10 @@ for (const lv of ["stekenjokk", "hogakusten"]) {
   test(`${lv}: in a tunnel a high camera comes down behind the car, and goes back up after`, async ({ page }) => {
     await page.evaluate((lv) => { SETTINGS.camera = "high"; setLevel(lv, true); }, lv);
     await startAndGo(page);
+    await page.evaluate(FRAMES);
     const r = await page.evaluate(() => {
       const [a, b] = T.tunnels[0], mid = Math.round((a + b) / 2 * M), before = Math.round(a * M) - 60, last = T.tunnels[T.tunnels.length - 1][1];
-      const look = (i, n = 200) => { place(i); camH = st.h; for (let k = 0; k < n; k++) render(1, 1 / 60); return camera.position.y - st.y; };
+      const look = (i, n = 200) => { place(i); camH = st.h; frames_(n); return camera.position.y - st.y; };
       const open = look(before - 150), inside = look(mid), after = look(Math.round(last * M) + 120); // past the last tunnel
       return { open, inside, after, cam: SETTINGS.camera, high: CAMS.high.H, low: CAMS.low.H };
     });
@@ -78,9 +82,10 @@ for (const lv of ["stekenjokk", "hogakusten"]) {
 test("the low camera stays the same in a tunnel", async ({ page }) => {
   await page.evaluate(() => { SETTINGS.camera = "low"; setLevel("stekenjokk", true); });
   await startAndGo(page);
+  await page.evaluate(FRAMES);
   const y = await page.evaluate(() => {
     const [a, b] = T.tunnels[0]; place(Math.round((a + b) / 2 * M)); camH = st.h;
-    for (let k = 0; k < 200; k++) render(1, 1 / 60);
+    frames_(200);
     return camera.position.y - st.y;
   });
   expect(y).toBeCloseTo(2.4, 0);
@@ -89,8 +94,9 @@ test("the low camera stays the same in a tunnel", async ({ page }) => {
 test("in a tunnel the sound echoes off the walls, and outside it does not", async ({ page }) => {
   await page.evaluate(() => { unlockAudio(); setLevel("stekenjokk", true); });
   await startAndGo(page);
+  await page.evaluate(FRAMES);
   const r = await page.evaluate(() => {
-    const at = (i) => { place(i); for (let k = 0; k < 90; k++) render(1, 1 / 60); return [+tunEcho.toFixed(2), TE ? +TE.level.toFixed(2) : -1]; };
+    const at = (i) => { place(i); frames_(90); return [+tunEcho.toFixed(2), TE ? +TE.level.toFixed(2) : -1]; };
     const [a, b] = T.tunnels[0];
     return { open: at(Math.round(0.3 * M)), inside: at(Math.round((a + b) / 2 * M)), out: at(Math.round(0.8 * M)), menu: (toMenu(), render(1, 1 / 60), TE.level) };
   });

@@ -156,7 +156,8 @@ test("the menu leaves the race; a new race clears watching", async ({ page }) =>
 });
 
 test("the route map shows the road and the cars, and M, the button or Select turn it off and on", async ({ page }) => {
-  await expect(page.locator("#map")).toBeHidden(); // not in the menu
+  await page.evaluate(() => { SETTINGS.map = true; });
+  await expect(page.locator("#map")).toBeVisible(); // in the menu it shows the chosen road (tests/stage.spec.js)
   await page.evaluate(() => startRace(true));
   await startAndGo(page);
   await expect(page.locator("#map")).toBeVisible();
