@@ -21,6 +21,13 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   sent in those modes, not only in mode `race`; Tessl found that knocks during a pause were lost (`shareKnock()`).
 - **The host leaving must not block the room.** While no host is there, the player with the lowest id leads
   (`leader()`), so a room never gets stuck.
+- **Read the library when players take long to meet.** Two players in one room sometimes waited minutes. Trystero
+  0.21.6 answers an offer only once ICE gathering is complete (up to 5 s) but drops its own offer after 4.8 s, so one
+  slow STUN server made every answer too late; and after a relay reconnects it never subscribes to the room again, so
+  an open tab slowly went deaf. `quickIce()` and `roomCheck()` in `js/net.js` work round both; a `leave()` also only
+  closes the room 0.1 s later, so wait for it (`NET.leaving`) before joining again.
+- **A spectator is not on the grid.** A rule like "show the grid when it has more than one car" assumed you are on
+  it; for a spectator watching a single racer it hid the only car. Test the room from a spectator's side too.
 - **Test with two real windows.** WebRTC does not run in the test browser or some previews, so the room tests fake the
   network; only two windows on the Cloudflare preview or GitHub Pages show that players really meet.
 

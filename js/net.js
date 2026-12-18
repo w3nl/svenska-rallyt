@@ -119,16 +119,31 @@ async function netJoin(code, host) {
   let lib;
   try { lib = await import(TRYSTERO_URL); }
   catch (e) { NET.code = ""; netStatus(t("noLib")); return; }
+  // Trystero closes a room it leaves only ~0.1 s later, and until then joinRoom() hands back that dying room
+  await NET.leaving;
   if (NET.code !== code) return; // left or joined another room meanwhile
   if (typeof RTCPeerConnection === "undefined") { NET.code = ""; netStatus(t("noRtc")); return; }
-  let room;
-  try { room = lib.joinRoom({ appId: APP_ID, relayUrls: RELAYS }, "kamer-v" + NET_PROTO + "-" + code); }
-  catch (e) { NET.code = ""; netStatus(t("joinFailed")); return; }
-  NET.room = room; NET.selfId = lib.selfId; NET.relays = lib.getRelaySockets || null; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null;
+  NET.lib = lib; NET.relays = lib.getRelaySockets || null;
+  if (!openRoom(lib, code)) { NET.code = ""; netStatus(t("joinFailed")); return; }
+  NET.selfId = lib.selfId; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null;
   // a fresh room: forget the old room's races (joining only happens from the menu, where no race is on)
   if (!racingNow()) { NET.race = ""; NET.top = ""; NET.epoch = 0; }
   NET.joinedAt = performance.now();
   setTimeout(() => netStatus(""), SYNC_WAIT + 50);
+  clearInterval(NET.check); NET.check = setInterval(roomCheck, 1000);
+  netStatus("");
+  // the address bar gets the whole invitation link (track and version) from onNetChange() in main.js
+  try { history.replaceState(null, "", "?room=" + code); } catch (_) {}
+}
+
+// Opens room `code` through the library and listens to it; false when the library refuses. Called on joining, and
+// again by roomCheck() while you are alone in the room.
+function openRoom(lib, code) {
+  let room;
+  const Pc = typeof RTCPeerConnection === "function" ? quickIce(RTCPeerConnection) : undefined;
+  try { room = lib.joinRoom({ appId: APP_ID, relayUrls: RELAYS, rtcPolyfill: Pc }, "kamer-v" + NET_PROTO + "-" + code); }
+  catch (e) { return false; }
+  NET.room = room; NET.openedAt = performance.now(); NET.sockets = relaySockets();
   const act = (name) => { const [send, get] = room.makeAction(name); NET.send[name] = send; return get; };
   const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done"), getKnock = act("knock");
 
@@ -178,13 +193,58 @@ async function netJoin(code, host) {
     if (first && typeof onPeerDone === "function") onPeerDone(id);
     if (typeof onNetChange === "function") onNetChange();
   });
-  netStatus("");
-  // the address bar gets the whole invitation link (track and version) from onNetChange() in main.js
-  try { history.replaceState(null, "", "?room=" + code); } catch (_) {}
+  return true;
+}
+
+// While you are alone in a room, the room is opened again: at once when a relay's connection dropped and came back,
+// and every ROOM_REFRESH anyway. Trystero 0.21.6 does not ask a relay that reconnected for the room's messages again,
+// so after a while a tab heard nobody through it any more, and two players could sit in the same room for minutes
+// without meeting. Opening the room again asks every relay afresh and announces you at once. Never while others are
+// there: that would cut the connections to them.
+const ROOM_REFRESH = 20000;
+async function roomCheck() {
+  const old = NET.room, code = NET.code;
+  if (!old || !NET.lib || !code || NET.reopen || peerCount()) return;
+  const now = relaySockets(), was = NET.sockets || {};
+  const back = Object.keys(now).some((u) => was[u] && now[u] !== was[u] && now[u].readyState === 1);
+  if (!back && performance.now() - NET.openedAt < ROOM_REFRESH) return;
+  NET.reopen = true;
+  try { await old.leave(); } catch (_) {} // the same room is only given anew once the old one is closed
+  NET.reopen = false;
+  if (NET.room !== old || NET.code !== code) return; // left, or joined another room, meanwhile
+  for (const id in NET.peers) removePeer(id); // anyone who came in through the old room in that moment meets us again
+  if (!openRoom(NET.lib, code)) { NET.room = null; NET.code = ""; netStatus(t("joinFailed")); }
+  else netStatus("");
+}
+// the relays' sockets now, by address (a relay that reconnected has a new socket)
+function relaySockets() {
+  try { return Object.assign({}, NET.relays ? NET.relays() : {}); } catch (_) { return {}; }
+}
+// Trystero 0.21.6 waits until the browser has gathered all its ICE candidates (up to 5 s) before it answers an
+// offer, but drops its own offer 4.8 s after sending it. With one slow or unreachable STUN server every answer came
+// too late, and players could take minutes to meet, if they met at all. This RTCPeerConnection reports gathering as
+// complete after ICE_WAIT (or sooner, when it really is), with the candidates found so far: by then those through
+// STUN are in, which usually answer within a fraction of a second.
+const ICE_WAIT = 2000;
+function quickIce(Base) {
+  return class extends Base {
+    get iceGatheringState() { return this.iceDone ? "complete" : super.iceGatheringState; }
+    async setLocalDescription(...a) {
+      const r = await super.setLocalDescription(...a);
+      clearTimeout(this.iceTimer); this.iceDone = false;
+      this.iceTimer = setTimeout(() => {
+        if (this.signalingState === "closed" || super.iceGatheringState === "complete") return;
+        this.iceDone = true;
+        try { this.dispatchEvent(new Event("icegatheringstatechange")); } catch (_) {}
+      }, ICE_WAIT);
+      return r;
+    }
+  };
 }
 
 function netLeave() {
-  if (NET.room) { try { NET.room.leave(); } catch (_) {} }
+  clearInterval(NET.check);
+  if (NET.room) { try { NET.leaving = Promise.resolve(NET.room.leave()).catch(() => {}); } catch (_) {} }
   for (const id in NET.peers) removePeer(id);
   NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.pend = null; NET.race = ""; NET.top = ""; NET.epoch = 0;
   try { history.replaceState(null, "", location.pathname); } catch (_) {}
@@ -247,7 +307,8 @@ function stepGhosts(dt) {
     if (!live) {
       const cur = mode === "watch" ? NET.watch : NET.race;
       const order = mode === "menu" ? (netOn() && !NET.watch ? lobbyOrder() : []) : cur && !(c && c.r === cur) ? NET.order : [];
-      c = order.includes(id) && order.length > 1 ? gridPose(id, order) : null;
+      // (a spectator is not on the grid: a single racer stands there alone, and the spectator still sees them)
+      c = order.includes(id) ? gridPose(id, order) : null;
     }
     const show = !!c;
     g.visible = show;

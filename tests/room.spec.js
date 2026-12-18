@@ -190,6 +190,67 @@ test("after joining you choose to race or to watch; a spectator watches the race
   await expect(page.locator("#lastRace")).toContainText("Anna");
 });
 
+test("a spectator sees the only racer: on the grid in the menu, and in their grid slot during the countdown", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.host = true; setRole("watch");
+    peer("g", { name: "Bo" });
+    frames(5);
+    const g = NET.peers.g.mesh.group, s = S[gridSlot(0, 1).i];
+    const menu = { seen: g.visible, at: Math.round(Math.hypot(g.position.x - s.x, g.position.z - s.z)), mine: me.group.visible };
+    // the camera circles Bo, not the empty spot where a spectator's own car would stand
+    const f = menuFrame(st.x, st.y, st.z, 1), framed = Math.round(Math.hypot(f.x - g.position.x, f.z - g.position.z));
+    startRace(true); // the host watches; Bo's first position has not come in yet
+    frames(3);
+    return { menu, framed, watch: [mode, g.visible] };
+  });
+  expect(r).toEqual({ menu: { seen: true, at: 0, mine: false }, framed: 0, watch: ["watch", true] });
+});
+
+test("alone in a room, the room is opened again when a relay reconnects, and now and then; never with others there", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const opened = [], sock = { readyState: 1 };
+    let closing = 0;
+    // a stand-in for the library: a room's leave() takes a moment, as Trystero's does
+    NET.lib = { joinRoom: (cfg, id) => { opened.push([id, closing]); return { makeAction: () => [() => {}, () => {}], onPeerJoin() {}, onPeerLeave() {}, leave: () => { closing++; return new Promise((res) => setTimeout(() => { closing--; res(); }, 120)); } }; } };
+    NET.relays = () => ({ "wss://a": sock });
+    NET.room = NET.lib.joinRoom({}, "first"); opened.length = 0;
+    NET.sockets = relaySockets(); NET.openedAt = performance.now();
+    await roomCheck(); const quiet = opened.length;             // nothing changed: stays
+    NET.relays = () => ({ "wss://a": { readyState: 1 } });      // the relay dropped and came back
+    await roomCheck(); const back = opened.slice();
+    NET.openedAt -= ROOM_REFRESH; peer("g", { name: "Bo" });    // long alone, but now someone is there
+    await roomCheck(); const company = opened.length;
+    delete NET.peers.g;
+    await roomCheck(); const refresh = opened.length;
+    return { quiet, back, company, refresh, pc: typeof quickIce };
+  });
+  expect(r.quiet).toBe(0);
+  // opened again in the same room, only once the old one was closed
+  expect(r.back).toEqual([[expect.stringMatching(/-ABCDE$/), 0]]);
+  expect(r.company).toBe(1);
+  expect(r.refresh).toBe(2);
+});
+
+test("a peer connection reports its ICE candidates complete after ICE_WAIT, so an answer is not too late", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    // a stand-in for RTCPeerConnection whose gathering never ends (a STUN server that does not answer)
+    class Slow extends EventTarget {
+      get iceGatheringState() { return "gathering"; }
+      get signalingState() { return "stable"; }
+      async setLocalDescription() {}
+    }
+    const pc = new (quickIce(Slow))(), t0 = performance.now();
+    await pc.setLocalDescription();
+    const before = pc.iceGatheringState;
+    await new Promise((res) => pc.addEventListener("icegatheringstatechange", res));
+    return { before, after: pc.iceGatheringState, ms: performance.now() - t0 };
+  });
+  expect(r.before).toBe("gathering");
+  expect(r.after).toBe("complete");
+  expect(r.ms).toBeGreaterThan(1900);
+  expect(r.ms).toBeLessThan(4500); // well before Trystero drops its offer (4.8 s)
+});
+
 test("a host who watches still starts the race, for the racers only; with no racers there is nothing to start", async ({ page }) => {
   const r = await page.evaluate(() => {
     NET.host = true; setRole("watch");
