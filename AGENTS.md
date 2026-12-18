@@ -72,6 +72,7 @@ Velocity is split into forward `vf` and sideways `vl` along the heading `st.h` (
 - For a visible change, a screenshot in `docs/screenshots/`, linked in the PR (`docs/blueprint.md`).
 - Review comments, including Tessl's, are hypotheses: verify each against the code, fix valid findings with a check, and reply with the reasoning when a finding does not apply.
 - New texts in Dutch, English and Swedish. This file updated when you change how the game works.
+- Descriptions of the game (README, store texts, release notes) never give the exact number of levels or cars: both keep growing, so say "a growing set", "more than …" or list examples.
 - A change in what the game sends or stores: update `privacy.html` and the data-safety answers in `docs/store-listings.md`. A visible change: `npm run store` for new Play artwork.
 
 ## Workflow
