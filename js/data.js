@@ -38,7 +38,8 @@ const TIMES = {
 // optionally rise(u) the road's height in metres along the lap (u 0…1), hills the height of the hills beside the
 // road, peaks of the mountains far away, river { a angle, off offset, w half-width, col, bridge: "wood" | "arch" },
 // gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights), clouds (0 a
-// clear sky … 1 many clouds; the season and the time of day set it too), rain,
+// clear sky … 1 many clouds; the season and the time of day set it too), rain, overcast (grey clouds and no sun disc),
+// locks { bridge, up } (a canal lock in the river, `up` metres upstream of the given bridge, numbered from 0),
 // tunnels [[from, to], …] (lap fractions where the road goes through a mountain, with a rock cutting before and
 // after), sea (the coast on the east side: land beyond it drops into the sea; coast: how many metres past the road's
 // easternmost point, 120 if left out), raukar (limestone sea stacks along
@@ -194,6 +195,19 @@ LEVELS.stekenjokk = {
     2.2 * Math.exp(-(((u - 0.024) / 0.003) ** 2)) + 2.6 * Math.exp(-(((u - 0.371) / 0.003) ** 2)),
   hills: 30, peaks: 230, treeline: 40, pines: 0.5, reindeer: true, tunnels: [[0.318, 0.338], [0.703, 0.719]],
   river: { a: -0.9, off: -300, w: 6, col: 0x3f86a8, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 28 }, wind: [300, 7]
+};
+// Trollhättan: wet tarmac beside the Göta älv, across the canal and past the falls, with a climb through the woods.
+LEVELS.trollhattan = {
+  name: "Trollhättan", season: "host", time: "schemer", seed: 149,
+  desc: { nl: "Göta älv, sluizen en waterval in de mist", en: "Göta älv, locks and falls in the mist", sv: "Göta älv, slussar och fall i dimman" },
+  sky: 0x91a3ad, fog: [65, 265], hemi: [0xdbe8f1, 0x6d604c, 0.62], sun: [0xe3eaf0, 0.27], lamps: 0.85,
+  clouds: 1, overcast: true, rain: true, road: 0x45484f, ground: 0x68764a, grip: [5.4, 3.8, 2.6, 1],
+  route: [[326, -375, 60], [335, 5, 45], [413, 135, 38], [322, 305, 65], [-265, 310, 55], [-450, 205, 45],
+    [-390, 45, 22], [-320, 5, 22], [-235, 152, 28], [-151, 130, 25], [-195, -23, 35],
+    [-393, -160, 45], [-390, -310, 55], [-205, -355, 44], [115, -345, 50]],
+  rise: (u) => 7 + 7 * Math.cos((u - 0.06) * Math.PI * 2) + 3.4 * Math.sin(u * Math.PI * 6 + 0.7) + 1.4 * Math.sin(u * Math.PI * 12),
+  hills: 25, pines: 0.65, river: { a: Math.PI / 2, off: 15, w: 15, col: 0x365764, bridge: "arch" },
+  locks: { bridge: 0, up: 40 }, falls: { bridge: 1, up: 65, h: 18, bank: -3 }, wind: [225, 5.5]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
