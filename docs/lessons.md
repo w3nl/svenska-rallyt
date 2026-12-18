@@ -24,8 +24,12 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Read the library when players take long to meet.** Two players in one room sometimes waited minutes. Trystero
   0.21.6 answers an offer only once ICE gathering is complete (up to 5 s) but drops its own offer after 4.8 s, so one
   slow STUN server made every answer too late; and after a relay reconnects it never subscribes to the room again, so
-  an open tab slowly went deaf. `quickIce()` and `roomCheck()` in `js/net.js` work round both; a `leave()` also only
-  closes the room 0.1 s later, so wait for it (`NET.leaving`) before joining again.
+  an open tab slowly went deaf. We worked round both first and then moved to Trystero 0.27, which fixes them; a
+  `leave()` also takes a moment, so wait for it (`NET.leaving`) before joining again.
+- **An upgrade can drop an option without a word.** Trystero 0.27 reads its relays from `relayConfig.urls`, and
+  silently ignored our `relayUrls`, so the game used Trystero's own list instead of `RELAYS`. Only a test with a
+  stand-in relay that logged which relay each message took showed it. After upgrading a library, check that every
+  option you pass is still read.
 - **A spectator is not on the grid.** A rule like "show the grid when it has more than one car" assumed you are on
   it; for a spectator watching a single racer it hid the only car. Test the room from a spectator's side too.
 - **Test with two real windows.** WebRTC does not run in the test browser or some previews, so the room tests fake the

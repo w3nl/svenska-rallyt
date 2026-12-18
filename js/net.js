@@ -15,12 +15,12 @@
 //   knock {i, x, z, vx, vz, w, r, lv} you knocked obstacle number i (standing at x, z) over in race r on level lv:
 //                                  it flies off at vx, vz with your car's spin w, the same on every screen
 
-const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.21.6/+esm";
+const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm";
 const APP_ID = "nl.w3nl.svenska-rallyt";
 // The public Nostr relays through which players in a room find each other (after that the game goes browser to
-// browser). Trystero 0.21.6 would pick 5 from its own list of 2024, and many of those relays have since gone, so two
-// players could sit in the same room and never meet. These come from the list Trystero keeps today (0.27); everyone
-// uses all of them, so one living relay in common is enough. Changing the list changes where rooms meet: raise
+// browser). Trystero would pick 5 from its own list, and relays come and go, so two players could sit in the same
+// room and never meet. These come from Trystero's list (0.27); everyone uses all of them, so one living relay in
+// common is enough. Changing the list changes where rooms meet: raise
 // NET_PROTO with it.
 const RELAYS = [
   "relay.primal.net", "relay.nostr.net", "relay.snort.social", "relay.ditto.pub", "nostr-pub.wellorder.net",
@@ -30,7 +30,7 @@ const RELAYS = [
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 11;
+const NET_PROTO = 12; // 12: Trystero 0.27, whose signalling older games cannot understand
 
 const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
@@ -115,46 +115,68 @@ async function netJoin(code, host) {
   NET.code = code;
   NET.host = roomHost(code, host);
   NET.fresh = true; NET.late = false;
-  netStatus(t("connecting")); // canStart() is false from here until the room is joined
+  netStatus(t("connectServers")); // canStart() is false from here until the room is joined
   let lib;
   try { lib = await import(TRYSTERO_URL); }
   catch (e) { NET.code = ""; netStatus(t("noLib")); return; }
-  // Trystero closes a room it leaves only ~0.1 s later, and until then joinRoom() hands back that dying room
+  // Trystero refuses to join a room again until it has finished leaving it
   await NET.leaving;
   if (NET.code !== code) return; // left or joined another room meanwhile
   if (typeof RTCPeerConnection === "undefined") { NET.code = ""; netStatus(t("noRtc")); return; }
-  NET.lib = lib; NET.relays = lib.getRelaySockets || null;
-  if (!openRoom(lib, code)) { NET.code = ""; netStatus(t("joinFailed")); return; }
-  NET.selfId = lib.selfId; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null;
+  NET.relays = lib.getRelaySockets || null;
+  const room = openRoom(lib, code);
+  if (!room) { NET.code = ""; netStatus(t("joinFailed")); return; }
+  NET.joining = room; // left by netLeave() too, should you leave before it is ready
+  // your id in the room (Trystero 0.27 makes its keys first); one per tab, so two windows are two players
+  let self;
+  try { self = await room.getSelf(); } catch (e) { self = null; }
+  if (NET.joining !== room) return; // left (or joined another room) meanwhile: netLeave() left this one
+  if (!self || !self.peerId) { netLeave(); netStatus(t("joinFailed")); return; }
+  NET.joining = null; NET.room = room; NET.selfId = self.peerId; // (netLeave() emptied the players and results)
   // a fresh room: forget the old room's races (joining only happens from the menu, where no race is on)
   if (!racingNow()) { NET.race = ""; NET.top = ""; NET.epoch = 0; }
-  NET.joinedAt = performance.now();
+  NET.joinedAt = NET.aloneAt = performance.now();
   setTimeout(() => netStatus(""), SYNC_WAIT + 50);
-  clearInterval(NET.check); NET.check = setInterval(roomCheck, 1000);
   netStatus("");
   // the address bar gets the whole invitation link (track and version) from onNetChange() in main.js
   try { history.replaceState(null, "", "?room=" + code); } catch (_) {}
 }
 
-// Opens room `code` through the library and listens to it; false when the library refuses. Called on joining, and
-// again by roomCheck() while you are alone in the room.
+// Opens room `code` through the library and listens to it; null when the library refuses. identity "none": the
+// keys that sign who you are live only as long as the page, nothing is stored (as in privacy.html), and every tab is
+// a player of its own. Messages carry the sender's peerId, one per tab.
 function openRoom(lib, code) {
   let room;
-  const Pc = typeof RTCPeerConnection === "function" ? quickIce(RTCPeerConnection) : undefined;
-  try { room = lib.joinRoom({ appId: APP_ID, relayUrls: RELAYS, rtcPolyfill: Pc }, "kamer-v" + NET_PROTO + "-" + code); }
-  catch (e) { return false; }
-  NET.room = room; NET.openedAt = performance.now(); NET.sockets = relaySockets();
-  const act = (name) => { const [send, get] = room.makeAction(name); NET.send[name] = send; return get; };
+  try { room = lib.joinRoom({ appId: APP_ID, relayConfig: { urls: RELAYS }, identity: "none" }, "kamer-v" + NET_PROTO + "-" + code); }
+  catch (e) { return null; }
+  // a targeted send to someone who just left rejects: nothing to do about it
+  const act = (name) => {
+    const a = room.makeAction(name);
+    NET.send[name] = (data, to) => Promise.resolve(a.send(data, to ? { target: to } : undefined)).catch(() => {});
+    return (fn) => a.onMessage((d, from) => fn(d, from && from.peerId));
+  };
   const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done"), getKnock = act("knock");
 
-  room.onPeerJoin((id) => {
+  room.onPeerJoin(({ peerId: id }) => {
     NET.peers[id] = NET.peers[id] || { id, cur: null };
     NET.peerAt = performance.now();
     NET.send.hello(myHello(), id); netStatus("");
     setTimeout(() => netStatus(""), SYNC_WAIT + 50);
   });
-  room.onPeerLeave((id) => { removePeer(id); netStatus(""); });
+  // someone who was in the room leaves: say so for a few seconds (searchNote() in main.js)
+  room.onPeerLeave(({ peerId: id }) => {
+    const p = NET.peers[id];
+    if (p && p.hello) NET.note = { key: "peerLeft", name: p.name, until: performance.now() + 6000 };
+    removePeer(id);
+    if (!peerCount()) NET.aloneAt = performance.now(); // the search starts again: its seconds count from here
+    netStatus("");
+  });
+  // found through a relay, but no direct connection (WebRTC) could be made: Trystero tries again; say so meanwhile
+  if (typeof room.onError === "function") room.onError((err) => {
+    if (err && err.code === "peer-connect-failed") { NET.note = { key: "peerFailed", until: performance.now() + 12000 }; netStatus(""); }
+  });
   getHello((d, id) => {
+    if (!d || !id) return;
     const p = NET.peers[id] || (NET.peers[id] = { id, cur: null });
     const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
     const name = String(d.name || t("player")).slice(0, 16);
@@ -193,58 +215,12 @@ function openRoom(lib, code) {
     if (first && typeof onPeerDone === "function") onPeerDone(id);
     if (typeof onNetChange === "function") onNetChange();
   });
-  return true;
-}
-
-// While you are alone in a room, the room is opened again: at once when a relay's connection dropped and came back,
-// and every ROOM_REFRESH anyway. Trystero 0.21.6 does not ask a relay that reconnected for the room's messages again,
-// so after a while a tab heard nobody through it any more, and two players could sit in the same room for minutes
-// without meeting. Opening the room again asks every relay afresh and announces you at once. Never while others are
-// there: that would cut the connections to them.
-const ROOM_REFRESH = 20000;
-async function roomCheck() {
-  const old = NET.room, code = NET.code;
-  if (!old || !NET.lib || !code || NET.reopen || peerCount()) return;
-  const now = relaySockets(), was = NET.sockets || {};
-  const back = Object.keys(now).some((u) => was[u] && now[u] !== was[u] && now[u].readyState === 1);
-  if (!back && performance.now() - NET.openedAt < ROOM_REFRESH) return;
-  NET.reopen = true;
-  try { await old.leave(); } catch (_) {} // the same room is only given anew once the old one is closed
-  NET.reopen = false;
-  if (NET.room !== old || NET.code !== code) return; // left, or joined another room, meanwhile
-  for (const id in NET.peers) removePeer(id); // anyone who came in through the old room in that moment meets us again
-  if (!openRoom(NET.lib, code)) { NET.room = null; NET.code = ""; netStatus(t("joinFailed")); }
-  else netStatus("");
-}
-// the relays' sockets now, by address (a relay that reconnected has a new socket)
-function relaySockets() {
-  try { return Object.assign({}, NET.relays ? NET.relays() : {}); } catch (_) { return {}; }
-}
-// Trystero 0.21.6 waits until the browser has gathered all its ICE candidates (up to 5 s) before it answers an
-// offer, but drops its own offer 4.8 s after sending it. With one slow or unreachable STUN server every answer came
-// too late, and players could take minutes to meet, if they met at all. This RTCPeerConnection reports gathering as
-// complete after ICE_WAIT (or sooner, when it really is), with the candidates found so far: by then those through
-// STUN are in, which usually answer within a fraction of a second.
-const ICE_WAIT = 2000;
-function quickIce(Base) {
-  return class extends Base {
-    get iceGatheringState() { return this.iceDone ? "complete" : super.iceGatheringState; }
-    async setLocalDescription(...a) {
-      const r = await super.setLocalDescription(...a);
-      clearTimeout(this.iceTimer); this.iceDone = false;
-      this.iceTimer = setTimeout(() => {
-        if (this.signalingState === "closed" || super.iceGatheringState === "complete") return;
-        this.iceDone = true;
-        try { this.dispatchEvent(new Event("icegatheringstatechange")); } catch (_) {}
-      }, ICE_WAIT);
-      return r;
-    }
-  };
+  return room;
 }
 
 function netLeave() {
-  clearInterval(NET.check);
-  if (NET.room) { try { NET.leaving = Promise.resolve(NET.room.leave()).catch(() => {}); } catch (_) {} }
+  const was = NET.room || NET.joining; NET.joining = null;
+  if (was) { try { NET.leaving = Promise.resolve(was.leave()).catch(() => {}); } catch (_) {} }
   for (const id in NET.peers) removePeer(id);
   NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.pend = null; NET.race = ""; NET.top = ""; NET.epoch = 0;
   try { history.replaceState(null, "", location.pathname); } catch (_) {}

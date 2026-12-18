@@ -5,7 +5,7 @@ const { seed, noErrors } = require("./helpers");
 
 // a stand-in for the P2P library, so a link can really join (WebRTC does not run in the test browser), also when
 // the address bar holds a room's link and a test reloads the page
-const fakeLib = "export const selfId = 'me'; export function joinRoom() { return { makeAction() { return [() => {}, () => {}]; }, onPeerJoin() {}, onPeerLeave() {}, leave() {} }; }";
+const fakeLib = "export function joinRoom() { return { makeAction() { return { send: async () => {}, onMessage() {} }; }, onPeerJoin() {}, onPeerLeave() {}, leave: async () => {}, getSelf: async () => ({ peerId: 'me', userId: 'u' }) }; }";
 
 test.beforeEach(async ({ page }) => {
   await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
@@ -68,6 +68,27 @@ test("an empty room says how the search goes", async ({ page }) => {
   await expect(page.locator("#netStatus")).toContainText("No connection to the servers");
   await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 } }); NET.joinedAt -= 20000; onNetChange(); });
   await expect(page.locator("#netStatus")).toContainText("nobody found yet in room ABCDE");
+});
+
+test("the room says each step: searching with the seconds, a player found and connecting, a failed try, someone leaving", async ({ page }) => {
+  const st = page.locator("#netStatus");
+  await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 } }); NET.joinedAt = performance.now() - 7500; onNetChange(); });
+  await expect(st).toHaveText("Connected to 1 of 1 servers · looking for players… (7 s)");
+  // Trystero has a connection, the hello has not come yet
+  await page.evaluate(() => { NET.peers.x = { id: "x", cur: null }; onNetChange(); });
+  await expect(st).toHaveText("Player found, connecting…");
+  await page.evaluate(() => { delete NET.peers.x; NET.note = { key: "peerFailed", until: performance.now() + 5000 }; onNetChange(); });
+  await expect(st).toContainText("a direct connection failed");
+  await expect(st).toContainText("looking for players");
+  await page.evaluate(() => { NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 5000 }; peer("h", { name: "Anna" }); });
+  await expect(st).toHaveText("Bo left the room");
+  await page.evaluate(() => { NET.note.until = 0; onNetChange(); });
+  await expect(st).toHaveText("");
+  await page.evaluate(() => { setLang("sv"); onNetChange(); NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 5000 }; onNetChange(); });
+  await expect(st).toHaveText("Bo lämnade rummet");
+  // alone again: the search's seconds start afresh
+  await page.evaluate(() => { setLang("en"); NET.note = null; delete NET.peers.h; NET.aloneAt = performance.now() - 2500; onNetChange(); });
+  await expect(st).toHaveText("Connected to 1 of 1 servers · looking for players… (2 s)");
 });
 
 test("the room maker starts for everyone; all count down from 3 and see each other, first on the grid, then driving", async ({ page }) => {
@@ -206,49 +227,45 @@ test("a spectator sees the only racer: on the grid in the menu, and in their gri
   expect(r).toEqual({ menu: { seen: true, at: 0, mine: false }, framed: 0, watch: ["watch", true] });
 });
 
-test("alone in a room, the room is opened again when a relay reconnects, and now and then; never with others there", async ({ page }) => {
+test("joining talks to Trystero 0.27: one id per tab, messages with their sender, and a room left before joining again", async ({ page }) => {
+  // the library, as netJoin() imports it, hands over to a stand-in made in the page
+  await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a); export const getRelaySockets = () => window.__lib.getRelaySockets();" }));
   const r = await page.evaluate(async () => {
-    const opened = [], sock = { readyState: 1 };
-    let closing = 0;
-    // a stand-in for the library: a room's leave() takes a moment, as Trystero's does
-    NET.lib = { joinRoom: (cfg, id) => { opened.push([id, closing]); return { makeAction: () => [() => {}, () => {}], onPeerJoin() {}, onPeerLeave() {}, leave: () => { closing++; return new Promise((res) => setTimeout(() => { closing--; res(); }, 120)); } }; } };
-    NET.relays = () => ({ "wss://a": sock });
-    NET.room = NET.lib.joinRoom({}, "first"); opened.length = 0;
-    NET.sockets = relaySockets(); NET.openedAt = performance.now();
-    await roomCheck(); const quiet = opened.length;             // nothing changed: stays
-    NET.relays = () => ({ "wss://a": { readyState: 1 } });      // the relay dropped and came back
-    await roomCheck(); const back = opened.slice();
-    NET.openedAt -= ROOM_REFRESH; peer("g", { name: "Bo" });    // long alone, but now someone is there
-    await roomCheck(); const company = opened.length;
-    delete NET.peers.g;
-    await roomCheck(); const refresh = opened.length;
-    return { quiet, back, company, refresh, pc: typeof quickIce };
+    netLeave();
+    const log = [], handlers = {}, actions = {};
+    let open = 0;
+    // a stand-in for Trystero 0.27: joining a room that is still open throws, leave() takes a moment
+    const lib = {
+      getRelaySockets: () => ({}),
+      joinRoom(cfg, id) {
+        if (open) throw new Error("already joined");
+        open++; log.push(["join", cfg.identity, id]);
+        return {
+          makeAction: (name) => (actions[name] = { sent: [], send(d, o) { this.sent.push([d, o]); return o ? Promise.reject(new Error("gone")) : Promise.resolve(); }, onMessage(fn) { this.fn = fn; } }),
+          onPeerJoin: (fn) => (handlers.join = fn), onPeerLeave: (fn) => (handlers.leave = fn),
+          getSelf: async () => ({ peerId: "P" + open, userId: "U" }),
+          leave: () => new Promise((res) => setTimeout(() => { open--; log.push(["left"]); res(); }, 100)),
+        };
+      },
+    };
+    window.__lib = lib;
+    await netJoin("abcde", true);
+    const first = { self: NET.selfId, code: NET.code };
+    handlers.join({ peerId: "Q", userId: "V" });
+    const hello = actions.hello.sent.pop();
+    actions.hello.fn({ name: "Bo", car: 1, level, v: GAME_VERSION }, { peerId: "Q", userId: "V" });
+    const peer = NET.peers.Q && [NET.peers.Q.name, NET.peers.Q.hello];
+    handlers.leave({ peerId: "Q", userId: "V" });
+    const gone = !NET.peers.Q;
+    await netJoin("fghij", false); // another room: waits until the first one is closed
+    return { log, first, hello: [hello[0].name !== undefined, hello[1]], peer, gone, second: NET.selfId };
   });
-  expect(r.quiet).toBe(0);
-  // opened again in the same room, only once the old one was closed
-  expect(r.back).toEqual([[expect.stringMatching(/-ABCDE$/), 0]]);
-  expect(r.company).toBe(1);
-  expect(r.refresh).toBe(2);
-});
-
-test("a peer connection reports its ICE candidates complete after ICE_WAIT, so an answer is not too late", async ({ page }) => {
-  const r = await page.evaluate(async () => {
-    // a stand-in for RTCPeerConnection whose gathering never ends (a STUN server that does not answer)
-    class Slow extends EventTarget {
-      get iceGatheringState() { return "gathering"; }
-      get signalingState() { return "stable"; }
-      async setLocalDescription() {}
-    }
-    const pc = new (quickIce(Slow))(), t0 = performance.now();
-    await pc.setLocalDescription();
-    const before = pc.iceGatheringState;
-    await new Promise((res) => pc.addEventListener("icegatheringstatechange", res));
-    return { before, after: pc.iceGatheringState, ms: performance.now() - t0 };
-  });
-  expect(r.before).toBe("gathering");
-  expect(r.after).toBe("complete");
-  expect(r.ms).toBeGreaterThan(1900);
-  expect(r.ms).toBeLessThan(4500); // well before Trystero drops its offer (4.8 s)
+  expect(r.first).toEqual({ self: "P1", code: "ABCDE" });
+  expect(r.hello).toEqual([true, { target: "Q" }]); // a newcomer gets your hello
+  expect(r.peer).toEqual(["Bo", true]);
+  expect(r.gone).toBe(true);
+  expect(r.log).toEqual([["join", "none", expect.stringMatching(/-ABCDE$/)], ["left"], ["join", "none", expect.stringMatching(/-FGHIJ$/)]]);
+  expect(r.second).toBe("P1");
 });
 
 test("a host who watches still starts the race, for the racers only; with no racers there is nothing to start", async ({ page }) => {
