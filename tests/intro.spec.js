@@ -1,7 +1,7 @@
 // The intro (js/intro.js): a short film in the game's own world, played the first time Start is pressed on your
 // own and again with 🎬 Intro; any key, tap or button skips it; it never leaves anything behind.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors } = require("./helpers");
+const { seed, installFrameStepper, noErrors } = require("./helpers");
 
 // seed() marks the intro as seen; these tests take that away again
 async function fresh(page, lang = "en") {
@@ -19,11 +19,13 @@ test("the first Start plays the intro, a key skips it and the race starts", asyn
   await expect(page.locator("#menu")).toBeHidden();
   await expect(page.locator("#hud")).toBeHidden();
   // the press that started it does not skip it; a later one does
-  await page.evaluate(() => { INTRO.at = performance.now(); uiAction("ok", "pad"); });
-  expect(await page.evaluate(() => mode)).toBe("intro");
-  await page.evaluate(() => { run(30); INTRO.at -= 1000; });
-  await page.keyboard.press("Escape");
-  expect(await page.evaluate(() => [mode, countdown > 0, !!INTRO, localStorage.getItem("rallyt-intro")])).toEqual(["race", true, false, "1"]);
+  expect(await page.evaluate(() => { INTRO.at = performance.now(); uiAction("ok", "pad"); return mode; })).toBe("intro");
+  const after = await page.evaluate(() => {
+    run(30); INTRO.at -= 1000;
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+    return [mode, countdown > 0, !!INTRO, localStorage.getItem("rallyt-intro")];
+  });
+  expect(after).toEqual(["race", true, false, "1"]);
   await expect(page.locator("#intro")).toBeHidden();
   // seen once: the next Start races straight away
   await page.evaluate(() => { toMenu(); document.getElementById("go").click(); });
@@ -33,28 +35,29 @@ test("the first Start plays the intro, a key skips it and the race starts", asyn
 test("the intro plays all its shots by itself and gives back the track and car you had", async ({ page }) => {
   await seed(page);
   await page.evaluate(() => { setLevel("jamtland", true); setCar(CARS.findIndex((c) => c.name === "Örn")); });
+  await page.evaluate(installFrameStepper);
   await page.click("#introBtn");
   const seen = await page.evaluate(() => {
-    const shots = [], frames = [];
+    const shots = [], views = [];
     for (let n = 0; n < INTRO_LEN + 5 && mode === "intro"; n++) {
       if (!shots.includes(INTRO.i)) shots.push(INTRO.i);
       run(1);
       if (n % 40 === 0 && mode === "intro") {
-        render(1, 1 / 60);
+        frames(1);
         // the cars are on the road (or beside it in their lane), the camera is not under the ground
         const c = INTRO.cars[0].mesh.group.position, i = nearest(c.x, c.z, 0, M / 2), s = S[i];
-        frames.push({ off: Math.hypot(c.x - s.x, c.z - s.z), cam: camera.position.y - groundY(camera.position.x, camera.position.z), lv: T.key });
+        views.push({ off: Math.hypot(c.x - s.x, c.z - s.z), cam: camera.position.y - groundY(camera.position.x, camera.position.z), lv: T.key });
       }
     }
     render(1, 1 / 60);
-    return { shots, frames, mode, level, car: CARS[carI].name, hidden: document.getElementById("intro").hidden, vis: me.group.visible };
+    return { shots, views, mode, level, car: CARS[carI].name, hidden: document.getElementById("intro").hidden, vis: me.group.visible };
   });
   expect(seen.shots).toEqual([0, 1, 2, 3, 4, 5]);
   expect(seen.mode).toBe("menu"); // the 🎬 button goes back to the menu, not into a race
   expect([seen.level, seen.car, seen.hidden, seen.vis]).toEqual(["jamtland", "Örn", true, true]);
   expect(await page.evaluate(() => T.key)).toBe("jamtland");
-  expect(new Set(seen.frames.map((f) => f.lv)).size).toBe(6); // a shot on each of six levels
-  for (const f of seen.frames) {
+  expect(new Set(seen.views.map((f) => f.lv)).size).toBe(6); // a shot on each of six levels
+  for (const f of seen.views) {
     expect(f.off).toBeLessThan(6);
     expect(f.cam).toBeGreaterThan(-0.5);
   }
@@ -62,19 +65,27 @@ test("the intro plays all its shots by itself and gives back the track and car y
 });
 
 test("a tap skips the intro; the skip button and captions speak the player's language", async ({ page }) => {
-  for (const [lang, skip, cap] of [["nl", "Overslaan", "Zomer in Småland"], ["sv", "Hoppa över", "Sommar i Småland"], ["en", "Skip", "Summer in Småland"]]) {
-    await fresh(page, lang);
-    await page.evaluate(() => openIntro(null));
-    await expect(page.locator("#introSkip")).toContainText(skip);
-    await expect(page.locator("#introCap")).toContainText(cap);
-    await page.evaluate(() => { run(60); render(1, 1 / 60); });
-    expect(+(await page.locator("#introCap").evaluate((el) => el.style.opacity))).toBeGreaterThan(0.5);
-    await page.evaluate(() => (INTRO.at -= 1000));
-    // a tap anywhere skips (also on the button: the press itself, before the click)
-    const box = await page.locator("#introSkip").boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    expect(await page.evaluate(() => [mode, !!INTRO])).toEqual(["menu", false]);
+  await seed(page);
+  await page.evaluate(installFrameStepper);
+  const texts = await page.evaluate(() => {
+    openIntro(null);
+    return ["nl", "sv", "en"].map((lang) => {
+      setLang(lang);
+      introShot(0);
+      run(60); frames(1);
+      return { skip: $("introSkip").textContent, cap: $("introCap").textContent, opacity: +$("introCap").style.opacity };
+    });
+  });
+  for (const [i, [skip, cap]] of [["Overslaan", "Zomer in Småland"], ["Hoppa över", "Sommar i Småland"], ["Skip", "Summer in Småland"]].entries()) {
+    expect(texts[i].skip).toContain(skip);
+    expect(texts[i].cap).toContain(cap);
+    expect(texts[i].opacity).toBeGreaterThan(0.5);
   }
+  await page.evaluate(() => (INTRO.at -= 1000));
+  // a tap anywhere skips (also on the button: the press itself, before the click)
+  const box = await page.locator("#introSkip").boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect(await page.evaluate(() => [mode, !!INTRO])).toEqual(["menu", false]);
 });
 
 test("with an older cached intro.js, Start just races", async ({ page }) => {

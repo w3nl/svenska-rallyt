@@ -6,8 +6,7 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("the countdown starts the race, and gas drives the car", async ({ page }) => {
-  await page.evaluate(() => startRace(true));
-  expect(await page.evaluate(() => [mode, st.running])).toEqual(["race", false]);
+  expect(await page.evaluate(() => { startRace(true); return [mode, st.running]; })).toEqual(["race", false]);
   await startAndGo(page);
   // Lodjur on tarmac: v(t) = top·(1 − e^(−b·t)), about 22 km/h after 2 seconds of full gas
   const kmh = await page.evaluate(() => { run(120, () => { input.gas = 1; }); input.gas = 0; return st.vf * 3.6; });
@@ -156,7 +155,8 @@ test("the menu leaves the race; a new race clears watching", async ({ page }) =>
 });
 
 test("the route map shows the road and the cars, and M, the button or Select turn it off and on", async ({ page }) => {
-  await expect(page.locator("#map")).toBeHidden(); // not in the menu
+  await page.evaluate(() => { SETTINGS.map = true; });
+  await expect(page.locator("#map")).toBeVisible(); // in the menu it shows the chosen road (tests/stage.spec.js)
   await page.evaluate(() => startRace(true));
   await startAndGo(page);
   await expect(page.locator("#map")).toBeVisible();

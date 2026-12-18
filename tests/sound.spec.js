@@ -3,13 +3,19 @@
 const { test, expect } = require("@playwright/test");
 const { seed, noErrors, startAndGo } = require("./helpers");
 
-test.beforeEach(async ({ page }) => { await seed(page); });
-test.afterEach(async ({ page }) => { noErrors(page); });
+const gameTest = test.extend({
+  async page({ page }, use) {
+    await seed(page);
+    await use(page);
+    noErrors(page);
+  }
+});
 
 test("the tyres: a rumble on tarmac, gravel crunches and throws stones, snow crunches softer, a slide on tarmac squeals", async ({ page }) => {
+  await page.addScriptTag({ path: require.resolve("../js/audio.js") });
   const r = await page.evaluate(() => ({
     still: tyreMix("gravel", 0, 0),
-    road: tyreMix("road", 25, 0), slide: tyreMix("road", 25, 9),
+    road: tyreMix("road", 25, 0), slide: tyreMix("road", 25, 9), corner: tyreMix("road", 25, 4), spin: tyreMix("road", 25, 14),
     gravel: tyreMix("gravel", 25, 0), snow: tyreMix("snow", 25, 0), ice: tyreMix("ice", 25, 0),
     slow: tyreMix("gravel", 8, 0)
   }));
@@ -17,6 +23,9 @@ test("the tyres: a rumble on tarmac, gravel crunches and throws stones, snow cru
   expect(r.road.grain).toBe(0);
   expect(r.road.squeal).toBe(0);
   expect(r.slide.squeal).toBeGreaterThan(0);
+  expect(r.corner.squeal).toBe(0); // fast through a bend the tyres hold on and hiss, they do not squeal
+  expect(r.spin.squeal).toBeGreaterThan(r.slide.squeal * 2); // a real slide squeals, more the further it goes
+  expect(r.spin.squeal).toBeLessThan(0.06);
   expect(r.gravel.grain).toBeGreaterThan(0);
   expect(r.gravel.stones).toBeGreaterThan(0);
   expect(r.gravel.rumble).toBeGreaterThan(r.road.rumble);
@@ -27,9 +36,9 @@ test("the tyres: a rumble on tarmac, gravel crunches and throws stones, snow cru
   expect(r.slow.grain).toBeLessThan(r.gravel.grain);
 });
 
-test("what the tyres roll over follows the level and where the car is", async ({ page }) => {
+gameTest("what the tyres roll over follows the level and where the car is", async ({ page }) => {
   const r = await page.evaluate(() => {
-    const on = (lv) => { setLevel(lv, true); return [0, 1, 2, 3].map(tyreSurface); };
+    const on = (lv) => { if (lv !== level) setLevel(lv, true); return [0, 1, 2, 3].map(tyreSurface); };
     return { smaland: on("smaland"), jamtland: on("jamtland"), varmland: on("varmland") };
   });
   expect(r.smaland).toEqual(["road", "gravel", "gravel", "ice"]);
@@ -37,7 +46,7 @@ test("what the tyres roll over follows the level and where the car is", async ({
   expect(r.varmland).toEqual(["snow", "snow", "snow", "ice"]);
 });
 
-test("in a race the tyres sound with the car's speed and slide, and fall silent in the menu", async ({ page }) => {
+gameTest("in a race the tyres sound with the car's speed and slide, and fall silent in the menu", async ({ page }) => {
   await startAndGo(page);
   const r = await page.evaluate(() => {
     const calls = []; const real = tyreVoice;
@@ -57,7 +66,7 @@ test("in a race the tyres sound with the car's speed and slide, and fall silent 
   expect(r.menu[3]).toBe(0);
 });
 
-test("a gear change is heard: up and down, a turbo blows off its boost, and the whistle can be heard", async ({ page }) => {
+gameTest("a gear change is heard: up and down, a turbo blows off its boost, and the whistle can be heard", async ({ page }) => {
   const r = await page.evaluate(() => {
     unlockAudio(); engineGraph();
     const heard = []; const real = shiftSound;

@@ -72,31 +72,35 @@ function drawLevel(key) {
   // the road: dark edge, then the surface, bridges brown and tunnels dashed over it
   const line = (pick, width, colour, dash) => {
     g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash || []); g.lineCap = dash ? "butt" : "round"; g.beginPath();
-    for (let i = 0; i < M; i++) { if (!pick(i)) continue; const s = S[i], n = S[(i + 1) % M], [a, b] = f(s.x, s.z), [c, d] = f(n.x, n.z); g.moveTo(a, b); g.lineTo(c, d); }
+    for (let i = 0; i < M; i++) { if (!pick(i) || (T.stage && i === M - 1)) continue; const s = S[i], n = S[(i + 1) % M], [a, b] = f(s.x, s.z), [c, d] = f(n.x, n.z); g.moveTo(a, b); g.lineTo(c, d); }
     g.stroke(); g.setLineDash([]);
   };
   line(() => true, 14 / PX, "rgba(0,0,0,0.55)"); line(() => true, 9 / PX, "#f4f1ea");
   line((i) => bridgeK[i] && bridgeK[(i + 1) % M], 9 / PX, "#a8743f");
   line((i) => tunnelK[i] && tunnelK[(i + 1) % M], 9 / PX, "#222", [10, 7]);
   if (life.people) { g.fillStyle = "#e0359c"; for (const p of life.people.list) { const [a, b] = f(p.x, p.z); g.fillRect(a - 1.5, b - 1.5, 3, 3); } }
-  const s0 = S[0], [sa, sb] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [sc, sd] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
-  g.strokeStyle = "#ffd23f"; g.lineWidth = 5; g.beginPath(); g.moveTo(sa, sb); g.lineTo(sc, sd); g.stroke();
+  // the start line in yellow; a stage's finish in white
+  for (const [i, col] of T.stage ? [[0, "#ffd23f"], [T.fin, "#ffffff"]] : [[0, "#ffd23f"]]) {
+    const s0 = S[i], [sa, sb] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [sc, sd] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
+    g.strokeStyle = col; g.lineWidth = 5; g.beginPath(); g.moveTo(sa, sb); g.lineTo(sc, sd); g.stroke();
+  }
   // the direction of the lap: an arrow a little after the start
   const s1 = S[Math.round(M * 0.03)], [ax, az] = f(s1.x, s1.z);
   // on the map east (−x) is right and north (+z) up
   g.save(); g.translate(ax, az); g.rotate(Math.atan2(-s1.tz, -s1.tx)); g.fillStyle = "#ffd23f"; g.beginPath(); g.moveTo(14, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.fill(); g.restore();
   // title, legend, scale and north
   let len = 0; for (let i = 0; i < M; i++) len += Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z);
+  if (T.stage) len = T.len; // a stage: from its start to its finish
   const nb = new Set(); for (let i = 0; i < M; i++) if (bridgeK[i] && !bridgeK[(i + M - 1) % M]) nb.add(i);
   const nt = (T.tunnels || []).length;
   g.fillStyle = "#fff"; g.font = "bold 22px sans-serif"; g.textBaseline = "middle";
   g.fillText(LEVELS[key].name, 12, 23);
   const nameW = g.measureText(LEVELS[key].name).width; // in the title's own font
   g.font = "15px sans-serif";
-  const info = `${(len / 1000).toFixed(2)} km a lap · ${nb.size} bridge${nb.size === 1 ? "" : "s"} · ${nt} tunnel${nt === 1 ? "" : "s"} · ${lakes.length} lake${lakes.length === 1 ? "" : "s"} · land ${Math.round(lo)} to ${Math.round(hi)} m`;
+  const info = `${(len / 1000).toFixed(2)} km ${T.stage ? "start to finish" : "a lap"} · ${nb.size} bridge${nb.size === 1 ? "" : "s"} · ${nt} tunnel${nt === 1 ? "" : "s"} · ${lakes.length} lake${lakes.length === 1 ? "" : "s"} · land ${Math.round(lo)} to ${Math.round(hi)} m`;
   g.fillText(info, 12 + nameW + 14, 23);
   const yb = top + H + 15;
   g.fillStyle = "#fff"; g.fillRect(12, yb - 3, 100 / PX, 6); g.fillText("100 m", 20 + 100 / PX, yb);
-  g.fillText("N ↑   contours every 5 m   ▬ bridge   ┅ tunnel   ■ spectators   ▬ start", 200, yb);
+  g.fillText("N ↑   contours every 5 m   ▬ bridge   ┅ tunnel   ■ spectators   ▬ start" + (T.stage ? "   ▬ finish (white)" : ""), 200, yb);
   return cv.toDataURL("image/webp", 0.86);
 }

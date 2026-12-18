@@ -1,6 +1,7 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: sound, all made in code. A master channel with the volume, and under it the engine and the
-// effects (countdown beeps, lap chime, finish, bumps, menu ticks), each with its own switch in the settings.
+// effects (countdown beeps, lap chime, finish, bumps, menu ticks), each with its own switch in the settings. In a
+// tunnel all of it echoes (tunnelEcho()).
 // The AudioContext starts after the first key, tap or click (browsers allow sound only then).
 
 let AC = null, master = null, engineBus = null, fxBus = null, engOsc = null, engFilt = null;
@@ -148,9 +149,26 @@ function tyreMix(surface, speed, slip) {
     grain: T0.grain * moving * (0.15 + v) * (1 + sl),
     gf: T0.gf * (0.8 + 0.4 * v), gq: T0.gq,
     stones: T0.stones * moving * v * (1 + sl), // stones thrown up per tick, as a chance
-    squeal: T0.squeal * sl * Math.min(1, speed / 8) * 0.08,
+    // hard cornering slides a few m/s sideways: that only hisses; a real squeal is kept for a proper slide
+    squeal: T0.squeal * Math.max(0, Math.min(1, (Math.abs(slip) - 4) / 9)) ** 2 * Math.min(1, speed / 8) * 0.05,
     sf: 700 + 300 * sl
   };
+}
+// a waterfall's roar: deep rushing noise, louder the nearer the camera (fallsNear() in world.js gives level 0…1)
+let FV = null;
+function fallsVoice(level) {
+  if (!AC) return;
+  if (!FV) {
+    if (level <= 0) return;
+    const n = AC.sampleRate * 3, buf = AC.createBuffer(2, n, AC.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = b * 0.97 + w * 0.03; d[i] = b * 6 + w * 0.35; } }
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lo = AC.createBiquadFilter(); lo.type = "lowpass"; lo.frequency.value = 1400;
+    const g = AC.createGain(); g.gain.value = 0;
+    src.connect(lo).connect(g).connect(fxBus); src.start();
+    FV = { g };
+  }
+  FV.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.16, AC.currentTime, 0.3);
 }
 let TV = null;
 function tyreVoice(surface, speed, slip, level) {
@@ -183,6 +201,44 @@ function tyreVoice(surface, speed, slip, level) {
   TV.sqG.gain.setTargetAtTime(m.squeal, now, 0.06);
   // now and then a stone pings off the wheel arch
   if (on && Math.random() < m.stones * 0.12) tone(1800 + Math.random() * 2200, 0.03, "triangle", 0.015 + Math.random() * 0.02);
+}
+
+// In a tunnel the car's sound (the engine, the tyres and every bump) rings off the concrete walls and the vaulted
+// roof: a reverb from an impulse response made in code (a quick slap off the roof, then a flutter between the two
+// walls, TUNNEL_FLUTTER seconds apart, dying away over some two seconds in a dark, boomy tail) and a distinct echo
+// (TUNNEL_SLAP) that repeats a few times. k (0 … 1) is how far into the tunnel the listener is (tunEcho in
+// main.js): 0 outside, where only the dry sound is heard.
+const TUNNEL_FLUTTER = 0.052, TUNNEL_SLAP = 0.14;
+let TE = null;
+function tunnelEcho(k) {
+  if (!AC) return;
+  if (!TE) {
+    try {
+      const sr = AC.sampleRate, n = Math.floor(sr * 2.2), ir = AC.createBuffer(2, n, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch), off = ch ? TUNNEL_FLUTTER / 2 : 0;
+        for (let i = 0; i < n; i++) {
+          const tt = i / sr, flutter = ((tt + off) % TUNNEL_FLUTTER) < 0.004 ? 2.2 : 1;
+          d[i] = tt < 0.012 ? 0 : (Math.random() * 2 - 1) * Math.exp(-tt * 2.9) * flutter * (tt < 0.02 ? 3 : 1);
+        }
+      }
+      const send = AC.createGain(); send.gain.value = 0;
+      const conv = AC.createConvolver(); conv.buffer = ir;
+      const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; // concrete swallows the highs
+      const boom = AC.createBiquadFilter(); boom.type = "lowshelf"; boom.frequency.value = 220; boom.gain.value = 5; // and the tube booms
+      const wet = AC.createGain(); wet.gain.value = 0.9;
+      send.connect(conv).connect(lp).connect(boom).connect(wet).connect(master);
+      // the echo off the far wall: a delay that feeds back into itself, a little darker each time
+      const dl = AC.createDelay(1), fb = AC.createGain(), dlp = AC.createBiquadFilter(), dg = AC.createGain();
+      dl.delayTime.value = TUNNEL_SLAP; fb.gain.value = 0.38; dlp.type = "lowpass"; dlp.frequency.value = 1800; dg.gain.value = 0.45;
+      send.connect(dl); dl.connect(dlp).connect(fb).connect(dl); dlp.connect(dg).connect(master);
+      engineBus.connect(send); fxBus.connect(send);
+      TE = { send, level: 0 };
+    } catch (_) { TE = { send: null, level: 0 }; }
+  }
+  k = Math.max(0, Math.min(1, k || 0));
+  if (TE.send && Math.abs(k - TE.level) > 0.002) TE.send.gain.setTargetAtTime(k * 0.8, AC.currentTime, 0.06);
+  TE.level = k;
 }
 
 function tone(freq, dur, type = "square", vol = 0.12, slide = 0) {

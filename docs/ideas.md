@@ -32,11 +32,14 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 
 ## Tracks
 
-- **More stages**: a Gotland coast road along the sea, a mountain pass in Jämtland, a forest stage with jumps.
+- **More stages**: a Gotland coast road along the sea *(built: Gotland)*, a mountain pass *(built: Stekenjokk, 7 km with two tunnels and a waterfall by the first bridge; more waterfalls could go on other rivers through `falls`)*, a forest stage with jumps.
+- **Trollhättan**: a level round the town on the Göta älv with its locks, the falls and the canal, home of the classic Swedish turbo hatchbacks and of many of their drivers and fans to this day. A route along the river and the locks, with a bridge over the falls.
+- **Round Göteborg**: a level for the fans of the boxy Swedish estates and saloons built there: the archipelago coast with its bare granite and red boathouses, or the forests and lakes inland.
+- **Waterfalls on other rivers** through `falls`: Jämtland has big ones (Tännforsen, for one).
 - **Height on the road itself**: crests and jumps, not only hills beside the road.
-- **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps.
+- **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps. *(built: `stage` in `LEVELS`, Stekenjokk; a championship of several stages is still to do)*
 - **Weather**: rain and puddles in summer, fog, a sunset.
-- **Tunnels** in a new level: the road through a rock face or under a mountain, dark inside with lamps along the wall and the headlights on, the sound echoing, and daylight at the end. The road's samples inside would need a roof the camera stays under, and no decor or terrain on top of the road there.
+- **Tunnels** in a new level: the road through a rock face or under a mountain, dark inside with lamps along the wall and the headlights on, the sound echoing, and daylight at the end. *(built: Jämtland, Abisko, Höga Kusten, Stekenjokk; the echo is `tunnelEcho()` in `js/audio.js`, and a high camera comes down to the low one near a tunnel, `tunCam` in `js/main.js`)*
 - **Animals that run away** *(built: `stepFlight()` in `js/collide.js`)*: a moose or a reindeer bolts from a car that comes near, away from the road, and walks back once it is calm; a reindeer is shyer than a moose.
 
 ## Racing together
@@ -49,6 +52,8 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **Spectators can pick who to follow** *(built: ◀ ▶ while watching)*, and a free camera *(built: `toggleFreeCam()`, `flyCam()` in `js/main.js`)*.
 
 ## The game around it
+
+- **The route map in the menu**, so you see how the chosen road runs *(built: `drawMap()` in `js/main.js` also draws in the menu)*.
 
 - **A championship**: several stages in a row, points per stage, a table at the end.
 - **Statistics**: total distance, best laps per car and season.

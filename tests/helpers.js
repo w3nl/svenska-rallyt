@@ -37,7 +37,17 @@ async function startAndGo(page) {
   expect(await page.evaluate(() => st.running)).toBe(true);
 }
 
+// Install with page.evaluate(): step the frame logic without drawing a burst of software WebGL frames.
+function installFrameStepper(defaultDt = 1 / 60) {
+  window.frames = (n, dt = defaultDt, beforeFrame) => {
+    const draw = renderer.render;
+    renderer.render = () => {};
+    try { for (let i = 0; i < n; i++) { beforeFrame?.(); render(1, dt); } }
+    finally { renderer.render = draw; }
+  };
+}
+
 /** No errors in the page or the console. */
 function noErrors(page) { expect(page.errors, page.errors.join("\n")).toEqual([]); }
 
-module.exports = { seed, startAndGo, noErrors };
+module.exports = { seed, startAndGo, installFrameStepper, noErrors };

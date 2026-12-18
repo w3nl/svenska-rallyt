@@ -100,6 +100,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   that waited for the game loop failed now and then (the gas pad, the flags). Play exact steps with `run(n)`, call what
   a frame would call (`pollInput()`) yourself, and set up what the frame depends on (put the camera beside the flag that
   is checked, since far flags are not waved).
+- **Step frame logic without drawing every frame.** Software WebGL made bursts of frames slow enough that a fake
+  racer's single position went stale during a spectator test. Use `installFrameStepper()` for camera, HUD and sound
+  state, and refresh a simulated live racer's position before each step. For a pure audio mix, load only `audio.js`.
 - **Find flaky tests by running under load.** `npx playwright test --workers=6 --repeat-each=2` on a small machine
   makes timing problems show up locally instead of once in a while on CI. Look for "retry #1" in the CI logs too: a
   test that passes only on retry is a bug.
@@ -110,6 +113,7 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   text at once in `page.evaluate()` (`searchNote()`), not with a waiting `toHaveText()`.
 - **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
   real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
+  Check fleeting state, such as a countdown just starting, in the same browser evaluation that triggers it.
 - **Watch how long CI takes, not only whether it is green.** When the levels grew, the test job passed its 20-minute
   limit and was cancelled with no failing test to point at. Profiling showed most of a level's build went into the
   distance to the road for every point of the land (now looked up in a grid, `trackDist()`), and every test loaded the
@@ -117,6 +121,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   took 30 to 50 s, against 3 to 5 s here, because the game draws every frame in software at high quality (shadows,
   grass) while the test runs. The tests now start at low quality unless they ask for another (`seed()`). The suite went
   from 8.6 to 3.5 minutes here. Compare a test's time on CI with its time locally: a large gap points at drawing.
+  When the growing suite hit the 30-minute limit again, we split it across two GitHub runners (`tests.yml`), each
+  with its own failure report. Both shards still run even if one fails.
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.

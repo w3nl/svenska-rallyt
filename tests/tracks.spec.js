@@ -18,6 +18,14 @@ test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season an
   await page.click("#lNext"); await page.click("#lNext");
   await expect(page.locator("#lName")).toHaveText("Jämtland");
   await expect(page.locator("#lDesc")).toHaveText("☀ Summer · Fells, a gravel road and reindeer");
+  // how far the race is: the laps times a lap's length, in all three languages
+  const lap = await page.evaluate(() => num(T.len / 1000, 1) + "\u00a0km = " + num(T.len * LAPS / 1000, 1) + "\u00a0km");
+  await expect(page.locator("#lLen")).toHaveText("🔁 3 laps × " + lap);
+  await page.evaluate(() => setLang("nl"));
+  await expect(page.locator("#lLen")).toHaveText("🔁 3 ronden × " + lap.replace(/\./g, ","));
+  await page.evaluate(() => setLang("sv"));
+  await expect(page.locator("#lLen")).toHaveText("🔁 3 varv × " + lap.replace(/\./g, ","));
+  await page.evaluate(() => setLang("en"));
   await expect(page.locator("#lNum")).toHaveText("3/" + keys.length);
   const r = await page.evaluate(() => Object.entries(LEVELS).map(([k, L]) => ({ k, name: L.name, seed: L.seed, season: !!SEASONS[L.season],
     desc: ["nl", "en", "sv"].every((l) => L.desc[l]), time: !L.time || !!TIMES[L.time], track: JSON.stringify(L.route || String(L.track)) })));
@@ -224,14 +232,20 @@ test("Gotland: a summer evening with headlights, the sea with its stacks, stone 
 test("every road is long and winding, its bends fit, its stretches keep apart, and it starts on a straight", async ({ page }) => {
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
+    // a stage (T.stage) has two ends: nothing joins its last sample to the first, and it is not a loop
+    const n = T.stage ? M - 1 : M;
     let len = 0; const gaps = [];
-    for (let i = 0; i < M; i++) gaps.push(Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z)), len += gaps[i];
-    const step = len / M, head = (i) => Math.atan2(S[(i + M) % M].tx, S[(i + M) % M].tz), dh = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-    let turn = 0, kink = 0; for (let i = 0; i < M; i++) { const d = dh(head(i + 1), head(i)); turn += d; kink = Math.max(kink, d); }
+    for (let i = 0; i < n; i++) gaps.push(Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z)), len += gaps[i];
+    const step = len / n, head = (i) => Math.atan2(S[(i + M) % M].tx, S[(i + M) % M].tz), dh = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    let turn = 0, kink = 0; for (let i = 0; i < n; i++) { const d = dh(head(i + 1), head(i)); turn += d; kink = Math.max(kink, d); }
     let apart = 1e9;
-    for (let i = 0; i < M; i += 2) for (let j = 0; j < M; j += 2) if (Math.min(Math.abs(i - j), M - Math.abs(i - j)) * step > 160) apart = Math.min(apart, Math.hypot(S[i].x - S[j].x, S[i].z - S[j].z));
-    let start = 0; for (let i = -Math.round(120 / step); i < Math.round(60 / step); i++) start += dh(head(i + 1), head(i));
-    return { k, len, turns: turn / 2 / Math.PI, room: LEVELS[k].route ? Math.min(...routePath(LEVELS[k].route, M).room) : 0, apart, start, even: Math.max(...gaps) - Math.min(...gaps), kink };
+    for (let i = 0; i < M; i += 2) for (let j = 0; j < M; j += 2) if ((T.stage ? Math.abs(i - j) : Math.min(Math.abs(i - j), M - Math.abs(i - j))) * step > 160) apart = Math.min(apart, Math.hypot(S[i].x - S[j].x, S[i].z - S[j].z));
+    // the grid and the line on a straight: round sample 0 on a lap; on a stage after its start and round its finish
+    let start = 0;
+    if (T.stage) for (const [a, b] of [[0, Math.round(120 / step)], [T.fin - Math.round(60 / step), T.fin + Math.round(60 / step)]]) for (let i = a; i < b; i++) start += dh(head(i + 1), head(i));
+    else for (let i = -Math.round(120 / step); i < Math.round(60 / step); i++) start += dh(head(i + 1), head(i));
+    const room = LEVELS[k].route ? Math.min(...routePath(LEVELS[k].route, M, T.stage).room) : 0;
+    return { k, len, turns: turn / 2 / Math.PI, room, apart, start, even: Math.max(...gaps) - Math.min(...gaps), kink };
   }));
   for (const x of r) {
     expect(x.len, x.k).toBeGreaterThan(2500);         // twice as long as the first tracks
