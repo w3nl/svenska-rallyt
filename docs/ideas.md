@@ -37,6 +37,7 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **Point-to-point stages** with a start and a finish line, like real rallies, besides the laps.
 - **Weather**: rain and puddles in summer, fog, a sunset.
 - **Tunnels** in a new level: the road through a rock face or under a mountain, dark inside with lamps along the wall and the headlights on, the sound echoing, and daylight at the end. The road's samples inside would need a roof the camera stays under, and no decor or terrain on top of the road there.
+- **Animals that run away** *(built: `stepFlight()` in `js/collide.js`)*: a moose or a reindeer bolts from a car that comes near, away from the road, and walks back once it is calm; a reindeer is shyer than a moose.
 
 ## Racing together
 
