@@ -210,23 +210,40 @@ npm run video
 npm run short
 ```
 
-`tools/promo-video.js` films the game itself, like Timmy's promo video: Playwright plays short scenes at the game's fixed time step and every frame goes straight to ffmpeg (as PNG, so nothing is compressed twice and no frame is stored on disk). The scenes are the `SCENES` list in the script: a title card, races where an autopilot drives your car with the HUD on (the countdown in Småland, the hairpins of Jämtland, snow in Värmland, gravel on Gotland), shots made with the intro's cameras and a pack of cars (`js/intro.js`: the bridge in Dalarna, Värmland from beside the road, the northern lights in Abisko, the tunnel on the High Coast, a drone over Småland), the car picker, and an end card with where to play. The captions are in the game's three languages; the lines of the video itself are `TEXT` in the script, the film captions come from the game's `STR`.
+`tools/promo-video.js` films the game itself, like Timmy's promo video: Playwright plays short scenes at the game's fixed time step and every frame goes straight to ffmpeg (as PNG, so nothing is compressed twice and no frame is stored on disk). Every scene starts afresh, so the scenes of all the languages are recorded side by side, each on a page of its own in one of several browsers (`JOBS`), and put together at the end (the picture with ffmpeg's concat, without encoding it again; the sound sample by sample, made louder over the whole video). The scenes are the `SCENES` list in the script: a title card, races where an autopilot drives your car with the HUD on (the countdown in Småland, the hairpins of Jämtland, snow in Värmland, gravel on Gotland), shots made with the intro's cameras and a pack of cars (`js/intro.js`: the bridge in Dalarna, Värmland from beside the road, the northern lights in Abisko, the tunnel on the High Coast, a drone over Småland), the car picker, and an end card with where to play. The captions are in the game's three languages; the lines of the video itself are `TEXT` in the script, the film captions come from the game's `STR`.
 
-The sound is the game's own (engines, countdown, bumps): the page's Web Audio plays into an `OfflineAudioContext` whose clock follows the video, rendered at the end and muxed in as AAC.
+The sound is the game's own (engines, countdown, bumps): the page's Web Audio plays into an `OfflineAudioContext` whose clock follows the video, rendered per scene and muxed in as AAC.
 
 It writes, per language (`en`, `nl`, `sv`):
 
 - `docs/store-assets/video/rallyt-promo-<lang>.mp4`: 2560×1440 (2K) at 60 fps, about 55 seconds, with sound; and `rallyt-promo-<lang>-silent.mp4`, the same picture without sound (copied, not encoded again), for places that play it muted.
 - `rallyt-short-<lang>.mp4` and `-silent.mp4` with `npm run short`: 1080×1920 at 60 fps, under a minute (the script stops if the scenes add up to a minute or more), captions a quarter up from the bottom, above what YouTube lays over a Short; its scenes are `SHORT_SCENES` (without the car picker, whose menu covers the car on an upright screen).
 
-It needs ffmpeg, and Playwright's Chromium as for `npm test` (`PW_CHROMIUM=/path/to/chrome` uses one you already have). Chromium draws in software here (SwiftShader), so a 2K frame takes about a second: count on roughly an hour per language for the promo. Options in the environment:
+It needs ffmpeg, and Playwright's Chromium as for `npm test` (`PW_CHROMIUM=/path/to/chrome` uses one you already have). Chromium draws in software here (SwiftShader), so one page takes roughly a second per 2K frame and uses little more than one core; with the scenes side by side a computer with many cores goes many times faster (on 4 threads, 3 at a time took the short from 251 to 114 s; more than the threads gains nothing). The script says how far it is and how long it expects still to take after every scene.
 
-```bash
-LANGS=nl npm run video                 # one language (en,nl,sv by default)
-FPS=30 SCALE=1.5 npm run video         # quicker: 1920×1080 at 30 fps
-SCENE=tunnel FPS=30 SCALE=1 npm run video   # one scene as a contact sheet, sheet-tunnel.jpg (not committed)
-QUALITY=mid npm run video              # the game's picture quality (high by default)
-```
+**Options**, set in the environment before the command (`LANGS=nl FPS=30 npm run short`), all of them optional:
+
+| Option | Default | What it does |
+|---|---|---|
+| `LANGS` | `en,nl,sv` | Which languages, comma-separated; one video (and its silent copy) per language. |
+| `FPS` | `60` | Frames per second: 60, 30 or 20 (it must divide 60, because the game always steps at 60; at 30 every frame is two steps). 30 has half the frames, so it takes about half the time. |
+| `SCALE` | `2` | The size, as the page's device scale over a fixed layout (1280×720 for the promo, 540×960 for the Short), so the HUD, captions and cards keep their place at every size; see the table below. |
+| `QUALITY` | `high` | The game's picture quality: `high` (3D drawn at up to 2× with full shadows, grass and lupins), `mid` (up to 1.5×, lighter shadows, half the grass) or `low` (1×, no shadows or grass). At `SCALE=2` a lower quality draws the 3D smaller and stretches it, while the text stays sharp. |
+| `JOBS` | 3 for every 4 threads, at most 8 | How many scenes are recorded at the same time, each in a browser of its own. More than the computer's threads gains nothing. |
+| `SCENE` | (all) | Only this scene (an `id` from `SCENES`, such as `tunnel`), in the first language, as a contact sheet `sheet-<scene>.jpg` (`sheet-short-<scene>.jpg` for the Short) instead of a video: to check a scene quickly. Not committed. |
+| `PW_CHROMIUM` | Playwright's own | The path of a Chromium that is already installed. |
+
+**Sizes** (`SCALE`):
+
+| `SCALE` | Promo (`npm run video`) | Short (`npm run short`) | Frames to draw |
+|---|---|---|---|
+| `2` (default) | 2560×1440 (1440p, 2K) | 1080×1920 (Full HD upright) | the most: what YouTube and Play want |
+| `1.5` | 1920×1080 (Full HD) | 810×1440 | about half the pixels of `2` |
+| `1` | 1280×720 (HD) | 540×960 | a quarter of the pixels: for a quick look |
+
+The time goes mostly into drawing each frame, so fewer frames (`FPS=30`) saves more than a smaller size: a small size still pays a fixed part per frame. For a quick look at the whole video: `FPS=30 SCALE=1`; for the real thing, the defaults.
+
+**On GitHub instead:** the workflow *Make the promo videos* (`.github/workflows/video.yml`) runs only when started by hand: Actions → *Make the promo videos* → *Run workflow*, with which videos (both, the promo or the Short), the languages, the frames per second and the size: the same `LANGS`, `FPS` and `SCALE` as above. Every language is a job on a runner of its own (free for this public repository), at about 20 to 25 minutes for a language at 2K and 60 fps; the videos come as artifacts of the run (`rallyt-promo-<lang>`, `rallyt-short-<lang>`, each with the silent file too), kept 90 days, and nothing is committed.
 
 Run it again after a visible change to the levels, the cars or the intro, and check the scenes with `SCENE=…` after changing a route: the race scenes start at fixed places on the lap (`at`, a fraction of it).
 

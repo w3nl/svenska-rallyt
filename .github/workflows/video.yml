@@ -1,0 +1,92 @@
+# Makes the promo video and the YouTube Short from the game itself (tools/promo-video.js), only when started by hand:
+# Actions → "Make the promo videos" → Run workflow. Every language is a job on a runner of its own, and every job
+# records its scenes side by side (JOBS, from the runner's threads). The videos come as artifacts of the run (one per
+# kind and language); nothing is committed. See "The promo video and the YouTube Short" in docs/store-listings.md.
+name: Make the promo videos
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: Which videos
+        type: choice
+        options: [both, video, short]
+        default: both
+      langs:
+        description: Languages (comma-separated, of en, nl, sv)
+        type: string
+        default: en,nl,sv
+      fps:
+        description: Frames per second
+        type: choice
+        options: ["60", "30"]
+        default: "60"
+      scale:
+        description: "Size: 2 = promo 2560×1440, Short 1080×1920; 1.5 = 1920×1080 and 810×1440; 1 = 1280×720 and 540×960"
+        type: choice
+        options: ["2", "1.5", "1"]
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      kinds: ${{ steps.plan.outputs.kinds }}
+      langs: ${{ steps.plan.outputs.langs }}
+    steps:
+      - id: plan
+        env:
+          WHAT: ${{ inputs.what }}
+          LANGS: ${{ inputs.langs }}
+        run: |
+          case "$WHAT" in
+            both) kinds='["video","short"]' ;;
+            video|short) kinds="[\"$WHAT\"]" ;;
+            *) echo "::error::what must be both, video or short"; exit 1 ;;
+          esac
+          langs=""
+          for l in $(echo "$LANGS" | tr ',' ' '); do
+            case "$l" in
+              en|nl|sv) langs="$langs${langs:+,}\"$l\"" ;;
+              *) echo "::error::unknown language '$l' (en, nl, sv)"; exit 1 ;;
+            esac
+          done
+          [ -n "$langs" ] || { echo "::error::no language"; exit 1; }
+          echo "kinds=$kinds" >> "$GITHUB_OUTPUT"
+          echo "langs=[$langs]" >> "$GITHUB_OUTPUT"
+
+  record:
+    needs: plan
+    runs-on: ubuntu-latest
+    # about 20 to 25 minutes for one language at 2K and 60 fps on a standard runner; room for a slow day
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(needs.plan.outputs.kinds) }}
+        lang: ${{ fromJSON(needs.plan.outputs.langs) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Record
+        env:
+          LANGS: ${{ matrix.lang }}
+          FPS: ${{ inputs.fps }}
+          SCALE: ${{ inputs.scale }}
+        run: npm run ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rallyt-${{ matrix.kind == 'video' && 'promo' || 'short' }}-${{ matrix.lang }}
+          path: docs/store-assets/video/*.mp4
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0 # MP4 is compressed already
