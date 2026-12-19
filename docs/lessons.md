@@ -127,7 +127,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   grass) while the test runs. The tests now start at low quality unless they ask for another (`seed()`). The suite went
   from 8.6 to 3.5 minutes here. Compare a test's time on CI with its time locally: a large gap points at drawing.
   When the growing suite hit the 30-minute limit again, we split it across two GitHub runners (`tests.yml`), each
-  with its own failure report. Both shards still run even if one fails.
+  with its own failure report. Both shards still run even if one fails. With more levels the slower of the two took
+  some 18 minutes, so it became four (`strategy.job-total` gives the count, so changing the matrix is enough).
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.
