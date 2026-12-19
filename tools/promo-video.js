@@ -33,12 +33,14 @@ const SIZE = SHORT ? { w: 540, h: 960 } : { w: 1280, h: 720 };
 const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
 const URL_TEXT = "w3nl.github.io/svenska-rallyt";
 
-// The video's own lines, in the game's three languages ({n} is a number the game counts itself)
+// The video's own lines, in the game's three languages (no numbers of tracks or cars: there keep being more)
 const TEXT = {
-  tracks: { en: "{n} tracks through real Swedish landscapes", nl: "{n} banen door echte Zweedse landschappen", sv: "{n} banor genom riktiga svenska landskap" },
+  tracks: { en: "Rally through real Swedish landscapes", nl: "Rally door echte Zweedse landschappen", sv: "Rally genom riktiga svenska landskap" },
   hairpins: { en: "Hairpins up the fells of Jämtland", nl: "Haarspeldbochten de fjell op in Jämtland", sv: "Hårnålskurvor uppför fjällen i Jämtland" },
   snow: { en: "Drift on snow and ice", nl: "Driften op sneeuw en ijs", sv: "Glid fram på snö och is" },
-  cars: { en: "{n} classic Swedish-style rally cars", nl: "{n} klassieke Zweedse rallyauto's", sv: "{n} klassiska svenska rallybilar" },
+  cars: { en: "A garage full of classic Swedish-style rally cars", nl: "Een garage vol klassieke Zweedse rallyauto's", sv: "Ett garage fullt av klassiska svenska rallybilar" },
+  coast: { en: "Point-to-point stages up the archipelago coast", nl: "Klassementsproeven langs de scherenkust", sv: "Sträckor längs skärgårdskusten" },
+  ice: { en: "An ice road across a frozen lake in Lapland", nl: "Een isväg over een bevroren meer in Lapland", sv: "En isväg över en frusen sjö i Lappland" },
   gotland: { en: "Limestone gravel at dusk on Gotland", nl: "Kalksteengrind in de schemering op Gotland", sv: "Kalkstensgrus i skymningen på Gotland" },
   together: { en: "Race your friends, straight from browser to browser", nl: "Race tegen je vrienden, rechtstreeks van browser naar browser", sv: "Tävla mot vänner, direkt från webbläsare till webbläsare" },
   free: { en: "Free · no ads · no account", nl: "Gratis · geen reclame · geen account", sv: "Gratis · ingen reklam · inget konto" },
@@ -60,12 +62,16 @@ const SCENES = [
   { id: "abisko", secs: 4.6, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
   { id: "tunnel", secs: 4.6, film: { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"] }, cap: "intro5", str: true },
   { id: "gotland", secs: 4.6, race: { lv: "gotland", car: "Gulsparv", cam: "chase", at: 0.38, pace: 0.9 }, cap: "gotland" },
+  { id: "trollhattan", secs: 4.4, film: { lv: "trollhattan", at: "bridge", lead: 2.6, secs: 4.6, cam: "side", cars: ["Hjort", "Örn"] }, cap: "intro6", str: true },
+  { id: "roslagen", secs: 4.6, race: { lv: "roslagen", car: "Älg", cam: "chase", at: 0.005, pace: 0.9 }, cap: "coast" },
+  { id: "iceroad", secs: 4.6, race: { lv: "arjeplog", car: "Järv", cam: "chase", at: 0.27, pace: 0.85 }, cap: "ice" },
+  { id: "jump", secs: 4.4, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
   { id: "together", secs: 4.6, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
   { id: "end", card: "end", secs: 4.6, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
 ];
 // the short: under a minute, upright
 const SHORT_SCENES = [["title", 3], ["start", 5], ["dalarna", 4], ["hairpins", 4.2], ["snow", 4.2],
-  ["abisko", 4.2], ["tunnel", 4.4], ["gotland", 4.2], ["together", 4], ["end", 4]]
+  ["abisko", 4.2], ["tunnel", 4.4], ["iceroad", 4.2], ["jump", 4.2], ["gotland", 4], ["together", 4], ["end", 4]]
   .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }));
 
 // ---------- in the page ----------
@@ -203,8 +209,9 @@ function startScene([sc, card, cap, t0, t1]) {
     const road = filmRoad(), i = Math.floor(r.at * M), v = road.vb[i] * (r.pace || 0.9) * 0.9;
     countdown = 0; document.getElementById("big").textContent = ""; st.running = true;
     place(i); st.vx = Math.sin(st.h) * v; st.vz = Math.cos(st.h) * v; st.vf = v;
-    st.lap = 2; st.half = false; st.laps = [61.3 + r.at * 7]; st.lapStart = now - (r.at * 58 + 4);
-    st.best = st.laps[0]; document.getElementById("best").textContent = fmt(st.best);
+    if (T.stage) { st.lap = 1; st.half = r.at > 0.5; st.laps = []; st.lapStart = now - r.at * T.len / 28; } // a stage: one run, the clock as far as the place
+    else { st.lap = 2; st.half = false; st.laps = [61.3 + r.at * 7]; st.lapStart = now - (r.at * 58 + 4); st.best = st.laps[0]; }
+    document.getElementById("best").textContent = fmt(st.best);
     camH = st.h;
     for (let k = 0; k < 30; k++) { window.sceneDrive(); clock(1 / 60); step(); render(1, 1 / 60); } // the camera settles behind the car
   }
@@ -270,7 +277,7 @@ async function openGame(browser, lang, secs, base, errors) {
   return page;
 }
 
-const say = (key, lang, n) => TEXT[key][lang].replace("{n}", n);
+const say = (key, lang) => TEXT[key][lang];
 const RATE = 44100; // the sound's samples a second: a whole number a frame at every FPS that divides 60
 
 // One scene in one language (a job): its frames into job.video, its sound (raw floats) into job.sound
@@ -284,8 +291,7 @@ async function recordScene(browser, job) {
   const done = new Promise((ok, fail) => { ff.on("error", fail); ff.on("close", (c) => (c === 0 ? ok() : fail(new Error("ffmpeg stopped with " + c)))); });
   const put = (png) => (ff.stdin.write(png) ? null : new Promise((ok) => ff.stdin.once("drain", ok)));
   try {
-    const counts = await page.evaluate(() => ({ levels: Object.keys(LEVELS).length, cars: CARS.length }));
-    const cap = !sc.cap ? "" : sc.str ? await page.evaluate((k) => t(k), sc.cap) : say(sc.cap, lang, sc.cap === "cars" ? counts.cars : counts.levels);
+    const cap = !sc.cap ? "" : sc.str ? await page.evaluate((k) => t(k), sc.cap) : say(sc.cap, lang);
     const card = sc.card === "title" ? await titleCard(page) : sc.card === "end" ? endCard(lang) : "";
     await page.evaluate(([tm]) => window.videoTime(tm), [from / FPS]);
     await page.evaluate(`(${startScene})(${JSON.stringify([sc, card, cap, 0, secs])})`);
