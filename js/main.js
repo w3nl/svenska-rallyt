@@ -68,7 +68,7 @@ function carInfo() {
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
 // Extraljus: two big lamps on the front bumper, a prize for finishing your first race; then switched on or off with
-// #lampsBtn under the car picker, for every car (store "extraljus": "" not won yet, "on", "off"), and shown to the
+// #lampsBtn under Start, for every car (store "extraljus": "" not won yet, "on", "off"), and shown to the
 // others in a room (xl in hello)
 function extraljus() { return store.get("extraljus", "") === "on"; }
 function lampsInfo() {

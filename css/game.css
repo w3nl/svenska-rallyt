@@ -90,7 +90,7 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; margin: 10px 0 4px; }
 #stats i { display: block; height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }
 #stats i::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--yellow); }
-#lampsBtn { width: 100%; min-height: 36px; padding: 6px 10px; font-size: 13px; margin: 4px 0 8px; }
+#lampsBtn { width: 100%; min-height: 36px; padding: 6px 10px; font-size: 13px; margin: 8px 0 0; }
 #lampsBtn[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
 #lampsBtn.locked { opacity: .65; }
 #result .prize { color: var(--yellow); font-weight: 700; }

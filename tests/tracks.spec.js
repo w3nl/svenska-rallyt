@@ -284,7 +284,8 @@ test("Roslagen: a 10 km stage up the archipelago coast, with skerries, boathouse
     const shore = S.filter((s) => [110, 200, 300].some((d) => waterAt(s.x - d, s.z) != null)).length / M;
     const boathouses = obstacles.filter((o) => o.kind === "house" && waterAt(o.x - 25, o.z) != null).length;
     const beam = life.beacon.rotation.y; stepLife(1, 1, 0, 0);
-    const boat = life.boats[0], at = boat.g.position.clone(); stepLife(1, 2, 0, 0);
+    const boat = life.boats[0], at = boat.g.position.clone(), clock = Date.now, t0 = clock();
+    Date.now = () => t0 + 2000; stepLife(1, 2, 0, 0); Date.now = clock; // the boats sail by the clock: two seconds on
     return {
       stage: T.stage, len: T.len, sea: waterAt(minX - 300, 0) != null, shore, boathouses, boats: life.boats.length,
       boatsAfloat: life.boats.every((b) => waterAt(b.g.position.x, b.g.position.z) != null),
