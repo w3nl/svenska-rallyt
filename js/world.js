@@ -893,6 +893,31 @@ function buildWorld(key) {
     for (let i = 0; i < M; i++) if (iceK[i] && !iceK[i - 1]) { let n = 0; while (iceK[i + n]) n++; runs.push([i, i + n - 1]); }
     const bankC = new THREE.Color(0xf4f7fc), prof = [[W / 2 + 3, -0.1], [W / 2 + 3.9, 0.45], [W / 2 + 5, 0.75], [W / 2 + 6.4, 0.5], [W / 2 + 7.6, -0.3]];
     const twigs = [];
+    // the road itself is the lake's ice, ploughed clear: blue-grey and polished where the wheels run, a dusting of
+    // snow along its edges and in the middle, fading in and out over its first and last metres
+    {
+      const cols = [[-W / 2 - 3.6, 0xe9eff7], [-W / 2, 0xc3d6e6], [-3.2, 0x9bb9d0], [-2.2, 0x9bb9d0], [-0.6, 0xc8d9e8], [0.6, 0xc8d9e8],
+        [2.2, 0x9bb9d0], [3.2, 0x9bb9d0], [W / 2, 0xc3d6e6], [W / 2 + 3.6, 0xe9eff7]].map(([d, c]) => [d, new THREE.Color(c)]);
+      const pos = [], col = [], uv = [], idx = [], n = cols.length, c = new THREE.Color(), snowy = new THREE.Color(0xeef2f8), ramp = sm(14);
+      let base = 0;
+      for (const [a, b] of runs) {
+        for (let i = a; i <= b; i++) {
+          const s = S[i], k = Math.min(1, (i - a) / ramp, (b - i) / ramp), f = 0.93 + 0.07 * Math.sin(i * 0.37) * Math.sin(i * 0.11);
+          cols.forEach(([d, cc]) => {
+            const x = s.x + s.nx * d, z = s.z + s.nz * d;
+            pos.push(x, s.y + 0.22, z); uv.push(x / 60, z / 60);
+            c.copy(snowy).lerp(cc, k).multiplyScalar(f); col.push(c.r, c.g, c.b);
+          });
+          if (i > a) for (let m = 0; m < n - 1; m++) { const A = base + (i - a - 1) * n + m, B = A + n; idx.push(A, B, A + 1, A + 1, B, B + 1); }
+        }
+        base += (b - a + 1) * n;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const road = add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: iceTex(), vertexColors: true, roughness: 0.15, metalness: 0.05, side: THREE.DoubleSide })));
+      road.name = "iceRoad"; road.receiveShadow = true;
+    }
     for (const [a, b] of runs) for (const k of [-1, 1]) {
       const pos = [], col = [], idx = [], n = prof.length;
       for (let i = a; i <= b; i++) {

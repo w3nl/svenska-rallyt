@@ -335,7 +335,7 @@ test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jum
   expect(r.banks).toBeGreaterThan(200);
   expect(r.map).toBeGreaterThan(500);
   expect(r.smoke).toBeGreaterThan(0);
-  // in a race: off the ice road the car slides on bare ice, on it the snow on the ice grips less than a road
+  // in a race: the ice road is ice too (ploughed clear, it grips a little better than the bare ice beyond the banks)
   const d = await page.evaluate(() => {
     startRace(true); run(4 * 60);
     const on = []; for (let i = 0; i < M; i++) if (iceK[i]) on.push(i);
@@ -347,7 +347,7 @@ test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jum
     place(Math.round(0.5 * M)); run(1);
     return { road, lake, dry: { surf: st.surf, ice: st.ice } };
   });
-  expect(d).toEqual({ road: { surf: 0, ice: true, sound: "ice" }, lake: { surf: 3, sunk: false }, dry: { surf: 0, ice: false } });
+  expect(d).toEqual({ road: { surf: 3, ice: true, sound: "ice" }, lake: { surf: 3, sunk: false }, dry: { surf: 0, ice: false } });
   // over a jump at speed the car flies: off the ground for a good half second, over a metre up, and lands with a thump
   const j = await page.evaluate(() => {
     const out = [];
