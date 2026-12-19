@@ -90,6 +90,10 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; margin: 10px 0 4px; }
 #stats i { display: block; height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }
 #stats i::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--yellow); }
+#lampsBtn { width: 100%; min-height: 36px; padding: 6px 10px; font-size: 13px; margin: 8px 0 0; }
+#lampsBtn[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+#lampsBtn.locked { opacity: .65; }
+#result .prize { color: var(--yellow); font-weight: 700; }
 .start { width: 100%; margin-top: 12px; border: 0; border-radius: 12px; padding: 13px; background: var(--yellow); color: #0b1d33; font-weight: 800; font-size: 20px; min-height: 48px; }
 .start:disabled { opacity: .55; cursor: default; }
 .ghost { border: 1px solid #ffffff55; border-radius: 10px; background: transparent; color: #fff; padding: 10px 12px; font-size: 15px; min-height: 44px; margin-top: 8px; }
@@ -102,7 +106,7 @@ body.tilt #padL, body.tilt #gas { display: none; }
 .mphead h2 { margin: 0; font-size: 18px; }
 #togetherBtn { margin-top: 10px; }
 #choose[data-view="solo"] #mp, #choose[data-view="room"] #togetherBtn, #choose[data-view="room"] #mpBack { display: none; }
-#choose[data-view="together"] :is(#carPick, #spec, #stats, #go, #setRow, #togetherBtn) { display: none; }
+#choose[data-view="together"] :is(#carPick, #spec, #stats, #lampsBtn, #go, #setRow, #togetherBtn) { display: none; }
 #choose[data-view="together"] #mp { border-top: 0; margin-top: 0; padding-top: 0; }
 #choose[data-view="room"] :is(#lPrev, #lNext) { visibility: hidden; }
 #hostLevel .pick { margin: 6px 0 10px; }

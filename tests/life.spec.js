@@ -117,7 +117,7 @@ test("every player builds the same world, whatever their quality, and sees the a
 test("a moose or a reindeer runs away from a car that comes near, never onto the road, and walks back once it is calm", async ({ page }) => {
   const r = await page.evaluate(() => {
     const out = {};
-    const pick = { smaland: (a) => !a.o.m, jamtland: (a) => a.o.m < 300 }; // a moose in Småland, a reindeer in Jämtland
+    const pick = { smaland: (a) => !a.o.m && !a.cross, jamtland: (a) => a.o.m < 300 && !a.cross }; // a moose in Småland, a reindeer in Jämtland
     for (const lv of ["smaland", "jamtland"]) {
       setLevel(lv, true); stepAnimals(1e6);
       const a = life.animals.find(pick[lv]), o = a.o, home = [o.x, o.z];
@@ -173,4 +173,70 @@ test("a moose or a reindeer runs away from a car that comes near, never onto the
   expect(r.still).toBe(0);
   expect(r.reach.moose).toBe(0);
   expect(r.reach.reindeer).toBeGreaterThan(0.3);
+});
+
+test("a forest level is real forest along the road, open land stays open, and no tree stands on a road", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = {};
+    for (const lv of Object.keys(LEVELS)) {
+      buildWorld(lv);
+      const trees = obstacles.filter((o) => o.kind === "tree");
+      // trees within 40 m of the road's edge, per km of road
+      const near = trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 40).length / (T.len / 1000);
+      out[lv] = { forest: T.treeline ? 0 : T.forest || 0, near, onRoad: trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 4).length, cells: life.trees.length };
+    }
+    // only the cells near the camera are drawn
+    buildWorld("smaland"); stepTrees(S[0].x, S[0].z);
+    out.drawn = life.trees.filter((c) => c.meshes[0].visible).length; out.all = life.trees.length;
+    return out;
+  });
+  for (const lv of Object.keys(r).filter((k) => r[k].forest != null)) {
+    expect(r[lv].onRoad, lv).toBe(0);
+    if (r[lv].forest >= 0.75) expect(r[lv].near, lv).toBeGreaterThan(800); // a wall of trees on both sides (not above a tree line)
+  }
+  expect(r.smaland.near).toBeGreaterThan(r.gotland.near * 4); // Gotland's alvar stays open
+  expect(r.drawn).toBeGreaterThan(0);
+  expect(r.drawn).toBeLessThan(r.all);
+});
+
+test("moose and reindeer cross the road now and then, behind a warning sign, and keep going when a car comes", async ({ page }) => {
+  await seed(page, { wildlife: true });
+  const r = await page.evaluate(() => {
+    const out = {};
+    for (const lv of ["smaland", "jamtland"]) {
+      setLevel(lv, true);
+      const cross = life.animals.filter((a) => a.cross), signs = [];
+      world.traverse((o) => { if (o.name === "crossingSign") signs.push(o); });
+      // over a whole round of each: in the forest most of the time, on the road some of it, never in the water
+      let onRoad = 0, inForest = 0, wet = 0, n = 0;
+      for (const a of cross) for (let u = 0; u < a.cycle; u += 0.5) {
+        stepAnimals(u - a.off); n++;
+        const d = roadDist(a.o.x, a.o.z);
+        if (d < W / 2) onRoad++; else if (d > W / 2 + 8) inForest++;
+        if (waterAt(a.o.x, a.o.z) != null) wet++;
+      }
+      // a car racing at one on the road: it does not run off
+      const a = cross[0], l = a.plan[1]; stepAnimals(l.at + 1 - a.off);
+      const x0 = a.o.x; st.x = a.o.x + 10; st.z = a.o.z; st.vx = -20; st.vz = 0;
+      for (let i = 0; i < 60; i++) stepFlight(1 / 60);
+      st.vx = 0;
+      out[lv] = { n: cross.length, signs: signs.length, onRoad: onRoad / n, inForest: inForest / n, wet, stays: Math.abs(a.o.x - x0), deer: cross.every((c) => c.o.m === 120) };
+    }
+    // with the crossings off (the tests, the intro) they wait in the forest
+    wildCrossing = false; setLevel("smaland", true);
+    const a = life.animals.find((x) => x.cross), l = a.plan[1]; stepAnimals(l.at + 1 - a.off);
+    out.off = roadDist(a.o.x, a.o.z);
+    return out;
+  });
+  for (const lv of ["smaland", "jamtland"]) {
+    expect(r[lv].n).toBeGreaterThan(1);
+    expect(r[lv].signs).toBeGreaterThan(1);
+    expect(r[lv].onRoad).toBeGreaterThan(0.05); // you do meet them on the road
+    expect(r[lv].inForest).toBeGreaterThan(0.5);
+    expect(r[lv].wet).toBe(0);
+    expect(r[lv].stays).toBe(0);
+  }
+  expect(r.smaland.deer).toBe(false); // moose in Småland
+  expect(r.jamtland.deer).toBe(true); // reindeer in Jämtland
+  expect(r.off).toBeGreaterThan(15);
 });

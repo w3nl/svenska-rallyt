@@ -214,3 +214,20 @@ test("pulling away the gearbox shifts up, the revs drop at each shift and never 
   expect(await page.evaluate(() => { st.gear = 3; st.rpm = ENGINES[CARS[carI].engine].red; render(1, 1 / 60); return $("gear").textContent; })).toBe("3 ●●●●●●●");
   expect(await page.evaluate(() => { try { engineVoice(ENGINES.i5t, 3000, 1, 1); return true; } catch (e) { return String(e); } })).toBe(true);
 });
+
+test("the car steers round its rear axle: the nose swings into the bend, the rear wheels follow", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    place(200); st.running = true;
+    const f0 = [Math.sin(st.h), Math.cos(st.h)], v = 10;
+    st.vx = f0[0] * v; st.vz = f0[1] * v; st.steer = 1;
+    // where a point of the car (z metres ahead of its middle) moves sideways in one step, seen along the old heading
+    const at = (z) => [st.x + Math.sin(st.h) * z, st.z + Math.cos(st.h) * z];
+    const side = (a, b) => (b[0] - a[0]) * f0[1] - (b[1] - a[1]) * f0[0];
+    const wr = C.shape.wr, wf = C.shape.wf, r0 = at(wr), n0 = at(wf);
+    run(1, () => { input.steer = 1; input.gas = 0; });
+    return { rear: Math.abs(side(r0, at(wr))), front: Math.abs(side(n0, at(wf))) };
+  });
+  expect(r.front).toBeGreaterThan(0.005);
+  expect(r.rear).toBeLessThan(r.front * 0.2);
+});

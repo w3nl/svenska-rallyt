@@ -46,6 +46,8 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **Weather**: rain and puddles in summer; an overcast, misty dusk *(built: Trollhättan)*.
 - **Tunnels** in a new level: the road through a rock face or under a mountain, dark inside with lamps along the wall and the headlights on, the sound echoing, and daylight at the end. *(built: Jämtland, Abisko, Höga Kusten, Stekenjokk; the echo is `tunnelEcho()` in `js/audio.js`, and a high camera comes down to the low one near a tunnel, `tunCam` in `js/main.js`)*
 - **Animals that run away** *(built: `stepFlight()` in `js/collide.js`)*: a moose or a reindeer bolts from a car that comes near, away from the road, and walks back once it is calm; a reindeer is shyer than a moose.
+- **Real Swedish forest and wildlife on the road** *(built: `forest` and `crosser()` in `js/world.js`)*, from Swedish players' feedback: the forest levels are a wall of spruces, pines and birches along the road, open land stays open; moose and reindeer cross the road now and then behind a warning sign.
+- **Upgrades as prizes** *(the first built: the spotlights on the bumper, `extraljus()` in `js/main.js`)*: more could follow (a roof rack, studded tyres, mud flaps), won by finishing stages or beating a time.
 
 ## Racing together
 

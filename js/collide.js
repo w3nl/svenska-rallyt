@@ -247,6 +247,7 @@ function stepFlight(dt) {
   const cars = fleeCars();
   for (const a of life.animals) {
     const o = a.o, shy = o.m && o.m < 300 ? FLEE_SHY : 1;
+    if (a.cross) continue; // a crossing animal goes its way, on the road too: look out for it
     let ax = 0, az = 0, fear = 0;
     for (const [cx, cz, v] of cars) {
       const dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz), r = FLEE_NEAR * shy * Math.min(1.5, 0.6 + v / 25);

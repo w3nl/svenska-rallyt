@@ -5,9 +5,10 @@ const { expect } = require("@playwright/test");
  * Start with a clean browser in the given language (English by default) at low picture quality, optionally with settings.
  * Collects page errors and console errors in page.errors, so every test can check there were none.
  * In the page, run(n, fn) plays n fixed steps of 1/60 s (calling fn(i) before each), so the tests never depend on
- * the computer's speed; set input.gas, input.steer and so on in fn.
+ * the computer's speed; set input.gas, input.steer and so on in fn. The animals that cross the road stay in the forest
+ * unless wildlife is true.
  */
-async function seed(page, { lang = "en", settings = null } = {}) {
+async function seed(page, { lang = "en", settings = null, wildlife = false } = {}) {
   if (!page.errors) {
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
@@ -29,6 +30,9 @@ async function seed(page, { lang = "en", settings = null } = {}) {
   }, [lang, settings]);
   await page.goto("/?lang=" + lang);
   await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  // the moose and reindeer that cross the road (crosser() in world.js) go by the clock, so a test would meet one
+  // only now and then: they wait in the forest unless a test asks for them (wildlife)
+  if (!wildlife) await page.evaluate(() => { wildCrossing = false; });
 }
 
 /** Start a race and play the countdown, so the car can drive. */
