@@ -759,37 +759,72 @@ function buildWorld(key) {
     fm.castShadow = true;
   }
 
-  // pines and birches
-  const pines = [], birches = [];
-  for (let n = 0; n < 1200 * fill && pines.length + birches.length < 560 * fill; n++) {
-    const [x, z] = spot(30), d = trackDist(x, z);
-    if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
+  // where moose (reindeer where the level has them) cross the road: each crossing has an animal waiting in the forest
+  // on one side, now and then it walks over the road to the other side and later back (crosser(), by the clock like
+  // every animal), and a warning sign before it on the right, a crossing every few hundred metres of road
+  {
+    const want = Math.round((T.crossing ?? 1) * 1.5 * fill), face = new THREE.MeshStandardMaterial({ map: animalSign(!!T.reindeer), transparent: true, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide });
+    for (let n = 0, c = 0; n < want * 30 && c < want; n++) {
+      const i = Math.floor(((c + 0.2 + rnd() * 0.6) / want) * M), s = S[i];
+      if (i < sm(120) || i > M - sm(120) || (T.stage && i > T.fin - sm(60))) continue;
+      let ok = true;
+      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || corr[q] || iceK[q]) ok = false; }
+      for (const u of T.jumps || []) if (Math.abs(i - u * M) < sm(160)) ok = false;
+      const side = rnd() < 0.5 ? -1 : 1, D = W / 2 + 13;
+      const ax = s.x + s.nx * D * side, az = s.z + s.nz * D * side, bx = s.x - s.nx * D * side, bz = s.z - s.nz * D * side;
+      if (!ok || trackDist(ax, az) < D - 2 || trackDist(bx, bz) < D - 2 || !free(ax, az, 2) || !free(bx, bz, 2)) continue;
+      const herd = T.reindeer ? 2 + Math.floor(rnd() * 2) : 1;
+      for (let k = 0; k < herd; k++) {
+        const ox = (k - (herd - 1) / 2) * 2.4 * s.tx, oz = (k - (herd - 1) / 2) * 2.4 * s.tz;
+        const a = T.reindeer ? reindeer(ax + ox, az + oz, 0, groundY(ax + ox, az + oz), k) : elk(ax + ox, az + oz, 0, groundY(ax + ox, az + oz));
+        crosser(a, ax + ox, az + oz, bx + ox, bz + oz, T.reindeer ? 2.2 : 1.7, k * 1.3);
+      }
+      for (let f = 0; f <= 1; f += 0.1) keep.push({ x: ax + (bx - ax) * f, z: az + (bz - az) * f, r: 5 }); // a lane through the trees
+      c++;
+      // the sign, some 150 m before the crossing on the right, and on a lap also before it from the other way
+      const sg = S[(i - sm(150) + M) % M], o = -(W / 2 + 2.2), sx = sg.x + sg.nx * o, sz = sg.z + sg.nz * o, g = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), mat(0x9aa0a6)); post.position.y = 1.3; g.add(post);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), face); p.position.set(0, 2.45, 0.06); g.add(p);
+      g.traverse((m) => (m.castShadow = true)); g.name = "crossingSign";
+      g.position.set(sx, groundY(sx, sz), sz); g.rotation.y = Math.atan2(-sg.tx, -sg.tz); add(g);
+      obstacles.push({ x: sx, z: sz, r: 0.1, kind: "post" });
+    }
+  }
+
+  // the trees: spruces (gran), tall pines (tall) and birches. Scattered over the land, and where the level has forest
+  // (forest, 0 open … 1 deep woods) the road runs through it: a wall of trees from just past the ditch, thinning
+  // further out, with clearings where the forest gives way. Every trunk is an obstacle; branches and needles give way.
+  const trees = [];
+  const treeAt = (x, z, big) => {
     // above the tree line (treeline, metres) the fell is bare; just below it only low mountain birches grow
     const ty = groundY(x, z), up = T.treeline ? (ty - T.treeline) / 12 + 0.5 * Math.sin(x * 0.07 + z * 0.05) : -9;
-    if (up > 0) continue;
-    (rnd() < (T.pines || 0.58) * Math.min(1, -up) ? pines : birches).push({ x, z, y: ty - 0.3, s: (0.8 + rnd() * 0.7) * (up > -1 ? 0.75 : 1), r: rnd() * 6 });
-    obstacles.push({ x, z, r: 0.45, kind: "tree" }); // the trunk: branches and needles give way
+    if (up > 0) return false;
+    const conifer = rnd() < (T.pines || 0.58) * Math.min(1, -up), tall = rnd() < 0.4;
+    const kind = !conifer || up > -1 ? "birch" : tall && !T.winter ? "pine" : "spruce";
+    trees.push({ x, z, y: ty - 0.3, kind, s: (big ? 1.15 + rnd() * 0.8 : 0.8 + rnd() * 0.7) * (up > -1 ? 0.75 : 1), r: rnd() * 6 });
+    obstacles.push({ x, z, r: 0.45, kind: "tree" });
+    return true;
+  };
+  for (let n = 0, c = 0; n < 1200 * fill && c < 560 * fill; n++) {
+    const [x, z] = spot(30), d = trackDist(x, z);
+    if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
+    if (treeAt(x, z, false)) c++;
   }
-  const pTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 5), mat(0x6b4a3a), pines.length));
-  const pLow = add(new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 5.5, 7), mat(T.winter ? 0x2f5a44 : 0x2f6b3e), pines.length));
-  const pTop = add(new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 4, 7), mat(T.winter ? 0xffffff : 0x3a7d48), pines.length));
-  pines.forEach((t, i) => {
-    dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s);
-    dummy.position.set(t.x, t.y + 1.5 * t.s, t.z); dummy.updateMatrix(); pTrunk.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = t.y + 4.6 * t.s; dummy.updateMatrix(); pLow.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = t.y + 7.2 * t.s; dummy.updateMatrix(); pTop.setMatrixAt(i, dummy.matrix);
-  });
-  const bTrunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.3, 7, 5), mat(0xf1ede4), birches.length));
-  const bLeaf = T.winter ? null : add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2, 0), mat(0xffffff), birches.length));
-  const leafCols = (T.autumn ? [0xe8b630, 0xd9862a, 0xf2cf4a, 0xb8442a] : [0x9ccc5a, 0x86bd4c, 0xb4d66a, 0x7fb04a]).map((c) => new THREE.Color(c));
-  birches.forEach((t, i) => {
-    dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); dummy.position.set(t.x, t.y + 3.5 * t.s, t.z); dummy.updateMatrix(); bTrunk.setMatrixAt(i, dummy.matrix);
-    if (bLeaf) {
-      dummy.position.y = t.y + 7.4 * t.s; dummy.rotation.set(t.r, t.r * 2, 0); dummy.scale.set(t.s, t.s * 1.35, t.s); dummy.updateMatrix();
-      bLeaf.setMatrixAt(i, dummy.matrix); bLeaf.setColorAt(i, leafCols[Math.floor(t.r * 10) % 4]);
+  if (T.forest) {
+    // patches of forest and clearings, the same for every player (from the place, not from a setting)
+    const patch = (x, z) => 0.62 + 0.5 * Math.sin(x * 0.011 + T.seed) * Math.sin(z * 0.013 - T.seed * 0.7) + 0.25 * Math.sin((x - z) * 0.029 + T.seed);
+    const bands = [[6, 14, 1], [14, 40, 1.6], [40, 110, 0.7]]; // metres past the road's edge, and trees per 3 m of road
+    for (let i = 0; i < M; i += sm(3)) {
+      if (corr[i] || wet[i] || iceK[i]) continue;
+      for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
+        if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, patch(S[i].x, S[i].z)))) continue;
+        const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
+        if (trackDist(x, z) < W / 2 + 6 || !free(x, z, 1.5)) continue;
+        treeAt(x, z, true);
+      }
     }
-  });
-  [pTrunk, pLow, pTop, bTrunk, bLeaf].forEach((m) => { if (m) m.castShadow = true; });
+  }
+  plantTrees(trees, add);
 
   // rocks in summer, snow heaps in winter
   {
@@ -1253,6 +1288,80 @@ function buildWorld(key) {
   snow.visible = T.winter;
   rain.visible = !!T.rain;
   buildBirdsAndClouds(add);
+}
+
+// The trees, drawn as instances in square cells of TREE_CELL metres: each cell has a bounding sphere of its own, so
+// a cell out of sight is not drawn, and stepTrees() hides the cells further than the fog (or TREE_FAR at lower
+// picture quality). A spruce is three stacked cones on a short trunk (snow on its top in winter), a pine a tall
+// red-brown trunk with a crown at the top, a birch a white trunk with a leafy crown (bare in winter).
+const TREE_CELL = 160, TREE_FAR = { low: 380, mid: 600 };
+function plantTrees(list, add) {
+  const green = mat(T.winter ? 0x2b523f : T.autumn ? 0x2d5a3a : 0x2c5e3b), green2 = mat(T.winter ? 0x33604a : 0x3a7046);
+  const leafCols = (T.autumn ? [0xe8b630, 0xd9862a, 0xf2cf4a, 0xb8442a] : [0x9ccc5a, 0x86bd4c, 0xb4d66a, 0x7fb04a]).map((c) => new THREE.Color(c));
+  // per kind its parts: [geometry, material, where the part sits for tree t (on dummy), or null]
+  const at = (t, y, sx = 1, sy = 1, rx = 0) => { dummy.rotation.set(rx, t.r, 0); dummy.scale.set(t.s * sx, t.s * sy, t.s * sx); dummy.position.set(t.x, t.y + y * t.s * sy, t.z); };
+  const PARTS = {
+    spruce: [[new THREE.CylinderGeometry(0.3, 0.45, 3, 5), mat(0x5e4232), (t) => at(t, 1.5, 1, 1.25)],
+      [new THREE.ConeGeometry(2.3, 5, 7), green, (t) => at(t, 3.9, 0.85, 1.25)],
+      [new THREE.ConeGeometry(1.75, 4.2, 7), green2, (t) => at(t, 6.6, 0.85, 1.25)],
+      [new THREE.ConeGeometry(1.1, 3.4, 7), mat(T.winter ? 0xffffff : 0x3d7a4a), (t) => at(t, 8.9, 0.85, 1.25)]],
+    pine: [[new THREE.CylinderGeometry(0.22, 0.38, 10, 5), mat(0x9a5a3a), (t) => at(t, 5)],
+      [new THREE.IcosahedronGeometry(2.3, 0), green, (t) => at(t, 10.6, 1.1, 0.7)],
+      [new THREE.IcosahedronGeometry(1.5, 0), green2, (t) => { at(t, 8.8, 1, 0.8); dummy.position.x += Math.cos(t.r) * 1.2 * t.s; dummy.position.z += Math.sin(t.r) * 1.2 * t.s; }]],
+    birch: [[new THREE.CylinderGeometry(0.22, 0.3, 7, 5), mat(0xf1ede4), (t) => at(t, 3.5)]].concat(T.winter ? [] :
+      [[new THREE.IcosahedronGeometry(2, 0), mat(0xffffff), (t) => { at(t, 7.4); dummy.rotation.set(t.r, t.r * 2, 0); dummy.scale.set(t.s, t.s * 1.35, t.s); }, leafCols]])
+  };
+  const cells = new Map();
+  for (const t of list) {
+    const key = Math.floor(t.x / TREE_CELL) + "," + Math.floor(t.z / TREE_CELL);
+    if (!cells.has(key)) cells.set(key, { x: (Math.floor(t.x / TREE_CELL) + 0.5) * TREE_CELL, z: (Math.floor(t.z / TREE_CELL) + 0.5) * TREE_CELL, y: t.y, trees: [], meshes: [] });
+    cells.get(key).trees.push(t);
+  }
+  life.trees = [];
+  for (const c of cells.values()) {
+    for (const kind in PARTS) {
+      const ts = c.trees.filter((t) => t.kind === kind);
+      if (!ts.length) continue;
+      for (const [geo, m, put, cols] of PARTS[kind]) {
+        const g = geo.clone();
+        g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, c.y + 10, c.z), TREE_CELL * 0.75 + 25);
+        const im = add(new THREE.InstancedMesh(g, m, ts.length));
+        ts.forEach((t, i) => { put(t); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); if (cols) im.setColorAt(i, cols[Math.floor(t.r * 10) % cols.length]); });
+        im.frustumCulled = true; im.castShadow = true; im.name = "trees";
+        c.meshes.push(im);
+      }
+    }
+    life.trees.push(c);
+  }
+}
+// only the cells within sight of the camera
+function stepTrees(cx, cz) {
+  const far = Math.min(scene.fog.far, TREE_FAR[SETTINGS.quality] || 1e9) + TREE_CELL * 0.75;
+  for (const c of life.trees || []) {
+    const on = (c.x - cx) ** 2 + (c.z - cz) ** 2 < far * far;
+    if (c.on !== on) { c.on = on; c.meshes.forEach((m) => (m.visible = on)); }
+  }
+}
+
+// the Swedish warning sign for wild animals: a yellow triangle with a red rim and a black moose (or reindeer) walking
+function animalSign(deer) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  const tri = (inset) => { g.beginPath(); g.moveTo(64, 8 + inset * 1.6); g.lineTo(122 - inset * 1.4, 112 - inset * 0.8); g.lineTo(6 + inset * 1.4, 112 - inset * 0.8); g.closePath(); };
+  g.lineJoin = "round"; g.fillStyle = "#d8322b"; tri(0); g.fill(); g.fillStyle = "#fecc02"; tri(12); g.fill();
+  g.fillStyle = g.strokeStyle = "#1d1d22"; g.lineCap = "round";
+  // body, legs, neck and head, walking to the left
+  g.beginPath(); g.ellipse(68, 70, deer ? 16 : 19, deer ? 8 : 10, 0, 0, Math.PI * 2); g.fill();
+  g.lineWidth = deer ? 3.5 : 4.5;
+  for (const [x0, x1] of [[56, 50], [60, 62], [76, 72], [80, 84]]) { g.beginPath(); g.moveTo(x0, 74); g.lineTo(x1, 97); g.stroke(); }
+  g.lineWidth = deer ? 6 : 8; g.beginPath(); g.moveTo(54, 66); g.lineTo(44, 54); g.stroke();
+  g.beginPath(); g.ellipse(40, deer ? 54 : 56, deer ? 7 : 9, 4.5, 0.4, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 2.5; g.beginPath();
+  if (deer) { g.moveTo(44, 49); g.lineTo(48, 36); g.lineTo(56, 32); g.moveTo(47, 41); g.lineTo(40, 34); }
+  else { g.moveTo(42, 50); g.lineTo(36, 43); g.lineTo(32, 46); g.moveTo(37, 44); g.lineTo(40, 38); g.moveTo(44, 50); g.lineTo(52, 44); g.lineTo(56, 47); g.moveTo(51, 45); g.lineTo(50, 39); }
+  g.stroke();
+  if (!deer) { g.beginPath(); g.moveTo(42, 60); g.lineTo(44, 68); g.stroke(); } // the moose's bell under its chin
+  return new THREE.CanvasTexture(cv);
 }
 
 // the warning sign for a jump: a yellow triangle with a red rim and a black crest with a car flying over it
@@ -1966,7 +2075,7 @@ float gNoise(vec3 p) {
 
 // Builds a car; returns { group, body, wheels, shell (the meshes a dent bends), lamps (the lamps' materials), brokenM
 // (a broken lamp), glassM (the windows' material), lampM, tailM }. Forward is +z.
-function makeCar(def, label) {
+function makeCar(def, label, extraljus = false) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body);
   const paint = mat(def.col, { roughness: 0.5 }), roofM = mat(def.roof, { roughness: 0.5 }), glass = mat(0x24323f, { roughness: 0.1, transparent: true, opacity: 0.6 });
@@ -2166,6 +2275,18 @@ function makeCar(def, label) {
   // the rally lamps share one material (rallyM), so they glow at night and break one by one like the headlights
   const rallyM = mat(0xfff7cc, { emissive: 0xffe9a0, emissiveIntensity: 0.6 });
   if (ex2.includes("lights")) [-0.6, -0.2, 0.2, 0.6].forEach((x) => { const l = add(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12), rallyM, x * 0.85, 0.64, fz(0.5) + 0.08); l.rotation.x = Math.PI / 2; });
+  // extraljus, won as a prize: two big round lamps standing on the front bumper on a black bar, in black cans with a
+  // chrome rim, as Swedish drivers fit them for the long, dark winter roads (rallyM: they light the road at night)
+  if (extraljus) {
+    const big = !ex2.includes("lights2"), lr = big ? 0.16 : 0.13, lx = Wd * (big ? 0.25 : 0.4), ly2 = big ? 0.6 : 0.55, lz = fz(0.46) + 0.2;
+    box(lx * 2 + 0.1, 0.05, 0.05, black, 0, ly2 - lr - 0.06, lz - 0.06).name = "extraljus";
+    for (const k of [-1, 1]) {
+      box(0.06, 0.12, 0.06, black, k * lx, ly2 - lr - 0.02, lz - 0.06);
+      const can = add(new THREE.CylinderGeometry(lr, lr * 0.8, 0.16, 16), black, k * lx, ly2, lz - 0.04); can.rotation.x = Math.PI / 2;
+      const rim = add(new THREE.CylinderGeometry(lr + 0.015, lr + 0.015, 0.04, 16), chrome, k * lx, ly2, lz + 0.05); rim.rotation.x = Math.PI / 2;
+      const lens = add(new THREE.CylinderGeometry(lr - 0.02, lr - 0.02, 0.03, 16), rallyM, k * lx, ly2, lz + 0.065); lens.rotation.x = Math.PI / 2;
+    }
+  }
   if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
   if (ex2.includes("flaps")) for (const k of [-1, 1]) for (const w of [P.wf, P.wr]) box(0.34, 0.34, 0.03, mat(0xc8102e), k * (Wd / 2 - 0.2), 0.2, w - R - 0.12);
   if (ex2.includes("lights2")) for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 14), rallyM, k * 0.42, 0.66, fz(0.5) + 0.1); l.rotation.x = Math.PI / 2; const r2 = add(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 14), black, k * 0.42, 0.66, fz(0.5) + 0.05); r2.rotation.x = Math.PI / 2; }
@@ -2305,9 +2426,32 @@ function walker(a, R, minD, speed) {
   life.animals.push(a);
 }
 const animalOk = (x, z, minD) => roadDist(x, z) >= minD && waterAt(x, z) == null;
+// An animal that crosses the road (a moose, or a reindeer of a little herd): it waits in the forest at (ax, az), walks
+// to the middle of the road, stands there a moment, walks on to (bx, bz), waits, and comes back the same way. Its
+// round is planned from the level's seed and where it crosses, and placed by the clock like every walker, so every
+// player sees it on the road at the same moment; `lag` seconds behind the herd's first. While wildCrossing is off
+// (the tests, the intro) it stays at its first place, in the forest.
+let wildCrossing = true;
+function crosser(a, ax, az, bx, bz, speed, lag) {
+  let q = ((Math.abs(T.seed | 0) * 7919 + Math.round(ax) * 31 + Math.round(az) * 17 + 99991) % 2147483646 + 2147483646) % 2147483646 + 1;
+  const r = () => (q = (q * 48271) % 2147483647) / 2147483647;
+  const mx = (ax + bx) / 2, mz = (az + bz) / 2, ha = Math.atan2(bx - ax, bz - az), hb = Math.atan2(ax - bx, az - bz);
+  const plan = [], half = Math.hypot(bx - ax, bz - az) / 2 / speed;
+  const leg = (x0, z0, x1, z1, h0, h1, wait) => plan.push({ x0, z0, x1, z1, h0, h1, wait, turn: Math.abs(Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0))) / 1.4, walk: half });
+  leg(ax, az, mx, mz, hb, ha, 25 + r() * 30); // waits in the forest, turns and walks out onto the road
+  leg(mx, mz, bx, bz, ha, ha, 3 + r() * 5); // stands on the road, looking, then walks on
+  leg(bx, bz, mx, mz, ha, hb, 25 + r() * 30);
+  leg(mx, mz, ax, az, hb, hb, 3 + r() * 5);
+  let cycle = 0;
+  for (const l of plan) { l.at = cycle; cycle += l.wait + l.turn + l.walk; }
+  a.g.rotation.y = hb;
+  Object.assign(a, { hx: ax, hz: az, R: 0, minD: 0, speed, plan, cycle, off: r() * cycle - lag, cross: true });
+  life.animals.push(a);
+}
 function stepAnimals(time) {
+  const still = !wildCrossing || (typeof mode !== "undefined" && mode === "intro");
   for (const a of life.animals) {
-    const g = a.g, u = (((time + a.off) % a.cycle) + a.cycle) % a.cycle;
+    const g = a.g, u = a.cross && still ? 0 : (((time + a.off) % a.cycle) + a.cycle) % a.cycle;
     let l = a.plan[0];
     for (const k of a.plan) if (k.at <= u) l = k;
     const v = u - l.at;
@@ -2388,6 +2532,7 @@ function stepRain(dt, cx, cz, wx = 0, wz = 0) {
 // everything that lives, once per drawn frame; (cx, cz) is where the camera's car is
 function stepLife(dt, t, cx, cz) {
   const camX = camera.position.x, camZ = camera.position.z;
+  stepTrees(camX, camZ);
   // the wind in the open air (windNow() in main.js; still air if an older main.js has none)
   const wn = typeof windNow === "function" ? windNow(-1) : { x: 0, z: 0, ms: 0 };
   stepFlags(t, wn.x, wn.z, wn.ms);

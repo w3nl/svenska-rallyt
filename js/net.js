@@ -30,7 +30,7 @@ const RELAYS = [
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 18; // Arjeplog's ice road is ice (its grip changed)
+const NET_PROTO = 19; // forests and wildlife crossings: other obstacles (knocks are shared by number), the car turns round its rear axle
 
 const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
@@ -47,7 +47,7 @@ function newRoomCode() {
 }
 
 // hello also tells whether you are racing, and which race
-function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION }; }
+function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION, xl: extraljus() }; }
 
 
 // How you take part in a room: "race" (on the grid, with a number) or "watch" (a spectator: no car on the grid; every
@@ -180,7 +180,8 @@ function openRoom(lib, code) {
     const p = NET.peers[id] || (NET.peers[id] = { id, cur: null });
     const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
     const name = String(d.name || t("player")).slice(0, 16);
-    if (p.car !== car || p.name !== name || !p.mesh) { p.car = car; p.name = name; ghostMesh(p); }
+    const xl = d.xl === true; // the extra lights won as a prize (extraljus() in main.js)
+    if (p.car !== car || p.name !== name || p.xl !== xl || !p.mesh) { p.car = car; p.name = name; p.xl = xl; ghostMesh(p); }
     p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true; p.role = d.role === "watch" ? "watch" : "race";
     p.v = Number.isInteger(d.v) && d.v > 0 && d.v < 1e6 ? d.v : 0; // 0: a game from before hello carried its version
     p.hello = true; p.seenAt = performance.now();
@@ -265,7 +266,7 @@ function removePeer(id) {
 
 function ghostMesh(p) {
   if (p.mesh) { scene.remove(p.mesh.group); disposeTree(p.mesh.group); }
-  p.mesh = makeCar(CARS[p.car], p.name);
+  p.mesh = makeCar(CARS[p.car], p.name, p.xl);
   p.mesh.group.visible = false;
   scene.add(p.mesh.group);
 }

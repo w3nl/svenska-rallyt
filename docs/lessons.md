@@ -51,6 +51,13 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   tinted opaque panes looked like black panels from behind. Render the car from the rear and compare with the real
   model's look before calling it done (`docs/screenshots/tailgate-glass-*.webp`).
 
+- **three.js r128 never culls an `InstancedMesh`.** It is `frustumCulled = false` and its bounding sphere is that of
+  one instance at the origin, so every tree on the level was drawn every frame. With the forests that became tens of
+  thousands; the trees are now instances per cell with a bounding sphere of their own, and far cells are hidden
+  (`plantTrees()`, `stepTrees()`).
+- **Something that moves by the clock makes a test flaky.** The moose that cross the road go by `Date.now()`, so a
+  test driving a lap would now and then meet one. `seed()` keeps them in the forest unless a test asks for them.
+
 - **A row of round obstacles has gaps.** The diagonal fence had a post every third piece and the bridge railings a
   post every sample, so a car slipped through at an angle, and the spectators stood behind a tape that was only
   drawn. A barrier is a box per piece (`hx`, `hz`, `rot`), overlapping the next; a test drives at every third spectator

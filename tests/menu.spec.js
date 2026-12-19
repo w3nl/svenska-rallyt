@@ -193,3 +193,27 @@ test("Race together is a menu of its own: host with a track, or join; in the roo
   await expect(page.locator("#mpBack")).toBeHidden();
   await expect(page.locator("#togetherBtn")).toBeHidden();
 });
+
+test("big spotlights on the bumper are a prize for finishing a race, then switched on and off for every car", async ({ page }) => {
+  const lamps = () => page.evaluate(() => { let n = 0; me.group.traverse((o) => { if (o.name === "extraljus") n++; }); return n; });
+  await expect(page.locator("#lampsBtn")).toHaveText("🔒 Spotlights on the bumper: finish a race to win them");
+  await page.locator("#lampsBtn").click(); // locked: nothing happens
+  expect(await lamps()).toBe(0);
+  await page.evaluate(() => { startRace(true); run(240); st.laps = [70, 71, 72]; finish(); });
+  await expect(page.locator("#result .prize")).toContainText("Prize");
+  expect(await lamps()).toBe(1);
+  expect(await page.evaluate(() => myHello().xl)).toBe(true); // the others in a room see them too
+  await page.evaluate(() => toMenu());
+  await expect(page.locator("#lampsBtn")).toHaveText("💡 Spotlights on the bumper: on");
+  await page.locator("#lampsBtn").click();
+  await expect(page.locator("#lampsBtn")).toHaveText("💡 Spotlights on the bumper: off");
+  expect(await lamps()).toBe(0);
+  await page.locator("#lampsBtn").click();
+  await page.evaluate(() => setCar(carI + 1)); // another car has them too
+  expect(await lamps()).toBe(1);
+  // a second race brings no new prize
+  await page.evaluate(() => { startRace(true); run(240); st.laps = [70, 71, 72]; finish(); });
+  await expect(page.locator("#result .prize")).toHaveCount(0);
+  // another player's car with them, from their hello
+  expect(await page.evaluate(() => { const p = { car: 0, name: "Ann", xl: true }; ghostMesh(p); let n = 0; p.mesh.group.traverse((o) => { if (o.name === "extraljus") n++; }); return n; })).toBe(1);
+});

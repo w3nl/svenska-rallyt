@@ -28,7 +28,7 @@ function playerName() { return ($("name").value || "").trim().slice(0, 16) || t(
 // ---------- the car ----------
 function buildMyCar() {
   if (me) { scene.remove(me.group); disposeTree(me.group); }
-  C = CARS[carI]; me = makeCar(C); scene.add(me.group);
+  C = CARS[carI]; me = makeCar(C, undefined, extraljus()); scene.add(me.group);
   repairCar();
   carInfo();
 }
@@ -63,8 +63,31 @@ function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
   $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "");
+  lampsInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
+}
+// Extraljus: two big lamps on the front bumper, a prize for finishing your first race; then switched on or off with
+// #lampsBtn under the car picker, for every car (store "extraljus": "" not won yet, "on", "off"), and shown to the
+// others in a room (xl in hello)
+function extraljus() { return store.get("extraljus", "") === "on"; }
+function lampsInfo() {
+  opt("lampsBtn", (b) => {
+    const won = store.get("extraljus", "") !== "";
+    b.textContent = won ? t(extraljus() ? "lampsOn" : "lampsOff") : t("lampsLocked");
+    b.setAttribute("aria-pressed", String(extraljus())); b.classList.toggle("locked", !won);
+  });
+}
+function toggleLamps() {
+  if (store.get("extraljus", "") === "") return;
+  store.set("extraljus", extraljus() ? "off" : "on");
+  buildMyCar(); netSend("hello", myHello());
+}
+// the prize: on finishing a race for the first time; true when it was won just now
+function winLamps() {
+  if (store.get("extraljus", "") !== "") return false;
+  store.set("extraljus", "on"); buildMyCar();
+  return true;
 }
 function place(i, side = 0) {
   const s = S[i];
@@ -150,6 +173,7 @@ function goRace() {
   else startRace(true);
 }
 $("go").onclick = goRace;
+opt("lampsBtn", (b) => (b.onclick = toggleLamps));
 opt("introBtn", (b) => (b.onclick = () => { if (typeof openIntro === "function") openIntro(null); }));
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
@@ -441,6 +465,7 @@ function finish() {
   netSend("done", { total, best, r: NET.race });
   sfx("finish");
   st.total = total; NET.mine = { total, best };
+  st.prize = winLamps();
   mode = "result"; document.body.classList.add("inmenu"); showResult();
 }
 // Someone finished while you still drive (or watch): a line in view for a few seconds with their place and time;
@@ -479,7 +504,8 @@ function showResult() {
   $("resultTitle").textContent = mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
-    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` : "");
+    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` +
+      (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
 }
 $("back").onclick = () => toMenu();
 
@@ -682,7 +708,12 @@ function stepCar(dt) {
   // part of it points sideways (slip). The tyres' grip then wears that sideways part down; on tarmac most of it
   // is turned into forward speed, on snow, ice or with the handbrake much less is, so the car slides.
   st.vx = fx * vf + rx * vl; st.vz = fz * vf + rz * vl;
-  st.h += st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * (air ? 0.12 : 1) * dt;
+  const steerTurn = st.steer * 2.3 * C.steer * Math.max(-1, Math.min(1, vf / 6)) / (1 + Math.abs(vf) / 45) * (hand ? 1.6 : 1) * (air ? 0.12 : 1) * dt;
+  st.h += steerTurn;
+  // a car steers with its front wheels, so it turns round its rear axle: the nose swings into the bend and the tail
+  // follows, rather than the car spinning round its middle (with the handbrake the rear lets go, so less so)
+  const pivot = air ? 0 : -(C.shape && C.shape.wr || -C.len * 0.32) * (hand ? 0.3 : 1);
+  st.x += (Math.sin(st.h) - fx) * pivot; st.z += (Math.cos(st.h) - fz) * pivot;
   // spin from a hit (st.w, rad/s) turns the car too, and the tyres slow it down: quickly on tarmac, slowly on ice
   st.h += st.w * dt;
   st.w *= Math.exp(-(1 + gripBase * 0.5) * dt);

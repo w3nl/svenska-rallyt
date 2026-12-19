@@ -53,7 +53,11 @@ const TIMES = {
 // fraction `from` to `to`, some w metres wide each way; rise(u) must keep the road flat over it), jumps [u, …] (kickers
 // on the road where the car really flies: a ramp up to a lip and a long drop after it, with a crowd and a warning
 // sign), sami (a Sami camp: kåtor with smoke from their fires, sleds and a reindeer fence), dome [top, glow] (a sky
-// that fades from the fog's colour at the horizon to `top` overhead, with a `glow` round the low sun).
+// that fades from the fog's colour at the horizon to `top` overhead, with a `glow` round the low sun), forest (0 open
+// land … 1 deep woods: how much of the road runs through forest, a wall of spruces, pines and birches from just past
+// the ditch, with clearings; left out, only the trees scattered over the land), crossing (how many places along the
+// lap where moose, or reindeer where the level has them, cross the road now and then, each with a warning sign before
+// it; 1 by default, 0 none).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -109,7 +113,7 @@ const LEVELS = {
     route: [[300, -270, 70], [-220, -275, 90], [-420, -170, 70], [-360, -40, 40], [-430, 70, 45], [-310, 170, 40], [-380, 300, 45], [-130, 290, 60],
       [-75, 110, 19], [-25, 110, 19], [20, 300, 55], [260, 290, 60], [230, 150, 40], [380, 60, 50], [420, -130, 70]],
     river: { a: 0.05, off: -30, w: 5, col: 0x3f7fa6, bridge: "wood" },
-    wind: [225, 3.5]
+    forest: 1, wind: [225, 3.5]
   },
   varmland: {
     name: "Värmland", season: "vinter", seed: 29,
@@ -117,7 +121,7 @@ const LEVELS = {
     route: [[360, -240, 100], [-260, -270, 130], [-430, -120, 90], [-380, 120, 110], [-420, 250, 22], [-370, 290, 22], [-250, 140, 60],
       [-100, 200, 80], [20, 300, 60], [200, 260, 70], [240, 170, 22], [290, 195, 22], [420, 300, 25], [430, -60, 80]],
     river: { a: 0.05, off: 50, w: 7, col: 0x35586c, bridge: "wood" },
-    wind: [20, 5]
+    forest: 1, wind: [20, 5]
   },
   // the fells in late summer: a gravel road that climbs up a ladder of hairpins, through a tunnel in the ridge and
 // down again, over a mountain river on two wooden bridges
@@ -132,7 +136,7 @@ const LEVELS = {
       [430, 60, 60], [300, -60, 50]],
     rise: (u) => -14 + 56 * smooth01((u - 0.18) / 0.3) - 56 * smooth01((u - 0.64) / 0.3) + 4 * Math.sin(u * Math.PI * 12),
     hills: 26, peaks: 150, river: { a: 0.03, off: -160, w: 7, col: 0x4aa3bd, bridge: "wood" }, tunnels: [[0.55, 0.61]],
-    gravel: true, pines: 0.25, reindeer: true, wind: [270, 8]
+    gravel: true, pines: 0.25, reindeer: true, forest: 0.35, wind: [270, 8]
   },
   // the river valley: rolling hills and a wide river that the road crosses four times on steel arch bridges
   dalarna: {
@@ -141,7 +145,7 @@ const LEVELS = {
     route: [[380, -260, 70], [-200, -280, 90], [-420, -150, 60], [-400, 230, 70], [-250, 300, 60], [-120, 200, 40], [-60, -80, 35],
       [60, -80, 35], [120, 200, 40], [250, 300, 60], [420, 220, 70], [430, -100, 60]],
     rise: (u) => 6 * Math.sin(u * Math.PI * 10 + 1) + 4 * Math.sin(u * Math.PI * 16),
-    hills: 32, river: { a: 0.02, off: 60, w: 10, col: 0x3f7896, bridge: "arch" }, rain: true, wind: [200, 6]
+    hills: 32, river: { a: 0.02, off: 60, w: 10, col: 0x3f7896, bridge: "arch" }, rain: true, forest: 0.9, wind: [200, 6]
   }
 };
 // polar night far up north: a winding road over the fells under the northern lights, through a tunnel and over
@@ -152,7 +156,7 @@ LEVELS.abisko = {
   route: [[400, -220, 90], [-300, -280, 110], [-430, -100, 70], [-330, 0, 25], [-370, 50, 25], [-430, 230, 70], [-200, 310, 70],
     [-60, 150, 45], [100, 300, 60], [300, 250, 25], [270, 180, 25], [430, 20, 60]],
   rise: (u) => 9 * Math.sin(u * Math.PI * 2 + 0.3) + 5 * Math.sin(u * Math.PI * 14 + 1.2),
-  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true, wind: [300, 9.5],
+  hills: 22, peaks: 170, pines: 0.15, reindeer: true, aurora: true, forest: 0.3, wind: [300, 9.5],
   river: { a: -0.25, off: -10, w: 6, col: 0x22384c, bridge: "arch" }, tunnels: [[0.56, 0.615]]
 };
 // the High Coast: steep hills straight out of the sea, a road through two tunnels, and a hard wind off the sea
@@ -165,7 +169,7 @@ LEVELS.hogakusten = {
   rise: (u) => 10 * Math.sin(u * Math.PI * 4 + 1.4) + 5 * Math.sin(u * Math.PI * 10 + 0.3),
   hills: 34, peaks: 70, pines: 0.7, sea: true,
   tunnels: [[0.4, 0.46], [0.6, 0.66]], river: { a: 0.4, off: -20, w: 9, col: 0x3d6f8e, bridge: "arch" },
-  clouds: 0.8, wind: [95, 14]
+  clouds: 0.8, forest: 0.9, wind: [95, 14]
 };
 // Gotland on a midsummer evening: pale limestone gravel roads, stone walls and old post mills on the island, the
 // sea along the east coast with its limestone stacks (raukar) standing in the water, and a stream crossed twice
@@ -202,7 +206,7 @@ LEVELS.stekenjokk = {
     62 * smooth01((u - 0.53) / 0.17) - 45 * smooth01((u - 0.76) / 0.2) + 2.5 * Math.sin(u * Math.PI * 36) +
     2.2 * Math.exp(-(((u - 0.024) / 0.003) ** 2)) + 2.6 * Math.exp(-(((u - 0.371) / 0.003) ** 2)),
   hills: 30, peaks: 230, treeline: 40, pines: 0.5, reindeer: true, tunnels: [[0.318, 0.338], [0.703, 0.719]],
-  river: { a: -0.9, off: -300, w: 6, col: 0x3f86a8, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 28 }, wind: [300, 7]
+  river: { a: -0.9, off: -300, w: 6, col: 0x3f86a8, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 28 }, forest: 0.8, wind: [300, 7]
 };
 // Trollhättan: wet tarmac beside the Göta älv, across the canal and past the falls, with a climb through the woods.
 LEVELS.trollhattan = {
@@ -215,7 +219,7 @@ LEVELS.trollhattan = {
     [-393, -160, 45], [-390, -310, 55], [-205, -355, 44], [115, -345, 50]],
   rise: (u) => 7 + 7 * Math.cos((u - 0.06) * Math.PI * 2) + 3.4 * Math.sin(u * Math.PI * 6 + 0.7) + 1.4 * Math.sin(u * Math.PI * 12),
   hills: 25, pines: 0.65, river: { a: Math.PI / 2, off: 15, w: 15, col: 0x365764, bridge: "arch" },
-  locks: { bridge: 0, up: 40 }, falls: { bridge: 1, up: 65, h: 18, bank: -3 }, wind: [225, 5.5]
+  locks: { bridge: 0, up: 40 }, falls: { bridge: 1, up: 65, h: 18, bank: -3 }, forest: 0.75, wind: [225, 5.5]
 };
 // Roslagen: a point-to-point stage of some 10 km up the archipelago coast on a summer morning, the low sun over the
 // sea and a fresh sea breeze. Along the shore past red boathouses and granite skerries with a lone pine, twice
@@ -238,7 +242,7 @@ LEVELS.roslagen = {
     12 * smooth01((u - 0.425) / 0.07) - 12 * smooth01((u - 0.6) / 0.1) + 9 * smooth01((u - 0.73) / 0.06) -
     9 * smooth01((u - 0.88) / 0.08) + 1.5 * Math.sin(u * Math.PI * 30),
   hills: 18, pines: 0.85, sea: true, shore: true, seaCol: 0x3f86ad, coast: 70, skerries: true, boathouses: true, lighthouse: true,
-  tunnels: [[0.503, 0.515]], river: { a: 0, off: -150, w: 6, col: 0x3a6a88, bridge: "wood" }, wind: [95, 8]
+  tunnels: [[0.503, 0.515]], river: { a: 0, off: -150, w: 6, col: 0x3a6a88, bridge: "wood" }, forest: 0.8, wind: [95, 8]
 };
 // Arjeplog in Lapland in the blue hour of a winter afternoon: a point-to-point stage of some 10 km. From the village
 // through snow-laden spruce forest and over the first jump, down onto the frozen lake and across it on a ploughed
@@ -264,7 +268,7 @@ LEVELS.arjeplog = {
   hills: 24, peaks: 120, pines: 0.85, reindeer: true, sami: true,
   icelake: { from: 0.222, to: 0.338, w: 250 }, jumps: [0.085, 0.615, 0.902],
   river: { a: -0.85, off: 675, w: 7, col: 0x2f4f66, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 20, frozen: true },
-  wind: [340, 4]
+  forest: 1, wind: [340, 4]
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
