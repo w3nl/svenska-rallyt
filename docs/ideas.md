@@ -30,6 +30,10 @@ What worked in Timmy (`w3nl/timmy`), and how it applies here:
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 - **Lights at night** *(built: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`)*: a night stage with headlights and the car's rally lights lighting the road.
 
+## Cars
+
+- **The big rear-wheel-drive saloon and estate with the red-block turbo** (in the spirit of the Volvo 740/940 Turbo with the B230 "Redblock" 2.3-litre four): long, square and upright, a tall flat grille, rectangular lamps, a turbo whistle and lots of torque from low revs, sliding wide on its rear wheels. In the game it gets a Swedish animal's name and no badges, like every car (see AGENTS.md).
+
 ## Tracks
 
 - **More stages**: a Gotland coast road along the sea *(built: Gotland)*, a mountain pass *(built: Stekenjokk, 7 km with two tunnels and a waterfall by the first bridge; more waterfalls could go on other rivers through `falls`)*, a forest stage with jumps *(built: Arjeplog, a winter stage with three jumps, an ice road over a frozen lake and a frozen waterfall)*.

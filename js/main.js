@@ -641,9 +641,9 @@ function stepCar(dt) {
   const s = S[st.idx], lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
   let surf = lat < W / 2 + 0.3 ? 0 : lat < W / 2 + 3.5 ? 1 : 2;
   if (T.winter && lakes.some((l) => (l.x - st.x) ** 2 + (l.z - st.z) ** 2 < l.r * l.r)) surf = 3;
-  // the frozen big lake: bare ice off the road; the ice road over it is packed snow on ice, slipperier than a road
-  if (surf === 2 && typeof iceAt === "function" && iceAt(st.x, st.z)) surf = 3;
+  // the frozen big lake: ice everywhere, the ice road over it too (ploughed clear, so a little better than bare ice)
   st.ice = surf < 2 && typeof iceK !== "undefined" && iceK[st.idx] === 1;
+  if (st.ice || (surf === 2 && typeof iceAt === "function" && iceAt(st.x, st.z))) surf = 3;
   st.surf = surf;
   // damage (collide.js): a bent front costs power, a bent side grip, and pulls the steering towards it
   // a flat tyre (wheels 0 front right, 1 front left, 2 rear right, 3 rear left) drags, costs grip and pulls to its
@@ -842,7 +842,7 @@ function driveTrain(dt) {
 // what the tyres roll over, for their sound: st.surf (0 road, 1 verge, 2 terrain, 3 ice) and the level's road. A winter
 // road is packed snow; a summer verge and the land beside it are gravel and grit.
 function tyreSurface(surf) {
-  if (surf === 3 || st.ice) return "ice";
+  if (surf === 3) return "ice";
   if (T.winter) return "snow";
   return surf || T.gravel ? "gravel" : "road";
 }
@@ -874,8 +874,8 @@ const CAR_FALL = 25, CAR_AIR = 0.12;
 // on a level with jumps: gravity in the air, how high over the ground the car may fly, and how hard (m/s) a landing
 // must be to thump
 const JUMP_FALL = 14, JUMP_AIR = 3.5, LAND_HARD = 3;
-// the ice road over a frozen lake: packed snow on ice grips this much of a winter road
-const ICE_ROAD_GRIP = 0.62;
+// the ice road over a frozen lake: ice ploughed clear grips this much more than the bare ice beside it
+const ICE_ROAD_GRIP = 1.5;
 // the wrong way: moving backwards along the lap faster than this (m/s) for WRONG_TIME seconds
 const WRONG_SPEED = 3, WRONG_TIME = 1;
 // how long the damage bar stays in view after a new hit (SETTINGS.damage "hit")
