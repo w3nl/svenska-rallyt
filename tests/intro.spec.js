@@ -33,6 +33,7 @@ test("the first Start plays the intro, a key skips it and the race starts", asyn
 });
 
 test("the intro plays all its shots by itself and gives back the track and car you had", async ({ page }) => {
+  test.setTimeout(150000); // it builds a level for every shot, the big stages too, and CI draws in software
   await seed(page);
   await page.evaluate(() => { setLevel("jamtland", true); setCar(CARS.findIndex((c) => c.name === "Örn")); });
   await page.evaluate(installFrameStepper);
@@ -52,11 +53,12 @@ test("the intro plays all its shots by itself and gives back the track and car y
     render(1, 1 / 60);
     return { shots, views, mode, level, car: CARS[carI].name, hidden: document.getElementById("intro").hidden, vis: me.group.visible };
   });
-  expect(seen.shots).toEqual([0, 1, 2, 3, 4, 5]);
+  const film = await page.evaluate(() => INTRO_SHOTS.map((x) => x.lv));
+  expect(seen.shots).toEqual(film.map((_, i) => i));
   expect(seen.mode).toBe("menu"); // the 🎬 button goes back to the menu, not into a race
   expect([seen.level, seen.car, seen.hidden, seen.vis]).toEqual(["jamtland", "Örn", true, true]);
   expect(await page.evaluate(() => T.key)).toBe("jamtland");
-  expect(new Set(seen.views.map((f) => f.lv)).size).toBe(6); // a shot on each of six levels
+  expect(new Set(seen.views.map((f) => f.lv)).size).toBe(new Set(film).size); // every level the film visits
   for (const f of seen.views) {
     expect(f.off).toBeLessThan(6);
     expect(f.cam).toBeGreaterThan(-0.5);

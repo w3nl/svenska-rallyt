@@ -7,16 +7,22 @@
 // It plays the first time Start is pressed on your own (wantIntro(), localStorage 'rallyt-intro'), and again with
 // 🎬 Intro in the menu. Any key, tap, click or controller button skips it (skipIntro()).
 
-// A shot: the level, where on the lap the cars are (lap fraction `at`, or "bridge"/"tunnel": the first one, which the
-// leading car reaches `lead` seconds into the shot), how long, the camera (see introCam()), the cars (names in CARS,
-// the first leads), the caption (a key in STR) and `title` for the last shot, under which the game's name appears.
+// A shot: the level, where on the lap the cars are (lap fraction `at`, or "bridge"/"tunnel"/"ice"/"jump": the first
+// bridge, tunnel, stretch of ice road or jump past a fifth of the lap, which the leading car reaches `lead` seconds
+// into the shot), how long, the camera (see introCam(); for the side camera `camAt` the share of the shot where the
+// leader passes it, `camOff` how far beside the road and `camUp` how high it stands), the
+// cars (names in CARS, the first leads), the caption (a key in STR) and `title` for the last shot, under which the
+// game's name appears. Shots on the same level follow each other, so it is built once (the big stages take a while).
 const INTRO_SHOTS = [
-  { lv: "smaland", at: 0.31, secs: 5.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },
-  { lv: "dalarna", at: "bridge", lead: 2.2, secs: 4.6, cam: "front", cars: ["Järv", "Björn"], cap: "intro2" },
-  { lv: "varmland", at: 0.6, secs: 4.6, cam: "side", cars: ["Lodjur", "Uggla", "Älg"], cap: "intro3" },
-  { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"], cap: "intro4" },
-  { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], cap: "intro5" },
-  { lv: "gotland", at: 0.04, secs: 7, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"], title: true }
+  { lv: "smaland", at: 0.31, secs: 4.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },
+  { lv: "dalarna", at: "bridge", lead: 2.2, secs: 3.8, cam: "front", cars: ["Järv", "Björn"], cap: "intro2" },
+  { lv: "trollhattan", at: "bridge", lead: 2.6, secs: 3.8, cam: "side", cars: ["Hjort", "Örn"], cap: "intro6" },
+  { lv: "abisko", at: 0.1, secs: 3.8, cam: "chase", cars: ["Örn", "Falk", "Järv"], cap: "intro4" },
+  { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], cap: "intro5" },
+  { lv: "roslagen", at: 0.008, secs: 3.8, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], cap: "intro7" },
+  { lv: "arjeplog", at: "ice", lead: 0.5, secs: 3.8, cam: "drone", cars: ["Lodjur", "Uggla", "Järv"], cap: "intro8" },
+  { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], cap: "intro9" },
+  { lv: "gotland", at: 0.04, secs: 6, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"], title: true }
 ];
 const INTRO_FADE = 0.4;  // seconds of fading from and to black at the edges of a shot
 const INTRO_GAP = 13;    // metres between the cars of the pack
@@ -96,9 +102,13 @@ function filmPlan(sh) {
   const steps = Math.round(sh.secs * 60), dt = 1 / 60;
   // drive the lead car from s0 for k steps; returns where it gets to
   const lead = (s0, k) => { let s = s0, v = speedAt(s0); for (let q = 0; q < k; q++) { v = Math.min(speedAt(s), v + (eng.a - eng.b * v) * dt); s += v * dt; } return s; };
-  let s0 = (typeof sh.at === "number" ? sh.at : 0) * lap;
-  if (typeof sh.at === "string") { // the first bridge or tunnel past a fifth of the lap, reached `lead` seconds in
-    const K = sh.at === "bridge" ? (typeof bridgeK !== "undefined" ? bridgeK : null) : (typeof tunnelK !== "undefined" ? tunnelK : null);
+  let s0 = typeof sh.at === "number" ? len[Math.round(sh.at * n) % n] : 0; // (a stage's `lap` also counts the gap back to its start)
+  if (typeof sh.at === "string") { // the first bridge, tunnel, ice road or jump past a fifth of the lap, reached `lead` seconds in
+    let K = null;
+    if (sh.at === "bridge" && typeof bridgeK !== "undefined") K = bridgeK;
+    else if (sh.at === "tunnel" && typeof tunnelK !== "undefined") K = tunnelK;
+    else if (sh.at === "ice" && typeof iceK !== "undefined") K = iceK;
+    else if (sh.at === "jump" && T.jumps) { K = new Uint8Array(n); for (const u of T.jumps) K[Math.round(u * n) % n] = 1; }
     let goal = -1;
     if (K) for (let i = Math.floor(n * 0.2); i < n * 1.2 && goal < 0; i++) if (K[i % n] >= 1) goal = i % n;
     const target = goal < 0 ? 0.3 * lap : len[goal], k = Math.round((sh.lead || 2) * 60);
@@ -106,9 +116,12 @@ function filmPlan(sh) {
     for (let r = 0; r < 4; r++) { let e = target - lead(s0, k); e -= Math.round(e / lap) * lap; s0 += e; }
   }
   const lanes = defs.length === 1 ? [0] : defs.map((_, c) => (c % 2 ? 1 : -1) * (defs.length === 2 ? 1.6 : c ? 1.8 : 0.6));
+  // over a jump the film cars fly as the real one does (stepCar() in main.js): plain gravity once the road drops
+  // away faster than they can follow, the nose along the flight
+  const jumps = !!(T.jumps && T.jumps.length), fall = typeof JUMP_FALL !== "undefined" ? JUMP_FALL : 14;
   const cars = defs.map((def, c) => {
     const way = [];
-    let s = s0 - c * INTRO_GAP, v = speedAt(s), drift = 0, i = idxAt(s);
+    let s = s0 - c * INTRO_GAP, v = speedAt(s), drift = 0, i = idxAt(s), cy = null, vy = 0, gy0 = null;
     for (let q = 0; q <= steps; q++) {
       i = idxAt(s);
       const a = S[i], b = S[(i + 1) % n], f = Math.max(0, Math.min(1, (((s % lap) + lap) % lap - len[i]) / Math.max(0.01, len[i + 1] - len[i])));
@@ -118,7 +131,16 @@ function filmPlan(sh) {
       let road = ang[i] + Math.atan2(Math.sin(ang[(i + 1) % n] - ang[i]), Math.cos(ang[(i + 1) % n] - ang[i])) * f;
       const want = Math.max(-0.5, Math.min(0.5, k * v * v * (T.winter || T.gravel ? 0.03 : 0.018)));
       drift += (want - drift) * Math.min(1, dt * 4);
-      way.push({ x, z, y: heightAt(x, z, i), h: road + drift, steer: Math.max(-0.8, Math.min(0.8, -drift * 1.3 + k * 8)), roll: Math.max(-0.07, Math.min(0.07, k * v * v * 0.004)), v, i, gas: 0 });
+      const gy = heightAt(x, z, i);
+      let y = gy, pitch = 0;
+      if (jumps) {
+        const vg = gy0 == null ? 0 : (gy - gy0) / dt; gy0 = gy;
+        if (cy == null) { cy = gy; vy = vg; }
+        vy -= fall * dt; cy += vy * dt;
+        if (cy <= gy) { cy = gy; vy = vg; } else pitch = -Math.atan2(vy, Math.max(5, v)) * 0.7;
+        y = cy;
+      }
+      way.push({ x, z, y, pitch, h: road + drift, steer: Math.max(-0.8, Math.min(0.8, -drift * 1.3 + k * 8)), roll: Math.max(-0.07, Math.min(0.07, k * v * v * 0.004)), v, i, gas: 0 });
       const nv = Math.min(speedAt(s), v + (eng.a - eng.b * v) * dt);
       way[way.length - 1].gas = nv >= v ? 1 : 0;
       v = nv; s += v * dt;
@@ -156,12 +178,12 @@ function introFrame(dt, alpha) {
   const lerp = (u, v) => u + (v - u) * a;
   const pose = plan.cars.map((way) => {
     const p = way[q0], r = way[q1]; let dh = r.h - p.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    return { x: lerp(p.x, r.x), y: lerp(p.y, r.y), z: lerp(p.z, r.z), h: p.h + dh * a, steer: r.steer, roll: r.roll, v: r.v, i: r.i, gas: r.gas };
+    return { x: lerp(p.x, r.x), y: lerp(p.y, r.y), z: lerp(p.z, r.z), h: p.h + dh * a, pitch: lerp(p.pitch || 0, r.pitch || 0), steer: r.steer, roll: r.roll, v: r.v, i: r.i, gas: r.gas };
   });
   INTRO.cars.forEach((c, k) => {
     const p = pose[k], g = c.mesh.group;
     g.position.set(p.x, p.y, p.z); g.rotation.y = p.h;
-    c.mesh.body.rotation.z = p.roll;
+    c.mesh.body.rotation.z = p.roll; c.mesh.body.rotation.x = p.pitch;
     c.mesh.wheels[0].rotation.y = c.mesh.wheels[1].rotation.y = p.steer * 0.45;
     c.mesh.wheels.forEach((w) => { w.children[0].rotation.x += p.v * dt / (c.def.shape.r || 0.42); });
   });
@@ -197,10 +219,10 @@ function introCam(sh, pose, u, dt) {
   let pos, look, fov = CAM_FOV, ease = 0;
   if (kind === "side") {
     if (!INTRO.cam) { // where the leader is a little past the middle of the shot, on the outside of the bend
-      const q = Math.round(INTRO.plan.steps * 0.5), w = INTRO.plan.cars[0][q], s = S[w.i], k = INTRO.plan.kap[w.i];
-      const side = k > 0 ? -1 : 1, off = W / 2 + 9;
+      const q = Math.round(INTRO.plan.steps * (sh.camAt || 0.5)), w = INTRO.plan.cars[0][q], s = S[w.i], k = INTRO.plan.kap[w.i];
+      const side = k > 0 ? -1 : 1, off = W / 2 + (sh.camOff || 9);
       const x = s.x + s.nx * side * off, z = s.z + s.nz * side * off;
-      INTRO.cam = { x, z, y: Math.max(s.y, groundY(x, z)) + 3 };
+      INTRO.cam = { x, z, y: Math.max(s.y, groundY(x, z)) + (sh.camUp || 3) };
     }
     pos = INTRO.cam; look = { x: L.x, y: L.y + 0.9, z: L.z }; fov = 42;
   } else if (kind === "front") {
