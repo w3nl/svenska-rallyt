@@ -12,12 +12,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Split the software WebGL load across runners: the full suite can exceed 30 minutes on one runner.
+    # Split the software WebGL load across runners: the full suite can exceed 30 minutes on one runner, and with two
+    # shards the slower one still took some 18 minutes (December 2026). Four shards run side by side.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,7 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --shard=${{ matrix.shard }}/2
+      - run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Keep the report when a test fails
         if: failure()
         uses: actions/upload-artifact@v7
