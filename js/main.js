@@ -387,6 +387,13 @@ function remoteStart(lv, order, id) {
   if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
   beginRace(lv, order, id);
 }
+// Race `id` started `ago` seconds ago with you on its grid, but its start never reached you (the connection was gone
+// just then): get in after all, with the clock running as for everyone. Only once per race, so nobody who left the
+// race is pulled back into it.
+function missedStart(lv, order, id, ago) {
+  if (id !== NET.top || id === NET.began || mode === "watch" || spectator() || !order.includes(NET.selfId)) return;
+  beginRace(lv, order, id, ago);
+}
 
 // ---------- watching a race you are not in ----------
 let watchI = 0;
@@ -426,8 +433,8 @@ function watchInfo() {
   const p = list[((watchI % list.length) + list.length) % list.length];
   return { p, n: list.length };
 }
-function beginRace(lv, order, id) {
-  NET.race = id || ""; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
+function beginRace(lv, order, id, ago = 0) {
+  NET.race = NET.began = id || ""; NET.startAt = performance.now() - ago * 1000; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true);
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
@@ -437,7 +444,8 @@ function beginRace(lv, order, id) {
   NET.results = {}; NET.res = id || ""; NET.mine = null;
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
   mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
-  countdown = 3.99; lastCount = 4;
+  countdown = 3.99 - ago; lastCount = 4;
+  if (countdown <= 0) { st.running = true; st.lapStart = now - (1 - countdown); countdown = 0; $("big").textContent = ""; } // in late
 }
 function pause() {
   if (mode !== "race") return;
@@ -541,7 +549,7 @@ function uiAction(a, from) {
   if (mode === "intro") { if (typeof skipIntro === "function") skipIntro(); return; } // any key or button skips the intro
   if (mode === "menu") {
     const f = document.activeElement;
-    if (f && f.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(f.type)) return; // typing a name or code
+    if (f && (f.tagName === "TEXTAREA" || (f.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(f.type)))) return; // typing a name or code
     if (menuMode() === "together" && (a === "back" || a === "pause")) closeTogether();
     else if (a === "pause" && from !== "keys") openSettings("choose");
     else if (a === "select") openHelp("choose");
@@ -966,7 +974,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      netSend("pos", { x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key });
+      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key });
     }
   }
 }
@@ -1294,6 +1302,7 @@ if (STANDALONE) lockLandscape(); // the installed web app: already landscape by 
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
   carInfo(); levelInfo(); onNetChange();
+  if (typeof buildNetOpts === "function") buildNetOpts();
   if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
   $("best").textContent = fmt(st.best);

@@ -1,0 +1,53 @@
+# TURN: racing together on strict networks
+
+Players connect browser to browser. Some networks (schools, offices, some mobile networks) do not allow that. A **TURN
+server** then passes the messages on; they stay encrypted between the players. The game uses Cloudflare's TURN servers,
+because they also work over port 443 with TLS, which looks like ordinary web traffic.
+
+Cloudflare gives keys for them only to someone with a secret, and a secret cannot be in the game (everyone can read its
+code). So a tiny Cloudflare Worker, `cloudflare/turn/`, keeps the secret and hands the game keys that last a day. **Until
+it is set up (`TURN_URL` in `js/net.js` is empty) the game plays as before**, and also when the Worker is down.
+
+## Set it up once
+
+1. Log in at <https://dash.cloudflare.com>, open *Realtime* → *TURN Server* and create a TURN key named
+   `svenska-rallyt`. Keep the page open: it shows the **Turn Token ID** and the **API Token** once.
+2. On your own computer, in this repository:
+
+   ```sh
+   cd cloudflare/turn
+   npx wrangler login
+   npx wrangler deploy
+   npx wrangler secret put TURN_KEY_ID          # paste the Turn Token ID
+   npx wrangler secret put TURN_KEY_API_TOKEN   # paste the API Token
+   ```
+
+   Never put these two in the repository, an issue or a chat.
+3. `wrangler deploy` printed the address, like `https://svenska-rallyt-turn.<your-name>.workers.dev`. Try it first on one
+   device: *Race together* → *Connection* → *Advanced* → *Your own TURN server*, then *Test the connection*.
+4. That address is not secret. To give it to every player, put it in `TURN_URL` in `js/net.js`, raise `GAME_VERSION` and `CACHE`, and open a pull request.
+5. Open `connection.html` on the preview and press *Test*: the TURN lines should say they work. Try it on the network that
+   gave trouble too.
+
+## Choosing it yourself
+
+Under *Race together* → *Connection* every player can choose, for their own device:
+
+- **How to connect:** *Automatic* (directly, otherwise through TURN), *Direct* (never TURN) or *Through a server (TURN)* (always; good
+  for testing TURN).
+- **Their own TURN server** (under *Advanced*, or straight away with *Through a server (TURN)*): the https address of a key service like this one, or a `turn:` / `turns:` address with a name
+  and password. A key service must allow the game's origin (CORS). One player with a working TURN server is enough for a
+  pair to connect.
+- **The relays** (under *Advanced*). Everyone in a room needs at least one in common, or they never find each other.
+
+## Good to know
+
+- **Costs:** at the time of writing (December 2026) the first 1,000 GB a month is free, then $0.05 per GB
+  ([pricing](https://developers.cloudflare.com/realtime/sfu/pricing)). Racing sends little, and only pairs of players
+  that cannot connect directly use it. Check the usage in the dashboard now and then.
+- **Abuse:** the Worker answers only the game's own addresses (`ORIGINS` in `worker.mjs`) and at most 20 times a minute
+  per IP address. A program outside a browser can pretend to be the game. If the usage looks odd, delete the TURN key in
+  the dashboard: the game goes on without TURN.
+- **A new address for the game** (another domain) must be added to `ORIGINS`, then deploy again.
+- `connection.html` tests, step by step, whether a network can race together: relays, a direct connection (STUN), and each
+  TURN address by really sending a message through it.

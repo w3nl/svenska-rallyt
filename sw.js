@@ -7,10 +7,10 @@
 // release beside the old one, then takes over; the page reloads into it, or offers to (see newVersionReady()).
 // Raise CACHE together with GAME_VERSION in js/settings.js on every change to the game, and put new files in CORE
 // (tools/check.js checks both): without a new CACHE nobody gets the change.
-const CACHE = "rallyt-v42";
+const CACHE = "rallyt-v44";
 const CORE = [
-  "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js", "vendor/fonts/rubik-500.woff2", "vendor/fonts/rubik-800.woff2",
-  "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/help.js", "js/intro.js", "js/main.js",
+  "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js", "vendor/trystero.min.js", "vendor/fonts/rubik-500.woff2", "vendor/fonts/rubik-800.woff2",
+  "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/connect.js", "js/help.js", "js/intro.js", "js/main.js",
   "icons/icon-32.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"
 ];
 
@@ -28,10 +28,10 @@ self.addEventListener("activate", (e) => {
 // A navigation (the page itself, with any ?room=… link) gets the release's index.html.
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return; // fonts and the P2P library: the browser's own way
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return; // other sites: the browser's own way
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    // opening the game (with or without a room link) offline gives the game; another page (relays.html) its own
+    // opening the game (with or without a room link) offline gives the game; another page (relays.html, connection.html) its own
     const path = new URL(req.url).pathname, game = path.endsWith("/") || path.endsWith("/index.html");
     const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === "navigate" && game ? await cache.match("index.html") : undefined);
     return hit || fetch(req);
