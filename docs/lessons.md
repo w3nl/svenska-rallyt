@@ -202,3 +202,11 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   their lamps and grilles were boxes stuck on. Laid onto the body as outlines that follow its curves, and with the
   windows cut out of one side panel, the same bodies were recognisable at once. Work from photos: note where a part
   starts and ends along the body, then give those points.
+- **A test may never count on the machine's speed.** The same shard took 10 minutes one time and 39 the next, and tests
+  failed on it that had nothing wrong. So: note a state at the moment it happens instead of looking for it afterwards,
+  step frames without drawing (`installFrameStepper`), let tests draw at half sharpness (`seed()`), and record a trace
+  only on a retry.
+- **Look at a car from the side on a slope.** Only the body followed the slope (your own car's), and the others' not at
+  all, so uphill the front wheels sank into the road and a low nose seemed to dig in. From behind nobody saw it.
+- **Your own car is built before the first level**, so `makeCar()` may not read `T`: with one car saved as the choice
+  the game stopped on its loading screen. A test that looked like a slow machine was right; repeat it before blaming one.

@@ -7,7 +7,7 @@ const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignor
 
 module.exports = defineConfig({
   testDir: "./tests",
-  timeout: 60_000,
+  timeout: 120_000, // the CI machines differ a lot: the same tests have taken two to four times as long
   expect: { timeout: 10_000 },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -15,7 +15,7 @@ module.exports = defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://127.0.0.1:4191",
-    trace: "retain-on-failure",
+    trace: "on-first-retry", // recording every test costs a good part of the time; a test that fails is recorded on its retry
     screenshot: "only-on-failure",
     // PW_CHROMIUM: use a Chromium that is already installed instead of Playwright's own (handy without internet)
     launchOptions: { args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) }

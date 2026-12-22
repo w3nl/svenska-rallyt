@@ -33,16 +33,18 @@ async function seed(page, { lang = "en", settings = null, wildlife = false } = {
   // the moose and reindeer that cross the road (crosser() in world.js) go by the clock, so a test would meet one
   // only now and then: they wait in the forest unless a test asks for them (wildlife)
   if (!wildlife) await page.evaluate(() => { wildCrossing = false; });
+  // a quarter of the pixels, as the game itself does when it runs slowly: the tests look at the game, not at the picture
+  if (!settings) await page.evaluate(() => setPace(0.5));
 }
 
 /** Wait until the game has started and shows the menu: the first drawing puts the shaders together, slow in software. */
 async function inMenu(page) {
-  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu", null, { timeout: 40_000 });
+  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu", null, { timeout: 80_000 });
 }
 
 /** Wait until the track you picked in the menu is built (a moment after you stop picking). */
 async function trackBuilt(page) {
-  await page.waitForFunction(() => T.key === level, null, { timeout: 20_000 });
+  await page.waitForFunction(() => T.key === level, null, { timeout: 40_000 });
 }
 
 /** Start a race and play the countdown, so the car can drive. */

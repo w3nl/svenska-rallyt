@@ -893,12 +893,12 @@ function stepCar(dt) {
     st.air = st.air || st.y > gyNow + 0.2; // flying until it touches down again (not a hand high over a crest)
   }
   st.landT = Math.max(0, (st.landT || 0) - dt);
-  // the body leans in corners and pitches under braking, gas and slopes
+  // the body leans in corners and pitches under braking and gas (the whole car follows the slope: tiltCar() in world.js)
   // and it sags onto a flat tyre's corner (+z rotation lifts the car's left, +x lowers the nose)
   const sagZ = 0.045 * ((flat[0] ? 1 : 0) + (flat[2] ? 1 : 0) - (flat[1] ? 1 : 0) - (flat[3] ? 1 : 0)), sagX = 0.035 * ((flat[0] || flat[1] ? 1 : 0) - (flat[2] || flat[3] ? 1 : 0));
   me.body.rotation.z += ((-vl * 0.012 + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
   // in the air the nose follows the way it flies (+x lowers the nose); after a hard landing it dips and bounces
-  const pitch = st.air ? -Math.atan2(st.vy, Math.max(5, Math.abs(vf))) * 0.7 : (brk ? 0.03 : 0) - (gas ? 0.025 : 0) - Math.atan(slope) + sagX;
+  const pitch = st.air ? -Math.atan2(st.vy, Math.max(5, Math.abs(vf))) * 0.7 : (brk ? 0.03 : 0) - (gas ? 0.025 : 0) + sagX;
   me.body.rotation.x += (pitch + (st.landT ? 0.06 * st.landK * Math.sin(st.landT / 0.35 * Math.PI) : 0) - me.body.rotation.x) * Math.min(1, dt * (st.air ? 3 : 6));
   st.vf = vf; st.gas = gas;
 }
@@ -1059,7 +1059,7 @@ function render(alpha, real) {
   const lerp = (a, b) => a + (b - a) * alpha;
   let dh = st.h - st.ph; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const cx = lerp(st.px, st.x), cz = lerp(st.pz, st.z), cy = lerp(st.py, st.y), ch = st.ph + dh * alpha;
-  me.group.position.set(cx, cy, cz); me.group.rotation.y = ch;
+  me.group.position.set(cx, cy, cz); me.group.rotation.y = ch; tiltCar(me.group, st.idx, mode === "race" ? Math.min(1, dt * 14) : 1);
   // the intro (intro.js) places its own cars and camera and says where it looks; your car is not in it
   const film = mode === "intro" && typeof introFrame === "function" ? introFrame(dt, alpha) : null;
   me.group.visible = !film && !(spectator() && (mode === "menu" || mode === "watch")); // a spectator has no car on the track

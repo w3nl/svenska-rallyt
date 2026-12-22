@@ -182,7 +182,7 @@ function introFrame(dt, alpha) {
   });
   INTRO.cars.forEach((c, k) => {
     const p = pose[k], g = c.mesh.group;
-    g.position.set(p.x, p.y, p.z); g.rotation.y = p.h;
+    g.position.set(p.x, p.y, p.z); g.rotation.y = p.h; tiltCar(g, p.i, 1);
     c.mesh.body.rotation.z = p.roll; c.mesh.body.rotation.x = p.pitch;
     c.mesh.wheels[0].rotation.y = c.mesh.wheels[1].rotation.y = p.steer * 0.45;
     c.mesh.wheels.forEach((w) => { w.children[0].rotation.x += p.v * dt / (c.def.shape.r || 0.42); });

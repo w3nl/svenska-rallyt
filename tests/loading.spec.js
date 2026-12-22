@@ -42,10 +42,12 @@ test("going through the tracks shows their pictures, and builds only the one you
 
 test("Start right after picking a track: its picture and name, and then the race on that track", async ({ page }) => {
   await seed(page);
+  // noted at the start itself: on a slow machine the countdown can be over before the test gets to look
+  await page.evaluate(() => { const start = startRace; window.startRace = (...a) => { const v = start(...a); window.began = [T.key, st.running]; return v; }; });
   await page.evaluate(() => { stepLevel(1); $("go").click(); });
   await expect(page.locator("#loadTitle")).toHaveText("Värmland");
   await page.waitForFunction(() => mode === "race", null, { timeout: 30_000 });
-  expect(await page.evaluate(() => [T.key, st.running])).toEqual(["varmland", false]);
+  expect(await page.evaluate(() => window.began)).toEqual(["varmland", false]);
   await expect(page.locator("#loading")).toBeHidden();
   noErrors(page);
 });

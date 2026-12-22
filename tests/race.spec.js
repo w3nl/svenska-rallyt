@@ -1,6 +1,6 @@
 // The race: countdown, the engine, the fixed time step, laps and pause.
 const { test, expect } = require("@playwright/test");
-const { seed, startAndGo, noErrors } = require("./helpers");
+const { seed, startAndGo, installFrameStepper, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -27,7 +27,8 @@ test("every car's engine reaches its top speed and 0-100 time", async ({ page })
 
 test("speed you can feel: the view widens as the car goes faster, and narrows again", async ({ page }) => {
   await startAndGo(page);
-  const fov = () => page.evaluate(() => { for (let i = 0; i < 20; i++) render(1, 0.1); return camera.fov; });
+  await page.evaluate(installFrameStepper);
+  const fov = () => page.evaluate(() => { frames(20, 0.1); return camera.fov; });
   const still = await fov();
   expect(still).toBeCloseTo(await page.evaluate(() => CAM_FOV), 0);
   await page.evaluate(() => { st.vf = st.vz = 50; st.vx = 0; st.h = 0; });

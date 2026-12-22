@@ -1,6 +1,6 @@
 // The menu: cars, seasons, languages, the settings screen, the controls screen and installing.
 const { test, expect } = require("@playwright/test");
-const { seed, inMenu, noErrors } = require("./helpers");
+const { seed, inMenu, installFrameStepper, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -116,8 +116,9 @@ test("the camera: chosen in the settings, kept, and C switches it in a race", as
   await page.keyboard.press("Escape");
   await page.reload();
   await inMenu(page);
-  // a few frames with a long step: the camera eases all the way (60 frames are too slow on the CI machine)
-  const height = () => page.evaluate(() => { run(1); for (let i = 0; i < 8; i++) render(1, 0.1); return camera.position.y - st.y; });
+  // frames with a long step: the camera eases all the way
+  await page.evaluate(installFrameStepper);
+  const height = () => page.evaluate(() => { run(1); frames(8, 0.1); return camera.position.y - st.y; });
   await page.evaluate(() => { startRace(true); run(4 * 60); });
   expect(await page.evaluate(() => SETTINGS.camera)).toBe("low");
   const low = await height();

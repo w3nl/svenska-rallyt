@@ -106,3 +106,34 @@ test("a modern car's lamps and openings lie on its skin, the same on both sides;
   const seal = await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); return [C.gears.length, C.kmh, ENGINES[C.engine].turbo, ENGINES[C.engine].cyl]; });
   expect(seal).toEqual([6, 240, true, 4]);
 });
+
+test("pop-up headlights lie flush by day and stand up at night; a wedge's nose stays above its bumper", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => CARS.filter((d) => d.shape.lamps === "popup").map((def) => {
+    const car = makeCar(def), up = () => { car.body.children.forEach((m) => m.onBeforeRender()); return car.group.userData.beams.head.map((m) => m.visible); };
+    const was = T.lamps, glow = []; T.lamps = 0; headLight.intensity = 0; const day = up(); glow.push(car.lampM.emissiveIntensity); T.lamps = 1; const night = up(); glow.push(car.lampM.emissiveIntensity); T.lamps = was;
+    return { day, night, brighter: glow[1] > glow[0] * 5, nose: def.shape.body.filter(([z]) => z > def.shape.wf + 0.6).reduce((a, q) => Math.max(a, q[1]), 0) };
+  }));
+  expect(r.length).toBeGreaterThan(1);
+  for (const c of r) { expect(c.day).toEqual([false, false]); expect(c.night).toEqual([true, true]); expect(c.nose).toBeGreaterThan(0.6); expect(c.brighter).toBe(true); }
+});
+
+test("on a slope the whole car follows the ground: no wheel sinks into the road", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    level = "abisko"; buildWorld(level); requestAnimationFrame = () => 0; startRace(true); run(4 * 60);
+    let steep = 0, worst = 0;
+    const under = (car) => { car.group.updateMatrixWorld(true); for (const w of car.wheels) { const v = w.getWorldPosition(new THREE.Vector3()), c = car.group.localToWorld(new THREE.Vector3(w.position.x, 0, w.position.z)); worst = Math.max(worst, Math.abs(c.y - ROAD_UP - heightAt(v.x, v.z, st.idx))); } };
+    for (let i = 0; i < M; i += 12) { const g = Math.abs(S[(i + 1) % M].y - S[i].y); if (g > steep) { steep = g; under.at = i; } }
+    place(under.at); st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; const draw = renderer.render; renderer.render = () => {};
+    for (let i = 0; i < 40; i++) render(1, 0.1); renderer.render = draw; under(me);
+    return { tilt: Math.abs(me.group.rotation.x), worst };
+  });
+  expect(r.tilt).toBeGreaterThan(0.02); expect(r.worst).toBeLessThan(0.04);
+});
+
+test("the game starts with every car as the one you chose last", async ({ page }) => {
+  await seed(page);
+  // your own car is built before the first level is there
+  expect(await page.evaluate(() => { const was = T; T = undefined; const bad = []; for (const c of CARS) try { makeCar(c); } catch (e) { bad.push(c.name + ": " + e.message); } T = was; return bad; })).toEqual([]);
+});
