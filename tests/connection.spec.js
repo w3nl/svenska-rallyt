@@ -1,0 +1,85 @@
+// The connection test page (connection.html) and the TURN key service (cloudflare/turn/worker.mjs). The test browser has
+// no internet, so the relays, STUN and TURN are stand-ins.
+const { test, expect } = require("@playwright/test");
+
+// turn: null (not set up), or which kinds of address get through
+async function open(page, { relays = true, stun = true, turn = null, lang = "en" } = {}) {
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  if (turn) {
+    await page.route(/js\/net\.js/, async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace('const TURN_URL = ""', 'const TURN_URL = "https://keys.test/"') }); });
+    await page.route("https://keys.test/", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478?transport=udp", "turns:t.test:443?transport=tcp"], username: "u", credential: "p" }] } }));
+  }
+  await page.addInitScript(({ relays, stun, turn }) => {
+    window.WebSocket = class { constructor() { setTimeout(() => (relays ? this.onopen() : this.onerror()), 10); } close() {} };
+    let last = null;
+    window.RTCPeerConnection = class {
+      constructor(c) { this.c = c; if (c.iceTransportPolicy === "relay") { const u = c.iceServers[0].urls; this.other = last && last.c.iceServers[0].urls === u ? last : null; last = this; } }
+      createDataChannel() { return (this.ch = { send: () => { this.peer.ondatachannel({ channel: this.peer.in = {} }); this.peer.in.onmessage({ data: "hej" }); } }); }
+      async setLocalDescription() { this.localDescription = { of: this }; if (!this.c.iceTransportPolicy) setTimeout(() => this.onicecandidate({ candidate: stun ? { candidate: "candidate:1 1 udp 1 1.2.3.4 5 typ srflx" } : null }), 10); }
+      async setRemoteDescription(d) {
+        this.remoteDescription = d; this.peer = d.of;
+        const kind = this.c.iceServers[0].urls.startsWith("turns:") ? "tls" : "udp";
+        if (this.ch && turn.includes(kind)) setTimeout(() => this.ch.onopen(), 10);
+      }
+      addIceCandidate() { return Promise.resolve(); }
+      close() {}
+    };
+  }, { relays, stun, turn });
+  await page.goto("/connection.html?lang=" + lang);
+  await page.click("#go");
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 20000 });
+}
+const step = (page, k) => page.locator(`li[data-step="${k}"] span`).last();
+
+test("without TURN set up, the page says a direct connection usually works, but not with everyone", async ({ page }) => {
+  await open(page, { lang: "nl" });
+  await expect(step(page, "relays")).toHaveText(/^(\d+) van \1 bereikbaar$/);
+  await expect(step(page, "keys")).toHaveText("nog niet ingesteld in het spel");
+  await expect(page.locator("#summary")).toContainText("maar niet met iedereen");
+  expect(page.errors).toEqual([]);
+});
+
+test("a strict network that only lets TURN over TLS through can still race together", async ({ page }) => {
+  await open(page, { stun: false, turn: ["tls"] });
+  await expect(step(page, "stun")).toHaveText("blocked");
+  await expect(step(page, "turnUdp")).toHaveText("does not work");
+  await expect(step(page, "turnTls")).toHaveText(/^works \(\d+ ms\)$/);
+  await expect(page.locator("#summary")).toHaveText("Racing together works on this network, also when a direct connection fails.");
+  expect(page.errors).toEqual([]);
+});
+
+test("a network without relays, or without any way out, says so", async ({ page, context }) => {
+  await open(page, { relays: false, lang: "sv" });
+  await expect(page.locator("#summary")).toContainText("blockerar alla reläer");
+  const other = await context.newPage();
+  await open(other, { stun: false });
+  await expect(other.locator("#summary")).toContainText("allows no connection to the outside");
+});
+
+test("the key service gives the game short-lived keys, refuses other sites and never shows the real key", async () => {
+  const { default: worker } = await import("../cloudflare/turn/worker.mjs");
+  const asked = [], real = globalThis.fetch;
+  const env = { TURN_KEY_ID: "kid", TURN_KEY_API_TOKEN: "secret" };
+  const ask = (origin, e = env, method = "GET") => worker.fetch(new Request("https://keys.test/", { method, headers: origin ? { Origin: origin } : {} }), e);
+  let status = 201;
+  globalThis.fetch = async (url, o) => {
+    asked.push([String(url), o.headers.Authorization, JSON.parse(o.body).ttl]);
+    return new Response(JSON.stringify({ iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:53"] },
+      { urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turn:turn.cloudflare.com:53?transport=udp", "turn:turn.cloudflare.com:80?transport=tcp", "turns:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "p" }] }), { status });
+  };
+  try {
+    const ok = await ask("https://w3nl.github.io"), body = await ok.text();
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Access-Control-Allow-Origin")).toBe("https://w3nl.github.io");
+    expect(JSON.parse(body)).toEqual({ iceServers: [{ urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "p" }] });
+    expect(body).not.toContain("secret");
+    expect(asked).toEqual([["https://rtc.live.cloudflare.com/v1/turn/keys/kid/credentials/generate-ice-servers", "Bearer secret", 86400]]);
+    expect((await ask("https://my-branch.svenska-rallyt.pages.dev")).status).toBe(200);
+    for (const o of ["", "https://evil.test", "https://w3nl.github.io.evil.test", "https://evilsvenska-rallyt.pages.dev"]) expect((await ask(o)).status, o).toBe(403);
+    expect((await ask("https://w3nl.github.io", {})).status).toBe(503);
+    expect((await ask("https://w3nl.github.io", { ...env, LIMIT: { limit: async () => ({ success: false }) } })).status).toBe(429);
+    status = 401;
+    expect((await ask("https://w3nl.github.io")).status).toBe(502);
+  } finally { globalThis.fetch = real; }
+});

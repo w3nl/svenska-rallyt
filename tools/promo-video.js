@@ -266,7 +266,7 @@ async function openGame(browser, lang, secs, base, errors) {
     localStorage.clear();
     localStorage.setItem("rallyt-lang", lang);
     localStorage.setItem("rallyt-intro", "1");
-    localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, fps: false, map: true, sound: true, volume: 80 }));
+    localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, autoQuality: false, smooth: false, fps: false, map: true, sound: true, volume: 80 }));
   }, [lang, QUAL]);
   await page.goto(BASE + "?lang=" + lang);
   await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");

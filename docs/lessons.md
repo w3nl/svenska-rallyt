@@ -32,8 +32,19 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   option you pass is still read.
 - **A spectator is not on the grid.** A rule like "show the grid when it has more than one car" assumed you are on
   it; for a spectator watching a single racer it hid the only car. Test the room from a spectator's side too.
-- **Test with two real windows.** WebRTC does not run in the test browser or some previews, so the room tests fake the
-  network; only two windows on the Cloudflare preview or GitHub Pages show that players really meet.
+- **Test with two real windows.** The room tests fake the network; only two windows on the Cloudflare preview or GitHub
+  Pages show that players really meet. (Two pages in headless Chromium do connect over WebRTC on one machine, with a
+  stand-in Nostr relay and a local TURN server: a good way to try a lost connection.)
+- **STUN alone is not enough.** It only tells a device its own address. Where a network blocks direct connections, players
+  sit in one room and never meet, and with three players one pair that fails splits the room. Only a TURN server gets
+  round that, and it needs an address over TLS on port 443, because strict networks block UDP (`docs/turn.md`).
+- **A message sent once can be lost.** A connection that breaks and comes back is a new channel: what was sent in between
+  is gone. So whatever the others must know (the race's start, your finish) is told again to who comes back.
+- **Old positions are worthless.** The data channel delivers everything in order, so on a slow line positions queue up and
+  the cars lag. `sendPos()` skips who is behind (`POS_BACKLOG`).
+
+- **The service worker answers before `page.route()`.** Since Trystero is part of the release, its file comes from the
+  cache, past a test's stand-in. The room tests block the service worker.
 
 ## Physics and drawing
 

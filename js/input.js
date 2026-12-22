@@ -14,7 +14,7 @@ setDevice(matchMedia("(pointer: coarse)").matches ? "touch" : "keys");
 addEventListener("keydown", (e) => {
   // typing in a text field (name, room code) is not driving; a slider or a button is not typing
   const typing = e.target && (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(e.target.type)));
-  if (typing) { if (e.code === "Enter") e.target.blur(); return; }
+  if (typing) { if (e.code === "Enter" && e.target.tagName === "INPUT") e.target.blur(); return; }
   setDevice("keys");
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
   if (!e.repeat && UIKEYS[e.code]) uiAction(UIKEYS[e.code], "keys");

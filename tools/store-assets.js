@@ -70,7 +70,7 @@ async function main() {
       await page.goto(BASE + "?lang=" + lang);
       await page.evaluate((lang) => {
         localStorage.clear(); localStorage.setItem("rallyt-lang", lang);
-        localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "high", fps: false }));
+        localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "high", autoQuality: false, smooth: false, fps: false }));
       }, lang);
       await page.reload();
       await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");

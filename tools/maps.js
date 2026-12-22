@@ -17,7 +17,7 @@ const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "maps"), 
     });
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     for (let n = 0; ; n++) { try { await page.goto(`http://127.0.0.1:${PORT}/?lang=en`); break; } catch (e) { if (n > 50) throw e; await new Promise((r) => setTimeout(r, 100)); } }
-    await page.waitForFunction(() => typeof buildWorld === "function" && S.length > 0);
+    await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");
     const keys = process.argv.slice(2).length ? process.argv.slice(2) : await page.evaluate(() => Object.keys(LEVELS));
     fs.mkdirSync(OUT, { recursive: true });
     for (const key of keys) {

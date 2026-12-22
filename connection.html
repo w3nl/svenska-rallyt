@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Svenska Rallyt · connection</title>
+<link rel="icon" href="icons/icon-32.png">
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 1.2em; background: #1d2430; color: #eef1f5; }
+  main { max-width: 46em; margin: auto; }
+  h1 { font-size: 1.4em; margin: .4em 0 .3em; }
+  p { margin: .4em 0; color: #c9d2de; }
+  a { color: #9cc3ff; }
+  button { font: inherit; padding: .5em 1.1em; border-radius: 6px; border: 0; background: #ffcd00; color: #102a4c; font-weight: 600; cursor: pointer; margin: .6em 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  .langs a { margin-right: .6em; }
+  ul { list-style: none; padding: 0; margin: .6em 0; }
+  li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1em; padding: .5em 0; border-bottom: 1px solid #2f3a4a; }
+  .ok { color: #7be08a; } .warn { color: #ffcd6b; } .bad { color: #ff8b80; } .dim { color: #9fb0c6; }
+  #summary { margin: 1em 0; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <div class="langs"><a href="?lang=nl">Nederlands</a><a href="?lang=en">English</a><a href="?lang=sv">Svenska</a></div>
+  <h1 data-t="title"></h1>
+  <p data-t="intro"></p>
+  <button id="go" data-t="go"></button>
+  <ul id="rows"></ul>
+  <div id="summary" role="status"></div>
+  <p><a id="relays" data-t="more"></a></p>
+</main>
+<script type="module">
+// @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
+// Svenska Rallyt: can this network race together? Step by step, the way a room does it: the relays through which players
+// find each other (RELAYS), a STUN server that tells this device its own address (for a direct connection), and the TURN
+// servers (TURN_URL) that pass the race on where a direct connection is not allowed. A TURN server is really tried: two
+// connections in this page talk to each other only through it. The game's own settings are read from js/net.js.
+const WAIT = 10000;
+const S = {
+  title: { nl: "Verbinding testen", en: "Test the connection", sv: "Testa anslutningen" },
+  intro: { nl: "Lukt samen racen niet? Deze pagina test of het op dit netwerk kan. Doe de test ook op het toestel van de ander.",
+    en: "Trouble racing together? This page tests whether it can work on this network. Run it on the other player's device too.",
+    sv: "Går det inte att köra tillsammans? Den här sidan testar om det går på det här nätverket. Gör testet även på den andras enhet." },
+  go: { nl: "Testen", en: "Test", sv: "Testa" },
+  more: { nl: "Elke relay apart testen", en: "Test every relay separately", sv: "Testa varje relä för sig" },
+  busy: { nl: "bezig…", en: "testing…", sv: "testar…" },
+  relays: { nl: "Andere spelers vinden (relays)", en: "Finding other players (relays)", sv: "Hitta andra spelare (reläer)" },
+  relaysN: { nl: "{n} van {all} bereikbaar", en: "{n} of {all} reachable", sv: "{n} av {all} nås" },
+  stun: { nl: "Rechtstreeks verbinden (STUN)", en: "Connecting directly (STUN)", sv: "Ansluta direkt (STUN)" },
+  stunOk: { nl: "meestal mogelijk", en: "usually possible", sv: "oftast möjligt" },
+  stunBad: { nl: "geblokkeerd", en: "blocked", sv: "blockerat" },
+  keys: { nl: "Omweg via een server (TURN)", en: "The way round through a server (TURN)", sv: "Omväg via en server (TURN)" },
+  notSet: { nl: "nog niet ingesteld in het spel", en: "not set up in the game yet", sv: "inte inställt i spelet ännu" },
+  noKeys: { nl: "geen sleutel gekregen", en: "got no key", sv: "fick ingen nyckel" },
+  gotKeys: { nl: "sleutel gekregen", en: "got a key", sv: "fick en nyckel" },
+  turnUdp: { nl: "TURN, snel (UDP)", en: "TURN, fast (UDP)", sv: "TURN, snabb (UDP)" },
+  turnTls: { nl: "TURN, als gewoon webverkeer (TLS)", en: "TURN, like ordinary web traffic (TLS)", sv: "TURN, som vanlig webbtrafik (TLS)" },
+  works: { nl: "werkt ({ms} ms)", en: "works ({ms} ms)", sv: "fungerar ({ms} ms)" },
+  fails: { nl: "lukt niet", en: "does not work", sv: "fungerar inte" },
+  sumNoRtc: { nl: "Deze browser kan geen WebRTC, dus samen racen gaat hier niet.", en: "This browser cannot do WebRTC, so racing together does not work here.", sv: "Den här webbläsaren klarar inte WebRTC, så det går inte att köra tillsammans här." },
+  sumNoRelay: { nl: "Dit netwerk blokkeert alle relays: je kunt andere spelers niet vinden. Probeer een ander netwerk, zoals mobiel internet.", en: "This network blocks every relay: you cannot find other players. Try another network, such as mobile data.", sv: "Det här nätverket blockerar alla reläer: du kan inte hitta andra spelare. Prova ett annat nätverk, till exempel mobildata." },
+  sumTurn: { nl: "Samen racen kan op dit netwerk, ook als een directe verbinding niet lukt.", en: "Racing together works on this network, also when a direct connection fails.", sv: "Det går att köra tillsammans på det här nätverket, även när en direkt anslutning misslyckas." },
+  sumDirect: { nl: "Samen racen lukt meestal op dit netwerk, maar niet met iedereen: er is geen omweg als een directe verbinding niet lukt.", en: "Racing together usually works on this network, but not with everyone: there is no way round when a direct connection fails.", sv: "Det går oftast att köra tillsammans på det här nätverket, men inte med alla: det finns ingen omväg när en direkt anslutning misslyckas." },
+  sumBlocked: { nl: "Dit netwerk laat geen verbinding naar buiten toe. Samen racen lukt hooguit met iemand op hetzelfde netwerk; probeer anders mobiel internet.", en: "This network allows no connection to the outside. Racing together works at most with someone on the same network; otherwise try mobile data.", sv: "Det här nätverket tillåter ingen anslutning utåt. Det går på sin höjd att köra med någon på samma nätverk; prova annars mobildata." }
+};
+const langs = ["nl", "en", "sv"];
+const pick = () => {
+  const q = new URLSearchParams(location.search).get("lang");
+  if (langs.includes(q)) return q;
+  try { const s = localStorage.getItem("rallyt-lang"); if (langs.includes(s)) return s; } catch (_) {}
+  const b = (navigator.language || "").slice(0, 2);
+  return langs.includes(b) ? b : "en";
+};
+const LANG = pick();
+const tr = (k, v = {}) => S[k][LANG].replace(/\{(\w+)\}/g, (_, n) => v[n]);
+document.documentElement.lang = LANG;
+for (const el of document.querySelectorAll("[data-t]")) el.textContent = tr(el.dataset.t);
+const $ = (id) => document.getElementById(id);
+$("relays").href = "relays.html?lang=" + LANG;
+
+async function gameSettings() {
+  const src = await (await fetch("js/net.js")).text(), m = src.match(/const RELAYS = \[([\s\S]*?)\]/);
+  // your own choices in the game (js/connect.js) count here too
+  let own = {}; try { own = JSON.parse(localStorage.getItem("rallyt-net") || "{}") || {}; } catch (_) {}
+  const game = { relays: m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => "wss://" + x[1]) : [], turn: (src.match(/const TURN_URL = "([^"]*)"/) || [])[1] || "" };
+  if (Array.isArray(own.relays) && own.relays.length) game.relays = own.relays;
+  if (own.turn) Object.assign(game, { turn: own.turn, user: own.user, pass: own.pass });
+  return game;
+}
+const opens = (url) => new Promise((res) => {
+  let ws; try { ws = new WebSocket(url); } catch (_) { res(false); return; }
+  const end = (ok) => { clearTimeout(timer); res(ok); try { ws.close(); } catch (_) {} };
+  const timer = setTimeout(() => end(false), WAIT);
+  ws.onopen = () => end(true); ws.onerror = () => end(false);
+});
+// does a STUN server tell us our address on the internet?
+async function stunWorks() {
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }] });
+  try {
+    return await new Promise((res) => {
+      setTimeout(() => res(false), WAIT);
+      pc.onicecandidate = ({ candidate: c }) => { if (!c) res(false); else if (/ typ srflx/.test(c.candidate)) res(true); };
+      pc.createDataChannel("x"); pc.setLocalDescription().catch(() => res(false));
+    });
+  } finally { pc.close(); }
+}
+async function turnKeys({ turn: url, user, pass }) {
+  if (/^turns?:/.test(url)) return [{ urls: url, username: user, credential: pass }];
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), WAIT);
+  try { const r = await fetch(url, { signal: stop.signal, credentials: "omit", cache: "no-store" }); return r.ok ? (await r.json()).iceServers || [] : []; }
+  catch (_) { return []; }
+  finally { clearTimeout(timer); }
+}
+// two connections in this page that may only use this TURN server: how long until a message came through, or null
+async function throughTurn(server) {
+  const pcs = [];
+  try {
+    const t0 = performance.now();
+    for (let i = 0; i < 2; i++) pcs.push(new RTCPeerConnection({ iceServers: [server], iceTransportPolicy: "relay" }));
+    const [a, b] = pcs, wait = [[], []];
+    const give = (from, to, k) => (from.onicecandidate = ({ candidate }) => { if (candidate) { if (to.remoteDescription) to.addIceCandidate(candidate).catch(() => {}); else wait[k].push(candidate); } });
+    give(a, b, 0); give(b, a, 1);
+    const got = new Promise((res) => {
+      setTimeout(() => res(null), WAIT);
+      b.ondatachannel = ({ channel }) => (channel.onmessage = () => res(Math.round(performance.now() - t0)));
+    });
+    const c = a.createDataChannel("x"); c.onopen = () => c.send("hej");
+    await a.setLocalDescription(); await b.setRemoteDescription(a.localDescription); for (const x of wait[0]) b.addIceCandidate(x).catch(() => {});
+    await b.setLocalDescription(); await a.setRemoteDescription(b.localDescription); for (const x of wait[1]) a.addIceCandidate(x).catch(() => {});
+    return await got;
+  } catch (_) { return null; }
+  finally { for (const pc of pcs) pc.close(); }
+}
+
+function row(key) {
+  const li = document.createElement("li"), name = document.createElement("span"), v = document.createElement("span");
+  li.dataset.step = key; name.textContent = tr(key); v.textContent = tr("busy"); v.className = "dim";
+  li.append(name, v); $("rows").append(li);
+  return (cls, text) => { v.className = cls; v.textContent = text; };
+}
+async function run() {
+  $("go").disabled = true; $("rows").textContent = ""; $("summary").textContent = "";
+  const sum = (cls, key) => { $("summary").className = cls; $("summary").textContent = tr(key); };
+  try {
+    if (typeof RTCPeerConnection === "undefined") { sum("bad", "sumNoRtc"); return; }
+    const game = await gameSettings();
+    const relays = async () => {
+      const show = row("relays"), n = (await Promise.all(game.relays.map(opens))).filter(Boolean).length;
+      show(n > 2 ? "ok" : n ? "warn" : "bad", tr("relaysN", { n, all: game.relays.length })); return n;
+    };
+    const stun = async () => { const show = row("stun"), ok = await stunWorks(); show(ok ? "ok" : "bad", tr(ok ? "stunOk" : "stunBad")); return ok; };
+    const turn = async () => {
+      const show = row("keys");
+      if (!game.turn) { show("dim", tr("notSet")); return false; }
+      const servers = await turnKeys(game);
+      if (!servers.length) { show("bad", tr("noKeys")); return false; }
+      show("ok", tr("gotKeys"));
+      const all = servers.flatMap((s) => [].concat(s.urls).map((urls) => ({ ...s, urls })));
+      const ok = await Promise.all(all.map(async (s) => {
+        const show = row(s.urls.startsWith("turns:") ? "turnTls" : "turnUdp"), ms = await throughTurn(s);
+        show(ms === null ? "warn" : "ok", ms === null ? tr("fails") : tr("works", { ms })); return ms !== null;
+      }));
+      return ok.some(Boolean);
+    };
+    const [n, direct, round] = await Promise.all([relays(), stun(), turn()]);
+    if (!n) sum("bad", "sumNoRelay"); else if (round) sum("ok", "sumTurn"); else if (direct) sum("warn", "sumDirect"); else sum("bad", "sumBlocked");
+  } catch (_) { sum("bad", "sumNoRelay"); }
+  finally { $("go").disabled = false; }
+}
+$("go").onclick = run;
+// @license-end
+</script>
+</body>
+</html>

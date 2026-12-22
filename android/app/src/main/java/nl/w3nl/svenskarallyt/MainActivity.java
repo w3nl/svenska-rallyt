@@ -35,7 +35,7 @@ import java.util.Locale;
  *
  * The game is inside the app (assets/game, put there by the workflow "Build the Android app") and is loaded from an
  * https address, so localStorage (settings, best laps) works and no internet is needed to race alone. Racing together
- * uses the internet like the website does (WebRTC, the P2P library from jsDelivr).
+ * uses the internet like the website does (WebRTC and the relays).
  *
  * A controller is passed on by the app itself as window.__nativePad, in the standard layout that js/input.js reads,
  * because the WebView does not pass on the Gamepad API on every device. The triggers are analogue (gas and brake).

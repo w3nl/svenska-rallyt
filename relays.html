@@ -17,6 +17,7 @@
   table { width: 100%; border-collapse: collapse; margin-top: .8em; font-size: 14px; }
   th, td { text-align: left; padding: .35em .5em; border-bottom: 1px solid #2f3a4a; vertical-align: top; }
   th { color: #9fb0c6; font-weight: 600; }
+  a { color: #9cc3ff; }
   td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ok { color: #7be08a; } .warn { color: #ffcd6b; } .bad { color: #ff8b80; } .dim { color: #8b98aa; }
   #summary { margin-top: 1em; font-weight: 600; }
@@ -37,6 +38,7 @@
     <tbody id="rows"></tbody>
   </table>
   <div id="summary"></div>
+  <p><a id="conn" data-t="conn"></a></p>
 </main>
 <script type="module">
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
@@ -56,6 +58,7 @@ const S = {
     en: "For each relay two connections open, like two players: one listens, the other sends a message the way the game does. Nothing is stored and nobody sees your name.",
     sv: "För varje relä öppnas två anslutningar, som två spelare: den ena lyssnar, den andra skickar ett meddelande som spelet gör. Inget sparas och ingen ser ditt namn." },
   list: { nl: "Relays (één per regel; de eerste komen uit het spel)", en: "Relays (one per line; the first come from the game)", sv: "Reläer (ett per rad; de första kommer från spelet)" },
+  conn: { nl: "Je hele verbinding testen", en: "Test your whole connection", sv: "Testa hela anslutningen" },
   go: { nl: "Testen", en: "Test", sv: "Testa" },
   reset: { nl: "Lijst van het spel", en: "The game's list", sv: "Spelets lista" },
   relay: { nl: "Relay", en: "Relay", sv: "Relä" },
@@ -90,6 +93,7 @@ const tr = (k, v = {}) => S[k][LANG].replace(/\{(\w+)\}/g, (_, n) => v[n]);
 document.documentElement.lang = LANG;
 for (const el of document.querySelectorAll("[data-t]")) el.textContent = tr(el.dataset.t);
 const $ = (id) => document.getElementById(id);
+$("conn").href = "connection.html?lang=" + LANG;
 
 const host = (s) => s.trim().replace(/^wss?:\/\//, "").replace(/\/+$/, "");
 let GAME = [];
