@@ -480,7 +480,7 @@ function startWatch() {
 }
 // watch race `id` on level `lv`; order: its grid (the racers), so the countdown shows them in their slots
 function watchRace(id, lv, order) {
-  if (lv !== level) setLevel(lv, true);
+  if (lv !== level) setLevel(lv, true); else ensureWorld();
   // the same race again (a finished racer, or a spectator back to watching): keep its grid and the results so far
   const same = NET.res === id;
   NET.watch = id; NET.race = "";

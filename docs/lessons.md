@@ -191,3 +191,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   slower. Prefer a uniform to a define where the difference is small.
 - **A heavy test starves its neighbours.** Tests at high quality use a small viewport; what they check is not in the
   picture's size, and menu tests beside them ran into their time limit.
+- **A start in steps needs a mode of its own.** The game now starts over several frames (`mode` `"load"`). Tests that
+  looked for a global or a filled `S` went on too early: wait for `mode === "menu"` (`inMenu()`), and for the track you
+  picked with `trackBuilt()`. A race started from the menu comes after its loading card, so wait for `mode === "race"`.
+- **A quiet moment may never come.** On a slow device the browser is never idle, so work for the background needs a time
+  limit (`requestIdleCallback` with `timeout`), and Start may not wait for all of it.
+- **Fewer pixels only help when pixels are the problem.** When the frame rate does not improve, `paceFps()` gives the
+  sharp picture back and lowers the quality instead. A steady 30 is a screen or a battery saver, not a slow game.
