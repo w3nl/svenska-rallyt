@@ -11,7 +11,7 @@ The foundations:
 - **Play anywhere.** Keyboard, controller and touch, on a computer, a phone held sideways and a tablet; installable as an app and playable offline (racing together needs the internet).
 - **Together without a server.** Rooms with a code; the cars go straight from browser to browser over WebRTC. A race that has started is not joined halfway: newcomers watch it and race the next one.
 - **Our own work.** The cars are our own designs in the spirit of classic Swedish cars, recognisable by the real models' characteristic features, as closely as we can, but with names of their own and no real brand names, badges or logos. Textures and models for the land, trees, animals and people may come from others when their licence is free (CC0 where possible); we keep the licence and source with them.
-- **Beautiful, and still quick.** Smooth shapes, textured ground, foliage, water and lacquer in real light, all made in code when the game starts; the picture quality setting scales it down for a slow device and never changes the race itself.
+- **Beautiful, and still quick.** Smooth shapes, textured ground, foliage, water and lacquer in real light, with photo textures and 3D models that come in while you play; the picture quality setting scales it down for a slow device and never changes the race itself.
 - **Three languages:** Dutch (nl-NL), English (en-GB) and Swedish (sv-SE).
 
 ## Technical basics

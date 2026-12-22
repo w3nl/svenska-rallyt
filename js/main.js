@@ -1329,4 +1329,5 @@ function versionMismatch(theirs) {
 }
 function hideMismatch() { mismatchV = 0; opt("versionBox", (el) => (el.hidden = true)); }
 requestAnimationFrame(tick);
+if (typeof loadModels === "function") loadModels();
 // @license-end

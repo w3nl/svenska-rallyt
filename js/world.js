@@ -735,7 +735,7 @@ function buildWorld(key) {
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
-    const railG = roundBox(0.14, 0.14, 2.8, 0.05), railM = mat(T.winter ? 0x6e5b4b : 0x8a7a66, { tex: "wood", along: true });
+    const railG = beamBox(0.14, 0.14, 2.8, 0.05), railM = mat(T.winter ? 0x6e5b4b : 0x8a7a66, { tex: "wood", along: true });
     const fm = T.stonewall ? add(new THREE.InstancedMesh(wallGeo(step * 1.15), mat(0xffffff, { vertexColors: true, tex: "rock", tm: 2.2, round: true }), sticks.length))
       : add(new THREE.InstancedMesh(railG, railM, sticks.length * 2));
     // the two rails of a piece, relative to its foot (x, y, z) and turned h
@@ -927,8 +927,8 @@ function buildWorld(key) {
     const list = [];
     for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i] && !iceK[i]) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
-    poleRow(list, [[T.winter ? new THREE.CylinderGeometry(0.06, 0.06, h, 10) : roundBox(0.13, h, 0.11, 0.05), mat(T.winter ? 0xd8322b : 0xeeece6, { roughness: 0.6 }), h / 2],
-      [T.winter ? new THREE.CylinderGeometry(0.068, 0.068, bandH, 10) : roundBox(0.145, bandH, 0.125, 0.05), mat(T.winter ? 0xffffff : 0x1d1d22, { roughness: 0.6 }), h - 0.2]], 0.14);
+    poleRow(list, [[T.winter ? new THREE.CylinderGeometry(0.06, 0.06, h, 10) : beamBox(0.13, h, 0.11, 0.05), mat(T.winter ? 0xd8322b : 0xeeece6, { roughness: 0.6 }), h / 2],
+      [T.winter ? new THREE.CylinderGeometry(0.068, 0.068, bandH, 10) : beamBox(0.145, bandH, 0.125, 0.05), mat(T.winter ? 0xffffff : 0x1d1d22, { roughness: 0.6 }), h - 0.2]], 0.14);
   }
 
   // the ice road over the frozen lake: the snow ploughed off it lies in a low bank on either side (kind "snowbank": it
@@ -1051,8 +1051,6 @@ function buildWorld(key) {
       if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
     }
     const people = [];
-    const jackets = [0xd8322b, 0x006aa7, 0xfecc02, 0x2f6b3e, 0xf08a3c, 0x7a4fa8, 0x222428, 0xf4f1ea].map((c) => new THREE.Color(c));
-    const skins = [0xf1c9a5, 0xe0ac87, 0xc58c64, 0x8d5a3b].map((c) => new THREE.Color(c));
     // Every crowd stands in a pen nobody can drive into: a row of small square straw bales along the road (kind
     // "straw": it swallows a car's speed), a row of bales across at both ends and a wooden rail fence at the back
     // (kind "rail"), with the red and white tape on little posts just behind the front row. Where the river comes
@@ -1089,7 +1087,7 @@ function buildWorld(key) {
     // the straw bales: small square ones, end to end along each piece, a little uneven
     {
       const n = bales.reduce((c, b) => c + Math.max(1, Math.round(b[3] / 1.05)), 0);
-      const bm = add(new THREE.InstancedMesh(roundBox(0.5, 0.42, 1, 0.06), mat(T.winter ? 0xcdb98a : 0xd9bd6c, { tex: "straw", tn: 1.2 }), n));
+      const bm = add(new THREE.InstancedMesh(beamBox(0.5, 0.42, 1, 0.06), mat(T.winter ? 0xcdb98a : 0xd9bd6c, { tex: "straw", tn: 1.2 }), n));
       let c = 0;
       bales.forEach(([x, z, h, L, y], q) => {
         const m = Math.max(1, Math.round(L / 1.05)), fx = Math.sin(h), fz = Math.cos(h);
@@ -1108,31 +1106,14 @@ function buildWorld(key) {
         dummy.position.set(x - Math.sin(h) * L / 2, y + 0.6, z - Math.cos(h) * L / 2); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pm.setMatrixAt(q, dummy.matrix);
       });
     }
-    const legs = add(new THREE.InstancedMesh(PEOPLE.legs(), mat(0xffffff, { vertexColors: true, tex: "snow", tm: 0.7, round: true }), people.length));
-    const torso = add(new THREE.InstancedMesh(PEOPLE.torso(), mat(0xffffff, { tex: "snow", tm: 0.9, tn: 1.6, round: true }), people.length));
-    const heads = add(new THREE.InstancedMesh(PEOPLE.head(), mat(0xffffff, { vertexColors: true, roughness: 0.75 }), people.length));
-    const hats = add(new THREE.InstancedMesh(PEOPLE.hat(), mat(0xffffff, { tex: "fur", tm: 0.5 }), people.length));
-    const flags = [];
-    people.forEach((p, i) => {
-      dummy.rotation.set(0, p.face, 0); dummy.scale.set(1, p.h, 1);
-      dummy.position.set(p.x, p.y + 0.42 * p.h, p.z); dummy.updateMatrix(); legs.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = p.y + 1.2 * p.h; dummy.updateMatrix(); torso.setMatrixAt(i, dummy.matrix); torso.setColorAt(i, jackets[i % jackets.length]);
-      dummy.scale.setScalar(1); dummy.position.y = p.y + 1.2 * p.h + 0.58; dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix); heads.setColorAt(i, skins[(i * 7) % skins.length]);
-      dummy.position.y = p.y + 1.2 * p.h + 0.78; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); hats.setMatrixAt(i, dummy.matrix); hats.setColorAt(i, jackets[(i + 3) % jackets.length]);
-      if (p.flag) flags.push(p);
-    });
-    // arms from the shoulder down; posed every frame by life.people (waving, and cheering when a car comes by)
-    const armG = PEOPLE.arm();
-    const arms = add(new THREE.InstancedMesh(armG, mat(0xffffff, { tex: "snow", tm: 0.9, tn: 1.6, round: true }), people.length * 2));
-    people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; arms.setColorAt(2 * i, jackets[i % jackets.length]); arms.setColorAt(2 * i + 1, jackets[i % jackets.length]); });
-    [legs, torso, heads, arms].forEach((m) => { m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); });
-    hats.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    life.people = { list: people, legs, torso, heads, hats, arms };
-    posePeople(0, 1e9, 1e9);
+    const flags = people.filter((p) => p.flag);
+    people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; });
+    life.people = { list: people, grp: null };
+    drawCrowd(life.people); posePeople(0, 1e9, 1e9);
     flags.forEach((p) => {
       const g = new THREE.Group();
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), mat(0x8a7058)); stick.position.set(0.3, 1.9 * p.h, 0); g.add(stick);
-      addFlag(g, 0.3, 1.9 * p.h + 0.68, 0, 0.8, 0.5, p.face);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), mat(0x8a7058)); stick.position.set(0.46, 1.9 * p.h, 0); g.add(stick);
+      addFlag(g, 0.46, 1.9 * p.h + 0.68, 0, 0.8, 0.5, p.face);
       g.position.set(p.x, p.y, p.z); g.rotation.y = p.face; add(g); p.g = g;
     });
     // red and white tape on little posts
@@ -1191,7 +1172,7 @@ function buildWorld(key) {
       if (!iceAt(x, z)) { tr.push([x, z, groundY(x, z), 0.7 + rnd() * 0.5]); obstacles.push({ x, z, r: 0.45, kind: "tree" }); }
     }
     const tt = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3, 9), mat(0x6b4a3a, { tex: "bark" }), tr.length));
-    const tl = add(new THREE.InstancedMesh(spruceGeo(-3.6, 4.4, 2, 8, 9, 31), leafMat("spruce", 0xffffff, { arg: "snow", sway: 0.02 }), tr.length));
+    const tl = add(new THREE.InstancedMesh(branchesGeo(-3.2, 4.1, 2, 9, 9, 31), leafMat("spruce", 0xffffff, { arg: "snow", sway: 0.02 }), tr.length));
     tr.forEach(([x, z, y, k], i) => {
       dummy.rotation.set(0, i, 0); dummy.scale.setScalar(k);
       dummy.position.set(x, y + 1.5 * k, z); dummy.updateMatrix(); tt.setMatrixAt(i, dummy.matrix);
@@ -1300,20 +1281,23 @@ function buildWorld(key) {
 // branches in winter, a tall red-brown pine with its crown at the top, a birch (bare in winter).
 const TREE_CELL = 90, TREE_FAR = { low: 380, mid: 600 }, TREE_NEAR = { low: 0, mid: 65, high: 105 };
 function plantTrees(list, add) {
-  const leafCols = (T.autumn ? [0xe0a92c, 0xcf7a26, 0xe8c244, 0xb0482a] : [0x92b04e, 0x7ea044, 0xa5bd5c, 0x769640]).map((c) => new THREE.Color(c));
+  const leafCols = (T.autumn ? [0xe0a92c, 0xcf7a26, 0xe8c244, 0xc4702a] : [0x92b04e, 0x7ea044, 0xa5bd5c, 0x769640]).map((c) => new THREE.Color(c));
   const needleCols = [0xffffff, 0xe6f0d8, 0xd2dccb, 0xf4eed2].map((c) => new THREE.Color(c)), wood = [0xffffff, 0xdcd6d0].map((c) => new THREE.Color(c));
   const trunk = (r0, r1, h, seg) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg, seg > 5 ? 3 : 1, true); g.translate(0, h / 2, 0); return g; };
+  // a trunk with its big boughs, [height, direction, how far out, how far up] each, thick th at the trunk
+  const boughs = (g, th, list) => mergeGeo([g, ...list.map(([y, a, out, up]) => { const l = Math.hypot(out, up), b = new THREE.CylinderGeometry(th * 0.3, th, l, 5, 1, true); b.translate(0, l / 2, 0); b.rotateX(Math.atan2(out, up)); b.rotateY(a); b.translate(0, y, 0); return b; })]);
   const snow = T.winter ? "snow" : undefined;
   // per kind: how the tree stands (the height its shape is stretched by), then its parts: [full, simple] shape,
   // material, colours, the shadow's material
+  const low = SETTINGS.quality === "low"; // solid skirts for the spruces: hardly a pixel is drawn twice
   const KINDS = {
-    spruce: { sy: 1.12, parts: [[[trunk(0.06, 0.36, 12, 9), trunk(0.1, 0.36, 6, 5)], mat(0x6a5040, { tex: "bark" }), wood],
-      [[spruceGeo(1.5, 12.2, 2.35, 9, 9, 5), spruceGeo(1.5, 12.2, 2.3, 5, 6, 6, true)], leafMat("spruce", 0xffffff, { arg: snow, sway: 0.02 }), needleCols, leafShadow("spruce", snow)]] },
-    pine: { sy: 1, parts: [[[trunk(0.1, 0.34, 11, 10), trunk(0.12, 0.34, 10.5, 5)], mat(0x93664a, { tex: "bark" }), wood],
-      [[crownGeo([[0, 11, 0, 2.3, 1.5, 26, 2.1], [1.1, 9.2, 0.4, 1.4, 0.8, 9, 1.7], [-1, 8.5, -0.6, 1.3, 0.7, 8, 1.6]], 3), crownGeo([[0, 11, 0, 2.2, 1.4, 10, 2.9], [1, 9.1, 0.4, 1.2, 0.7, 3, 2.2]], 4)], leafMat("pine", 0xffffff, { sway: 0.025 }), needleCols, leafShadow("pine")]] },
-    birch: { sy: 1, parts: [[[trunk(0.07, 0.25, 9, 10), trunk(0.1, 0.25, 8, 5)], mat(0xe9e5dc, { tex: "birch" }), wood],
+    spruce: { sy: 1.12, parts: [[[trunk(0.06, 0.36, 12, 9), trunk(0.06, 0.36, 12, 5)], mat(0x6a5040, { tex: "bark" }), wood],
+      [[branchesGeo(1.9, 12.0, 2.5, 13, 10, 5), low ? spruceGeo(1.5, 12.2, 2.3, 5, 6, 6, true) : branchesGeo(2.2, 12.3, 2.5, 10, 6, 6, true)], leafMat("spruce", 0xffffff, { arg: snow, sway: 0.02 }), needleCols, leafShadow("spruce", snow)]] },
+    pine: { sy: 1, parts: [[[boughs(trunk(0.1, 0.34, 11, 10), 0.09, [[7.6, 0.6, 1.5, 1.4], [8.1, 4.2, 1.5, 0.7], [9, 2.4, 1.6, 1.6], [9.6, 5.6, 1.7, 1.3], [10, 3.3, 1.6, 1], [6.2, 2, 0.7, 0.1], [5.4, 5, 0.5, 0]]), trunk(0.12, 0.34, 10.5, 5)], mat(0x93664a, { tex: "bark" }), wood],
+      [[crownGeo([[0, 11.2, 0, 2.3, 1.6, 44, 1.75], [1.1, 9.3, 0.6, 1.5, 0.8, 14, 1.5], [-1.2, 8.7, -0.7, 1.3, 0.7, 12, 1.5]], 3), crownGeo([[0, 11.3, 0, 1.9, 1.2, 9, 2.5], [1.1, 9.4, 0.5, 1.3, 0.7, 4, 2], [-1.2, 8.8, -0.6, 1.2, 0.6, 3, 1.9]], 4)], leafMat("pine", 0xffffff, { sway: 0.025 }), needleCols, leafShadow("pine")]] },
+    birch: { sy: 1, parts: [[[boughs(trunk(0.07, 0.25, 9, 10), 0.06, [[4.4, 0.4, 1.1, 1.9], [5, 2.6, 1.2, 2], [5.6, 4.6, 1.2, 1.9], [6.3, 1.4, 1.1, 1.7], [7, 3.6, 1, 1.4]]), trunk(0.1, 0.25, 8, 5)], mat(0xe9e5dc, { tex: "birch" }), wood],
       T.winter ? [[crownGeo([[0, 6.6, 0, 1.2, 2.2, 12, 3.2]], 8), crownGeo([[0, 6.6, 0, 1, 1.8, 5, 4]], 8)], leafMat("twigs", 0xffffff, { sway: 0.03 }), needleCols, leafShadow("twigs")]
-        : [[crownGeo([[0, 7.2, 0, 1.9, 2.9, 40, 1.8]], 7), crownGeo([[0, 7.2, 0, 1.8, 2.7, 12, 2.7]], 8)], leafMat("birch", 0xffffff, { sway: 0.035 }), leafCols, leafShadow("birch")]] }
+        : [[crownGeo([[0, 8.4, 0, 1.25, 2.4, 24, 1.5], [0.9, 6.6, 0.5, 1.25, 1.5, 16, 1.4], [-0.8, 6.2, -0.6, 1.2, 1.4, 15, 1.4], [-0.3, 7.2, 1, 1, 1.4, 11, 1.4], [0.3, 5.1, -0.9, 1, 1, 8, 1.3]], 7), crownGeo([[0, 8.3, 0, 1.2, 2.2, 7, 2.2], [0.8, 6.4, 0.4, 1.1, 1.3, 4, 2.1], [-0.8, 5.9, -0.5, 1.1, 1.2, 4, 2]], 8)], leafMat("birch", 0xffffff, { sway: 0.035 }), leafCols, leafShadow("birch")]] }
   };
   const cells = new Map();
   for (const t of list) {
@@ -1538,7 +1522,7 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
     rocks.push([x, seaY - 0.4, z, w, h, rnd() * 6, 0.55 + rnd() * 0.4]);
     if (w > 7 && rnd() < 0.55) for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) pines.push([x + (rnd() - 0.5) * w * 0.6, seaY - 0.4 + h * 0.8, z + (rnd() - 0.5) * w * 0.5, 0.6 + rnd() * 0.5]);
   }
-  const rm = add(new THREE.InstancedMesh(boulderGeo(7, 2, 0.3), mat(0xa08c89, { roughness: 0.9, tex: "rock", tm: 7, tn: 1.6, round: true }), rocks.length));
+  const rm = add(new THREE.InstancedMesh(boulderGeo(SETTINGS.quality === "low" ? 2 : 5, 2, 0.3), mat(0xa08c89, { roughness: 0.9, tex: "rock", tm: 7, tn: 1.6, round: true }), rocks.length));
   rocks.forEach(([x, y, z, w, h, r, d], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r, 0); dummy.scale.set(w, h, w * d); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
   rm.castShadow = true; rm.receiveShadow = true;
   const trunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 4, 9), mat(0x7a5038, { tex: "bark" }), pines.length));
@@ -1669,7 +1653,7 @@ const PEOPLE = {
   legs: () => mergeGeo([[limb(0.115, 0.075, 0.82, -0.105, 0.03, 0), 0x3a4660], [limb(0.115, 0.075, 0.82, 0.105, 0.03, 0), 0x3a4660], [ball(0.075, 0.06, 0.15, -0.105, -0.37, 0.05, 10), 0x2a2420], [ball(0.075, 0.06, 0.15, 0.105, -0.37, 0.05, 10), 0x2a2420]]),
   torso: () => { const g = new THREE.LatheGeometry([[0.001, -0.36], [0.17, -0.36], [0.2, -0.28], [0.19, -0.1], [0.215, 0.1], [0.225, 0.22], [0.19, 0.31], [0.09, 0.36], [0.075, 0.42]].map(([x, y]) => new THREE.Vector2(x, y)), 16); g.scale(1.12, 1, 0.76); return g; },
   head: () => mergeGeo([[ball(0.115, 0.145, 0.13, 0, 0, 0.01), 0xffffff], [ball(0.022, 0.03, 0.035, 0, -0.01, 0.14, 8), 0xf0d8c8], [ball(0.125, 0.12, 0.13, 0, 0.055, -0.03), 0x6a4c34], [limb(0.055, 0.06, 0.16, 0, -0.17, 0), 0xf0e0d4]]),
-  hat: () => { const g = mergeGeo([new THREE.SphereGeometry(0.142, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), ball(0.05, 0.05, 0.05, 0, 0.16, 0, 8)]); g.translate(0, -0.13, 0); return g; },
+  hat: () => { const g = mergeGeo([new THREE.LatheGeometry([[0.11, -0.05], [0.128, -0.045], [0.132, 0], [0.122, 0.02], [0.13, 0.04], [0.118, 0.09], [0.085, 0.132], [0.04, 0.152], [0.001, 0.156]].map(([x, y]) => new THREE.Vector2(x, y)), 16), ball(0.045, 0.045, 0.045, 0, 0.185, 0, 8)]); g.translate(0, -0.13, 0); return g; },
   arm: () => { const g = limb(0.075, 0.05, 0.62, 0, -0.26, 0); return g; }
 };
 // a boat's hull, w wide, h high and l long: pointed at the bow (+z), rounded under the water
@@ -1690,7 +1674,11 @@ function wallGeo(len) {
 // the ice of a small lake: the big lake's drawing, a piece as wide as this one
 function iceMapFor(r) { const t = iceTex(); t.repeat.set(r / 25, r / 25); return t; }
 
+// the many small beams of fences, posts and bales: plain boxes at low quality
+const beamBox = (w, h, d, r) => (SETTINGS.quality === "low" ? new THREE.BoxGeometry(w, h, d) : roundBox(w, h, d, r));
 const cc2 = new THREE.Color();
+// an animal's groups, for the models that take the simple shapes' place as soon as they have loaded (models.js)
+function beast(g, kind, legs, head, tint) { g.userData.beast = { kind, legs, head, tint }; if (typeof dressAnimal === "function") dressAnimal(g); }
 function elk(x, z, r, y = 0) {
   const g = new THREE.Group(), head = new THREE.Group(), legs = [], coat = mat(0xffffff, { vertexColors: true, tex: "fur", tn: 1.5 });
   const put = (geo, to) => { const o = new THREE.Mesh(geo, coat); o.castShadow = true; to.add(o); return o; };
@@ -1715,6 +1703,7 @@ function elk(x, z, r, y = 0) {
   }
   put(mergeGeo(parts), head);
   g.position.set(x, y, z); g.rotation.y = r; world.add(g);
+  g.scale.setScalar(0.78); beast(g, "elk", legs, head, 0xffffff);
   const o = { x, z, r: 1.4, kind: "elk" }; obstacles.push(o);
   return { g, o, legs, head };
 }
@@ -1741,6 +1730,7 @@ function reindeer(x, z, r, y, n) {
   }
   put(mergeGeo(parts), head);
   g.position.set(x, y, z); g.rotation.y = r; world.add(g);
+  beast(g, "reindeer", legs, head, [0xffffff, 0xe6ddd2, 0xd2c4b6, 0xfff8ee][n % 4]);
   const o = { x, z, r: 0.9, kind: "elk", m: 120 }; obstacles.push(o); // a reindeer weighs a quarter of a moose
   return { g, o, legs, head };
 }
@@ -2514,33 +2504,52 @@ function makeCar(def, label, extraljus = false) {
 // ---------- life: flags, spectators, animals, birds, clouds and rain ----------
 // None of it uses rnd(), so the decor stays the same; it moves in render() only (stepLife()), never in the race step.
 
+// the spectators as they are drawn: the figures of models.js once they have loaded, simple ones made here until then
+const JACKETS = [0xd8322b, 0x006aa7, 0xfecc02, 0x2f6b3e, 0xf08a3c, 0x7a4fa8, 0x222428, 0xf4f1ea].map((c) => new THREE.Color(c));
+const SKINS = [0xf1c9a5, 0xe0ac87, 0xc58c64, 0x8d5a3b].map((c) => new THREE.Color(c));
+function drawCrowd(L) {
+  if (L.grp) { L.grp.parent.remove(L.grp); L.grp.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); o.dispose(); } }); }
+  const n = L.list.length, grp = (L.grp = new THREE.Group()), part = (geo, o) => { const m = new THREE.InstancedMesh(geo, mat(0xffffff, o), n); m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m); return m; };
+  world.add(grp); L.legs = null;
+  L.hats = part(PEOPLE.hat(), { tex: "fur", tm: 0.5 });
+  L.list.forEach((p, i) => { p.hopped = true; L.hats.setColorAt(i, JACKETS[(i + 3) % JACKETS.length]); });
+  if (typeof figures !== "undefined" && figures) { L.figures = figureCrowd(L.list, (m) => grp.add(m)); return; }
+  L.legs = part(PEOPLE.legs(), { vertexColors: true, tex: "snow", tm: 0.7, round: true });
+  L.torso = part(PEOPLE.torso(), { tex: "snow", tm: 0.9, tn: 1.6, round: true });
+  L.heads = part(PEOPLE.head(), { vertexColors: true, roughness: 0.75 });
+  L.arms = new THREE.InstancedMesh(PEOPLE.arm(), L.torso.material, n * 2); L.arms.castShadow = true; L.arms.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(L.arms); // from the shoulder down
+  L.list.forEach((p, i) => { const c = JACKETS[i % JACKETS.length]; L.torso.setColorAt(i, c); L.arms.setColorAt(2 * i, c); L.arms.setColorAt(2 * i + 1, c); L.heads.setColorAt(i, SKINS[(i * 7) % SKINS.length]); });
+}
 // the spectators: right arm waving now and then, and when a car comes close both arms up and a little hop
 function posePeople(t, cx, cz) {
   const L = life.people; if (!L) return;
   let moved = false;
   L.list.forEach((p, i) => {
     const d = Math.hypot(p.x - cx, p.z - cz), cheer = Math.max(0, Math.min(1, (55 - d) / 20));
-    const hop = cheer * Math.max(0, Math.sin(t * 9 + p.ph)) * 0.22;
-    const idle = p.flag ? 2.3 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
-    const right = idle + (2.75 + 0.35 * Math.sin(t * 11 + p.ph) - idle) * cheer;
-    const left = 0.12 + (2.75 + 0.35 * Math.sin(t * 11 + p.ph + 1.3) - 0.12) * cheer;
-    const sx = Math.cos(p.face), sz = -Math.sin(p.face), sy = p.y + 1.5 * p.h + hop;
-    [[-1, left], [1, right]].forEach(([k, a], j) => {
-      dummy.position.set(p.x + sx * k * 0.25, sy, p.z + sz * k * 0.25); dummy.rotation.set(0, p.face, k * a); dummy.scale.set(1, p.h, 1);
-      dummy.updateMatrix(); L.arms.setMatrixAt(2 * i + j, dummy.matrix);
-    });
-    if (hop > 0 || p.hopped) {
-      p.hopped = hop > 0; moved = true;
-      dummy.rotation.set(0, p.face, 0); dummy.scale.set(1, p.h, 1);
-      dummy.position.set(p.x, p.y + 0.42 * p.h + hop, p.z); dummy.updateMatrix(); L.legs.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = p.y + 1.2 * p.h + hop; dummy.updateMatrix(); L.torso.setMatrixAt(i, dummy.matrix);
-      dummy.scale.setScalar(1); dummy.position.y = p.y + 1.2 * p.h + 0.58 + hop; dummy.updateMatrix(); L.heads.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = p.y + 1.2 * p.h + 0.78 + hop; dummy.scale.setScalar(T.winter || i % 3 === 0 ? 1 : 0.001); dummy.updateMatrix(); L.hats.setMatrixAt(i, dummy.matrix);
-      if (p.g) p.g.position.y = p.y + hop;
+    const hop = (p.hop = cheer * Math.max(0, Math.sin(t * 9 + p.ph)) * 0.22);
+    const idle = p.flag ? 2.7 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
+    const right = (p.right = idle + (2.75 + 0.35 * Math.sin(t * 11 + p.ph) - idle) * cheer);
+    const left = (p.left = 0.12 + (2.75 + 0.35 * Math.sin(t * 11 + p.ph + 1.3) - 0.12) * cheer);
+    const put = (m, y, sy, s) => { dummy.position.set(p.x, y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.set(s, sy, s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
+    const hopping = hop > 0 || p.hopped;
+    if (!L.legs) {
+      const f = p.fig; f.m.geometry.attributes.iPose.setXYZ(f.j, left - 0.12, right - 0.12, hop / f.size);
+      if (hopping) { const s = T.winter ? 1.06 : 0.001, [hx, hy, hz] = f.top, c = Math.cos(p.face), n = Math.sin(p.face); put(L.hats, p.y + (hy + 0.015) * f.size + hop, s, s); L.hats.instanceMatrix.array[i * 16 + 12] += (hx * c + hz * n) * f.size; L.hats.instanceMatrix.array[i * 16 + 14] += (hz * c - hx * n) * f.size; }
+    } else {
+      const sx = Math.cos(p.face), sz = -Math.sin(p.face), sy = p.y + 1.5 * p.h + hop;
+      [[-1, left], [1, right]].forEach(([k, a], j) => {
+        dummy.position.set(p.x + sx * k * 0.25, sy, p.z + sz * k * 0.25); dummy.rotation.set(0, p.face, k * a); dummy.scale.set(1, p.h, 1);
+        dummy.updateMatrix(); L.arms.setMatrixAt(2 * i + j, dummy.matrix);
+      });
+      if (hopping) {
+        put(L.legs, p.y + 0.42 * p.h + hop, p.h, 1); put(L.torso, p.y + 1.2 * p.h + hop, p.h, 1); put(L.heads, p.y + 1.2 * p.h + 0.58 + hop, 1, 1);
+        const s = T.winter || i % 3 === 0 ? 1 : 0.001; put(L.hats, p.y + 1.2 * p.h + 0.78 + hop, s, s);
+      }
     }
+    if (hopping) { p.hopped = hop > 0; moved = true; if (p.g) p.g.position.y = p.y + hop; }
   });
-  L.arms.instanceMatrix.needsUpdate = true;
-  if (moved) [L.legs, L.torso, L.heads, L.hats].forEach((m) => (m.instanceMatrix.needsUpdate = true));
+  if (L.legs) L.arms.instanceMatrix.needsUpdate = true; else for (const m of L.figures) m.geometry.attributes.iPose.needsUpdate = true;
+  if (moved) (L.legs ? [L.legs, L.torso, L.heads, L.hats] : [L.hats]).forEach((m) => (m.instanceMatrix.needsUpdate = true));
 }
 
 // An animal that wanders round where it was put, grazing in between, and never onto the road or into water: every

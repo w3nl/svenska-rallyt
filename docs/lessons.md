@@ -162,3 +162,21 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   first textured version took 504 ms a frame there against 90 before, and the suite crawled. What helped most: plain
   mipmaps without anisotropy, one texture read instead of three (`LK_FLAT`), and drawing the land and the sky last, so
   that hardly a pixel is worked out twice (`renderOrder`). Measure a frame at low quality after changing a shader.
+- **Photographs without losing the seasons.** A photo's own colour would give every season the same grass. The photo
+  textures keep only relief, light and dark, and warm and cool (one channel each), so the level's colour stays in charge
+  and it costs no extra texture read. Take the large light and dark areas out first, and soften lone dark spots, or the
+  eye finds the tile again and again (footprints in the snow were the worst).
+- **Nothing may wait for a download.** Textures and models replace a simple version that is already there. A test blocks
+  them all and still races, and another compares every obstacle with and without them.
+- **A crowd needs no skeleton.** One weight per point (how much it moves with an arm) and a pose per instance lift the
+  arms in the shader, and in the shadow's shader too, or people wave while their shadows stand still.
+- **A far tree seen from the side.** Flat whorls of branches look right from above, but float like plates against the
+  sky: far trees need branches that hang steeply, and a trunk up to the top.
+- **Measure where the time goes before making anything faster.** At low quality a frame took twice as long as before the
+  new graphics, and CI ran out of time. Three guesses at the shader won nothing. What did: skipping a headlight that is
+  off (both cost every pixel, by day too), and plain boxes for the thousands of fence rails and posts (a rounded one has
+  a lot more triangles). Compare with `main` in a worktree on another port, one change at a time.
+- **Every shader program is paid for at the start.** About 0.1 s each in software: 29 instead of 8 made the start 3 s
+  slower. Prefer a uniform to a define where the difference is small.
+- **A heavy test starves its neighbours.** Tests at high quality use a small viewport; what they check is not in the
+  picture's size, and menu tests beside them ran into their time limit.

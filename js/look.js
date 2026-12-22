@@ -1,6 +1,6 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: how everything looks. The light (worked out in linear light and shown through a film curve), the
-// surfaces (small tiles of asphalt, grass, wood, rock, … with relief, all painted in code), the sky and what shiny
+// surfaces (small tiles of asphalt, grass, wood, rock, … with relief, painted in code, with photographs over them once they have loaded), the sky and what shiny
 // things reflect of it, water, leaves and needles, and rounded shapes. Nothing here uses rnd() or touches the race:
 // it only draws, so every player still builds exactly the same world, whatever their picture quality.
 
@@ -43,8 +43,8 @@ function sharp(t) {
 
 // ---------- surfaces ----------
 // Each surface is a tile: a height painted in grey (drawn on a canvas that wraps, or worked out from noise). In the
-// texture red and green hold its slope (the relief the light falls on) and blue how light or dark it is (0.5: the
-// material's own colour). m: how many metres one tile covers, n: how deep the relief, c: how strong the light and dark.
+// texture red and green hold its slope (the relief the light falls on), blue how light or dark it is (0.5: the
+// material's own colour) and alpha how warm or cool (only in a photographed tile, photoTile()). m: how many metres one tile covers, n: how deep the relief, c: how strong the light and dark.
 const TILE = 256;
 const SURFACES = {
   grass: { m: 2.6, n: 1.8, c: 0.8, paint(g, r, wrap) {
@@ -122,11 +122,14 @@ const SURFACES = {
 };
 const surfaceTex = {};
 function surface(kind) {
-  if (surfaceTex[kind]) return sharp(surfaceTex[kind]);
+  if (surfaceTex[kind]) {
+    if (surfaceTex[kind].photo && surfaceTex[kind].photo !== photoSize()) photoTile(kind, surfaceTex[kind]); // another picture quality
+    return sharp(surfaceTex[kind]);
+  }
   const K = SURFACES[kind], S = TILE, h = new Float32Array(S * S);
   if (K.paint) {
     const cv = document.createElement("canvas"); cv.width = cv.height = S;
-    const g = cv.getContext("2d");
+    const g = cv.getContext("2d", { willReadFrequently: true });
     // what lies within `pad` of an edge is drawn again on the other side, so the tile joins up
     const wrap = (x, y, pad, fn) => { for (const ox of [0, x < pad ? S : x > S - pad ? -S : 0]) for (const oy of [0, y < pad ? S : y > S - pad ? -S : 0]) { if ((ox === 0 && x < 0) || (oy === 0 && y < 0)) continue; g.save(); g.translate(ox, oy); fn(); g.restore(); } };
     K.paint(g, ownRnd(4711), wrap);
@@ -137,9 +140,27 @@ function surface(kind) {
   const out = new Uint8Array(S * S * 4), b = (v) => Math.max(0, Math.min(255, Math.round(v)));
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const i = y * S + x, dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x];
-    out.set([b(128 - dx * K.n * 127), b(128 - dy * K.n * 127), b(128 + (h[i] - mean) * K.c * 255), b(h[i] * 255)], i * 4);
+    out.set([b(128 - dx * K.n * 127), b(128 - dy * K.n * 127), b(128 + (h[i] - mean) * K.c * 255), 128], i * 4);
   }
-  return (surfaceTex[kind] = dataTex(out, S, S, true));
+  surfaceTex[kind] = dataTex(out, S, S, true);
+  if (PHOTOS.includes(kind)) photoTile(kind, surfaceTex[kind]);
+  return surfaceTex[kind];
+}
+// The surfaces that have a photographed tile (vendor/textures/, made by tools/textures.py): four grey tiles on top of
+// each other that become the texture's four channels, the last one how warm or cool. Until the file is there, or when
+// it cannot be loaded, the tile worked out above is used, so nothing in the game waits for it.
+const PHOTOS = ["grass", "gravel", "asphalt", "rock", "snow", "bark", "wood", "boards", "tiles", "straw"];
+const photoSize = () => (SETTINGS.quality === "low" ? 256 : 512);
+function photoTile(kind, tex) {
+  const im = new Image();
+  im.onload = () => {
+    const S = photoSize(), cv = document.createElement("canvas"); cv.width = S; cv.height = S * 4;
+    const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S * 4);
+    const d = g.getImageData(0, 0, S, S * 4).data, out = new Uint8Array(S * S * 4);
+    for (let i = 0, n = S * S; i < n; i++) for (let k = 0; k < 4; k++) out[i * 4 + k] = d[(i + k * n) * 4];
+    tex.image = { data: out, width: S, height: S }; tex.needsUpdate = true; tex.photo = S;
+  };
+  im.src = `vendor/textures/${kind}.webp`;
 }
 
 // ---------- the shared light ----------
@@ -166,7 +187,10 @@ function makeNoise() {
 // road, its verge and its paint, LK_WATER, LK_LEAF leaves and needles, LK_SWAY moving in the wind, LK_PAINT a car.
 const LK_VERT = `
 #if defined( LK_TEX ) || defined( LK_PAINT )
-  varying vec3 vLP; varying vec3 vLN; varying vec3 vLA; varying vec3 vLB; varying vec3 vLC;
+  varying vec3 vLP; varying vec3 vLN;
+  #ifndef LK_LOW
+    varying vec3 vLA; varying vec3 vLB; varying vec3 vLC;
+  #endif
 #endif
 #ifdef LK_STRIP
   attribute vec3 strip; varying vec3 vStrip;
@@ -175,6 +199,9 @@ const LK_VERT = `
   uniform float uTime; uniform float uWindK; uniform float uSway; uniform float uNear;
 #endif
 varying vec3 vWP;
+#ifdef LK_LOW
+  uniform vec3 uSunDir; uniform float uGlowK; varying float vGlowK;
+#endif
 `;
 const LK_VERT_MAIN = `
 #ifdef USE_INSTANCING
@@ -188,7 +215,9 @@ const LK_VERT_MAIN = `
   #if defined( USE_INSTANCING ) && ! defined( LK_GROUND )
     vLP += fract( instanceMatrix[3].xyz * 0.137 ) * 7.0;
   #endif
-  vLA = ( viewMatrix * lkM[0] ).xyz / lkS.x; vLB = ( viewMatrix * lkM[1] ).xyz / lkS.y; vLC = ( viewMatrix * lkM[2] ).xyz / lkS.z;
+  #ifndef LK_LOW
+    vLA = ( viewMatrix * lkM[0] ).xyz / lkS.x; vLB = ( viewMatrix * lkM[1] ).xyz / lkS.y; vLC = ( viewMatrix * lkM[2] ).xyz / lkS.z;
+  #endif
 #endif
 #ifdef LK_STRIP
   vStrip = strip;
@@ -202,12 +231,21 @@ const LK_VERT_MAIN = `
   transformed *= 1.0 - smoothstep( uNear * 0.65, uNear, distance( lkM[3].xyz, cameraPosition ) );
 #endif
   vWP = ( lkM * vec4( transformed, 1.0 ) ).xyz;
+  #if defined( LK_LOW ) && defined( USE_FOG )
+    { vec3 lkV = vWP - cameraPosition; float lkD = max( 0.0, dot( lkV.xz, uSunDir.xz ) ), lkQ = lkD * lkD / ( dot( lkV.xz, lkV.xz ) * dot( uSunDir.xz, uSunDir.xz ) + 1e-4 ); vGlowK = uGlowK * lkQ * lkQ; }
+  #endif
 `;
 const LK_FRAG = `
+#ifdef LK_LOW
+  uniform float uGloss; uniform float uAlong; varying float vGlowK;
+#endif
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uGlow; uniform float uGlowK; uniform float uExp; uniform float uTime; uniform float uEnvK; uniform sampler2D uNoise;
 varying vec3 vWP;
 #if defined( LK_TEX ) || defined( LK_PAINT )
-  varying vec3 vLP; varying vec3 vLN; varying vec3 vLA; varying vec3 vLB; varying vec3 vLC;
+  varying vec3 vLP; varying vec3 vLN;
+  #ifndef LK_LOW
+    varying vec3 vLA; varying vec3 vLB; varying vec3 vLC;
+  #endif
 #endif
 #ifdef LK_TEX
   uniform sampler2D uTile; uniform float uTileM; uniform float uTileN;
@@ -236,8 +274,16 @@ vec3 lkLand( vec3 c, vec2 p ) {
   #endif
 }
 #endif
+// a tile's light and dark, and its warm and cool, on the material's colour
+vec3 lkTint( vec4 d ) { return d.b * 2.0 * ( 1.0 + ( d.a - 0.5 ) * vec3( 1.1, -0.1, -1.3 ) ); }
+#ifdef LK_LOW
+// nearly the same curves without a power per pixel
+vec3 lkLin( vec3 c ) { c = max( c, vec3( 0.0 ) ); return c * c * ( 0.83 + 0.17 * c ); }
+vec3 lkFilm( vec3 x ) { x *= uExp; x = clamp( ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ), 0.0, 1.0 ); x = mix( vec3( dot( x, vec3( 0.2126, 0.7152, 0.0722 ) ) ), x, 0.86 ); return sqrt( x ) * ( 1.08 - 0.08 * x ); }
+#else
 vec3 lkLin( vec3 c ) { return pow( max( c, vec3( 0.0 ) ), vec3( 2.2 ) ); }
 vec3 lkFilm( vec3 x ) { x *= uExp; x = clamp( ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ), 0.0, 1.0 ); x = mix( vec3( dot( x, vec3( 0.2126, 0.7152, 0.0722 ) ) ), x, 0.86 ); return pow( x, vec3( 1.0 / 2.2 ) ); }
+#endif
 `;
 const LK_COLOUR = `
 vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 0.0 ); float lkR = 1.0;
@@ -253,13 +299,13 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
       vec2 lkU = vLP.xz / uTileM; lkA = vLA; lkB = vLC;
       vec4 lkM2 = texture2D( uNoise, vLP.zx / 23.0 );
       lkD = mix( texture2D( uTile, lkU ), texture2D( uTile, lkU.yx * 0.31 + 0.4 ), 0.35 ); lkN = lkD.rg - 0.5;
-      diffuseColor.rgb = lkLand( diffuseColor.rgb, vLP.xz ) * lkD.b * 2.0;
+      diffuseColor.rgb = lkLand( diffuseColor.rgb, vLP.xz ) * lkTint( lkD );
       float lkK = smoothstep( 0.8, 0.62, normalize( vLN ).y + ( lkM2.r - 0.5 ) * 0.25 );
       if ( lkK > 0.0 ) {
         vec4 lkQ = mix( texture2D( uRockT, vLP.zy / 6.0 ), texture2D( uRockT, vLP.xy / 6.0 ), step( lkO.x, lkO.z ) );
-        diffuseColor.rgb = mix( diffuseColor.rgb, uRock * lkQ.b * 2.0, lkK ); lkN = mix( lkN, ( lkQ.rg - 0.5 ) * 0.7, lkK );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uRock * lkTint( lkQ ), lkK ); lkN = mix( lkN, ( lkQ.rg - 0.5 ) * 0.7, lkK );
       }
-      lkD.b = 0.5;
+      lkD.ba = vec2( 0.5 );
     #elif defined( LK_TRI )
       vec3 lkW = pow( lkO / ( lkO.x + lkO.y + lkO.z ), vec3( 4.0 ) ); lkW /= lkW.x + lkW.y + lkW.z;
       vec4 lkX = texture2D( uTile, vLP.zy / uTileM ), lkY = texture2D( uTile, vLP.xz / uTileM ), lkZ = texture2D( uTile, vLP.xy / uTileM );
@@ -267,6 +313,9 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
       lkA = vLA; lkB = vLB; lkN = ( lkZ.rg - 0.5 ) * lkW.z + vec2( ( lkY.r - 0.5 ) * lkW.y, ( lkX.g - 0.5 ) * lkW.x );
     #else
       vec2 lkU;
+      #ifdef LK_LOW
+        lkU = lkO.y >= lkO.x && lkO.y >= lkO.z ? vLP.xz : lkO.x > lkO.z ? ( uAlong > 0.5 ? vLP.yz : vLP.zy ) : vLP.xy;
+      #else
       if ( lkO.y >= lkO.x && lkO.y >= lkO.z ) { lkU = vLP.xz; lkA = vLA; lkB = vLC; }
       #ifdef LK_ALONG
       else if ( lkO.x > lkO.z ) { lkU = vLP.yz; lkA = vLB; lkB = vLC; }
@@ -274,10 +323,11 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
       else if ( lkO.x > lkO.z ) { lkU = vLP.zy; lkA = vLC; lkB = vLB; }
       #endif
       else { lkU = vLP.xy; lkA = vLA; lkB = vLB; }
+      #endif
       lkD = texture2D( uTile, lkU / uTileM ); lkN = lkD.rg - 0.5;
     #endif
     #ifndef LK_LINE
-      diffuseColor.rgb *= lkD.b * 2.0;
+      diffuseColor.rgb *= lkTint( lkD );
     #endif
     lkN *= uTileN;
     #ifdef LK_STRIP
@@ -292,7 +342,7 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
         // crumbling edges, two worn wheel tracks each way, stains, and mended patches
         if ( lkS > uHalf - 0.05 - lkG.r * 0.24 * ( 1.0 - vStrip.z ) ) discard;
         float lkT = smoothstep( 1.0, 0.25, abs( lkS - 2.7 ) + ( lkG.g - 0.5 ) * 0.5 );
-        diffuseColor.rgb = mix( diffuseColor.rgb, uTrack * lkD.b * 2.0, lkT * mix( 0.3, 0.75, uLoose ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uTrack * lkTint( lkD ), lkT * mix( 0.3, 0.75, uLoose ) );
         #ifndef LK_FLAT
           diffuseColor.rgb *= 0.82 + 0.36 * lkF.r;
         #endif
@@ -305,6 +355,9 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
         #endif
         float lkP = uWet * smoothstep( 0.62, 0.82, lkF.g + lkT * 0.07 + ( lkG.r - 0.5 ) * 0.06 );
         diffuseColor.rgb *= 1.0 - 0.3 * uWet - 0.12 * lkP; lkR = mix( 1.0, 0.62, uWet ) * mix( 1.0, 0.12, lkP ); lkN *= 1.0 - lkP;
+        #ifdef LK_LOW
+          diffuseColor.rgb = mix( diffuseColor.rgb, uGlow * 0.5, lkP * 0.45 ); lkR = 1.0; // no sky to mirror: puddles are just lighter
+        #endif
       #elif defined( LK_LINE )
         // paint worn thin where the wheels pass over it
         if ( lkG.a * 0.6 + lkF.g * 0.5 + lkD.b * 0.4 > 0.93 ) discard;
@@ -316,7 +369,7 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
         #ifndef LK_FLAT
           lkQ = mix( lkQ, texture2D( uGrassT, vWP.zx * 0.31 / 2.6 + 0.4 ), 0.35 );
         #endif
-        diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.8 + 0.4 * lkF.r ), lkLand( uGroundC, vWP.xz ) * lkQ.b * 2.0, lkV ); lkN = mix( lkN, lkQ.rg - 0.5, lkV );
+        diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.8 + 0.4 * lkF.r ), lkLand( uGroundC, vWP.xz ) * lkTint( lkQ ), lkV ); lkN = mix( lkN, lkQ.rg - 0.5, lkV );
       #endif
     #endif
   }
@@ -362,12 +415,20 @@ const LK_OUT = `
 gl_FragColor.rgb = lkFilm( gl_FragColor.rgb );
 `;
 const LK_FOG = `
-#ifdef USE_FOG
+#if defined( USE_FOG ) && defined( LK_LOW )
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, uGlow, vGlowK ), smoothstep( fogNear, fogFar, fogDepth ) ); // the glow per corner is fine enough
+#elif defined( USE_FOG )
   { float lkF = smoothstep( fogNear, fogFar, fogDepth ); vec3 lkV = normalize( vWP - cameraPosition ); lkV.y = 0.0;
     vec3 lkC = mix( fogColor, uGlow, uGlowK * pow( max( 0.0, dot( normalize( lkV + vec3( 1e-4 ) ), normalize( vec3( uSunDir.x, 0.0, uSunDir.z ) + vec3( 1e-4 ) ) ) ), 4.0 ) );
     gl_FragColor.rgb = mix( gl_FragColor.rgb, lkC, lkF ); }
 #endif
 `;
+// low quality (LK_LOW): light and shade only; a highlight just on what shines (uGloss), and no sky to mirror
+const LK_LIGHTS = THREE.ShaderChunk.lights_physical_pars_fragment
+  .replace("reflectedLight.directSpecular += ( 1.0 - clearcoatDHR ) * irradiance * BRDF_Specular_GGX", "#ifdef LK_LOW\n\t\tif ( uGloss > 0.5 )\n\t\t#endif\n\t\treflectedLight.directSpecular += ( 1.0 - clearcoatDHR ) * irradiance * BRDF_Specular_GGX")
+  .replace("#define RE_IndirectSpecular\t\tRE_IndirectSpecular_Physical", "#ifndef LK_LOW\n#define RE_IndirectSpecular\t\tRE_IndirectSpecular_Physical\n#endif");
+// a headlight that is off costs nothing (by day, both are)
+const LK_SPOTS = THREE.ShaderChunk.lights_fragment_begin.replace(/(getSpotDirectLightIrradiance\([\s\S]*?RE_Direct\([^;]*;)/, "if ( spotLight.color.r > 0.0 ) {\n\t\t$1\n\t\t}");
 THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) {
   Object.assign(sh.uniforms, LOOK, this.userData.look || {});
   sh.vertexShader = LK_VERT + sh.vertexShader.replace("#include <project_vertex>", LK_VERT_MAIN + "\n#include <project_vertex>");
@@ -375,6 +436,7 @@ THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) {
     .replace("#include <common>", "#include <common>\n#ifdef LK_WATER\nuniform sampler2D uWaterT;\n#endif\n" + LK_FRAG)
     .replace("vec3 totalEmissiveRadiance = emissive;", "vec3 totalEmissiveRadiance = lkLin( emissive );")
     .replace("#include <envmap_physical_pars_fragment>", THREE.ShaderChunk.envmap_physical_pars_fragment.replace("return PI * envMapColor.rgb * envMapIntensity", "return PI * envMapColor.rgb * 0.3 * uEnvK").replace("return envMapColor.rgb * envMapIntensity", "return envMapColor.rgb * envMapIntensity * uEnvK"))
+    .replace("#include <lights_physical_pars_fragment>", LK_LIGHTS).replace("#include <lights_fragment_begin>", LK_SPOTS)
     .replace("#include <color_fragment>", "#include <color_fragment>\n" + LK_COLOUR)
     .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + LK_NORMAL)
     .replace("#include <tonemapping_fragment>", LK_OUT).replace("#include <encodings_fragment>", "")
@@ -397,14 +459,19 @@ function mat(c, o = {}) {
   const { tex, tm, tn = 1, round, along, shine, def, look, physical, ...rest } = o;
   const m = new THREE[physical ? "MeshPhysicalMaterial" : "MeshStandardMaterial"](Object.assign({ color: c, roughness: 1 }, rest));
   if (def) for (const d of def) m.defines[d] = "";
+  if (SETTINGS.quality === "low" && !physical) { m.defines.LK_LOW = ""; }
   if (look) m.userData.look = look;
-  if (tex) {
-    m.defines.LK_TEX = ""; if (round && SETTINGS.quality !== "low") m.defines.LK_TRI = ""; if (along) m.defines.LK_ALONG = "";
+  const low = "LK_LOW" in m.defines, special = def || rest.map; // (at low quality one shader does for nearly everything: each one more makes the start slower)
+  if (tex || (low && !special)) {
+    m.defines.LK_TEX = ""; if (round && !low) m.defines.LK_TRI = ""; if (along && !low) m.defines.LK_ALONG = "";
     if (SETTINGS.quality === "low") m.defines.LK_FLAT = ""; // no relief: only light and dark
-    m.userData.look = Object.assign({ uTile: { value: surface(tex) }, uTileM: { value: tm || SURFACES[tex].m }, uTileN: { value: tn } }, look);
+    m.userData.look = Object.assign({ uTile: { value: tex ? surface(tex) : blankTile() }, uTileM: { value: tm || (tex ? SURFACES[tex].m : 1) }, uTileN: { value: tn } }, look);
   }
+  if (low) m.userData.look = Object.assign({ uGloss: { value: shine || m.roughness < 0.6 ? 1 : 0 }, uAlong: { value: along ? 1 : 0 } }, m.userData.look);
   return shine ? shiny(m) : m;
 }
+let blankTex = null;
+const blankTile = () => blankTex || (blankTex = dataTex(new Uint8Array(16).fill(128), 2, 2, true));
 // open water: ripples that run over it, the sky mirrored in it
 const waterMat = (c, o = {}) => mat(c, Object.assign({ roughness: 0.12, shine: true, def: ["LK_WATER"], look: { uWaterT: { value: surface("water") } }, side: THREE.DoubleSide }, o));
 
@@ -523,7 +590,10 @@ function underTex() {
 // from far away. `coverage`: the alpha is raised a little, because small leaves fade out in the distance.
 function leafTex(w, h, paint, seed, repeat) {
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-  const g = cv.getContext("2d"), r = ownRnd(seed); paint(g, r);
+  const g = cv.getContext("2d", { willReadFrequently: true }), r = ownRnd(seed); paint(g, r);
+  return dataTex(leafData(g, w, h), w, h, repeat);
+}
+function leafData(g, w, h) {
   const d = g.getImageData(0, 0, w, h).data, out = new Uint8Array(w * h * 4); let R = 0, G = 0, B = 0, n = 0;
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { R += d[i]; G += d[i + 1]; B += d[i + 2]; n++; }
   R /= n || 1; G /= n || 1; B /= n || 1;
@@ -531,7 +601,7 @@ function leafTex(w, h, paint, seed, repeat) {
     const s = (y * w + x) * 4, o = ((h - 1 - y) * w + x) * 4, a = d[s + 3];
     out.set(a > 40 ? [d[s], d[s + 1], d[s + 2], Math.min(255, a * 1.3)] : [R, G, B, a], o);
   }
-  return dataTex(out, w, h, repeat);
+  return out;
 }
 const FOLIAGE = {
   // a skirt of drooping spruce branches: the trunk at the top, the tips at the ragged bottom; snow: lying on them
@@ -601,7 +671,22 @@ const FOLIAGE = {
   }, 78)
 };
 const foliageTex = {};
-const foliage = (k, arg) => foliageTex[k + (arg || "")] || (foliageTex[k + (arg || "")] = FOLIAGE[k](arg));
+// Those with a photographed picture (vendor/textures/leaf_*.webp, made by tools/foliage.py in the same layout) get it
+// as soon as it has loaded; the drawn one stands in until then.
+const LEAF_PHOTOS = ["spruce", "sprucesnow", "pine", "birch", "grass"];
+function foliage(k, arg) {
+  const key = k + (arg || ""); if (foliageTex[key]) return foliageTex[key];
+  const tex = (foliageTex[key] = FOLIAGE[k](arg));
+  if (LEAF_PHOTOS.includes(key)) {
+    const im = new Image();
+    im.onload = () => {
+      const cv = document.createElement("canvas"), w = (cv.width = im.width), h = (cv.height = im.height), g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
+      tex.image = { data: leafData(g, w, h), width: w, height: h }; tex.needsUpdate = true; tex.photo = w;
+    };
+    im.src = `vendor/textures/leaf_${arg ? k + "_" + arg : k}.webp`;
+  }
+  return tex;
+}
 // the material of leaves: cut out by the texture, light shining through, moving in the wind (sway: how much), and with
 // near (metres) shrinking away into the distance
 function leafMat(k, c, { arg, sway = 0.1, near = 0, rough = 0.85 } = {}) {
@@ -733,6 +818,26 @@ function spruceGeo(y0, y1, r0, tiers, seg, seed, plain) {
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+// a spruce near the camera: whorls of single branches round the trunk, each a card with half of the "spruce" picture on
+// it, bent down along its length and folded along its middle, so that it hangs like a real branch
+// (plain: fewer and flat, for a tree far away)
+function branchesGeo(y0, y1, r0, whorls, per, seed, plain) {
+  const r = ownRnd(seed), pos = [], nor = [], uv = [];
+  for (let k = 0; k < whorls; k++) {
+    const u = k / (whorls - 1), y = y0 + (y1 - y0) * u ** 0.9, L = r0 * (1 - u) ** 0.78 * 1.12 + 0.3, n = Math.max(4, Math.round(per * (1 - u * 0.55))), turn = r() * 6.28;
+    for (let i = 0; i < n; i++) {
+      const a = turn + (i + (r() - 0.5) * 0.5) / n * Math.PI * 2, l = L * (0.82 + r() * 0.34), w = (Math.min(l * 0.36, 0.72) + 0.16) * (plain ? 1.5 : 1), sag = (plain ? 0.95 : 0.34 + 0.3 * (1 - u)) + (r() - 0.5) * 0.2, c = Math.cos(a), s = Math.sin(a), h = i % 2 ? 0.5 : 0, dy = (r() - 0.5) * 0.5;
+      // along the branch (0 at the trunk, 1 the tip): how far out and how high, its tip turning up a little again
+      const at = (f, side) => { const o = l * f, up = y + dy - l * sag * (1.5 * f - 0.55 * f ** 3) + 0.25 - (side ? w * 0.42 : 0), q = side * w; return [c * o - s * q, up, s * o + c * q]; };
+      const N = (side) => { const v = [c * 0.55 - s * side * 0.45, 0.72, s * 0.55 + c * side * 0.45], m = Math.hypot(...v); return v.map((x) => x / m); };
+      const put = (f, side) => { pos.push(...at(f, side)); nor.push(...N(side)); uv.push(h + 0.25 + side * 0.245, 1 - f); };
+      if (plain) { for (const [f, side] of [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]]) put(f, side); continue; }
+      for (const [f0, f1] of [[0, 0.5], [0.5, 1]]) for (const side of [-1, 1]) { put(f0, 0); put(f1, 0); put(f1, side); put(f0, 0); put(f1, side); put(f0, side); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   return g;
 }
 // standing cards crossed over each other, w wide and h high (grass, flowers, a lupin): light falls on them as on the ground

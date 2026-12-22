@@ -4,9 +4,12 @@
 const { test, expect } = require("@playwright/test");
 const { seed, noErrors } = require("./helpers");
 
+// what is checked here is not in the picture itself, and a big one at high quality, drawn in software, holds up the
+// tests beside it
+test.use({ viewport: { width: 480, height: 270 } });
+
 const open = async (page, quality) => {
   await seed(page, { settings: { quality } });
-  await page.goto("/");
   await page.waitForFunction(() => typeof me !== "undefined" && !!me);
 };
 
@@ -55,4 +58,36 @@ test("a tree is drawn once: with its branches near the camera, simpler further a
   expect(r.near.both).toBe(0);
   expect(r.away).toEqual({ full: 0, simple: 0, both: 0 });
   noErrors(page);
+});
+
+test("photo textures and 3D models come in on their own time, and stand where the simple ones stood", async ({ page }) => {
+  await open(page, "high");
+  await page.waitForFunction(() => !!figures && !!beasts && surfaceTex.asphalt.photo && foliageTex.spruce.photo);
+  const r = await page.evaluate(() => {
+    const where = () => JSON.stringify([obstacles.map((o) => [o.kind, o.x, o.z, o.r]), life.people.list.map((p) => [p.x, p.z]), life.animals.map((a) => a.o.r)]);
+    const F = figures, B = beasts; stepAnimals(1e6); const now = where();
+    figures = beasts = null; buildWorld(level); stepAnimals(1e6); const simple = [where(), !!life.people.legs, life.animals[0].g.children.some((c) => c.name === "beast")];
+    figures = F; beasts = B; buildWorld(level); stepAnimals(1e6);
+    const count = life.people.figures.reduce((n, m) => n + m.count, 0), a = life.animals[0], box = new THREE.Box3().setFromObject(a.g);
+    return { same: now === simple[0] && now === where(), simple: simple.slice(1), all: count === life.people.list.length, beast: a.head.children.length === 1 && a.legs.every((l) => l.children[0].name === "beast"),
+      foot: Math.abs(box.min.y - a.g.position.y), tall: box.max.y - box.min.y, people: F.map((f) => f.height) };
+  });
+  expect(r.same).toBe(true);
+  expect(r.simple).toEqual([true, false]);
+  expect(r.all).toBe(true);
+  expect(r.beast).toBe(true);
+  expect(r.foot).toBeLessThan(0.15);
+  expect(r.tall).toBeGreaterThan(1.8); expect(r.tall).toBeLessThan(3.6);
+  for (const h of r.people) { expect(h).toBeGreaterThan(1.6); expect(h).toBeLessThan(2); }
+  noErrors(page);
+});
+
+test.describe("with those files missing", () => {
+  test.use({ serviceWorkers: "block" }); // or it would serve them itself, past page.route()
+  test("without the textures and models the game still races, with the simple ones", async ({ page }) => {
+    await page.route(/vendor\/(textures|models)\//, (route) => route.abort());
+    await open(page, "mid");
+    const r = await page.evaluate(() => { startRace(true); run(60); render(1, 0.016); return { mode, people: !!life.people.legs, figures: !!figures, beasts: !!beasts }; });
+    expect(r).toEqual({ mode: "race", people: true, figures: false, beasts: false });
+  });
 });

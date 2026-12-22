@@ -10,6 +10,7 @@
     "check": "node tools/check.js && node tools/race-order-sim.js",
     "build": "node tools/build-site.js",
     "test": "playwright test",
+    "textures": "python3 tools/textures.py && python3 tools/foliage.py",
     "icons": "python3 tools/icons.py",
     "build:aab": "node tools/build-aab.js",
     "store": "node tools/store-assets.js",

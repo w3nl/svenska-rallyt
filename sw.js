@@ -10,8 +10,10 @@
 const CACHE = "rallyt-v43";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js", "vendor/fonts/rubik-500.woff2", "vendor/fonts/rubik-800.woff2",
-  "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/look.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/help.js", "js/intro.js", "js/main.js",
-  "icons/icon-32.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"
+  "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/look.js", "js/models.js", "js/world.js", "js/collide.js", "js/input.js", "js/net.js", "js/help.js", "js/intro.js", "js/main.js",
+  "icons/icon-32.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
+  "vendor/textures/grass.webp", "vendor/textures/gravel.webp", "vendor/textures/asphalt.webp", "vendor/textures/rock.webp", "vendor/textures/snow.webp", "vendor/textures/bark.webp", "vendor/textures/wood.webp", "vendor/textures/boards.webp", "vendor/textures/tiles.webp", "vendor/textures/straw.webp", "vendor/textures/leaf_spruce.webp", "vendor/textures/leaf_spruce_snow.webp", "vendor/textures/leaf_pine.webp", "vendor/textures/leaf_birch.webp", "vendor/textures/leaf_grass.webp",
+  "vendor/models/animals.bin", "vendor/models/people.bin", "vendor/models/female_04.webp", "vendor/models/female_05.webp", "vendor/models/female_09.webp", "vendor/models/female_14.webp", "vendor/models/male_04.webp", "vendor/models/male_05.webp", "vendor/models/male_10.webp", "vendor/models/male_17.webp"
 ];
 
 self.addEventListener("install", (e) => {
