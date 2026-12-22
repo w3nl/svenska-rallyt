@@ -62,10 +62,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   tinted opaque panes looked like black panels from behind. Render the car from the rear and compare with the real
   model's look before calling it done (`docs/screenshots/tailgate-glass-*.webp`).
 
-- **three.js r128 never culls an `InstancedMesh`.** It is `frustumCulled = false` and its bounding sphere is that of
-  one instance at the origin, so every tree on the level was drawn every frame. With the forests that became tens of
-  thousands; the trees are now instances per cell with a bounding sphere of their own, and far cells are hidden
-  (`plantTrees()`, `stepTrees()`).
 - **Something that moves by the clock makes a test flaky.** The moose that cross the road go by `Date.now()`, so a
   test driving a lap would now and then meet one. `seed()` keeps them in the forest unless a test asks for them.
 
@@ -211,3 +207,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   all, so uphill the front wheels sank into the road and a low nose seemed to dig in. From behind nobody saw it.
 - **Your own car is built before the first level**, so `makeCar()` may not read `T`: with one car saved as the choice
   the game stopped on its loading screen. A test that looked like a slow machine was right; repeat it before blaming one.
+- **three.js r128 draws an `InstancedMesh` whole** (`frustumCulled = false`), also what is behind the camera, and once
+  more for the shadows: `js/sight.js` picks what is in the picture. On the
+  longest level that was 3 million triangles a picture, five times what was in sight. Count draw calls and triangles per kind before
+  guessing what is slow (wrap `gl.drawElements…` and `renderer.renderBufferDirect`): without a graphics card the time
+  per picture says little about a phone.
+- **A phone with a 120 Hz screen draws twice as often as needed**, gets warm, and slows itself down after some minutes.
+- **Work out the end speed of a drag.** Off the road the drag looked mild in the code, but full gas on grass came to 8 km/h.

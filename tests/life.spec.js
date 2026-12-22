@@ -192,11 +192,8 @@ test("a forest level is real forest along the road, open land stays open, and no
       const trees = obstacles.filter((o) => o.kind === "tree");
       // trees within 40 m of the road's edge, per km of road
       const near = trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 40).length / (T.len / 1000);
-      out[lv] = { forest: T.treeline ? 0 : T.forest || 0, near, onRoad: trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 4).length, cells: life.trees.length };
+      out[lv] = { forest: T.treeline ? 0 : T.forest || 0, near, onRoad: trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 4).length, drawn: life.trees.reduce((n, k) => n + k.n, 0) };
     }
-    // only the cells near the camera are drawn
-    buildWorld("smaland"); stepTrees(S[0].x, S[0].z);
-    out.drawn = life.trees.filter((c) => c.meshes.some((m) => m.visible)).length; out.all = life.trees.length;
     return out;
   });
   for (const lv of Object.keys(r).filter((k) => r[k].forest != null)) {
@@ -204,8 +201,6 @@ test("a forest level is real forest along the road, open land stays open, and no
     if (r[lv].forest >= 0.75) expect(r[lv].near, lv).toBeGreaterThan(800); // a wall of trees on both sides (not above a tree line)
   }
   expect(r.smaland.near).toBeGreaterThan(r.gotland.near * 4); // Gotland's alvar stays open
-  expect(r.drawn).toBeGreaterThan(0);
-  expect(r.drawn).toBeLessThan(r.all);
 });
 
 test("moose and reindeer cross the road now and then, behind a warning sign, and keep going when a car comes", async ({ page }) => {

@@ -45,18 +45,85 @@ test("the picture quality changes how it looks, never where anything stands", as
   noErrors(page);
 });
 
-test("a tree is drawn once: with its branches near the camera, simpler further away", async ({ page }) => {
+// how many of each tree are drawn, near (in full) and far (the simple shape); the camera at x, z looking at tx, tz
+const LOOK_AT = `(x, z, tx, tz) => { camera.position.set(x, groundY(x, z) + 4, z); camera.lookAt(tx, groundY(tx, tz) + 1, tz); camera.updateMatrixWorld(); sun.target.position.set(tx, groundY(tx, tz), tz); sun.position.copy(sun.target.position).add(new V3(...(T.sunAt || [-40, 70, -30]))); sight.dirty = true; stepSight(); }`;
+
+test("a tree is drawn once: with its branches near the camera, simpler further away, and not behind it", async ({ page }) => {
   await open(page, "high");
-  const r = await page.evaluate(() => {
-    const drawn = () => { let full = 0, simple = 0, both = 0; for (const c of life.trees) { const f = c.full.some((m) => m.visible), g = c.simple.some((m) => m.visible); if (f) full++; if (g) simple++; if (f && g) both++; } return { full, simple, both }; };
-    const s = S[0]; stepTrees(s.x, s.z); const near = drawn();
-    stepTrees(s.x + 1e5, s.z); return { near, away: drawn() };
-  });
-  expect(r.near.full).toBeGreaterThan(0);
+  const r = await page.evaluate((src) => {
+    requestAnimationFrame = () => 0; const at = eval(src), m = new THREE.Matrix4();
+    const drawn = () => {
+      let full = 0, simple = 0, twice = 0, behind = 0, all = 0; const fwd = new V3(); camera.getWorldDirection(fwd);
+      for (const k of life.trees) {
+        all += k.n; const seen = new Set(), trunks = [k.near[0], ...k.far.filter((o) => o.material === k.near[0].material)];
+        for (const im of trunks) for (let i = 0; i < im.count; i++) {
+          m.fromArray(im.instanceMatrix.array, i * 16); const e = m.elements, key = e[12] + "," + e[14]; if (seen.has(key)) twice++; seen.add(key);
+          if (im === k.near[0]) full++; else simple++;
+          if ((e[12] - camera.position.x) * fwd.x + (e[14] - camera.position.z) * fwd.z < -150) behind++;
+        }
+      }
+      return { full, simple, twice, behind, all };
+    };
+    const a = S[0], b = S[40]; at(a.x, a.z, b.x, b.z); const near = drawn(); at(a.x + 1e5, a.z, b.x + 1e5, b.z);
+    return { near, away: drawn() };
+  }, LOOK_AT);
+  expect(r.near.full).toBeGreaterThan(5);
   expect(r.near.simple).toBeGreaterThan(r.near.full);
-  expect(r.near.both).toBe(0);
-  expect(r.away).toEqual({ full: 0, simple: 0, both: 0 });
+  expect(r.near.twice).toBe(0);
+  expect(r.near.behind).toBe(0);
+  expect(r.near.full + r.near.simple).toBeLessThan(r.near.all * 0.6);
+  expect([r.away.full, r.away.simple]).toEqual([0, 0]);
   noErrors(page);
+});
+
+test("everything in the picture is drawn, on every level and every quality: what is left out is out of sight", async ({ page }) => {
+  test.setTimeout(150_000); // it builds every level, and CI draws in software
+  await open(page, "mid");
+  const r = await page.evaluate((src) => {
+    requestAnimationFrame = () => 0; const at = eval(src), out = {}, v = new V3(), keys = Object.keys(LEVELS), Qs = Object.keys(QUALITY);
+    keys.forEach((lv, n) => {
+      SETTINGS.quality = Qs[n % Qs.length]; sun.castShadow = Q().shadow > 0; buildWorld(lv);
+      let missed = 0, inView = 0, drawn = 0, all = 0;
+      for (const u of [0.1, 0.45, 0.8]) {
+        const a = S[Math.floor(u * M)], b = S[Math.floor(u * M) + 12]; at(a.x, a.z, b.x, b.z); camera.updateProjectionMatrix();
+        for (const f of FIELDS) {
+          const here = new Set(); for (const d of f.draws) { const A = d.ims[0].instanceMatrix.array; for (let i = 0; i < d.ims[0].count; i++) here.add(A[i * 16 + 12] + "," + A[i * 16 + 13] + "," + A[i * 16 + 14]); drawn += d.ims[0].count; }
+          all += f.n;
+          for (let i = 0; i < f.n; i++) {
+            v.set(f.c[i * 4], f.c[i * 4 + 1], f.c[i * 4 + 2]); const far = v.distanceTo(camera.position), size = f.c[i * 4 + 3];
+            if (!size || far > 0.95 * (f.far || SIGHT_FAR[SETTINGS.quality] * Math.sqrt(size)) || far > scene.fog.far) continue;
+            v.project(camera); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1) continue;
+            inView++; if (!here.has(f.mats[i * 16 + 12] + "," + f.mats[i * 16 + 13] + "," + f.mats[i * 16 + 14])) missed++;
+          }
+        }
+      }
+      out[lv] = { missed, inView, share: drawn / all };
+    });
+    return out;
+  }, LOOK_AT);
+  for (const lv in r) { expect(r[lv].missed, lv).toBe(0); expect(r[lv].inView, lv).toBeGreaterThan(50); expect(r[lv].share, lv).toBeLessThan(0.6); }
+  noErrors(page);
+});
+
+test("a road post that is knocked over leaves its row, and a new race puts it back", async ({ page }) => {
+  await open(page, "mid");
+  const r = await page.evaluate((src) => {
+    requestAnimationFrame = () => 0; const at = eval(src), o = obstacles.find((p) => p.kind === "pole" && p.lift), i = nearest(o.x, o.z, 0, M), a = S[(i - 6 + M) % M];
+    const count = () => { at(a.x, a.z, o.x, o.z); let n = 0; for (const f of FIELDS) for (const d of f.draws) { const A = d.ims[0].instanceMatrix.array; for (let k = 0; k < d.ims[0].count; k++) if (Math.hypot(A[k * 16 + 12] - o.x, A[k * 16 + 14] - o.z) < 0.01) n++; } return n; };
+    const was = count(); o.lift(true); const gone = count(); o.lift(false); return { was, gone, back: count() };
+  }, LOOK_AT);
+  expect(r.was).toBeGreaterThan(0); expect(r.gone).toBe(0); expect(r.back).toBe(r.was);
+  noErrors(page);
+});
+
+test("a screen of 120 Hz shows 60 even pictures a second when asked, slower screens all of theirs", async ({ page }) => {
+  await open(page, "low");
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; renderer.render = () => {}; const out = {}; let n = 0; const draw = say; say = (...a) => { if (a[0] === "spd") n++; draw(...a); };
+    for (const cap of [true, false]) for (const hz of [60, 90, 120, 144]) { SETTINGS.cap60 = cap; last = 0; n = 0; for (let i = 1; i <= hz; i++) tick(i * 1000 / hz); out[hz + (cap ? "" : " all")] = n; }
+    return out;
+  });
+  expect(r).toEqual({ 60: 60, 90: 90, 120: 60, 144: 72, "60 all": 60, "90 all": 90, "120 all": 120, "144 all": 144 });
 });
 
 test("photo textures and 3D models come in on their own time, and stand where the simple ones stood", async ({ page }) => {

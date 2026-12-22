@@ -1,0 +1,120 @@
+// @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
+// Svenska Rallyt: what is worth drawing. Trees, posts, rails, stones and flowers are instances, thousands in one mesh,
+// and three.js draws such a mesh whole, also what stands behind you or a kilometre away, and once more for the shadows.
+// Here every field of them keeps the whole list to itself and hands the graphics card only what the camera can see (or
+// what throws a shadow into the picture), the nearest first, so that what is behind it need not be coloured. The list
+// is made again when the camera has moved SIGHT_MOVE metres or turned SIGHT_TURN, with that much room to spare.
+// Nothing in the race depends on it: obstacles are where they are, drawn or not.
+
+const SIGHT_MOVE = 6, SIGHT_TURN = 0.1, SIGHT_BUCKETS = 48;
+// how far away a thing is drawn: SIGHT_FAR times the root of its size in metres (a post 230 m, a rail 350 m, a rock
+// of 3 m 550 m): by then it is hardly a pixel
+const SIGHT_FAR = { low: 230, mid: 320, high: 360, ultra: 560 };
+let FIELDS = [];
+const sight = { pos: new V3(1e9, 0, 0), aim: new V3(), sun: new V3(), quat: new THREE.Quaternion(), fov: 0, asp: 0, dirty: true, order: new Uint32Array(1024), zone: new Uint8Array(1024), at: new Uint8Array(1024), heads: new Uint32Array(SIGHT_BUCKETS + 1) };
+const sightFr = new THREE.Frustum(), sightM = new THREE.Matrix4(), sightR = new V3(), sightU = new V3(), sightL = new V3();
+
+function clearSight() { FIELDS = []; sight.dirty = true; }
+
+// A field: n things that stand still, at mats (16 numbers each), in the colours cols (3 each, or null). draws: the
+// meshes that show them, each for one zone: 1 near (full shape), 2 further away but throwing a shadow into the picture,
+// 4 the rest in sight; a mesh for several adds them up. ball: the bounding sphere of one, before its own matrix.
+function addField(n, mats, cols, ball, draws, near, far) {
+  const f = { n, mats, cols, ball, draws, near: near || 0, far: far || 0, c: new Float32Array(n * 4) };
+  for (let i = 0; i < n; i++) sightBall(f, i);
+  FIELDS.push(f); sight.dirty = true;
+  return f;
+}
+// where thing i is and how big (0: it is gone, knocked over)
+function sightBall(f, i) {
+  const m = f.mats, o = i * 16, { x, y, z } = f.ball.center, c = f.c, k = i * 4;
+  c[k] = m[o] * x + m[o + 4] * y + m[o + 8] * z + m[o + 12]; c[k + 1] = m[o + 1] * x + m[o + 5] * y + m[o + 9] * z + m[o + 13]; c[k + 2] = m[o + 2] * x + m[o + 6] * y + m[o + 10] * z + m[o + 14];
+  c[k + 3] = f.ball.radius * Math.sqrt(Math.max(m[o] ** 2 + m[o + 1] ** 2 + m[o + 2] ** 2, m[o + 4] ** 2 + m[o + 5] ** 2 + m[o + 6] ** 2, m[o + 8] ** 2 + m[o + 9] ** 2 + m[o + 10] ** 2));
+}
+// a mesh of its own numbers for what is drawn now; meshes that show the same things share them (from)
+function sightMesh(geo, m, n, coloured, from) {
+  const im = new THREE.InstancedMesh(geo, m, from ? 0 : n);
+  if (from) { im.instanceMatrix = from.instanceMatrix; im.instanceColor = from.instanceColor; } else {
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (coloured) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+  }
+  im.count = 0;
+  return im;
+}
+// The instances buildWorld() put in the world itself, all but the few: from now on setMatrixAt() changes the whole
+// list (a post knocked over, or put back), and the mesh holds what is in sight.
+function thinWorld() {
+  for (const im of world.children) {
+    if (!im.isInstancedMesh || im.count < 24 || im.instanceMatrix.usage === THREE.DynamicDrawUsage || im.name === "grass") continue;
+    if (!im.geometry.boundingSphere) im.geometry.computeBoundingSphere();
+    const mats = im.instanceMatrix.array.slice(), cols = im.instanceColor ? im.instanceColor.array.slice() : null;
+    const f = addField(im.count, mats, cols, im.geometry.boundingSphere, [{ zone: 7, ims: [im] }]);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (cols) im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    im.setMatrixAt = (i, m) => { m.toArray(mats, i * 16); sightBall(f, i); sight.dirty = true; };
+    im.getMatrixAt = (i, m) => m.fromArray(mats, i * 16);
+    im.userData.all = im.count;
+  }
+}
+
+// before every picture (render() in main.js), when the camera is where it will be
+function stepSight() {
+  if (!FIELDS.length) return;
+  const s = sight, p = camera.position, q = camera.quaternion, aim = sun.target.position;
+  if (!s.dirty && p.distanceToSquared(s.pos) < SIGHT_MOVE ** 2 && aim.distanceToSquared(s.aim) < SIGHT_MOVE ** 2 && q.angleTo(s.quat) < SIGHT_TURN && Math.abs(camera.fov - s.fov) < 3 && camera.aspect === s.asp) return;
+  s.dirty = false; s.pos.copy(p); s.aim.copy(aim); s.quat.copy(q); s.fov = camera.fov; s.asp = camera.aspect;
+  camera.updateMatrixWorld();
+  sightFr.setFromProjectionMatrix(sightM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  // the box the shadows are drawn in, seen from the sun
+  const cast = sun.castShadow, half = sun.shadow.camera.right + SIGHT_MOVE + 2;
+  sightL.subVectors(sun.position, aim).normalize(); sightR.set(0, 1, 0).cross(sightL).normalize(); sightU.crossVectors(sightL, sightR);
+  const P = sightFr.planes, k = SIGHT_FAR[SETTINGS.quality] || 320, fog = scene.fog.far;
+  for (const f of FIELDS) {
+    if (s.order.length < f.n) { s.order = new Uint32Array(f.n * 2); s.zone = new Uint8Array(f.n * 2); s.at = new Uint8Array(f.n * 2); }
+    const { zone, at, order, heads } = s, c = f.c, far = f.far || Math.min(fog, 1e9);
+    heads.fill(0);
+    for (let i = 0; i < f.n; i++) {
+      const j = i * 4, x = c[j], y = c[j + 1], z = c[j + 2], r = c[j + 3]; zone[i] = 0;
+      if (r < 1e-4) continue;
+      const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d > far + r + SIGHT_MOVE || !f.far && d > k * Math.sqrt(r)) continue;
+      let shade = false;
+      if (cast) { const ax = x - aim.x, ay = y - aim.y, az = z - aim.z, h = half + r; shade = Math.abs(ax * sightR.x + ay * sightR.y + az * sightR.z) < h && Math.abs(ax * sightU.x + ay * sightU.y + az * sightU.z) < h && Math.abs(ax * sightL.x + ay * sightL.y + az * sightL.z) < 150; }
+      if (!shade) { // out of the picture, to a side
+        const room = -(r + SIGHT_MOVE + 2 + d * SIGHT_TURN * 1.2); let out = false;
+        for (let a = 0; a < 4; a++) { const n = P[a].normal; if (n.x * x + n.y * y + n.z * z + P[a].constant < room) { out = true; break; } }
+        if (out) continue;
+      }
+      zone[i] = d < f.near ? 1 : shade ? 2 : 4;
+      const b = Math.min(SIGHT_BUCKETS - 1, Math.floor(Math.sqrt(d) * 1.5)); at[i] = b; heads[b + 1]++;
+    }
+    for (let b = 1; b <= SIGHT_BUCKETS; b++) heads[b] += heads[b - 1];
+    const total = heads[SIGHT_BUCKETS];
+    for (let i = 0; i < f.n; i++) if (zone[i]) order[heads[at[i]]++] = i;
+    for (const draw of f.draws) {
+      const a = draw.ims[0], M4 = a.instanceMatrix, C3 = f.cols && a.instanceColor, to = M4.array, tc = C3 && C3.array; let n = 0;
+      for (let j = 0; j < total; j++) {
+        const i = order[j]; if (!(zone[i] & draw.zone)) continue;
+        for (let e = 0, u = n * 16, v = i * 16; e < 16; e++) to[u + e] = f.mats[v + e];
+        if (tc) { tc[n * 3] = f.cols[i * 3]; tc[n * 3 + 1] = f.cols[i * 3 + 1]; tc[n * 3 + 2] = f.cols[i * 3 + 2]; }
+        n++;
+      }
+      for (const im of draw.ims) { im.count = n; im.visible = n > 0; }
+      if (n) { M4.updateRange.offset = 0; M4.updateRange.count = n * 16; M4.needsUpdate = true; if (tc) { C3.updateRange.offset = 0; C3.updateRange.count = n * 3; C3.needsUpdate = true; } }
+    }
+  }
+}
+
+// The land in square pieces that share its points, so that only those in the picture are drawn: g is a grid of N by N
+// squares (THREE.PlaneGeometry), side how many pieces across.
+function landPieces(g, N, side) {
+  const out = [], ix = g.index.array, p = g.attributes.position.array, per = Math.ceil(N / side), v = new V3();
+  for (let a = 0; a < N; a += per) for (let b = 0; b < N; b += per) {
+    const w = Math.min(per, N - b), h = Math.min(per, N - a), idx = new ix.constructor(w * h * 6), box = new THREE.Box3();
+    for (let r = 0; r < h; r++) idx.set(ix.subarray(((a + r) * N + b) * 6, ((a + r) * N + b + w) * 6), r * w * 6);
+    for (const i of idx) box.expandByPoint(v.fromArray(p, i * 3));
+    const q = new THREE.BufferGeometry(); Object.assign(q.attributes, g.attributes); q.setIndex(new THREE.BufferAttribute(idx, 1)); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    out.push(q);
+  }
+  return out;
+}
+// @license-end

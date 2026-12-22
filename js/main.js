@@ -184,15 +184,15 @@ function warmLeft() {
 }
 function warmUp(n) {
   if (!warmLeft()) { warmed = world; return; }
-  const some = warmList.splice(0, n).filter((o) => { for (let p = o; p; p = p.parent) { if (p === scene) return p; if (!p.visible) return false; } return false; });
+  const some = warmList.splice(0, n).filter((o) => { for (let p = o.isInstancedMesh ? o.parent : o; p; p = p.parent) { if (p === scene) return p; if (!p.visible) return false; } return false; });
   const lights = []; scene.traverse((o) => { if (o.isLight) lights.push(o); });
-  const old = some.map((o) => o.frustumCulled), auto = renderer.shadowMap.autoUpdate, rt = renderer.getRenderTarget();
+  const old = some.map((o) => [o.frustumCulled, o.visible]), auto = renderer.shadowMap.autoUpdate, rt = renderer.getRenderTarget();
   try {
-    some.forEach((o) => { o.layers.enable(7); o.frustumCulled = false; }); lights.forEach((o) => o.layers.enable(7));
+    some.forEach((o) => { o.layers.enable(7); o.frustumCulled = false; o.visible = true; }); lights.forEach((o) => o.layers.enable(7));
     renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(warmRT); warmCam.position.copy(camera.position);
     renderer.render(scene, warmCam);
   } finally {
-    some.forEach((o, i) => { o.layers.disable(7); o.frustumCulled = old[i]; }); lights.forEach((o) => o.layers.disable(7));
+    some.forEach((o, i) => { o.layers.disable(7); [o.frustumCulled, o.visible] = old[i]; }); lights.forEach((o) => o.layers.disable(7));
     renderer.shadowMap.autoUpdate = auto; renderer.setRenderTarget(rt);
   }
   if (!warmList.length) warmed = world;
@@ -734,6 +734,9 @@ function carEngine(c) {
   const top = c.kmh / 3.6, b = -Math.log(1 - (100 / 3.6) / top) / c.t100;
   return { a: b * top, b };
 }
+// what rolling costs on each surface (road, verge, terrain, ice), beside the engine's share there (T.max): on grass a
+// car gets to about a third of its top speed, on the verge to nearly two thirds. Slower than the road, but you get back.
+const OFF_DRAG = [0, 0.03, 0.07, 0];
 function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
   st.wt = (st.wt || 0) + dt; // the wind's clock (its gusts)
@@ -768,7 +771,7 @@ function stepCar(dt) {
   if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * T.max[surf] * gas * dt; // gas while rolling backwards brakes first
   if (brk && !air) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
   if (hand && !air) vf -= vf * 0.9 * dt;
-  vf -= vf * (eng.b + (air ? 0 : [0, 0.25, 0.8, 0][surf])) * dt; // air and rolling drag, more on gravel and grass
+  vf -= vf * (eng.b + (air ? 0 : OFF_DRAG[surf])) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk && !air) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
   // hills, on the road and off it: uphill slows you down, downhill speeds you up
   const gy = heightAt(st.x, st.z, st.idx);
@@ -1053,6 +1056,8 @@ function step() {
 // for the tests: play n steps (with the clock), calling fn(i) before each one
 function run(n, fn) { for (let i = 0; i < n; i++) { if (fn) fn(i); clock(STEP); step(); } }
 
+// a text in the HUD: only touched when it changes, or the browser lays out the page again for every picture
+function say(id, txt) { const el = $(id); if (el.textContent !== txt) el.textContent = txt; }
 function render(alpha, real) {
   const dt = Math.min(0.1, real);
   // the car, between the last two steps
@@ -1169,8 +1174,8 @@ function render(alpha, real) {
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
   const eng = ENGINES[CARS[carI].engine] || ENGINES.i4, rev = st.rpm || eng.idle, g = st.gear || 1;
   const rpm = Math.max(0, Math.min(1, (rev - eng.idle) / (eng.red - eng.idle))), dots = Math.round(rpm * 7);
-  $("spd").textContent = kmh + " " + t("kmh");
-  $("gear").textContent = g + " " + "●".repeat(dots) + "○".repeat(7 - dots);
+  say("spd", kmh + " " + t("kmh"));
+  say("gear", g + " " + "●".repeat(dots) + "○".repeat(7 - dots));
   // the wrong way, and how bent the car is (both looked up with opt(): new in this release)
   opt("wrongWay", (el) => (el.hidden = !(mode === "race" && st.running && st.wrongT > WRONG_TIME)));
   const hp = carHealth();
@@ -1186,8 +1191,8 @@ function render(alpha, real) {
     if (el.textContent !== txt) el.textContent = txt;
     el.hidden = !txt;
   });
-  $("lap").textContent = lapText(st.lap, st.idx);
-  $("time").textContent = fmt(st.running ? now - st.lapStart : 0);
+  say("lap", lapText(st.lap, st.idx));
+  say("time", fmt(st.running ? now - st.lapStart : 0));
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
   $("posBox").hidden = !racers.length;
   if (racers.length) {
@@ -1207,6 +1212,7 @@ function render(alpha, real) {
   // a waterfall roars when the camera comes near (new in this release: guarded for an older cached file)
   if (typeof fallsVoice === "function" && typeof fallsNear === "function") fallsVoice(mode === "race" || mode === "watch" || film ? fallsNear(camera.position.x, camera.position.z) : 0);
   countFps(real);
+  if (typeof stepSight === "function") stepSight();
   renderer.render(scene, camera);
 }
 
@@ -1259,9 +1265,34 @@ function drawMap(cx, cz, w) {
   const b = document.getElementById("mapBtn");
   if (b && b.getAttribute("aria-pressed") !== String(!!SETTINGS.map)) b.setAttribute("aria-pressed", String(!!SETTINGS.map));
   if (!show) return;
-  if (mapView.key !== level + ":" + mapSize() || mapView.S !== S) mapFit(cv);
+  if (mapView.key !== level + ":" + mapSize() || mapView.S !== S) { mapFit(cv); mapBase(); mapView.dots = null; }
+  const d = mapView.dpr, f = mapView.f, dots = [];
+  const dot = (x, z, col, big) => dots.push([...f(x, z).map((v) => Math.round(v * 2) / 2), col, big]);
+  const hex = (c) => "#" + (c >>> 0).toString(16).padStart(6, "0");
+  const follow = mode === "watch" && w && w.p ? w.p : null;
+  let mine = null;
+  if (netOn()) for (const p of Object.values(NET.peers)) {
+    const m = p.mesh && p.mesh.group;
+    if (!m || !m.visible) continue;
+    if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#fff"]; continue; }
+    dot(m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#ccc", false);
+  }
+  if (mode === "race" || (mode === "menu" && !spectator())) mine = [cx, cz, hex(CARS[carI].col)]; // in the menu: your car on the grid
+  if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another
+  // what stands still is drawn once (mapBase()), and nothing at all while no dot has moved
+  const key = dots.join(); if (key === mapView.dots) return;
+  mapView.dots = key;
+  const g = cv.getContext("2d");
+  g.clearRect(0, 0, mapView.w, mapView.h); g.drawImage(mapView.base, 0, 0);
+  for (const [a, b, col, big] of dots) {
+    g.beginPath(); g.arc(a, b, (big ? 5 : 3.6) * d, 0, Math.PI * 2);
+    g.fillStyle = col; g.fill(); g.lineWidth = (big ? 2 : 1.2) * d; g.strokeStyle = big ? "#fff" : "rgba(0,0,0,0.7)"; g.stroke();
+  }
+}
+// the map without the cars, on a canvas of its own
+function mapBase() {
+  const cv = (mapView.base = document.createElement("canvas")); cv.width = mapView.w; cv.height = mapView.h;
   const g = cv.getContext("2d"), d = mapView.dpr, f = mapView.f;
-  g.clearRect(0, 0, mapView.w, mapView.h);
   g.lineJoin = g.lineCap = "round";
   if (mapView.ice) { g.fillStyle = "rgba(205,228,245,0.75)"; g.fill(mapView.iceP); }
   if (mapView.water) {
@@ -1278,22 +1309,6 @@ function drawMap(cx, cz, w) {
     const s0 = S[i], [a1, b1] = f(s0.x + s0.nx * 9, s0.z + s0.nz * 9), [a2, b2] = f(s0.x - s0.nx * 9, s0.z - s0.nz * 9);
     g.strokeStyle = col; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();
   }
-  const dot = (x, z, col, big) => {
-    const [a, b] = f(x, z);
-    g.beginPath(); g.arc(a, b, (big ? 5 : 3.6) * d, 0, Math.PI * 2);
-    g.fillStyle = col; g.fill(); g.lineWidth = (big ? 2 : 1.2) * d; g.strokeStyle = big ? "#fff" : "rgba(0,0,0,0.7)"; g.stroke();
-  };
-  const hex = (c) => "#" + (c >>> 0).toString(16).padStart(6, "0");
-  const follow = mode === "watch" && w && w.p ? w.p : null;
-  let mine = null;
-  if (netOn()) for (const p of Object.values(NET.peers)) {
-    const m = p.mesh && p.mesh.group;
-    if (!m || !m.visible) continue;
-    if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#fff"]; continue; }
-    dot(m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#ccc", false);
-  }
-  if (mode === "race" || (mode === "menu" && !spectator())) mine = [cx, cz, hex(CARS[carI].col)]; // in the menu: your car on the grid
-  if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another
 }
 // What the menu camera circles: your car, or in a room the middle of every car on the grid (r: how far they spread;
 // a spectator has no car of their own), eased so the view glides when someone joins or leaves
@@ -1307,7 +1322,12 @@ function menuFrame(cx, cy, cz, dt) {
   menuView.x += (x - menuView.x) * k; menuView.y += (y - menuView.y) * k; menuView.z += (z - menuView.z) * k; menuView.r += (r - menuView.r) * k; menuView.set = true;
   return menuView;
 }
+// On a phone that shows 120 pictures a second every second one is left out (SETTINGS.cap60): 60 even ones look calmer
+// than 80 uneven ones, and the phone stays cool, so it does not slow itself down after a few minutes. A screen of up
+// to 100 a second is left alone: half of that would be too few.
+const CAP_MS = 9.5;
 function tick(ts) {
+  if (SETTINGS.cap60 && ts - last >= 0 && ts - last < CAP_MS) { requestAnimationFrame(tick); return; }
   const real = Math.max(0, (ts - last) / 1000); last = ts;
   pollInput();
   clock(real);

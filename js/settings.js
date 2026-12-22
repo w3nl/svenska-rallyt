@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 45;
+const GAME_VERSION = 46;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -15,6 +15,7 @@ const STANDALONE = ANDROID_APP || matchMedia("(display-mode: standalone)").match
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: "auto", autoQuality: true, smooth: true,
+  cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
   fps: false, camera: "high", map: true, tilt: false, damage: "hit", wind: true
 };
 // What each picture quality means: ratio the most pixels per CSS pixel, over drawing more pixels than the screen has
@@ -87,6 +88,8 @@ function buildSettings() {
     `<p class="help">${t("qualityHelp")}</p>` +
     sw("setSmooth", "smooth", "smooth") +
     `<p class="help">${t("smoothHelp")}</p>` +
+    sw("setCap60", "cap60", "cap60") +
+    `<p class="help">${t("cap60Help")}</p>` +
     `<div class="setrow"><span>${t("camera")}</span><div class="seg3" id="setCamera">${cam}</div></div>` +
     `<p class="help">${t("cameraHelp")}</p>` +
     sw("setMap", "map", "showMap") +
@@ -109,6 +112,7 @@ function buildSettings() {
   toggle("setWind", "wind");
   toggle("setFps", "fps", applyFps);
   toggle("setSmooth", "smooth", () => setPace(1));
+  toggle("setCap60", "cap60");
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
   document.querySelectorAll("#setQuality button").forEach((b) => (b.onclick = () => {
@@ -146,7 +150,7 @@ function closeSettings() {
 function applyQuality(rebuild) {
   const q = Q();
   renderer.setPixelRatio(pixelRatio());
-  sun.castShadow = q.shadow > 0;
+  sun.castShadow = q.shadow > 0; shadowKind();
   if (q.shadow && sun.shadow.mapSize.x !== q.shadow) {
     sun.shadow.mapSize.setScalar(q.shadow);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -170,9 +174,9 @@ function paceFps(real) {
   const fps = pace.n / pace.time; pace.n = pace.time = 0;
   if (pace.before) { // did the last step down help?
     const helped = fps > pace.before * 1.08; pace.before = 0;
-    if (!helped && fps < 45) { const capped = fps > 28 && fps < 31.5; paceScale = pace.from; pace.off = true; pace.lower = !capped; applyPixels(); return; }
+    if (!helped && fps < 54) { const capped = fps > 28 && fps < 31.5; paceScale = pace.from; pace.off = true; pace.lower = !capped && fps < 45; applyPixels(); return; }
   }
-  if (fps < 45 && paceScale > 0.5) {
+  if (fps < 45 && paceScale > 0.5 || fps < 54 && paceScale > 0.7) { // (just short of 60: a little less sharp)
     pace.before = fps; pace.from = paceScale; pace.top = Math.min(pace.top, paceScale); pace.good = 0;
     paceScale = Math.max(0.5, paceScale * (fps < 28 ? 0.7 : 0.85)); applyPixels();
   } else if (fps < 35) { pace.lower = true; pace.good = 0; }

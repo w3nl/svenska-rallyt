@@ -232,3 +232,25 @@ test("the car steers round its rear axle: the nose swings into the bend, the rea
   expect(r.front).toBeGreaterThan(0.005);
   expect(r.rear).toBeLessThan(r.front * 0.2);
 });
+
+test("off the road a car is slower, on every season and with every car, but it gets along and climbs a slope", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; const out = [];
+    // flat out for 40 seconds at the same spot of road, so many metres beside its middle, on a slope of so much
+    const flatOut = (off, slope) => {
+      startRace(true); run(200); obstacles.length = 0; const s = S[30], h = Math.atan2(s.tx, s.tz); let far = 0;
+      heightAt = (x, z) => ((x - s.x) * s.tx + (z - s.z) * s.tz) * slope; windNow = () => ({ x: 0, z: 0, ms: 0 }); waterAt = () => null;
+      Object.assign(st, { vx: 0, vz: 0, air: 0 });
+      for (let i = 0; i < 2400; i++) { Object.assign(st, { x: s.x + s.nx * off, z: s.z + s.nz * off, h, idx: 30 }); st.y = st.py = 0; input.gas = 1; input.steer = input.brake = 0; stepCar(1 / 60); far = st.surf; }
+      return { surf: far, kmh: Math.hypot(st.vx, st.vz) * 3.6 };
+    };
+    for (const lv of ["smaland", "dalarna", "varmland"]) { buildWorld(lv); for (let c = 0; c < CARS.length; c++) { carI = c; C = CARS[c]; out.push({ who: CARS[c].name + " " + lv, road: flatOut(0, 0), verge: flatOut(W / 2 + 2, 0), grass: flatOut(W / 2 + 8, 0), up: flatOut(W / 2 + 8, 0.12) }); } }
+    return out;
+  });
+  for (const o of r) {
+    expect([o.road.surf, o.verge.surf, o.grass.surf], o.who).toEqual([0, 1, 2]);
+    expect(o.verge.kmh / o.road.kmh, o.who).toBeGreaterThan(0.5); expect(o.verge.kmh / o.road.kmh, o.who).toBeLessThan(0.8);
+    expect(o.grass.kmh / o.road.kmh, o.who).toBeGreaterThan(0.28); expect(o.grass.kmh / o.road.kmh, o.who).toBeLessThan(0.5);
+    expect(o.up.kmh, o.who).toBeGreaterThan(15);
+  }
+});
