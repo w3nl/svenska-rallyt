@@ -198,3 +198,7 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   limit (`requestIdleCallback` with `timeout`), and Start may not wait for all of it.
 - **Fewer pixels only help when pixels are the problem.** When the frame rate does not improve, `paceFps()` gives the
   sharp picture back and lowers the quality instead. A steady 30 is a screen or a battery saver, not a slow game.
+- **A car is recognised by its lamps, openings and windows, not by its bulk.** The modern cars looked like toys while
+  their lamps and grilles were boxes stuck on. Laid onto the body as outlines that follow its curves, and with the
+  windows cut out of one side panel, the same bodies were recognisable at once. Work from photos: note where a part
+  starts and ends along the body, then give those points.

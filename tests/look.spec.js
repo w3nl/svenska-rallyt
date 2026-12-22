@@ -62,6 +62,7 @@ test("a tree is drawn once: with its branches near the camera, simpler further a
 test("photo textures and 3D models come in on their own time, and stand where the simple ones stood", async ({ page }) => {
   await open(page, "high");
   await page.waitForFunction(() => !!figures && !!beasts && surfaceTex.asphalt.photo && foliageTex.spruce.photo);
+  expect(await page.evaluate(() => figures.every((f) => figureTex[f.name].image.width > 0))).toBe(true); // no spectator without a picture: it would be invisible
   const r = await page.evaluate(() => {
     const where = () => JSON.stringify([obstacles.map((o) => [o.kind, o.x, o.z, o.r]), life.people.list.map((p) => [p.x, p.z]), life.animals.map((a) => a.o.r)]);
     const F = figures, B = beasts; stepAnimals(1e6); const now = where();
@@ -89,4 +90,19 @@ test.describe("with those files missing", () => {
     const r = await page.evaluate(() => { startRace(true); run(60); render(1, 0.016); return { mode, people: !!life.people.legs, figures: !!figures, beasts: !!beasts }; });
     expect(r).toEqual({ mode: "race", people: true, figures: false, beasts: false });
   });
+});
+
+test("a modern car's lamps and openings lie on its skin, the same on both sides; the silver estate has its own engine and box", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => CARS.filter((d) => d.shape.round && d.shape.bumper === "none").map((def) => {
+    const car = makeCar(def), shell = car.shell[0], near = [], sides = [0, 0];
+    shell.geometry.computeBoundingBox(); const box = shell.geometry.boundingBox, lit = car.group.userData.beams.head;
+    for (const m of lit) { sides[m.position.x > 0 ? 1 : 0]++; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox.clone().translate(m.position); near.push(b.max.z < box.max.z + 0.03 && b.max.x < box.max.x + 0.03 && b.min.x > box.min.x - 0.03 && m.geometry.attributes.position.count > 6); }
+    return { name: def.name, lamps: lit.length, near: near.every(Boolean), even: sides[0] === sides[1] };
+  }));
+  expect(r.length).toBeGreaterThan(5);
+  for (const c of r) expect(c, c.name).toMatchObject({ near: true, even: true });
+  expect(r.every((c) => c.lamps >= 2)).toBe(true);
+  const seal = await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); return [C.gears.length, C.kmh, ENGINES[C.engine].turbo, ENGINES[C.engine].cyl]; });
+  expect(seal).toEqual([6, 240, true, 4]);
 });

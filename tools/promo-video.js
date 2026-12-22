@@ -269,7 +269,8 @@ async function openGame(browser, lang, secs, base, errors) {
     localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, autoQuality: false, smooth: false, fps: false, map: true, sound: true, volume: 80 }));
   }, [lang, QUAL]);
   await page.goto(BASE + "?lang=" + lang);
-  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");
+  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts);
+  await page.evaluate(async () => { PHOTOS.forEach(surface); await arrived(60000); }); // the photo textures of every season
   await page.evaluate(() => document.fonts.ready);
   if (SHORT) await page.evaluate(() => document.getElementById("promo").classList.add("tall"));
   await page.evaluate(([secs, base]) => window.audioSetup(secs, base), [secs, base]);

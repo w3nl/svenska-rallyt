@@ -26,6 +26,8 @@ async function loadModels() {
 }
 async function loadFigures() {
   const head = await readModels(PEOPLE_BIN);
+  // a figure whose picture has not come in would be invisible: the simple ones stay until all of them are there
+  await Promise.all(head.parts.map(async (p) => { const tx = await new THREE.TextureLoader().loadAsync(`vendor/models/${p.name}.webp`); tx.flipY = false; figureTex[p.name] = tx; }));
   figures = head.parts.map((p) => Object.assign(p, { geo: p.lods.map(head.shape) }));
   // the crowd that already stands along the road
   if (life.people) { drawCrowd(life.people); posePeople(0, 1e9, 1e9); }
@@ -50,8 +52,7 @@ function dressAnimal(g) {
 }
 const figureTex = {};
 function figurePicture(name) {
-  if (!figureTex[name]) { const tx = new THREE.TextureLoader().load(`vendor/models/${name}.webp`, sharp); tx.flipY = false; figureTex[name] = tx; }
-  return figureTex[name].image ? sharp(figureTex[name]) : figureTex[name];
+  return sharp(figureTex[name]); // loadFigures() brought it in
 }
 // Each instance has its pose in `iPose`: how far its left and its right arm are lifted (radians from hanging down,
 // + sideways and up), how high it hops, and a number that gives its clothes a shade of their own.

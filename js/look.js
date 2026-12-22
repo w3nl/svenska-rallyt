@@ -870,6 +870,63 @@ function panelGeo(pts, width, bevel, segs, fn, max = 0.3) {
   return creaseNormals(g, 38);
 }
 // a tyre of radius R and width w, lying along x: rounded shoulders and grooves in its tread
+// A thin part that lies on a car's skin and follows its curves (a headlight, a grille, a tail light): an outline seen
+// from one side (yaw 0 from the front, π from the rear, in between from a corner) laid onto the body. carSkin() first
+// notes how far the body reaches in that direction, every SKIN metres.
+const SKIN = 0.012;
+function carSkin(geos, yaw) {
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), nu = 440, ny = 140, u0 = -2.64, y0 = 0.08, far = new Float32Array(nu * ny).fill(-99);
+  for (const g of geos) {
+    const p = g.attributes.position.array;
+    for (let i = 0; i < p.length; i += 9) {
+      const T = [0, 3, 6].map((k) => [(p[i + k] * cs - p[i + k + 2] * sn - u0) / SKIN, (p[i + k + 1] - y0) / SKIN, p[i + k] * sn + p[i + k + 2] * cs]), [a, b, c] = T;
+      const ar = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(ar) < 1e-6) continue;
+      const lo = (k, n) => Math.max(0, Math.ceil(Math.min(a[k], b[k], c[k]))), hi = (k, n) => Math.min(n - 1, Math.floor(Math.max(a[k], b[k], c[k])));
+      for (let v = lo(1); v <= hi(1, ny); v++) for (let u = lo(0); u <= hi(0, nu); u++) {
+        const w1 = ((u - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v - a[1])) / ar, w2 = ((b[0] - a[0]) * (v - a[1]) - (u - a[0]) * (b[1] - a[1])) / ar;
+        if (w1 < -1e-4 || w2 < -1e-4 || w1 + w2 > 1.0001) continue;
+        const d = a[2] + (b[2] - a[2]) * w1 + (c[2] - a[2]) * w2, k = v * nu + u; if (d > far[k]) far[k] = d;
+      }
+    }
+  }
+  return (u, y) => {
+    const fu = (u - u0) / SKIN, fy = (y - y0) / SKIN, i = Math.floor(fu), j = Math.floor(fy); let s = 0, w = 0;
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const x = i + a, v = j + b, d = x >= 0 && x < nu && v >= 0 && v < ny ? far[v * nu + x] : -99;
+      if (d > -90) { const k = (1 - Math.abs(fu - x)) * (1 - Math.abs(fy - v)) + 1e-6; s += d * k; w += k; }
+    }
+    return w ? s / w : null;
+  };
+}
+/** Round off the corners of a closed outline (Chaikin), by a share `k` of each side. */
+function roundCorners(pts, k = 0.2, times = 2) {
+  for (; times-- > 0; k = 0.25) pts = pts.flatMap((a, i) => { const b = pts[(i + 1) % pts.length]; return [a.map((v, j) => v + (b[j] - v) * k), a.map((v, j) => b[j] + (v - b[j]) * k)]; });
+  return pts;
+}
+/** The patch: outline and hole in [u, y], `lift` metres above the skin (less at its edge, so that it looks set in);
+ * `over` metres: it bridges a step in the body that wide instead of folding into it. */
+function patchGeo(skin0, yaw, outline, hole, lift, over = 0) {
+  const skin = !over ? skin0 : (u, y) => { let d = skin0(u, y); if (d != null) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) { const e = skin0(u + a * over, y + b * over); if (e != null && e > d && e < d + 0.2) d = e; } return d; };
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), path = (P, s) => { P.forEach(([u, y], i) => (i ? s.lineTo(u, y) : s.moveTo(u, y))); return s; };
+  const sh = path(outline, new THREE.Shape()); if (hole) sh.holes.push(path(hole, new THREE.Path()));
+  const flat = fineGeo(new THREE.ShapeGeometry(sh), over ? 0.045 : 0.07).attributes.position.array, out = [], uv = [], us = outline.map((q) => q[0]), ys = outline.map((q) => q[1]);
+  const a = Math.min(...us), w = Math.max(...us) - a, b = Math.min(...ys), h = Math.max(...ys) - b, key = (u, y) => Math.round(u * 5e3) + "," + Math.round(y * 5e3), edge = new Set(outline.concat(hole || []).map((q) => key(q[0], q[1])));
+  for (let i = 0; i < flat.length; i += 9) {
+    const V = [0, 3, 6].map((k) => { const u = flat[i + k], y = flat[i + k + 1], d = skin(u, y); return d == null ? null : [u, y, d + (edge.has(key(u, y)) ? lift * 0.6 : lift)]; });
+    if (V.includes(null)) continue; // past the edge of the body
+    for (const [u, y, d] of V) { out.push(u * cs + d * sn, y, -u * sn + d * cs); uv.push((u - a) / w, (y - b) / h); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return creaseNormals(g, 50);
+}
+/** The same patch on the other side of the car. */
+function mirrorGeo(g) {
+  const m = g.clone(), p = m.attributes.position.array, u = m.attributes.uv.array;
+  for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { p[i + k * 3] *= -1; }
+  for (let i = 0; i < p.length; i += 9) { for (let k = 0; k < 3; k++) { const q = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = q; } const j = i / 3; for (let k = 0; k < 2; k++) { const q = u[j + 2 + k]; u[j + 2 + k] = u[j + 4 + k]; u[j + 4 + k] = q; } }
+  return creaseNormals(m, 50);
+}
+
 function tyreGeo(R, w) {
   const h = w / 2, P = [[R * 0.62, -h * 0.8], [R * 0.7, -h * 0.98], [R * 0.84, -h], [R * 0.95, -h * 0.9], [R, -h * 0.68]];
   for (const k of [-0.4, 0, 0.4]) P.push([R, h * (k - 0.1)], [R - 0.012, h * (k - 0.07)], [R - 0.012, h * (k + 0.07)], [R, h * (k + 0.1)]);
@@ -894,6 +951,16 @@ function rimGeo(R, w, spokes, col, dark, style) {
     // a smooth chromed hub cap on a painted steel wheel
     lathe([[r * 0.5, h * 0.7], [r * 0.62, h * 0.55], [r * 0.93, h * 0.5]], dark);
     lathe([[0.001, h * 1.12], [r * 0.2, h * 1.09], [r * 0.4, h * 0.98], [r * 0.56, h * 0.8], [r * 0.6, h * 0.62]], col);
+  } else if (style === "twist" || style === "star") {
+    // twist: five spokes leaning one way, each with a bright face and a dark flank; star: five broad ones, wide at the hub
+    const tw = style === "twist"; lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
+    for (let i = 0; i < 5; i++) for (const [c, wd, off, up] of tw ? [[new THREE.Color(col).multiplyScalar(0.4).getHex(), 0.4, 0.05, 0.6], [col, 0.22, -0.04, 0.68]] : [[col, 0.42, 0, 0.66]]) {
+      const s = roundBox(0.05, r * 0.94, r * wd, 0.018), q = s.attributes.position;
+      for (let j = 0; j < q.count; j++) { const k = q.getY(j) / (r * 0.94) + 0.5; q.setZ(j, q.getZ(j) * (tw ? 0.75 + 0.35 * k : 1.15 - 0.55 * k) + (tw ? (k - 0.35) * r * 0.42 + off * r : 0)); }
+      s.computeVertexNormals(); s.translate(h * up, r * 0.48, 0); s.rotateX(i * Math.PI * 2 / 5); list.push([s, c]);
+    }
+    lathe([[0.001, h * 0.92], [r * 0.2, h * 0.9], [r * 0.27, h * 0.7], [r * 0.27, h * 0.4]], col);
+    for (let i = 0; i < 5; i++) { const a = (i + 0.5) * Math.PI * 2 / 5, b = new THREE.CylinderGeometry(r * 0.035, r * 0.035, 0.02, 8); b.rotateZ(Math.PI / 2); b.translate(h * 0.9, Math.cos(a) * r * 0.16, Math.sin(a) * r * 0.16); list.push([b, dark]); }
   } else if (spokes) {
     lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
     for (let i = 0; i < 5; i++) { const s = roundBox(0.05, r * 0.92, r * 0.27, 0.02); s.translate(h * 0.66, r * 0.48, 0); s.rotateX(i * Math.PI * 2 / 5); list.push([s, col]); }

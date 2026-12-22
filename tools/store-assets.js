@@ -73,7 +73,8 @@ async function main() {
         localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "high", autoQuality: false, smooth: false, fps: false }));
       }, lang);
       await page.reload();
-      await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");
+      await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts);
+      await page.evaluate(async () => { PHOTOS.forEach(surface); await arrived(60000); }); // the photo textures of every season
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (fn) => (fn === tick ? 0 : raf(fn)); }); // the game stands still between the scenes
       for (const [n, scene] of SCENES.entries()) {
