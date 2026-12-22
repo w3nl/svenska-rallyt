@@ -9,7 +9,9 @@
 const key = (id) => { const m = /^(\d{1,9}):(\w+)$/.exec(id || ""); return m ? { e: +m[1], who: m[2] } : null; };
 const after = (a, b) => { const A = key(a), B = key(b); if (!A) return false; if (!B) return true; return A.e !== B.e ? A.e > B.e : A.who > B.who; };
 
-function sim(seed) {
+const LATE = 8; // LATE_START in net.js, in this model's time
+let rescued = 0;
+function sim(seed, lossy = false, rescue = true) {
   let r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   const names = ["a", "b", "c", "n"], P = {};
   for (const n of names) P[n] = { n, host: false, hosts: new Set(), race: "", top: "", epoch: 0, order: [], racing: false, until: 0, conn: new Set(), hello: new Set(), peerRacing: {} };
@@ -19,11 +21,12 @@ function sim(seed) {
   if (rnd() < 0.4) P[names[Math.floor(rnd() * 4)]].watch = true; // a spectator (in hello: role "watch")
   const send = (from, to, msg) => q.push({ at: t + rnd() * 4, from, to, msg });
   const see = (p, id) => { const k = key(id); if (!k) return; if (k.e > p.epoch) p.epoch = k.e; if (after(id, p.top)) p.top = id; };
-  const helloOf = (p) => ({ type: "hello", r: p.race, rr: p.racing, host: p.host, watch: !!p.watch });
-  const begin = (p, id, order) => { p.race = id; p.order = order; p.racing = true; p.until = t + 3 + rnd() * 6; for (const o of p.conn) send(p.n, o, { type: "pos", r: id }); };
+  const helloOf = (p) => ({ type: "hello", r: p.race, rr: p.racing, host: p.host, watch: !!p.watch, grid: p.racing ? p.order : null, at: p.began0 });
+  const begin = (p, id, order) => { p.race = p.began = id; p.began0 = t; p.order = order; p.racing = true; p.until = t + 3 + rnd() * 6; for (const o of p.conn) send(p.n, o, { type: "pos", r: id }); };
   const recv = (p, from, m) => {
     if (m.type === "start") { see(p, m.id); if (m.id !== p.top || m.id === p.race) return; if (p.watch || !m.order.includes(p.n)) return; begin(p, m.id, m.order); }
-    if (m.type === "hello") { see(p, m.r); p.hello.add(from); if (m.host) p.hosts.add(from); if (m.watch) (p.watchers = p.watchers || new Set()).add(from); p.peerRacing[from] = m.rr ? m.r : ""; }
+    if (m.type === "hello") { see(p, m.r); p.hello.add(from); if (m.host) p.hosts.add(from); if (m.watch) (p.watchers = p.watchers || new Set()).add(from); p.peerRacing[from] = m.rr ? m.r : "";
+      if (rescue && m.rr && m.grid && t - m.at < LATE && m.r === p.top && m.r !== p.began && !p.watch && m.grid.includes(p.n)) { rescued++; begin(p, m.r, m.grid); } }
     if (m.type === "pos") { see(p, m.r); p.peerRacing[from] = m.r; }
   };
   const connect = (x, y) => { P[x].conn.add(y); P[y].conn.add(x); send(x, y, helloOf(P[x])); send(y, x, helloOf(P[y])); };
@@ -41,11 +44,16 @@ function sim(seed) {
     if (!order.length) return;
     const id = (p.epoch + 1) + ":" + p.n;
     see(p, id); if (!p.watch) begin(p, id, order);
-    for (const o of p.conn) send(p.n, o, { type: "start", id, order });
+    for (const o of p.conn) {
+      if (!lossy || rnd() < 0.85) { send(p.n, o, { type: "start", id, order }); continue; }
+      q.push({ at: t + 1 + rnd() * 3, back: [p.n, o] }); // lost: the two find each other again a little later
+    }
   };
   const flush = (until) => {
     q.sort((x, y) => x.at - y.at);
-    while (q.length && q[0].at <= until) { const m = q.shift(); if (P[m.to].conn.has(m.from)) recv(P[m.to], m.from, m.msg); }
+    while (q.length && q[0].at <= until) { const m = q.shift();
+      if (m.back) { const [x, y] = m.back; send(x, y, helloOf(P[x])); send(y, x, helloOf(P[y])); q.sort((x, y) => x.at - y.at); continue; }
+      if (P[m.to].conn.has(m.from)) recv(P[m.to], m.from, m.msg); }
   };
   const check = () => {
     for (const x of names) for (const y of names) {
@@ -65,7 +73,14 @@ function sim(seed) {
   return !bad;
 }
 
+// The same histories with lost starts: now and then a start is lost with the connection, which comes back a little later
+// with a hello each way. A racer's hello carries the race's grid and age, and lets who missed the start in, once
+// (missedStart() in main.js). A few histories still end apart (two starts close together, one of them lost), but fewer
+// than without that rule.
+const apart = (rescue) => { let n = 0; for (let s = 1; s <= 5000; s++) if (!sim(s, true, rescue)) n++; return n; };
 let ok = 0; const bad = [];
 for (let s = 1; s <= 5000; s++) { if (sim(s)) ok++; else bad.push(s); }
 console.log(`${ok} of 5000 random histories: everyone racing together is in the same race` + (bad.length ? `; failing seeds: ${bad.slice(0, 10)}` : ""));
-if (bad.length) process.exit(1);
+const without = apart(false), before = rescued, withRule = apart(true);
+console.log(`With lost starts: ${rescued - before} made good; ${withRule} histories end apart, ${without} without that rule`);
+if (bad.length || withRule >= without) process.exit(1);

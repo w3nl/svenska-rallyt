@@ -38,6 +38,7 @@
   <h2>What stays on your device</h2>
   <ul>
     <li>Your chosen car, track, language, camera, name for racing together, sound and picture settings, the angles for steering by moving the phone, your best lap times, and whether you have won the spotlights for your bumper and switched them on.</li>
+    <li>Your choices under <em>Connection</em>, if you change them: how to connect, your own relays, and your own TURN server with its name and password. The game uses them only to connect.</li>
     <li>This is stored locally in the browser or app and is not uploaded to W3news.</li>
     <li>Clearing the browser's site data, or the app's data, removes it.</li>
     <li>On Android, if you have turned on your device's own backup, Android may include the app's data in that backup
@@ -49,13 +50,16 @@
   <p>Racing alone needs no internet. If you choose <em>Race together</em> and join a room, or open an invitation link
     (a link with <code>?room=</code>, which joins its room straight away):</p>
   <ul>
-    <li>The game loads the open-source library Trystero from jsDelivr, and uses public Nostr relays to find the other
+    <li>The game uses public Nostr relays to find the other
       players with the same room code. The relays see a coded room name and your device's IP address; the connection
       details passed through them are encrypted.</li>
     <li>After that the game connects directly to the other players' devices (WebRTC). The other players in the room
       can see the name you typed (or "Player"), your car (with or without its spotlights), the track, your position on the track and your lap times.
       As with any direct connection, they can also learn your IP address. Where a direct connection is not possible,
-      public STUN servers help the devices find each other.</li>
+      public STUN servers help the devices find each other. If your network allows no direct connection at all, a TURN
+      server of Cloudflare can pass the messages on. They stay encrypted, so Cloudflare cannot read them, but it sees the
+      players' IP addresses. For this, joining a room can ask a small service of W3news at Cloudflare for a temporary key;
+      that service stores nothing.</li>
     <li>Anyone with the room code can join the room. Only share it with people you want to race with.</li>
     <li>Nothing of this is stored by W3news. Leaving the room ends the connections.</li>
   </ul>
@@ -98,6 +102,7 @@
     <h2>Wat op je apparaat blijft</h2>
     <ul>
       <li>Je gekozen auto, baan, taal, camera, naam voor samen racen, geluids- en beeldinstellingen, de hoeken voor sturen met bewegen en je beste rondetijden.</li>
+      <li>Je keuzes bij <em>Verbinding</em>, als je die wijzigt: hoe je verbindt, eigen relays, en een eigen TURN-server met naam en wachtwoord. Het spel gebruikt ze alleen om te verbinden.</li>
       <li>Dit staat alleen lokaal in de browser of app en wordt niet naar W3news geüpload.</li>
       <li>Wis de websitegegevens van je browser of de appgegevens om het te verwijderen.</li>
       <li>Op Android kan Android de gegevens van de app meenemen in de eigen back-up van je toestel (in je Google-account),
@@ -109,13 +114,16 @@
     <p>Alleen racen kan zonder internet. Kies je <em>Samen racen</em> en ga je een kamer in, of open je een uitnodigingslink
       (een link met <code>?room=</code>, die meteen de kamer in gaat), dan:</p>
     <ul>
-      <li>laadt het spel de opensourcebibliotheek Trystero van jsDelivr en gebruikt het openbare Nostr-relays om de
+      <li>gebruikt het spel openbare Nostr-relays om de
         andere spelers met dezelfde kamercode te vinden. De relays zien een gecodeerde kamernaam en het IP-adres van je
         apparaat; de verbindingsgegevens die erdoor gaan, zijn versleuteld;</li>
       <li>maakt het spel daarna rechtstreeks verbinding met de apparaten van de andere spelers (WebRTC). Zij zien de naam
         die je intypte (of "Speler"), je auto, de baan, je plek op de baan en je rondetijden. Zoals bij elke directe
         verbinding kunnen ze ook je IP-adres te weten komen. Lukt een directe verbinding niet meteen, dan helpen openbare
-        STUN-servers de apparaten elkaar te vinden;</li>
+        STUN-servers de apparaten elkaar te vinden. Staat je netwerk helemaal geen directe verbinding toe, dan kan een
+        TURN-server van Cloudflare de berichten doorgeven. Die blijven versleuteld, dus Cloudflare kan ze niet lezen, maar
+        ziet wel de IP-adressen van de spelers. Hiervoor kan het spel bij het ingaan van een kamer een tijdelijke sleutel
+        vragen aan een kleine dienst van W3news bij Cloudflare; die bewaart niets;</li>
       <li>kan iedereen met de kamercode de kamer in. Deel hem alleen met mensen met wie je wilt racen;</li>
       <li>bewaart W3news hier niets van. Verlaat je de kamer, dan stoppen de verbindingen.</li>
     </ul>
@@ -159,6 +167,7 @@
     <h2>Vad som stannar på din enhet</h2>
     <ul>
       <li>Din valda bil, bana, språk, kamera, namn för att köra tillsammans, ljud- och bildinställningar, vinklarna för styrning genom att röra telefonen och dina bästa varvtider.</li>
+      <li>Dina val under <em>Anslutning</em>, om du ändrar dem: hur du ansluter, egna reläer och en egen TURN-server med namn och lösenord. Spelet använder dem bara för att ansluta.</li>
       <li>Detta sparas lokalt i webbläsaren eller appen och laddas inte upp till W3news.</li>
       <li>Rensa webbläsarens webbplatsdata eller appens data för att ta bort det.</li>
       <li>På Android kan Android ta med appens data i enhetens egen säkerhetskopia (i ditt Google-konto), om du har slagit
@@ -170,12 +179,15 @@
     <p>Att köra ensam kräver inget internet. Väljer du <em>Kör tillsammans</em> och går med i ett rum, eller öppnar en
       inbjudningslänk (en länk med <code>?room=</code>, som går med i rummet direkt):</p>
     <ul>
-      <li>laddar spelet öppen källkods-biblioteket Trystero från jsDelivr och använder offentliga Nostr-reläer för att
+      <li>använder spelet offentliga Nostr-reläer för att
         hitta de andra spelarna med samma rumskod. Reläerna ser ett kodat rumsnamn och din enhets IP-adress;
         anslutningsuppgifterna som går genom dem är krypterade;</li>
       <li>ansluter spelet sedan direkt till de andra spelarnas enheter (WebRTC). De ser namnet du skrev (eller "Spelare"),
         din bil, banan, din plats på banan och dina varvtider. Som vid varje direkt anslutning kan de också få veta din
-        IP-adress. Går en direkt anslutning inte genast, hjälper offentliga STUN-servrar enheterna att hitta varandra;</li>
+        IP-adress. Går en direkt anslutning inte genast, hjälper offentliga STUN-servrar enheterna att hitta varandra.
+        Tillåter ditt nätverk ingen direkt anslutning alls kan en TURN-server hos Cloudflare skicka meddelandena vidare. De
+        förblir krypterade, så Cloudflare kan inte läsa dem, men ser spelarnas IP-adresser. För detta kan spelet be en liten
+        tjänst från W3news hos Cloudflare om en tillfällig nyckel när du går med i ett rum; den sparar ingenting;</li>
       <li>kan alla med rumskoden gå med i rummet. Dela den bara med dem du vill köra med;</li>
       <li>sparar W3news inget av detta. Lämnar du rummet upphör anslutningarna.</li>
     </ul>

@@ -7,8 +7,11 @@ const { seed, installFrameStepper, noErrors } = require("./helpers");
 // the address bar holds a room's link and a test reloads the page
 const fakeLib = "export function joinRoom() { return { makeAction() { return { send: async () => {}, onMessage() {} }; }, onPeerJoin() {}, onPeerLeave() {}, leave: async () => {}, getSelf: async () => ({ peerId: 'me', userId: 'u' }) }; }";
 
+// the service worker would answer with the real library from its cache, past the stand-in
+test.use({ serviceWorkers: "block" });
+
 test.beforeEach(async ({ page }) => {
-  await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
+  await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
   await seed(page);
   await page.evaluate(installFrameStepper, 1 / 30);
   await page.evaluate(() => {
@@ -230,7 +233,7 @@ test("a spectator sees the only racer: on the grid in the menu, and in their gri
 
 test("joining talks to Trystero 0.27: one id per tab, messages with their sender, and a room left before joining again", async ({ page }) => {
   // the library, as netJoin() imports it, hands over to a stand-in made in the page
-  await page.route(/cdn\.jsdelivr\.net/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a); export const getRelaySockets = () => window.__lib.getRelaySockets();" }));
+  await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a); export const getRelaySockets = () => window.__lib.getRelaySockets();" }));
   const r = await page.evaluate(async () => {
     netLeave();
     const log = [], handlers = {}, actions = {};
@@ -582,4 +585,105 @@ test("a spectator can let the camera loose: fly, turn, rise, stay over the groun
     return [mode, !!freeCam, document.body.classList.contains("freecam")];
   });
   expect(after).toEqual(["result", false, false]);
+});
+
+test("who missed the start gets in once the connection is back, with the clock already running, and only once", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const id = "3:h", grid = ["h", "me"];
+    peer("h", { host: true, name: "Anna", level: "jamtland" });
+    NET.top = id;                                  // her hello or position told which race is on
+    missedStart("jamtland", ["h", "x"], id, 6);    // not on the grid: not halfway into a race
+    const notMine = mode;
+    missedStart("jamtland", grid, id, 6);
+    const inn = [mode, NET.race, level, st.running, countdown, Math.round((now - st.lapStart) * 100) / 100];
+    const hello = myHello();
+    toMenu();
+    missedStart("jamtland", grid, id, 9);          // left it: not pulled back
+    const left = mode;
+    NET.top = "4:h";
+    missedStart("jamtland", grid, "4:h", 1);       // just missed: the countdown goes on where the others are
+    return { notMine, inn, hello: [hello.grid, Math.round(hello.ago)], left, early: [mode, st.running, Math.round(countdown * 100) / 100] };
+  });
+  expect(r.notMine).toBe("menu");
+  // the race started 6 s ago, 2.99 of them countdown
+  expect(r.inn).toEqual(["race", "3:h", "jamtland", true, 0, 3.01]);
+  expect(r.hello).toEqual([["h", "me"], 6]);
+  expect(r.left).toBe("menu");
+  expect(r.early).toEqual(["race", false, 2.99]);
+});
+
+test("a player far behind skips positions until their line is free; the others get every one", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const pcs = { slow: {}, fast: {} }, ch = { bufferedAmount: 9000 }, got = [];
+    CHANNEL.set(pcs.slow, ch); CHANNEL.set(pcs.fast, { bufferedAmount: 0 });
+    NET.room.getPeers = () => ({ slow: { connection: pcs.slow }, fast: { connection: pcs.fast } });
+    NET.send.pos = (d, to) => got.push([d.n, to || "all"]);
+    sendPos({ n: 1 }); ch.bufferedAmount = 0; sendPos({ n: 2 });
+    return got;
+  });
+  expect(r).toEqual([[1, "fast"], [2, "all"]]);
+});
+
+test("joining asks the key service for TURN servers, takes only real ones, goes on without them, and sends a finish again", async ({ page }) => {
+  const turn = { urls: ["turns:turn.example.org:443?transport=tcp"], username: "u", credential: "p" };
+  await page.route("https://keys.test/**", (route) => {
+    const p = new URL(route.request().url()).pathname;
+    if (p === "/down") return route.abort();
+    return route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: p === "/odd" ? { iceServers: [{ urls: "turn:x y", username: "u", credential: "p" }, { urls: "stun:a.b:1" }, 5, null] } : { iceServers: [turn, { urls: "turn:no.key:3478" }] } });
+  });
+  const r = await page.evaluate(async () => {
+    const none = [await turnServers(), await turnServers({ turn: "https://keys.test/odd" }), await turnServers({ turn: "https://keys.test/down" })];
+    const keys = await turnServers({ turn: "https://keys.test/ok" });
+    let cfg; const h = {}, sent = [];
+    const lib = { joinRoom(c) { cfg = c; return { makeAction: (n) => ({ send: async (d, o) => { sent.push([n, d, o]); }, onMessage() {} }), onPeerJoin: (f) => (h.join = f), onPeerLeave() {} }; } };
+    openRoom(lib, "ABCDE", keys);
+    NET.res = "1:h"; NET.mine = { total: 99, best: 30 };
+    h.join({ peerId: "Q" });
+    return { none, keys, turn: cfg.turnConfig, wrapped: cfg.rtcPolyfill === PeerConnection, done: sent.find(([n]) => n === "done") };
+  });
+  page.errors = page.errors.filter((e) => !/ERR_FAILED/.test(e)); // the service that is down, on purpose
+  expect(r.none).toEqual([[], [], []]);
+  expect(r.keys).toEqual([turn]);
+  expect(r.turn).toEqual([turn]);
+  expect(r.wrapped).toBe(true);
+  expect(r.done).toEqual(["done", { total: 99, best: 30, r: "1:h" }, { target: "Q" }]);
+});
+
+test("under Connection you choose how you connect, your own TURN server and your own relays; the next room uses them", async ({ page }) => {
+  await page.evaluate(() => { NET.room = null; NET.code = ""; onNetChange(); openTogether(); });
+  await page.locator("#netOpts summary").click();
+  await expect(page.locator("#ownRelays")).toHaveValue(/wss:\/\/relay\.primal\.net/);
+  await page.locator('[data-way="turn"]').click();
+  await expect(page.locator('[data-way="turn"]')).toHaveAttribute("aria-pressed", "true");
+  // Only through TURN, and there is no TURN server: say so instead of searching in vain
+  await page.evaluate(() => netJoin("ABCDE", true));
+  await expect(page.locator("#netStatus")).toContainText("No TURN server available");
+  await page.locator("#ownTurn").fill("nonsense");
+  await page.locator("#ownTurn").blur();
+  await expect(page.locator("#netBad")).toContainText("nonsense");
+  await page.locator("#ownTurn").fill("turns:turn.example.org:443?transport=tcp");
+  await page.locator("#ownTurn").blur();
+  await page.locator("#turnUser").fill("me");
+  await page.locator("#turnPass").fill('p"<b>');
+  await page.locator("#ownRelays").fill("relay.example.org\nhttp://no.example\nwss://two.example.org/path");
+  await page.locator("#ownRelays").blur();
+  await expect(page.locator("#netBad")).toContainText("http://no.example");
+  const join = () => page.evaluate(async () => {
+    let cfg; const room = { makeAction: () => ({ send: async () => {}, onMessage() {} }), onPeerJoin() {}, onPeerLeave() {} };
+    openRoom({ joinRoom(c) { cfg = c; return room; } }, "ABCDE", await turnServers());
+    return { urls: cfg.relayConfig.urls, rtc: cfg.rtcConfig, turn: cfg.turnConfig };
+  });
+  expect(await join()).toEqual({
+    urls: ["wss://relay.example.org", "wss://two.example.org/path"], rtc: { iceTransportPolicy: "relay" },
+    turn: [{ urls: ["turns:turn.example.org:443?transport=tcp"], username: "me", credential: 'p"<b>' }]
+  });
+  // kept, also in another language; direct leaves TURN out
+  await page.evaluate(() => setLang("sv"));
+  await expect(page.locator("#turnPass")).toHaveValue('p"<b>');
+  await page.locator('[data-way="direct"]').click();
+  expect(await join()).toMatchObject({ rtc: {}, turn: [] });
+  await page.locator("#netReset").click();
+  const back = await join();
+  expect(back).toMatchObject({ rtc: {}, turn: [] });
+  expect(back.urls).toEqual(await page.evaluate(() => RELAYS));
 });

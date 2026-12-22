@@ -9,13 +9,13 @@ The foundations:
 - **Driving is the fun.** The car slides, drifts and bites back in a way you can learn: real top speeds and 0-100 times, grip that differs on tarmac, gravel, grass, snow and ice.
 - **Fair and clear.** The same inputs always drive the same way (a fixed time step), on every device. Lap times are true, also when a tab was in the background.
 - **Play anywhere.** Keyboard, controller and touch, on a computer, a phone held sideways and a tablet; installable as an app and playable offline (racing together needs the internet).
-- **Together without a server.** Rooms with a code; the cars go straight from browser to browser over WebRTC. A race that has started is not joined halfway: newcomers watch it and race the next one.
+- **Together without a server.** Rooms with a code; the cars go straight from browser to browser over WebRTC, or, on a network that does not allow that, encrypted through a TURN server (`docs/turn.md`). A race that has started is not joined halfway: newcomers watch it and race the next one.
 - **Our own work.** The cars are our own low-poly designs in the spirit of classic Swedish cars, recognisable by the real models' characteristic features, but with names of their own and no real brand names, badges or logos; everything is drawn in code.
 - **Three languages:** Dutch (nl-NL), English (en-GB) and Swedish (sv-SE).
 
 ## Technical basics
 
-- Plain HTML, CSS and JavaScript, no build and no runtime dependencies except three.js (in `vendor/`, MIT) and Trystero (loaded from jsDelivr only when joining a room).
+- Plain HTML, CSS and JavaScript, no build and no runtime dependencies except three.js (in `vendor/`, MIT) and Trystero (in `vendor/`, MIT, loaded only when joining a room).
 - Your own car is worked out 60 times a second (`step()`); drawing (`render()`) happens in between and only reads your car's state. Tests play exact steps of your own car with `run(n)`. The other players' cars are the exception: `render()` eases them towards their last position (`stepGhosts()`), and your car bumps off those drawn positions, so in a shared race a step-only test does not move them.
 - Every text the player sees goes through `t()` in `js/i18n.js`, in all three languages. The repository's own notes (this file, the README, `AGENTS.md`, `docs/`) are in English (en-GB).
 - The website works offline through `sw.js` (network first, the cache when offline). `CACHE` in `sw.js` and `GAME_VERSION` in `js/settings.js` go up together on every change to the game; `npm run check` checks it.

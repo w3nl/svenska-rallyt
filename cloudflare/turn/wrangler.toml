@@ -1,0 +1,10 @@
+# The TURN key service (docs/turn.md). Deploy from this folder: npx wrangler deploy
+name = "svenska-rallyt-turn"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+# at most 20 requests a minute from one address (a school or office shares one)
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "4191"
+simple = { limit = 20, period = 60 }

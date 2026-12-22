@@ -1,21 +1,29 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: racing together, peer to peer over WebRTC.
-// Trystero (MIT, loaded from a CDN only when you join a room) finds the other players through public Nostr
-// relays; after that the cars' positions go straight from browser to browser. There is no server of our own.
+// Trystero (MIT, vendor/trystero.min.js, loaded only when you join a room) finds the other players through public
+// Nostr relays; after that the cars' positions go straight from browser to browser, or, where a network does not allow
+// that, through a TURN server that passes on the encrypted messages (TURN_URL).
 //
 // Messages (Trystero action names are at most 12 bytes):
-//   hello {name, car, level, r, rr, host, role} who you are, the race you are racing (rr) if any, whether you made
+//   hello {name, car, level, r, rr, host, role, grid, ago} who you are, the race you are racing (rr) if any, whether you made
 //                                  the room (host: you choose the track and start the races) and how you take part
 //                                  (role "race" or "watch": spectators are left off the grid and watch every race);
 //                                  sent on joining, to every newcomer, when you change car, track or role and when
-//                                  you go back to the menu
+//                                  you go back to the menu. While racing also the race's grid and how many seconds ago
+//                                  it started, so who lost the connection just as it started still gets in (missedStart())
 //   pos   {x, z, h, v, s, l, i, f, r, lv} 15 times a second while racing: position, lap, finished, race and its level
 //   start {level, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
-//   done  {total, best, r}         finished all laps of race r (pos also carries r)
+//   done  {total, best, r}         finished all laps of race r (pos also carries r); sent again to who comes back after a lost connection
 //   knock {i, x, z, vx, vz, w, r, lv} you knocked obstacle number i (standing at x, z) over in race r on level lv:
 //                                  it flies off at vx, vz with your car's spin w, the same on every screen
 
-const TRYSTERO_URL = "https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm";
+const TRYSTERO_URL = new URL("vendor/trystero.min.js", document.baseURI).href;
+// The address of our own little key service (cloudflare/turn/, docs/turn.md), which hands out short-lived keys for
+// Cloudflare's TURN servers. Empty: no TURN, and players on strict networks may not reach each other. connection.html
+// reads this line too.
+const TURN_URL = "";
+const TURN_WAIT = 4000;            // the room does not wait longer than this for the keys; it goes on without
+const TURN_KEEP = 6 * 3600 * 1000; // ask for new keys after this long (they last a day)
 const APP_ID = "nl.w3nl.svenska-rallyt";
 // The public Nostr relays through which players in a room find each other (after that the game goes browser to
 // browser). Trystero would pick 5 from its own list, and relays come and go, so two players could sit in the same
@@ -32,11 +40,16 @@ const RELAYS = [
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
 const NET_PROTO = 19; // forests and wildlife crossings: other obstacles (knocks are shared by number), the car turns round its rear axle
 
-const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "" };
+const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "", began: "", startAt: 0 };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
 // A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
 const RACE_STALE = 5000;
+// Who was cut off just as the race started can still get in this many seconds after it, with the clock already running.
+const LATE_START = 30;
+// A player this many bytes behind (a slow line) skips positions until they have caught up: old positions waiting in
+// line would only make the cars lag and jump.
+const POS_BACKLOG = 3000;
 
 function netStatus(text) { NET.status = text; if (typeof onNetChange === "function") onNetChange(); }
 
@@ -47,7 +60,57 @@ function newRoomCode() {
 }
 
 // hello also tells whether you are racing, and which race
-function myHello() { return { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION, xl: extraljus() }; }
+function myHello() {
+  const d = { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION, xl: extraljus() };
+  if (d.rr && NET.order.length) { d.grid = NET.order; d.ago = (performance.now() - NET.startAt) / 1000; }
+  return d;
+}
+
+// The TURN servers with their short-lived keys, or [] when there are none (not set up, offline, over the limit): the
+// game then plays as without TURN.
+let turnKeys = { url: "", list: [], until: 0 };
+async function turnServers(o = netOpts()) {
+  if (o.way === "direct") return [];
+  const url = o.turn || TURN_URL;
+  if (/^turns?:/.test(url)) return turnList({ iceServers: [{ urls: url, username: o.user, credential: o.pass }] });
+  if (!url) return [];
+  if (turnKeys.url === url && performance.now() < turnKeys.until) return turnKeys.list;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), TURN_WAIT);
+  try {
+    const res = await fetch(url, { signal: stop.signal, credentials: "omit", cache: "no-store" });
+    const list = turnList(res.ok ? await res.json() : null);
+    if (list.length) turnKeys = { url, list, until: performance.now() + TURN_KEEP };
+    return list;
+  } catch (_) { return []; }
+  finally { clearTimeout(timer); }
+}
+// only real TURN entries: a wrong one makes RTCPeerConnection throw, and then nobody could join
+function turnList(d) {
+  const text = (s) => typeof s === "string" && s.length > 0 && s.length < 2000;
+  return (d && Array.isArray(d.iceServers) ? d.iceServers : []).map((s) => {
+    const urls = (s && Array.isArray(s.urls) ? s.urls : [s && s.urls]).filter((u) => text(u) && /^turns?:[\w.-]+(:\d+)?(\?transport=(udp|tcp))?$/.test(u));
+    return urls.length && text(s.username) && text(s.credential) ? { urls, username: s.username, credential: s.credential } : null;
+  }).filter(Boolean);
+}
+// Trystero makes its connections with this, so we know each one's data channel and can see how much still waits in it
+const CHANNEL = new WeakMap();
+function PeerConnection(config) {
+  const pc = new RTCPeerConnection(config), make = pc.createDataChannel.bind(pc);
+  pc.createDataChannel = (...a) => { const c = make(...a); CHANNEL.set(pc, c); return c; };
+  pc.addEventListener("datachannel", (e) => CHANNEL.set(pc, e.channel));
+  return pc;
+}
+function backlog(id, peers) {
+  const c = peers[id] && peers[id].connection && CHANNEL.get(peers[id].connection);
+  return c ? c.bufferedAmount : 0;
+}
+// your position to everyone who keeps up; who is behind gets the next one once their line is free
+function sendPos(d) {
+  if (!NET.room || !NET.send.pos) return;
+  let peers = {}; try { peers = NET.room.getPeers(); } catch (_) {}
+  const ids = Object.keys(peers), free = ids.filter((id) => backlog(id, peers) <= POS_BACKLOG);
+  if (free.length === ids.length) netSend("pos", d); else for (const id of free) NET.send.pos(d, id);
+}
 
 
 // How you take part in a room: "race" (on the grid, with a number) or "watch" (a spectator: no car on the grid; every
@@ -116,15 +179,18 @@ async function netJoin(code, host) {
   NET.host = roomHost(code, host);
   NET.fresh = true; NET.late = false;
   netStatus(t("connectServers")); // canStart() is false from here until the room is joined
+  const keys = turnServers(); // asked for while the library loads
   let lib;
   try { lib = await import(TRYSTERO_URL); }
   catch (e) { NET.code = ""; netStatus(t("noLib")); return; }
   // Trystero refuses to join a room again until it has finished leaving it
   await NET.leaving;
+  const turn = await keys;
   if (NET.code !== code) return; // left or joined another room meanwhile
   if (typeof RTCPeerConnection === "undefined") { NET.code = ""; netStatus(t("noRtc")); return; }
   NET.relays = lib.getRelaySockets || null;
-  const room = openRoom(lib, code);
+  if (netOpts().way === "turn" && !turn.length) { NET.code = ""; netStatus(t("noTurn")); return; } // only through TURN, and there is none
+  const room = openRoom(lib, code, turn);
   if (!room) { NET.code = ""; netStatus(t("joinFailed")); return; }
   NET.joining = room; // left by netLeave() too, should you leave before it is ready
   // your id in the room (Trystero 0.27 makes its keys first); one per tab, so two windows are two players
@@ -145,9 +211,10 @@ async function netJoin(code, host) {
 // Opens room `code` through the library and listens to it; null when the library refuses. identity "none": the
 // keys that sign who you are live only as long as the page, nothing is stored (as in privacy.html), and every tab is
 // a player of its own. Messages carry the sender's peerId, one per tab.
-function openRoom(lib, code) {
+function openRoom(lib, code, turn = []) {
   let room;
-  try { room = lib.joinRoom({ appId: APP_ID, relayConfig: { urls: RELAYS }, identity: "none" }, "kamer-v" + NET_PROTO + "-" + code); }
+  const o = netOpts();
+  try { room = lib.joinRoom({ appId: APP_ID, relayConfig: { urls: o.relays.length ? o.relays : RELAYS }, rtcConfig: o.way === "turn" ? { iceTransportPolicy: "relay" } : {}, identity: "none", turnConfig: turn, rtcPolyfill: PeerConnection }, "kamer-v" + NET_PROTO + "-" + code); }
   catch (e) { return null; }
   // a targeted send to someone who just left rejects: nothing to do about it
   const act = (name) => {
@@ -161,6 +228,8 @@ function openRoom(lib, code) {
     NET.peers[id] = NET.peers[id] || { id, cur: null };
     NET.peerAt = performance.now();
     NET.send.hello(myHello(), id); netStatus("");
+    // back after a lost connection: your finish may have been lost with it (someone new ignores it)
+    if (NET.mine && NET.res) NET.send.done({ ...NET.mine, r: NET.res }, id);
     setTimeout(() => netStatus(""), SYNC_WAIT + 50);
   });
   // someone who was in the room leaves: say so for a few seconds (searchNote() in main.js)
@@ -175,6 +244,9 @@ function openRoom(lib, code) {
   if (typeof room.onError === "function") room.onError((err) => {
     if (err && err.code === "peer-connect-failed") { NET.note = { key: "peerFailed", until: performance.now() + 12000 }; netStatus(""); }
   });
+  // Everything from other players is checked before it touches the game: only finite numbers within reach,
+  // only real season names, only results for the race we are in.
+  const fin = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
   getHello((d, id) => {
     if (!d || !id) return;
     const p = NET.peers[id] || (NET.peers[id] = { id, cur: null });
@@ -188,12 +260,10 @@ function openRoom(lib, code) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.rr === true ? r : "";
+    if (p.racing && p.level && Array.isArray(d.grid) && d.grid.length <= 32 && fin(d.ago, LATE_START) && d.ago >= 0) missedStart(p.level, d.grid.map(String), r, d.ago);
     followLeader();
     netStatus("");
   });
-  // Everything from other players is checked before it touches the game: only finite numbers within reach,
-  // only real season names, only results for the race we are in.
-  const fin = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
   getPos((d, id) => {
     const p = NET.peers[id]; if (!p || !d) return;
     if (!fin(d.x, 5000) || !fin(d.z, 5000) || !fin(d.h, 1e6) || !fin(d.v, 200) || !fin(d.s, 2)) return;

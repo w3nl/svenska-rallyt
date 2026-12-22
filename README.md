@@ -28,9 +28,9 @@ The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follow
 
 ## How racing together works (no server)
 
-A WebSocket always needs a server in the middle. Browsers can talk to each other directly with **WebRTC**, but to start a WebRTC connection they first have to swap a few small messages (signalling). [Trystero](https://github.com/dmotz/trystero) (MIT) does that over public Nostr relays, so this game needs no server of its own. Once two browsers have found each other, everything else (positions 15 times a second, start, finish) goes straight from browser to browser. See `js/net.js`.
+A WebSocket always needs a server in the middle. Browsers can talk to each other directly with **WebRTC**, but to start a WebRTC connection they first have to swap a few small messages (signalling). [Trystero](https://github.com/dmotz/trystero) (MIT) does that over public Nostr relays, so the game needs no game server of its own. Once two browsers have found each other, everything else (positions 15 times a second, start, finish) goes straight from browser to browser. See `js/net.js`.
 
-Trystero is loaded from jsDelivr only when you join a room. Some networks (strict company or school firewalls) block WebRTC between players; then the race cannot connect.
+Trystero is part of the game (`vendor/`) and loaded only when you join a room. Some networks (strict company or school firewalls) block direct connections between players. For those, a TURN server can pass the encrypted messages on, once it is set up: see `docs/turn.md`. `connection.html` on the site tests whether your network can race together.
 
 ## Playing
 
@@ -56,4 +56,4 @@ See `docs/blueprint.md` for what the game stands for and the pull-request agreem
 
 ## Licence
 
-GPL-3.0-or-later (`LICENSE`), copyright © 2026 Pieter Wigboldus. three.js (in `vendor/`) and Trystero (loaded from jsDelivr when joining a room) are MIT-licensed.
+GPL-3.0-or-later (`LICENSE`), copyright © 2026 Pieter Wigboldus. three.js and Trystero (with @noble/secp256k1), both in `vendor/`, are MIT-licensed.
