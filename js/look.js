@@ -985,12 +985,17 @@ function tyreGeo(R, w, low) { // low: a low-profile tyre, for a bigger rim (rimG
 // steel wheel with holes round it
 function rimGeo(R, w, spokes, col, dark, style, fill = 0.66) {
   const r = R * fill, h = w / 2, list = [], lathe = (P, c) => { const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), 32); g.rotateZ(-Math.PI / 2); list.push([g, c]); };
-  lathe([[r * 0.98, -h * 0.7], [r * 0.9, h * 0.1], [r * 0.93, h * 0.78], [r * 1.0, h * 0.92], [r * 1.02, h * 0.8]], col); // the barrel and its edge
+  lathe([[r * 0.98, -h * 0.7], [r * 0.9, h * 0.1], [r * 0.93, h * 0.78], [r * 1.0, h * 0.92], [r * 1.02, h * 0.8]], style === "mesh" ? dark : style === "deep" ? 0xd6dadd : col); // the barrel and its edge
   if (style === "aero") {
     // three broad flat spokes with a slot on both sides of each
     lathe([[0.001, h * 0.4], [r * 0.93, h * 0.34]], dark);
     for (let i = 0; i < 3; i++) { const s = roundBox(0.05, r * 0.86, r * 0.95, 0.02), q = s.attributes.position; for (let j = 0; j < q.count; j++) if (q.getY(j) < 0) q.setZ(j, q.getZ(j) * 0.55); s.translate(h * 0.68, r * 0.46, 0); s.rotateX(i * Math.PI * 2 / 3); list.push([s, col]); }
     lathe([[0.001, h * 0.96], [r * 0.24, h * 0.92], [r * 0.3, h * 0.7]], col);
+  } else if (style === "mesh") {
+    // pairs of thin bright spokes that cross on their way out, on black
+    lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
+    for (let i = 0; i < 16; i++) { const s = roundBox(0.035, r * 0.96, r * 0.075, 0.01); s.translate(0, r * 0.47, 0); s.rotateX(i % 2 ? 0.26 : -0.26); s.translate(h * 0.68, 0, (i % 2 ? -1 : 1) * r * 0.13); s.rotateX(Math.floor(i / 2) * Math.PI / 4); list.push([s, col]); }
+    lathe([[r * 0.88, h * 0.6], [r * 0.95, h * 0.94], [r * 1.0, h * 0.9]], col); lathe([[0.001, h * 0.95], [r * 0.2, h * 0.92], [r * 0.26, h * 0.7], [r * 0.26, h * 0.4]], col);
   } else if (style === "slots") {
     // a flat face with a ring of narrow slots
     lathe([[0.001, h * 0.96], [r * 0.3, h * 0.92], [r * 0.4, h * 0.72], [r * 0.93, h * 0.68]], col);
@@ -999,8 +1004,9 @@ function rimGeo(R, w, spokes, col, dark, style, fill = 0.66) {
     // a smooth chromed hub cap on a painted steel wheel
     lathe([[r * 0.5, h * 0.7], [r * 0.62, h * 0.55], [r * 0.93, h * 0.5]], dark);
     lathe([[0.001, h * 1.12], [r * 0.2, h * 1.09], [r * 0.4, h * 0.98], [r * 0.56, h * 0.8], [r * 0.6, h * 0.62]], col);
-  } else if (style === "twist" || style === "star") {
-    // twist: five spokes leaning one way, each with a bright face and a dark flank; star: five broad ones, wide at the hub
+  } else if (style === "twist" || style === "star" || style === "deep") {
+    // twist: five spokes leaning one way, each with a bright face and a dark flank; star: five broad ones, wide at the
+    // hub; deep: the same in a polished rim
     const tw = style === "twist"; lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
     for (let i = 0; i < 5; i++) for (const [c, wd, off, up] of tw ? [[new THREE.Color(col).multiplyScalar(0.4).getHex(), 0.4, 0.05, 0.6], [col, 0.22, -0.04, 0.68]] : [[col, 0.42, 0, 0.66]]) {
       const s = roundBox(0.05, r * 0.94, r * wd, 0.018), q = s.attributes.position;

@@ -174,7 +174,7 @@ test("a modern car's lamps and openings lie on its skin, the same on both sides;
   expect(seal).toEqual([6, 240, true, 4]);
 });
 
-test("the two cars of the nineties have a real cabin and bumpers that dent with the body and come back whole", async ({ page }) => {
+test("the cars drawn after photos have a real cabin and bumpers that dent with the body and come back whole", async ({ page }) => {
   await seed(page);
   const r = await page.evaluate(() => CARS.filter((d) => d.shape.kit).map((def) => {
     const car = makeCar(def), belt = def.shape.cab[0][1], ray = new THREE.Raycaster(); car.group.updateMatrixWorld(true);
@@ -187,7 +187,7 @@ test("the two cars of the nineties have a real cabin and bumpers that dent with 
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Gulsparv", "Svala"]);
+  expect(r.map((c) => c.name)).toEqual(["Gulsparv", "Svala", "Tjäder", "Rödhake", "Svan"]);
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, out: true, fits: true, dented: true, bent: true, whole: true, finite: true });
 });
 
