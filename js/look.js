@@ -427,8 +427,23 @@ const LK_FOG = `
 const LK_LIGHTS = THREE.ShaderChunk.lights_physical_pars_fragment
   .replace("reflectedLight.directSpecular += ( 1.0 - clearcoatDHR ) * irradiance * BRDF_Specular_GGX", "#ifdef LK_LOW\n\t\tif ( uGloss > 0.5 )\n\t\t#endif\n\t\treflectedLight.directSpecular += ( 1.0 - clearcoatDHR ) * irradiance * BRDF_Specular_GGX")
   .replace("#define RE_IndirectSpecular\t\tRE_IndirectSpecular_Physical", "#ifndef LK_LOW\n#define RE_IndirectSpecular\t\tRE_IndirectSpecular_Physical\n#endif");
+// the shadow of the sun: nothing to look up where the surface faces away from it, for there it is dark already
+const LK_SUNNY = "directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap";
+// at middle quality 9 places in the shadow map instead of 17, weighed so that the edge is just as smooth (a tent of
+// two dots wide): on a phone this is a good part of the work for every pixel
+const LK_SHADOW = `
+#if defined( SHADOWMAP_TYPE_PCF )
+  vec2 lkT = 1.0 / shadowMapSize, lkP = shadowCoord.xy * shadowMapSize, lkF = fract( lkP ), lkU = ( floor( lkP ) + 0.5 ) * lkT; float lkZ = shadowCoord.z;
+  vec3 lkX = vec3( 1.0 - lkF.x, 1.0, lkF.x ) * 0.5, lkY = vec3( 1.0 - lkF.y, 1.0, lkF.y ) * 0.5;
+  shadow = 0.0;
+  shadow += lkY.x * dot( lkX, vec3( texture2DCompare( shadowMap, lkU + lkT * vec2( -1.0, -1.0 ), lkZ ), texture2DCompare( shadowMap, lkU + lkT * vec2( 0.0, -1.0 ), lkZ ), texture2DCompare( shadowMap, lkU + lkT * vec2( 1.0, -1.0 ), lkZ ) ) );
+  shadow += lkY.y * dot( lkX, vec3( texture2DCompare( shadowMap, lkU + lkT * vec2( -1.0, 0.0 ), lkZ ), texture2DCompare( shadowMap, lkU + lkT * vec2( 0.0, 0.0 ), lkZ ), texture2DCompare( shadowMap, lkU + lkT * vec2( 1.0, 0.0 ), lkZ ) ) );
+  shadow += lkY.z * dot( lkX, vec3( texture2DCompare( shadowMap, lkU + lkT * vec2( -1.0, 1.0 ), lkZ ), texture2DCompare( shadowMap, lkU + lkT * vec2( 0.0, 1.0 ), lkZ ), texture2DCompare( shadowMap, lkU + lkT * vec2( 1.0, 1.0 ), lkZ ) ) );
+#elif defined( SHADOWMAP_TYPE_PCF_SOFT )`;
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/#if defined\( SHADOWMAP_TYPE_PCF \)\s+vec2 texelSize[\s\S]*?#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)/, LK_SHADOW);
 // a headlight that is off costs nothing (by day, both are)
-const LK_SPOTS = THREE.ShaderChunk.lights_fragment_begin.replace(/(getSpotDirectLightIrradiance\([\s\S]*?RE_Direct\([^;]*;)/, "if ( spotLight.color.r > 0.0 ) {\n\t\t$1\n\t\t}");
+const LK_SPOTS = THREE.ShaderChunk.lights_fragment_begin.replace(/(getSpotDirectLightIrradiance\([\s\S]*?RE_Direct\([^;]*;)/, "if ( spotLight.color.r > 0.0 ) {\n\t\t$1\n\t\t}")
+  .replace(LK_SUNNY, LK_SUNNY.replace("receiveShadow ) )", "receiveShadow ) ) && dot( geometry.normal, directLight.direction ) > 0.0"));
 THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) {
   Object.assign(sh.uniforms, LOOK, this.userData.look || {});
   sh.vertexShader = LK_VERT + sh.vertexShader.replace("#include <project_vertex>", LK_VERT_MAIN + "\n#include <project_vertex>");

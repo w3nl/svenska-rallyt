@@ -230,6 +230,12 @@ const STR = {
   q_auto: { nl: "Automatisch", en: "Automatic", sv: "Automatisk" },
   q_ultra: { nl: "Ultra", en: "Ultra", sv: "Ultra" },
   smooth: { nl: "Vloeiend houden", en: "Keep it smooth", sv: "Håll det mjukt" },
+  cap60: { nl: "Hoogstens 60 beelden per seconde", en: "At most 60 pictures a second", sv: "Högst 60 bilder per sekund" },
+  cap60Help: {
+    nl: "Voor een scherm van 120 Hz: rustiger beeld, en je telefoon blijft koeler en gaat langer mee op een lading.",
+    en: "For a 120 Hz screen: a calmer picture, and your phone stays cooler and its battery lasts longer.",
+    sv: "För en skärm på 120 Hz: lugnare bild, och telefonen håller sig svalare och batteriet räcker längre."
+  },
   smoothHelp: {
     nl: "Tekent met minder beeldpunten zodra het spel te traag wordt, en weer met meer als het kan.",
     en: "Draws fewer pixels as soon as the game gets too slow, and more again when it can.",

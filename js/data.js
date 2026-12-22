@@ -7,18 +7,18 @@ const SEASONS = {
   sommar: {
     icon: "☀", sky: 0xa8d8f0, fog: [120, 380], hemi: [0xffffff, 0x5d7f3e, 0.5], sun: [0xfff0d0, 0.72],
     ground: 0x78b04f, berm: 0xcdb489, road: 0x6f6d72, mark: 0xf5f2ea, dust: 0xd8c39a,
-    grip: [7, 4.5, 3, 1], max: [1, 0.78, 0.55, 0.5], winter: false, clouds: 0.45
+    grip: [7, 5.2, 4, 1], max: [1, 0.88, 0.7, 0.5], winter: false, clouds: 0.45
   },
   vinter: {
     icon: "❄", sky: 0xd3dde8, fog: [70, 260], hemi: [0xeef4ff, 0x9aa6b4, 0.48], sun: [0xfff2e0, 0.5],
     ground: 0xe6ecf3, berm: 0xf6f8fb, road: 0xa39a90, mark: 0x7d7369, dust: 0xffffff,
-    grip: [3.6, 2.8, 2.2, 0.7], max: [0.95, 0.75, 0.55, 0.9], winter: true, clouds: 0.75
+    grip: [3.6, 3, 2.6, 0.7], max: [0.95, 0.85, 0.68, 0.9], winter: true, clouds: 0.75
   },
   // wet tarmac grips a little less; birches in yellow, orange and red, fly agarics and a moose-hunting tower
   host: {
     icon: "🍂", sky: 0xc4d2dc, fog: [140, 520], hemi: [0xfff4e6, 0x7a6a3a, 0.5], sun: [0xffd6a0, 0.66],
     ground: 0x8c9a48, berm: 0xa48d68, road: 0x5c5a60, mark: 0xf0ece0, dust: 0xb89c72,
-    grip: [6.2, 4, 2.6, 1], max: [1, 0.76, 0.52, 0.5], winter: false, autumn: true, clouds: 0.9
+    grip: [6.2, 4.7, 3.5, 1], max: [1, 0.87, 0.68, 0.5], winter: false, autumn: true, clouds: 0.9
   }
 };
 
@@ -130,7 +130,7 @@ const LEVELS = {
     desc: { nl: "Fjellen, grindweg en rendieren", en: "Fells, a gravel road and reindeer", sv: "Fjäll, grusväg och renar" },
     sky: 0x96c8ee, fog: [220, 820], hemi: [0xffffff, 0x63774a, 0.52], sun: [0xfff4dc, 0.78],
     ground: 0x7b9a4e, berm: 0xb5a586, road: 0x9c8b72, mark: 0x7f6f58, dust: 0xcdbb95,
-    grip: [5.6, 4.2, 3, 1], max: [0.97, 0.78, 0.55, 0.5],
+    grip: [5.6, 4.8, 4, 1], max: [0.97, 0.88, 0.7, 0.5],
     route: [[340, -260, 70], [-200, -270, 70], [-430, -240, 45], [-400, -60, 60], [-160, -20, 20], [-140, 25, 20], [-380, 60, 20],
       [-380, 110, 20], [-150, 140, 20], [-130, 185, 20], [-380, 220, 40], [-360, 310, 40], [0, 300, 70], [200, 200, 50], [380, 290, 60],
       [430, 60, 60], [300, -60, 50]],
@@ -177,7 +177,7 @@ LEVELS.gotland = {
   name: "Gotland", season: "sommar", time: "schemer", seed: 109,
   desc: { nl: "Kalksteenkust, raukar en molens", en: "A limestone coast, sea stacks and mills", sv: "Kalkkust, raukar och väderkvarnar" },
   fog: [180, 720], ground: 0x8fa656, berm: 0xd6ccb4, road: 0xcdc3ab, mark: 0xa89c82, dust: 0xe6dcc4,
-  grip: [5.8, 4.3, 3, 1], max: [0.97, 0.78, 0.55, 0.5],
+  grip: [5.8, 4.9, 4, 1], max: [0.97, 0.88, 0.7, 0.5],
   route: [[300, -280, 70], [-150, -300, 80], [-430, -200, 60], [-440, 0, 90], [-420, 200, 60], [-300, 310, 50], [-180, 230, 30],
     [-230, 120, 30], [-120, 60, 35], [0, 150, 40], [60, 300, 50], [250, 280, 40], [200, 160, 25], [330, 100, 30], [420, -40, 60],
     [400, -200, 50]],
@@ -213,7 +213,7 @@ LEVELS.trollhattan = {
   name: "Trollhättan", season: "host", time: "schemer", seed: 149,
   desc: { nl: "Göta älv, sluizen en waterval in de mist", en: "Göta älv, locks and falls in the mist", sv: "Göta älv, slussar och fall i dimman" },
   sky: 0x91a3ad, fog: [65, 265], hemi: [0xdbe8f1, 0x6d604c, 0.62], sun: [0xe3eaf0, 0.27], lamps: 0.85,
-  clouds: 1, overcast: true, rain: true, road: 0x45484f, ground: 0x68764a, grip: [5.4, 3.8, 2.6, 1],
+  clouds: 1, overcast: true, rain: true, road: 0x45484f, ground: 0x68764a, grip: [5.4, 4.4, 3.5, 1],
   route: [[326, -375, 60], [335, 5, 45], [413, 135, 38], [322, 305, 65], [-265, 310, 55], [-450, 205, 45],
     [-390, 45, 22], [-320, 5, 22], [-235, 152, 28], [-151, 130, 25], [-195, -23, 35],
     [-393, -160, 45], [-390, -310, 55], [-205, -355, 44], [115, -345, 50]],

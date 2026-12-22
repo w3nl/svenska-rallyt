@@ -3,9 +3,11 @@
 
 const V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ antialias: SETTINGS.quality !== "low", powerPreference: "high-performance" });
+// how soft the edge of a shadow is read: 16 places per pixel, or at middle quality 9 (LK_SHADOW in look.js)
+function shadowKind() { renderer.shadowMap.type = fine() ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; }
 renderer.setPixelRatio(pixelRatio());
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+shadowKind();
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -76,6 +78,9 @@ let T, world, sky = null, S = [], obstacles = [], lakes = [];
 // what moves in the world (stepLife()): waving flags, the spectators, the animals, birds and clouds; roadDist(x, z)
 // is the distance to the road, kept from buildWorld() so animals can keep away from it
 let life = { flags: [], people: null, animals: [], birds: [], clouds: [] }, roadDist = () => 1e9;
+// the edge of the world (see edgeOf() in buildWorld()): metres past it, below 0 where you can drive; edgeRock(x, z)
+// is how high the rock stands there (low: a fence)
+let edgeAt = () => -1e9, edgeRock = () => 0;
 // per road sample: tunnelK 1 inside a tunnel (0 outside), darkK how dark it is there (light fades in past the
 // portal), shelterK how much of the wind is kept off (1 in a tunnel, part of it in a rock cutting)
 let tunnelK = new Uint8Array(M), darkK = new Float32Array(M), shelterK = new Float32Array(M);
@@ -107,6 +112,7 @@ function buildWorld(key) {
   [scene.fog.near, scene.fog.far] = T.fog;
   lightLook(); hemi.intensity = T.hemi[2] * LIGHT.hemi; sun.intensity = T.sun[1] * LIGHT.sun;
   seed = T.seed; obstacles = []; lakes = [];
+  clearSight();
   life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [] };
   const add = (o) => { world.add(o); return o; };
 
@@ -271,7 +277,7 @@ function buildWorld(key) {
   // so its shore crosses the road near `from` and `to`, and it reaches some w metres out each way, its shore
   // wandering, with a couple of islands. lakeK(x, z) is 1 on the lake, 0 on land, between on the shore; iceY is the
   // ice (the road over it lies on top). Land near the rest of the road stays land.
-  let lakeK = null, iceY = 0;
+  let lakeK = null, iceY = 0, lakeOut = () => 1e9; // lakeOut: metres outside the lake's shore
   const lakeIsles = [];
   iceK.fill(0); iceMap = null;
   if (T.icelake) {
@@ -286,12 +292,14 @@ function buildWorld(key) {
       const s = spine[Math.round(f * (spine.length - 1))], o = (L.w * 0.45 + rnd() * L.w * 0.15) * side;
       lakeIsles.push({ x: s.x + s.nx * o, z: s.z + s.nz * o, r: 16 + rnd() * 12 });
     }
-    lakeK = (x, z) => {
-      if (x < x0 || x > x1 || z < z0 || z > z1) return 0;
+    lakeOut = (x, z) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1) return 1e9;
       let b = 1e18;
       for (const s of spine) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) b = d; }
-      const R = L.w * (0.8 + 0.18 * Math.sin(x * 0.007 + z * 0.005 + T.seed) + 0.1 * Math.sin(x * 0.019 - z * 0.023 + 1) + 0.04 * Math.sin(x * 0.05 + z * 0.043));
-      let k = 1 - ss(R - 45, R, Math.sqrt(b));
+      return Math.sqrt(b) - L.w * (0.8 + 0.18 * Math.sin(x * 0.007 + z * 0.005 + T.seed) + 0.1 * Math.sin(x * 0.019 - z * 0.023 + 1) + 0.04 * Math.sin(x * 0.05 + z * 0.043));
+    };
+    lakeK = (x, z) => {
+      let k = 1 - ss(-45, 0, lakeOut(x, z));
       if (k <= 0) return 0;
       for (const is of lakeIsles) k *= ss(is.r * 0.5, is.r + 22, Math.hypot(x - is.x, z - is.z));
       const d = trackDist(x, z); // beside the road before and after the lake, the land stays
@@ -453,6 +461,27 @@ function buildWorld(key) {
   // the rock beside a tunnel's road (d metres from it, c how deep in the mountain): a steep face from the verge
   // up to 0.7 of the mountain, then up to its full height at 28 m; over a tunnel the mountain covers the road
   const rockY = (d, c, inside) => inside ? TH : d < W / 2 + 4.3 ? -0.3 + (d - W / 2 - 3.5) / 0.8 * (0.7 * TH * c + 0.3) : 0.7 * TH * c + (d - W / 2 - 4.3) / (23.7 - W / 2) * 0.3 * TH * c;
+  // The edge of the world: some 130 to 190 m from the road the land you can drive on ends, at a rock face with forest on
+  // top, in between at a game fence with dense forest behind it, or at the water. edgeOf() is the distance past that
+  // line (below 0: before it), d the distance to the road; a lake that lies across it stays whole, with the edge
+  // round it. The rock (edgeRock(), metres) sinks to nothing in the river and the sea, where the water stops you.
+  // placeEdge() draws it along the same line, and collide.js stops the car there. None of it uses rnd().
+  const rim = (x, z) => 160 + 20 * Math.sin(x * 0.013 + T.seed) * Math.cos(z * 0.011) + 10 * Math.sin((x + z) * 0.031);
+  const rimLakes = lakes.filter((l) => trackDist(l.x, l.z) < rim(l.x, l.z) + l.r + 12);
+  const edgeOf = (x, z, d) => {
+    let f = Math.min(d - rim(x, z), lakeOut(x, z) + 5);
+    if (f > 0) for (const l of rimLakes) f = Math.min(f, Math.hypot(x - l.x, z - l.z) - l.r - 14);
+    return f;
+  };
+  const EDGE_BACK = Math.max(16, HALF / 210 * 3); // how far behind the face the land itself has come up (its mesh is coarse)
+  edgeAt = (x, z) => edgeOf(x, z, trackDist(x, z));
+  edgeRock = (x, z) => {
+    const n = Math.sin(x * 0.0083 + T.seed) + Math.sin(z * 0.0097 - T.seed * 0.6) + 0.5 * Math.sin((x - z) * 0.021);
+    let h = (T.stonewall ? 9 : 14 + 4 * Math.sin(x * 0.017 - z * 0.014)) * (T.treeline ? 1 : smooth(-0.75, -0.2, n));
+    if (river) h *= smooth(river.w + 20, river.w + 130, riverAt(x, z)); // the river's valley stays open
+    if (T.sea) h *= 1 - smooth(-75, -20, coastX(z) - x); // down before the beach, where the boathouses stand
+    return h;
+  };
   let lastBase = 0; // the base height of the last groundY() call, for the colours
   // mesh: the terrain's own mesh, with a flat trench along a tunnel's road that the rock faces and the tunnel hide;
   // otherwise the height to stand on, where the rock beside a tunnel's road is solid
@@ -482,6 +511,7 @@ function buildWorld(key) {
         if (!mesh) h = Math.max(h, iceY);
       }
     }
+    if (d > 120) { const e = edgeOf(x, z, d); if (e > 0) h += edgeRock(x, z) * smooth(0, EDGE_BACK, e); }
     if (hilly && d < W / 2 + 3.5) h -= 0.35 * (1 - smooth(W / 2 + 1, W / 2 + 3.5, d)); // just under the road
     if (!mesh && c > 0.05 && d > W / 2 + 3.5 && d < 28) h = Math.max(h, nb + rockY(d, c, tunnelK[ni] && d > W / 2 + 2));
     return h;
@@ -517,9 +547,9 @@ function buildWorld(key) {
     }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
-    const ground = add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, tex: T.winter ? "snow" : "grass", def: T.winter ? ["LK_GROUND", "LK_SNOW"] : ["LK_GROUND"],
-      look: { uRockT: { value: surface("rock") }, uRock: { value: new THREE.Color(T.skerries ? 0x9c8986 : T.winter ? 0x8b8d92 : 0x7f7a70) } } })));
-    ground.receiveShadow = true; ground.renderOrder = 2; // after what stands on it, so that little is drawn twice
+    const landM = mat(0xffffff, { vertexColors: true, tex: T.winter ? "snow" : "grass", def: T.winter ? ["LK_GROUND", "LK_SNOW"] : ["LK_GROUND"],
+      look: { uRockT: { value: surface("rock") }, uRock: { value: new THREE.Color(T.skerries ? 0x9c8986 : T.winter ? 0x8b8d92 : 0x7f7a70) } } });
+    for (const q of landPieces(g, N, 10)) { const ground = add(new THREE.Mesh(q, landM)); ground.name = "land"; ground.receiveShadow = true; ground.renderOrder = 2; } // after what stands on it, so that little is drawn twice
   }
 
   // the frozen big lake's ice: one sheet over the lake (its edge runs under the bank), polished blue-grey where the wind
@@ -835,6 +865,7 @@ function buildWorld(key) {
       }
     }
   }
+  placeEdge(trees, bx, bz, EDGE_BACK, landCol, (x, z) => T.sea && x < coastX(z) + 16, add);
   plantTrees(trees, add);
 
   // rocks in summer, snow heaps in winter
@@ -1272,14 +1303,123 @@ function buildWorld(key) {
   snow.visible = T.winter;
   rain.visible = !!T.rain;
   buildBirdsAndClouds(add);
+  thinWorld(); // last: sight.js takes over the instances
 }
 
-// The trees, drawn as instances in square cells of TREE_CELL metres: each cell has a bounding sphere of its own, so
-// a cell out of sight is not drawn, and stepTrees() hides the cells further than the fog (or TREE_FAR at lower
-// picture quality) and draws the trees near by (TREE_NEAR) in full and those further away with fewer leaves. Of every
+// What stands along the edge of the world (edgeAt() = 0, see buildWorld()): the line is found on a grid, walked in steps
+// of some 5 m, and gets a rock face with boulders at its foot where edgeRock() is high, a game fence of wire on wooden
+// posts where it is low, forest behind both and now and then a red cottage behind the fence. Nothing here is an
+// obstacle (the line itself stops the car) and nothing uses rnd(), so every player's world stays the same.
+function placeEdge(trees, bx, bz, back, landCol, beach, add) {
+  const G = 12, x0 = -bx - 260, z0 = -bz - 260, nx = Math.ceil(-2 * x0 / G) + 1, nz = Math.ceil(-2 * z0 / G) + 1, F = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) F[j * nx + i] = edgeAt(x0 + i * G, z0 + j * G);
+  // where the line crosses each cell; a crossing is named by the grid edge it lies on, so the pieces join up
+  const at = new Map(), next = new Map(), cross = (a, b) => {
+    const key = a * 2 + (b - a === 1 ? 0 : 1), k = F[a] / (F[a] - F[b]);
+    if (!at.has(key)) at.set(key, [x0 + (a % nx + (b - a === 1 ? k : 0)) * G, z0 + (Math.floor(a / nx) + (b - a === 1 ? 0 : k)) * G]);
+    return key;
+  };
+  const join = (p, q) => { for (const [u, v] of [[p, q], [q, p]]) { if (!next.has(u)) next.set(u, []); next.get(u).push(v); } };
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1, hit = [];
+    for (const [p, q] of [[a, b], [b, d], [c, d], [a, c]]) if (F[p] > 0 !== F[q] > 0) hit.push(cross(p, q));
+    for (let k = 0; k + 1 < hit.length; k += 2) join(hit[k], hit[k + 1]);
+  }
+  const lines = [], seen = new Set();
+  for (const start of at.keys()) {
+    if (seen.has(start)) continue;
+    const line = []; let k = start;
+    while (k !== undefined) { seen.add(k); line.push(at.get(k)); k = (next.get(k) || []).find((q) => !seen.has(q)); }
+    if (line.length > 3) lines.push(line.concat([line[0]]));
+  }
+  const own = ownRnd(T.seed + 77), quality = SETTINGS.quality;
+  const face = new THREE.Color(T.stonewall ? 0xcfc7b4 : T.skerries ? 0xa08c89 : 0x7d776e), top = T.winter ? new THREE.Color(0xf4f7fc) : landCol.clone(), c = new THREE.Color();
+  const rockM = mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, tex: "rock", tm: 7, tn: 1.6, round: true });
+  const stones = [], panels = [], homes = [];
+  const plant = (x, z, s) => {
+    const y = groundY(x, z);
+    if (beach(x, z) || waterAt(x, z) != null || edgeAt(x, z) < 3 || (T.treeline && y > T.treeline - 6) || homes.some((h) => Math.hypot(h[0] - x, h[1] - z) < 11)) return;
+    const kind = own() < Math.max(0.5, T.pines || 0.7) ? (own() < 0.35 && !T.winter ? "pine" : "spruce") : "birch";
+    trees.push({ x, z, y: y - 0.4, kind, s, r: own() * 6, edge: true });
+  };
+  for (const line of lines) {
+    // even steps along the line, each point put exactly on it, with n the way out of the world
+    const pts = [];
+    let len = 0; for (let i = 1; i < line.length; i++) len += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    const n = Math.max(8, Math.round(len / 5)), step = len / n;
+    let i = 1, done = 0;
+    for (let k = 0; k < n; k++) {
+      let l; while ((l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])) + done < k * step && i < line.length - 1) { done += l; i++; }
+      const u = l ? Math.min(1, (k * step - done) / l) : 0;
+      let x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * u, z = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * u, g = null;
+      for (let q = 0; q < 2; q++) { g = edgeWay(x, z); const f = Math.max(-6, Math.min(6, edgeAt(x, z))); x -= g[0] * f; z -= g[1] * f; }
+      pts.push({ x, z, nx: g[0], nz: g[1], h: edgeRock(x, z), y: groundY(x - g[0] * 0.5, z - g[1] * 0.5), wet: waterAt(x, z) != null });
+    }
+    // now and then a cottage behind the fence
+    for (let k = 20, last = -99; k < n; k++) {
+      const p = pts[k];
+      if (k - last < 60 || p.wet || pts[k - 4].h + pts[(k + 4) % n].h + p.h > 0.5) continue;
+      const x = p.x + p.nx * 15, z = p.z + p.nz * 15;
+      if (edgeAt(x, z) < 9 || waterAt(x, z) != null) continue;
+      house(x, z, Math.atan2(-p.nx, -p.nz), k, groundY(x, z)); homes.push([x, z]); last = k;
+    }
+    for (let a = 0; a < n; a += 24) {
+      const pos = [], col = [], idx = [];
+      for (let k = a; k <= Math.min(n, a + 24); k++) {
+        const p = pts[k % n], r = ownRnd(T.seed * 1000 + (k % n) * 7 + n), crag = p.h * (0.86 + 0.16 * Math.sin((k % n) * 0.9) + 0.22 * r());
+        const w = p.h > 0.8 && !p.wet;
+        // blocks of rock some 10 to 15 m wide: each stands out or lies back, with ledges at heights of its own
+        const b = ownRnd(T.seed * 31 + Math.floor((k % n) / 2.6) * 13 + n), out = b() * 2.6, l1 = 0.14 + b() * 0.36, l2 = 0.56 + b() * 0.32, hi = crag * (0.82 + b() * 0.4), w1 = Math.max(0, b() * 1.8 - 0.8), w2 = Math.max(0, b() * 2 - 0.8);
+        const rows = [[-0.4, -3], [0.1 + out * 0.4 + r() * 0.4, hi * l1], [0.6 + out * 0.4 + w1 + r() * 0.3, hi * (l1 + 0.07)], [0.9 + out + w1 + r() * 0.6, hi * l2], [1.2 + out + w1 + w2 + r() * 0.3, hi * (l2 + 0.06)], [1.7 + out + w1 + w2 + r() * 0.9, hi], [8 + r() * 2, hi * 0.97]];
+        rows.forEach(([d, y], q) => {
+          pos.push(p.x + p.nx * d, p.y + y, p.z + p.nz * d);
+          c.copy(face).multiplyScalar(1.05 + 0.45 * r()); if (q > 4) c.lerp(top, q > 5 ? 1 : 0.5); else if (q === 2 || q === 4) c.lerp(top, Math.min(1, (q === 2 ? w1 : w2) * 1.2)); // snow or grass on the ledges
+          col.push(c.r, c.g, c.b);
+        });
+        const bx1 = p.x + p.nx * (back + 3), bz1 = p.z + p.nz * (back + 3);
+        pos.push(bx1, Math.min(groundY(bx1, bz1), p.y + crag) - 1.5, bz1); col.push(top.r, top.g, top.b);
+        const R = 8;
+        if (k > a && (w || (pts[k - 1].h > 0.8 && !pts[k - 1].wet))) for (let q = 0; q < R - 1; q++) { const A = (k - a - 1) * R + q, B = A + R; idx.push(A, B, A + 1, A + 1, B, B + 1); }
+      }
+      if (!idx.length) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+      const m = add(new THREE.Mesh(creaseNormals(g.toNonIndexed(), 48), rockM)); m.name = "edge"; // sharp ledges, so that the photo of rock is not drawn out over them m.castShadow = m.receiveShadow = true;
+    }
+    pts.forEach((p, k) => {
+      if (p.wet) return;
+      const q = pts[(k + 1) % n], o = own() * 4;
+      if (p.h < 2.5) { if (!q.wet) panels.push([p, q]); } else for (let j = 0; j < 2; j++) if (own() < 0.6) { const s = 0.5 + own() * own() * 2.4, d = Math.max(0, s - 0.8), a = (own() - 0.5) * 5; stones.push([p.x + p.nx * d - p.nz * a, p.y + s * 0.25, p.z + p.nz * d + p.nx * a, s, own() * 6]); }
+      // the forest: close rows behind the fence, a thinner one on top of the rock
+      const tx = -p.nz, tz = p.nx;
+      for (const d of p.h < 2.5 ? [6, 11, 17, 24] : k % 2 ? [8] : [14, 24]) plant(p.x + p.nx * (d + own() * 4) + tx * (o - 2), p.z + p.nz * (d + own() * 4) + tz * (o - 2), 0.9 + own() * 0.7);
+    });
+  }
+  const rm = add(new THREE.InstancedMesh(boulderGeo(quality === "low" ? 2 : 3, 8), mat(T.stonewall ? 0xcfc7b4 : T.skerries ? 0xa08c89 : 0x8a847b, { tex: "rock", tm: 2.6, round: true }), stones.length));
+  stones.forEach(([x, y, z, s, r], k) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r, 0); dummy.scale.set(s, s * 0.75, s); dummy.updateMatrix(); rm.setMatrixAt(k, dummy.matrix); });
+  rm.castShadow = rm.receiveShadow = true;
+  // a piece of fence: a post and six wires to the next one
+  const post = new THREE.CylinderGeometry(0.07, 0.09, 2.6, 6); post.translate(0, 0.95, 0);
+  const wires = [0.15, 0.5, 0.85, 1.25, 1.65, 2.1].map((y) => { const g = new THREE.BoxGeometry(0.025, 0.025, 1); g.translate(0, y, 0.5); return g; });
+  const pm = add(new THREE.InstancedMesh(post, mat(0x8a7660, { tex: "wood" }), panels.length)), wm = add(new THREE.InstancedMesh(mergeGeo(wires), mat(0x9aa0a2, { roughness: 0.5 }), panels.length));
+  panels.forEach(([p, q], k) => {
+    const l = Math.hypot(q.x - p.x, q.z - p.z);
+    dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, Math.atan2(q.x - p.x, q.z - p.z), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pm.setMatrixAt(k, dummy.matrix);
+    dummy.rotateX(-Math.atan2(q.y - p.y, l)); dummy.scale.set(1, 1, Math.hypot(l, q.y - p.y)); dummy.updateMatrix(); wm.setMatrixAt(k, dummy.matrix);
+  });
+  pm.name = "edgeFence"; pm.castShadow = true;
+}
+// the way out of the world at (x, z): the direction in which edgeAt() grows
+function edgeWay(x, z) {
+  const gx = edgeAt(x + 1.5, z) - edgeAt(x - 1.5, z), gz = edgeAt(x, z + 1.5) - edgeAt(x, z - 1.5), l = Math.hypot(gx, gz);
+  return l > 1e-6 ? [gx / l, gz / l] : [1, 0];
+}
+
+// The trees, drawn as instances: sight.js picks those in the picture, up to the fog (or TREE_FAR at lower picture
+// quality), and which are near enough (TREE_NEAR) to be drawn in full; those further away have fewer leaves. Of every
 // kind a trunk with bark, and needles or leaves painted on skirts and cards (look.js): a spruce with snow on its
 // branches in winter, a tall red-brown pine with its crown at the top, a birch (bare in winter).
-const TREE_CELL = 90, TREE_FAR = { low: 380, mid: 600 }, TREE_NEAR = { low: 0, mid: 65, high: 105, ultra: 190 };
+const TREE_FAR = { low: 380, mid: 600 }, TREE_NEAR = { low: 0, mid: 65, high: 105, ultra: 190 };
 function plantTrees(list, add) {
   const leafCols = (T.autumn ? [0xe0a92c, 0xcf7a26, 0xe8c244, 0xc4702a] : [0x92b04e, 0x7ea044, 0xa5bd5c, 0x769640]).map((c) => new THREE.Color(c));
   const needleCols = [0xffffff, 0xe6f0d8, 0xd2dccb, 0xf4eed2].map((c) => new THREE.Color(c)), wood = [0xffffff, 0xdcd6d0].map((c) => new THREE.Color(c));
@@ -1299,46 +1439,31 @@ function plantTrees(list, add) {
       T.winter ? [[crownGeo([[0, 6.6, 0, 1.2, 2.2, 12, 3.2]], 8), crownGeo([[0, 6.6, 0, 1, 1.8, 5, 4]], 8)], leafMat("twigs", 0xffffff, { sway: 0.03 }), needleCols, leafShadow("twigs")]
         : [[crownGeo([[0, 8.4, 0, 1.25, 2.4, 24, 1.5], [0.9, 6.6, 0.5, 1.25, 1.5, 16, 1.4], [-0.8, 6.2, -0.6, 1.2, 1.4, 15, 1.4], [-0.3, 7.2, 1, 1, 1.4, 11, 1.4], [0.3, 5.1, -0.9, 1, 1, 8, 1.3]], 7), crownGeo([[0, 8.3, 0, 1.2, 2.2, 7, 2.2], [0.8, 6.4, 0.4, 1.1, 1.3, 4, 2.1], [-0.8, 5.9, -0.5, 1.1, 1.2, 4, 2]], 8)], leafMat("birch", 0xffffff, { sway: 0.035 }), leafCols, leafShadow("birch")]] }
   };
-  const cells = new Map();
-  for (const t of list) {
-    const key = Math.floor(t.x / TREE_CELL) + "," + Math.floor(t.z / TREE_CELL);
-    if (!cells.has(key)) cells.set(key, { x: (Math.floor(t.x / TREE_CELL) + 0.5) * TREE_CELL, z: (Math.floor(t.z / TREE_CELL) + 0.5) * TREE_CELL, y: t.y, trees: [], meshes: [], full: [], simple: [] });
-    cells.get(key).trees.push(t);
-  }
+  // the places of every kind, and its meshes for the zones of sight.js: near by in full, further away the simple
+  // shape, apart for those whose shadow falls in the picture; the parts of a tree share their places
   life.trees = [];
-  // a shape that shares its points with the other cells but has its cell's own bounding sphere
-  const inCell = (geo, c) => { const g = new THREE.BufferGeometry(); g.index = geo.index; Object.assign(g.attributes, geo.attributes); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, c.y + 10, c.z), TREE_CELL * 0.75 + 25); return g; };
-  for (const c of cells.values()) {
-    for (const kind in KINDS) {
-      const ts = c.trees.filter((t) => t.kind === kind), K = KINDS[kind];
-      if (!ts.length) continue;
-      for (const [shapes, m, cols, shade] of K.parts) {
-        let first = null;
-        shapes.forEach((geo, lod) => {
-          if (!lod && !TREE_NEAR[SETTINGS.quality]) return;
-          const im = add(new THREE.InstancedMesh(inCell(geo, c), m, first ? 0 : ts.length));
-          if (first) { im.count = ts.length; im.instanceMatrix = first.instanceMatrix; im.instanceColor = first.instanceColor; } else {
-            ts.forEach((t, i) => {
-              dummy.rotation.set(0, t.r, 0); dummy.scale.set(t.s, t.s * K.sy, t.s); dummy.position.set(t.x, t.y, t.z); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
-              im.setColorAt(i, cols[Math.floor(t.r * 10) % cols.length]);
-            });
-            first = im;
-          }
-          im.frustumCulled = true; im.castShadow = true; im.receiveShadow = true; im.name = "trees"; if (shade) im.customDepthMaterial = shade;
-          im.visible = lod === 1; c.meshes.push(im); (lod ? c.simple : c.full).push(im);
-        });
+  for (const kind in KINDS) {
+    const ts = list.filter((o) => o.kind === kind), K = KINDS[kind], n = ts.length;
+    if (!n) continue;
+    const mats = new Float32Array(n * 16), pick = ts.map((o) => Math.floor(o.r * 10)), near = TREE_NEAR[SETTINGS.quality];
+    ts.forEach((o, i) => { dummy.rotation.set(0, o.r, 0); dummy.scale.set(o.s, o.s * K.sy, o.s); dummy.position.set(o.x, o.y, o.z); dummy.updateMatrix(); dummy.matrix.toArray(mats, i * 16); });
+    const draws = [];
+    K.parts.forEach(([shapes, m, cols, shade]) => {
+      const col = new Float32Array(n * 3); pick.forEach((q, i) => cols[q % cols.length].toArray(col, i * 3));
+      const mine = [];
+      for (const zone of near ? [1, 2, 4] : [6]) {
+        const im = add(sightMesh(shapes[zone === 1 ? 0 : 1], m, n, true));
+        im.castShadow = zone !== 4; im.receiveShadow = true; im.name = "trees"; if (shade) im.customDepthMaterial = shade;
+        mine.push({ zone, ims: [im] });
       }
-    }
-    c.on = null; life.trees.push(c);
+      draws.push(mine);
+      addField(n, mats, col, new THREE.Sphere(new V3(0, 6.5, 0), 7.5), mine, near, Math.min(scene.fog.far, TREE_FAR[SETTINGS.quality] || 1e9));
+    });
+    life.trees.push({ kind, n, near: draws.map((l) => l.find((o) => o.zone === 1)).filter(Boolean).map((o) => o.ims[0]), far: draws.flatMap((l) => l.filter((o) => o.zone !== 1).map((o) => o.ims[0])) });
   }
 }
-// only the cells within sight of the camera, the near ones in full
-function stepTrees(cx, cz) {
-  const far = Math.min(scene.fog.far, TREE_FAR[SETTINGS.quality] || 1e9) + TREE_CELL * 0.75, near = TREE_NEAR[SETTINGS.quality] || 0;
-  for (const c of life.trees || []) {
-    const d = Math.hypot(c.x - cx, c.z - cz), on = d >= far ? "" : d < near ? "full" : "simple";
-    if (c.on !== on) { c.on = on; c.full.forEach((m) => (m.visible = on === "full")); c.simple.forEach((m) => (m.visible = on === "simple")); }
-  }
+// only the grass near the camera
+function stepGrass(cx, cz) {
   for (const c of life.grass || []) { const on = (c.x - cx) ** 2 + (c.z - cz) ** 2 < c.far * c.far; if (c.on !== on) { c.on = on; c.meshes.forEach((m) => (m.visible = on)); } }
 }
 
@@ -2676,6 +2801,8 @@ function makeCar(def, label, extraljus = false) {
   // mud or snow on the car (grimeCar() in main.js): an overlay on the body and roof that shares their geometry, so
   // it follows the dents
   const grime = shell.map((m) => { const g = new THREE.Mesh(m.geometry, grimeMat()); g.renderOrder = 1; m.add(g); return g; });
+  // a shadow is drawn once for every part, and there are a hundred: what is small falls inside the body's shadow
+  body.traverse((o) => { if (o.isMesh && o.castShadow) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) < CAR_SHADE) o.castShadow = false; } });
   // the lamps that light the road (render() in main.js): headlights and rally lamps, dimmer as they break
   const meshesOf = (m) => body.children.filter((c) => c.material === m);
   group.userData.beams = { head: meshesOf(lampM), rally: meshesOf(rallyM) };
@@ -2703,9 +2830,13 @@ function drawCrowd(L) {
   L.arms = new THREE.InstancedMesh(PEOPLE.arm(), L.torso.material, n * 2); L.arms.castShadow = true; L.arms.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(L.arms); // from the shoulder down
   L.list.forEach((p, i) => { const c = JACKETS[i % JACKETS.length]; L.torso.setColorAt(i, c); L.arms.setColorAt(2 * i, c); L.arms.setColorAt(2 * i + 1, c); L.heads.setColorAt(i, SKINS[(i * 7) % SKINS.length]); });
 }
+const CAR_SHADE = 0.42, PEOPLE_FAR = 330; // a part of a car smaller than this (radius, m) throws no shadow; how far away the crowds are drawn
 // the spectators: right arm waving now and then, and when a car comes close both arms up and a little hop
 function posePeople(t, cx, cz) {
   const L = life.people; if (!L) return;
+  const px = camera.position.x, pz = camera.position.z;
+  L.grp.visible = L.list.some((p) => Math.hypot(p.x - px, p.z - pz) < PEOPLE_FAR || Math.hypot(p.x - cx, p.z - cz) < PEOPLE_FAR);
+  if (!L.grp.visible) return; // no crowd near: they stand still, and are not drawn
   let moved = false;
   L.list.forEach((p, i) => {
     const d = Math.hypot(p.x - cx, p.z - cz), cheer = Math.max(0, Math.min(1, (55 - d) / 20));
@@ -2888,7 +3019,7 @@ function stepRain(dt, cx, cz, wx = 0, wz = 0) {
 // everything that lives, once per drawn frame; (cx, cz) is where the camera's car is
 function stepLife(dt, t, cx, cz) {
   const camX = camera.position.x, camZ = camera.position.z;
-  stepTrees(camX, camZ);
+  stepGrass(camX, camZ);
   // the wind in the open air (windNow() in main.js; still air if an older main.js has none)
   const wn = typeof windNow === "function" ? windNow(-1) : { x: 0, z: 0, ms: 0 };
   stepFlags(t, wn.x, wn.z, wn.ms);
