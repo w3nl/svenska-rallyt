@@ -478,7 +478,7 @@ function buildWorld(key) {
   edgeRock = (x, z) => {
     const n = Math.sin(x * 0.0083 + T.seed) + Math.sin(z * 0.0097 - T.seed * 0.6) + 0.5 * Math.sin((x - z) * 0.021);
     let h = (T.stonewall ? 9 : 14 + 4 * Math.sin(x * 0.017 - z * 0.014)) * (T.treeline ? 1 : smooth(-0.75, -0.2, n));
-    if (river) h *= smooth(river.w - 3, river.w + 3, riverAt(x, z));
+    if (river) h *= smooth(river.w + 20, river.w + 130, riverAt(x, z)); // the river's valley stays open
     if (T.sea) h *= 1 - smooth(-75, -20, coastX(z) - x); // down before the beach, where the boathouses stand
     return h;
   };
