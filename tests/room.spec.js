@@ -651,9 +651,20 @@ test("joining asks the key service for TURN servers, takes only real ones, goes 
 
 test("under Connection you choose how you connect, your own TURN server and your own relays; the next room uses them", async ({ page }) => {
   await page.evaluate(() => { NET.room = null; NET.code = ""; onNetChange(); openTogether(); });
-  await page.locator("#netOpts summary").click();
+  await page.locator("#netOpts > summary").click();
+  // only what belongs to the choice shows: nothing technical at first, TURN fields only with TURN
+  const seen = async () => { const r = []; for (const id of ["ownTurn", "turnUser", "ownRelays", "netReset"]) if (await page.locator("#" + id).isVisible()) r.push(id); return r; };
+  expect(await seen()).toEqual([]);
+  await page.locator('[data-way="direct"]').click();
+  expect(await seen()).toEqual([]);
+  await page.locator("#netMore summary").click();
+  expect(await seen()).toEqual(["ownRelays", "netReset"]);
   await expect(page.locator("#ownRelays")).toHaveValue(/wss:\/\/relay\.primal\.net/);
+  await page.locator('[data-way="auto"]').click();
+  expect(await seen()).toEqual(["ownTurn", "ownRelays", "netReset"]);
+  await page.locator("#netMore summary").click();
   await page.locator('[data-way="turn"]').click();
+  expect(await seen()).toEqual(["ownTurn"]);
   await expect(page.locator('[data-way="turn"]')).toHaveAttribute("aria-pressed", "true");
   // Only through TURN, and there is no TURN server: say so instead of searching in vain
   await page.evaluate(() => netJoin("ABCDE", true));
@@ -665,6 +676,8 @@ test("under Connection you choose how you connect, your own TURN server and your
   await page.locator("#ownTurn").blur();
   await page.locator("#turnUser").fill("me");
   await page.locator("#turnPass").fill('p"<b>');
+  expect(await seen()).toEqual(["ownTurn", "turnUser"]);
+  await page.locator("#netMore summary").click();
   await page.locator("#ownRelays").fill("relay.example.org\nhttp://no.example\nwss://two.example.org/path");
   await page.locator("#ownRelays").blur();
   await expect(page.locator("#netBad")).toContainText("http://no.example");
@@ -682,7 +695,9 @@ test("under Connection you choose how you connect, your own TURN server and your
   await expect(page.locator("#turnPass")).toHaveValue('p"<b>');
   await page.locator('[data-way="direct"]').click();
   expect(await join()).toMatchObject({ rtc: {}, turn: [] });
+  await expect(page.locator("#ownRelays")).toBeVisible(); // changed, so not hidden
   await page.locator("#netReset").click();
+  expect(await seen()).toEqual([]);
   const back = await join();
   expect(back).toMatchObject({ rtc: {}, turn: [] });
   expect(back.urls).toEqual(await page.evaluate(() => RELAYS));

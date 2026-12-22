@@ -36,22 +36,27 @@ function buildNetOpts(focus) {
   const o = netOpts(), plain = /^turns?:/.test(o.turn);
   const ways = WAYS.map((w) => `<button data-way="${w}" class="${o.way === w ? "on" : ""}" aria-pressed="${o.way === w}">${t("way_" + w)}</button>`).join("");
   const field = (id, label, value, type = "text") => `<label for="${id}">${t(label)}</label><input id="${id}" type="${type}" value="${esc(value)}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  // Only what belongs to the choice shows: Direct has no TURN fields, Through TURN shows them at once, and otherwise they
+  // are under Advanced with the relays. That opens by itself when something in it was changed, so no choice works unseen.
+  const turn = `${field("ownTurn", "ownTurn", o.turn)}<p class="help">${t("ownTurnHelp")}</p>` +
+    `<div id="turnLogin"${plain ? "" : " hidden"}>${field("turnUser", "turnUser", o.user)}${field("turnPass", "turnPass", o.pass, "password")}</div>`;
+  const relays = `<label for="ownRelays">${t("ownRelays")}</label><textarea id="ownRelays" rows="5" autocapitalize="off" spellcheck="false">${esc((o.relays.length ? o.relays : RELAYS).join("\n"))}</textarea><p class="help">${t("ownRelaysHelp")}</p>`;
+  const more = document.getElementById("netMore"), changed = o.relays.length > 0 || (o.way === "auto" && !!o.turn);
   box.innerHTML = `<p class="help">${t("netOptsHelp")}</p>` +
     `<div class="nethead" id="netWayLabel">${t("netWay")}</div><div class="seg3" id="netWay" role="group" aria-labelledby="netWayLabel">${ways}</div><p class="help">${t("wayHelp_" + o.way)}</p>` +
-    field("ownTurn", "ownTurn", o.turn) + `<p class="help">${t("ownTurnHelp")}</p>` +
-    `<div id="turnLogin"${plain ? "" : " hidden"}>${field("turnUser", "turnUser", o.user)}${field("turnPass", "turnPass", o.pass, "password")}</div>` +
-    `<label for="ownRelays">${t("ownRelays")}</label><textarea id="ownRelays" rows="5" autocapitalize="off" spellcheck="false">${esc((o.relays.length ? o.relays : RELAYS).join("\n"))}</textarea><p class="help">${t("ownRelaysHelp")}</p>` +
+    (o.way === "turn" ? turn : "") +
     `<p class="help bad" id="netBad" role="alert"></p>` +
-    `<div class="row2"><button id="netReset" class="ghost">${t("netReset")}</button><a class="ghost" id="netTest" target="_blank" rel="noopener" href="${ANDROID_APP ? SITE_URL : ""}connection.html?lang=${LANG}">${t("netTest")}</a></div>`;
+    `<details id="netMore"${changed || (more && more.open) ? " open" : ""}><summary>${t("netMore")}</summary>${o.way === "auto" ? turn : ""}${relays}<button id="netReset" class="ghost wide">${t("netReset")}</button></details>` +
+    `<a class="ghost" id="netTest" target="_blank" rel="noopener" href="${ANDROID_APP ? SITE_URL : ""}connection.html?lang=${LANG}">${t("netTest")}</a>`;
   const wrong = (list) => { $("netBad").textContent = list.length ? t("netBad", { a: list.join(", ") }) : ""; };
   box.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => { saveNetOpts({ way: b.dataset.way }); buildNetOpts(`[data-way="${b.dataset.way}"]`); }));
-  $("ownTurn").onchange = (e) => {
+  if (o.way !== "direct") $("ownTurn").onchange = (e) => {
     const s = e.target.value.trim(), url = turnUrl(s);
     if (s && !url) { wrong([s]); return; }
     wrong([]); saveNetOpts({ turn: url }); $("turnLogin").hidden = !/^turns?:/.test(url);
   };
-  $("turnUser").onchange = (e) => saveNetOpts({ user: e.target.value.trim() });
-  $("turnPass").onchange = (e) => saveNetOpts({ pass: e.target.value });
+  if (o.way !== "direct") $("turnUser").onchange = (e) => saveNetOpts({ user: e.target.value.trim() });
+  if (o.way !== "direct") $("turnPass").onchange = (e) => saveNetOpts({ pass: e.target.value });
   $("ownRelays").onchange = (e) => {
     const lines = e.target.value.split(/[\s,]+/).filter(Boolean), good = [...new Set(lines.map(relayUrl).filter(Boolean))];
     // the game's own list is not stored, so a newer list in a next release is used too
@@ -59,7 +64,7 @@ function buildNetOpts(focus) {
     wrong(lines.filter((l) => !relayUrl(l))); saveNetOpts({ relays: own ? [] : good });
     if (!good.length) e.target.value = RELAYS.join("\n");
   };
-  $("netReset").onclick = () => { try { localStorage.removeItem("rallyt-net"); } catch (_) {} buildNetOpts("#netReset"); };
+  $("netReset").onclick = () => { try { localStorage.removeItem("rallyt-net"); } catch (_) {} $("netMore").open = false; buildNetOpts('[data-way="auto"]'); };
   if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
 }
 {

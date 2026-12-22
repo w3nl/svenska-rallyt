@@ -24,7 +24,7 @@ it is set up (`TURN_URL` in `js/net.js` is empty) the game plays as before**, an
 
    Never put these two in the repository, an issue or a chat.
 3. `wrangler deploy` printed the address, like `https://svenska-rallyt-turn.<your-name>.workers.dev`. Try it first on one
-   device: *Race together* → *Connection* → *Your own TURN server*, then *Test the connection*.
+   device: *Race together* → *Connection* → *Advanced* → *Your own TURN server*, then *Test the connection*.
 4. That address is not secret. To give it to every player, put it in `TURN_URL` in `js/net.js`, raise `GAME_VERSION` and `CACHE`, and open a pull request.
 5. Open `connection.html` on the preview and press *Test*: the TURN lines should say they work. Try it on the network that
    gave trouble too.
@@ -33,12 +33,12 @@ it is set up (`TURN_URL` in `js/net.js` is empty) the game plays as before**, an
 
 Under *Race together* → *Connection* every player can choose, for their own device:
 
-- **How to connect:** *Automatic* (directly, otherwise through TURN), *Direct* (never TURN) or *Through TURN* (always; good
+- **How to connect:** *Automatic* (directly, otherwise through TURN), *Direct* (never TURN) or *Through a server (TURN)* (always; good
   for testing TURN).
-- **Their own TURN server:** the https address of a key service like this one, or a `turn:` / `turns:` address with a name
+- **Their own TURN server** (under *Advanced*, or straight away with *Through a server (TURN)*): the https address of a key service like this one, or a `turn:` / `turns:` address with a name
   and password. A key service must allow the game's origin (CORS). One player with a working TURN server is enough for a
   pair to connect.
-- **The relays.** Everyone in a room needs at least one in common, or they never find each other.
+- **The relays** (under *Advanced*). Everyone in a room needs at least one in common, or they never find each other.
 
 ## Good to know
 
