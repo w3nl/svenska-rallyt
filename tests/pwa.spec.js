@@ -53,6 +53,7 @@ test("once installed, the relay test page still opens as itself, and offline a r
   await expect(page.locator("h1")).toHaveText("Test the relays");
   await context.setOffline(true);
   await page.goto("/?room=ABCDE&lang=en");
+  await inMenu(page);
   await expect.poll(() => page.evaluate(() => typeof GAME_VERSION === "number")).toBe(true);
   await context.setOffline(false);
 });
