@@ -219,7 +219,7 @@ varying vec3 vWP;
   varying vec3 vStrip; uniform sampler2D uGrassT; uniform vec3 uTrack; uniform vec3 uGroundC; uniform float uWet; uniform float uHalf; uniform float uLoose;
 #endif
 #ifdef LK_PAINT
-  uniform vec4 uDoor; uniform vec2 uLids;
+  uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec2 uLids;
 #endif
 #if defined( LK_GROUND ) || defined( LK_STRIP )
 // how the land varies from place to place: drier and greener patches, lighter and darker ones
@@ -329,6 +329,8 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
     float lkIn = step( uDoor.z, vLP.y ), lkIz = step( uDoor.y, vLP.z ) * step( vLP.z, uDoor.x );
     lkE = max( lkE, lkSide * lkIn * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.y ) ) ) );
     lkE = max( lkE, lkSide * lkIz * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
+    lkE = max( lkE, lkSide * lkIn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor2.y ) ) );
+    lkE = max( lkE, lkSide * step( uDoor2.y, vLP.z ) * step( vLP.z, uDoor2.x ) * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
     lkE = max( lkE, step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ) * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.y ) ) ) );
     diffuseColor.rgb *= 1.0 - 0.75 * lkE; lkR = 1.0 + lkE * 2.0;
   }
@@ -771,10 +773,23 @@ function tyreGeo(R, w) {
 }
 // a wheel's rim inside it, its face to +x: a dish with a rolled edge; spokes: five of them, else a round hub cap or a
 // steel wheel with holes round it
-function rimGeo(R, w, spokes, col, dark) {
+function rimGeo(R, w, spokes, col, dark, style) {
   const r = R * 0.66, h = w / 2, list = [], lathe = (P, c) => { const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), 32); g.rotateZ(-Math.PI / 2); list.push([g, c]); };
   lathe([[r * 0.98, -h * 0.7], [r * 0.9, h * 0.1], [r * 0.93, h * 0.78], [r * 1.0, h * 0.92], [r * 1.02, h * 0.8]], col); // the barrel and its edge
-  if (spokes) {
+  if (style === "aero") {
+    // three broad flat spokes with a slot on both sides of each
+    lathe([[0.001, h * 0.4], [r * 0.93, h * 0.34]], dark);
+    for (let i = 0; i < 3; i++) { const s = roundBox(0.05, r * 0.86, r * 0.95, 0.02), q = s.attributes.position; for (let j = 0; j < q.count; j++) if (q.getY(j) < 0) q.setZ(j, q.getZ(j) * 0.55); s.translate(h * 0.68, r * 0.46, 0); s.rotateX(i * Math.PI * 2 / 3); list.push([s, col]); }
+    lathe([[0.001, h * 0.96], [r * 0.24, h * 0.92], [r * 0.3, h * 0.7]], col);
+  } else if (style === "slots") {
+    // a flat face with a ring of narrow slots
+    lathe([[0.001, h * 0.96], [r * 0.3, h * 0.92], [r * 0.4, h * 0.72], [r * 0.93, h * 0.68]], col);
+    for (let i = 0; i < 18; i++) { const s = new THREE.BoxGeometry(0.012, r * 0.4, r * 0.1); s.translate(h * 0.7, r * 0.68, 0); s.rotateX(i * Math.PI / 9); list.push([s, dark]); }
+  } else if (style === "cap") {
+    // a smooth chromed hub cap on a painted steel wheel
+    lathe([[r * 0.5, h * 0.7], [r * 0.62, h * 0.55], [r * 0.93, h * 0.5]], dark);
+    lathe([[0.001, h * 1.12], [r * 0.2, h * 1.09], [r * 0.4, h * 0.98], [r * 0.56, h * 0.8], [r * 0.6, h * 0.62]], col);
+  } else if (spokes) {
     lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
     for (let i = 0; i < 5; i++) { const s = roundBox(0.05, r * 0.92, r * 0.27, 0.02); s.translate(h * 0.66, r * 0.48, 0); s.rotateX(i * Math.PI * 2 / 5); list.push([s, col]); }
     lathe([[0.001, h * 0.95], [r * 0.18, h * 0.92], [r * 0.24, h * 0.7], [r * 0.24, h * 0.4]], col);
