@@ -1,6 +1,6 @@
 // On a phone held sideways: the touch buttons and the menu.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors } = require("./helpers");
+const { seed, inMenu, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -12,6 +12,7 @@ test("the menu fits, and Start is in reach", async ({ page }) => {
 
 test("the touch buttons show in a race, and GAS drives", async ({ page }) => {
   await page.locator("#go").tap();
+  await page.waitForFunction(() => mode === "race"); // after its loading screen
   await page.evaluate(() => { run(4 * 60); });
   await expect(page.locator("#gas")).toBeVisible();
   const b = await page.locator("#gas").boundingBox();
@@ -79,10 +80,11 @@ test.describe("without the service worker, so the test can serve the page", () =
       await route.fulfill({ response: res, body: html });
     });
     await page.reload();
+    await inMenu(page);
     expect(await page.evaluate(() => document.getElementById("rotate"))).toBeNull();
     await page.setViewportSize({ width: 412, height: 915 });
-    await page.evaluate(() => { uiAction("ok", "pad"); run(4 * 60); });
-    expect(await page.evaluate(() => mode)).toBe("race");
+    await page.evaluate(() => uiAction("ok", "pad"));
+    await page.waitForFunction(() => mode === "race"); // after the loading screen
   });
 });
 
@@ -114,6 +116,7 @@ test("steering by moving the phone: turn to steer, flat is gas, upright is brake
   await expect(page.locator("#tiltNow")).toContainText("60°");
   await page.locator("#helpBack").tap();
   await page.locator("#go").tap();
+  await page.waitForFunction(() => mode === "race"); // after its loading screen
   await page.evaluate(() => run(4 * 60));
   await expect(page.locator("#gas")).toBeHidden();
   await expect(page.locator("#padL")).toBeHidden();

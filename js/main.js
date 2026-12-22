@@ -9,7 +9,7 @@ const store = {
 const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math.floor(v / 60), s = v % 60; return m + ":" + (s < 10 ? "0" : "") + num(s, 2); };
 
 // mode: "menu" (car turns round), "race", "pause", "result"
-let mode = "menu", level = store.get("level", OLD_LEVEL[store.get("theme", "")] || "smaland"), carI = 0;
+let mode = "load", level = store.get("level", OLD_LEVEL[store.get("theme", "")] || "smaland"), carI = 0;
 // the car is saved by its name, so new cars in the list never change a saved choice; a number is from before
 { const c = store.get("car", ""), name = /^\d+$/.test(c) ? OLD_CARS[+c] : c; carI = Math.max(0, CARS.findIndex((d) => d.name === name)); }
 if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
@@ -117,7 +117,7 @@ function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 // ---------- menus ----------
 function setLevel(k, quiet) {
   level = k; store.set("level", k);
-  buildWorld(k); levelInfo(); menuPlace(true); camH = st.h; menuView.set = false; stageLabels();
+  buildWorld(k); levelInfo(); menuPlace(true); camH = st.h; menuView.set = false; stageLabels(); warmAhead();
   st.best = +store.get(BEST + k, 0) || null;
   $("best").textContent = fmt(st.best);
   if (!quiet) netSend("hello", myHello());
@@ -148,7 +148,59 @@ function lenLine(L) {
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
-  const k = Object.keys(LEVELS), i = k.indexOf(level); setLevel(k[(i + d + k.length) % k.length]);
+  const k = Object.keys(LEVELS), i = k.indexOf(level); pickLevel(k[(i + d + k.length) % k.length]);
+}
+// Going through the tracks: the name and a picture straight away, and the track itself once you stop for a moment.
+let pickT = 0;
+function pickLevel(k) {
+  level = k; store.set("level", k); levelInfo();
+  st.best = +store.get(BEST + k, 0) || null; $("best").textContent = fmt(st.best);
+  if (T.key === k) { ensureWorld(); return; } // back where we were
+  showLoading("scene", k);
+  clearTimeout(pickT); pickT = setTimeout(() => painted().then(ensureWorld), 280);
+}
+// the track you see is the one you picked (whatever needs T, S or a race calls this first)
+function ensureWorld() {
+  clearTimeout(pickT); pickT = 0;
+  if (T.key !== level) setLevel(level, true);
+  if (mode === "menu") hideLoading();
+}
+// Whatever a track shows for the first time makes the picture stand still for a moment: its shader is put together and
+// its textures go to the graphics card. warmUp() gives that work in small pieces: one thing of every material, a few at
+// a time, drawn into a tiny picture nobody sees. In the menu it is done ahead (chores); Start does what is left.
+let warmed = null, warmList = null, warmWorld = null;
+const warmRT = new THREE.WebGLRenderTarget(8, 8), warmCam = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
+warmCam.layers.set(7);
+function warmLeft() {
+  if (warmed === world) return 0;
+  if (warmWorld !== world) {
+    warmWorld = world; warmList = []; const seen = new Set();
+    scene.traverse((o) => {
+      if (!o.material || Array.isArray(o.material)) return;
+      const k = o.material.uuid + !!o.isInstancedMesh + !!o.instanceColor + !!o.receiveShadow; if (!seen.has(k)) { seen.add(k); warmList.push(o); }
+    });
+  }
+  return warmList.length;
+}
+function warmUp(n) {
+  if (!warmLeft()) { warmed = world; return; }
+  const some = warmList.splice(0, n).filter((o) => { for (let p = o; p; p = p.parent) { if (p === scene) return p; if (!p.visible) return false; } return false; });
+  const lights = []; scene.traverse((o) => { if (o.isLight) lights.push(o); });
+  const old = some.map((o) => o.frustumCulled), auto = renderer.shadowMap.autoUpdate, rt = renderer.getRenderTarget();
+  try {
+    some.forEach((o) => { o.layers.enable(7); o.frustumCulled = false; }); lights.forEach((o) => o.layers.enable(7));
+    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(warmRT); warmCam.position.copy(camera.position);
+    renderer.render(scene, warmCam);
+  } finally {
+    some.forEach((o, i) => { o.layers.disable(7); o.frustumCulled = old[i]; }); lights.forEach((o) => o.layers.disable(7));
+    renderer.shadowMap.autoUpdate = auto; renderer.setRenderTarget(rt);
+  }
+  if (!warmList.length) warmed = world;
+}
+const WARM_N = 8;
+function warmAhead() { // one chore for each piece, as long as this track is there
+  const w = world;
+  chore(function piece() { if (w === world && warmLeft()) { warmUp(WARM_N); if (warmLeft()) chore(piece); } });
 }
 // in a room's menu: take the track the race starter picked
 function followLeader() {
@@ -168,9 +220,25 @@ $("lNext").onclick = () => stepLevel(1);
 $("prev").onclick = () => setCar(carI - 1);
 $("next").onclick = () => setCar(carI + 1);
 // the first Start on your own plays the intro first (intro.js; an older cached intro.js may be missing)
-function goRace() {
-  if (typeof wantIntro === "function" && wantIntro() && canStart()) openIntro(() => startRace(true));
-  else startRace(true);
+let starting = false;
+async function goRace() {
+  if (starting) return;
+  if (typeof wantIntro === "function" && wantIntro() && canStart()) { clearTimeout(pickT); hideLoading(); openIntro(() => startRace(true)); return; }
+  if (canStart() && (T.key !== level || warmLeft())) { // something is still to be done: a picture of the track meanwhile
+    starting = true;
+    const from = performance.now();
+    try {
+      showLoading("all", level, LEVELS[level].name, [$("lDesc").textContent, CARS[carI].name].join(" · ")); await painted();
+      ensureWorld(); loadBar(0.35); await arrived(1500);
+      const all = warmLeft();
+      while (warmLeft() && performance.now() - from < 4500) { // a slow device does the rest on the way
+        warmUp(WARM_N); loadBar(0.4 + 0.6 * (1 - warmLeft() / all)); await painted();
+      }
+      if (performance.now() - from < 700) await new Promise((r) => setTimeout(r, 700 - (performance.now() - from))); // no flash
+    } finally { starting = false; hideLoading(); }
+    if (mode !== "menu") return; // someone else's start came in meanwhile
+  }
+  startRace(true);
 }
 $("go").onclick = goRace;
 opt("lampsBtn", (b) => (b.onclick = toggleLamps));
@@ -362,6 +430,7 @@ function seeRace(id) {
 }
 function racingNow() { return !!NET.race && !st.finished && mode !== "menu" && mode !== "result" && mode !== "watch"; }
 function startRace(broadcast) {
+  ensureWorld();
   if (!canStart()) return;
   // only the racers stand on the grid; spectators (the starter too, if they watch) follow the race from the side
   const order = netOn() ? racerOrder() : ["me"];
@@ -428,7 +497,7 @@ function watchInfo() {
 }
 function beginRace(lv, order, id) {
   NET.race = id || ""; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
-  if (lv !== level) setLevel(lv, true);
+  if (lv !== level) setLevel(lv, true); else ensureWorld();
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
@@ -436,6 +505,7 @@ function beginRace(lv, order, id) {
   repairCar();
   NET.results = {}; NET.res = id || ""; NET.mine = null;
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
+  hideLoading();
   mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
   countdown = 3.99; lastCount = 4;
 }
@@ -458,6 +528,7 @@ function toMenu() {
   if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
   repairCar();
   document.body.classList.add("inmenu"); showPanel("choose"); menuPlace(true); onNetChange();
+  if (typeof paceMenu === "function") paceMenu();
 }
 function finish() {
   st.running = false; st.finished = true;
@@ -1237,6 +1308,7 @@ function tick(ts) {
   if (!frozen()) acc = Math.min(acc + real, 0.25);
   while (acc >= STEP) { step(); acc -= STEP; }
   render(acc / STEP, real);
+  paceFps(real);
   requestAnimationFrame(tick);
 }
 
@@ -1301,25 +1373,31 @@ function onLangChange() {
   if (mode === "result") showResult();
 }
 applyLang();
-applyQuality(false);
-applyFps();
-buildMyCar();
-setLevel(level, true);
-st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
-showPanel("choose");
-onNetChange();
-checkPortrait();
 // An invitation link: ?room=CODE&level=KEY&v=VERSION. On another version of the game you are told so and do not
-// join (an older game reloads to update; a newer one asks the host to); otherwise the host's track loads first.
+// join (an older game reloads to update; a newer one asks the host to); otherwise the host's track loads.
 const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");
 const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
-if (invite) {
-  $("code").value = invite; togetherOpen = true; showView();
-  if (inviteV && inviteV !== GAME_VERSION) versionMismatch(inviteV);
-  else {
-    if (Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel) && inviteLevel !== level) setLevel(inviteLevel, true);
-    netJoin(invite);
+// The start, in steps with the loading screen in between: first what the menu shows (your car, the track and the
+// photo textures it uses), and once you are in the menu the rest, in quiet moments: the spectators and animals, what
+// the race will show, the other seasons' textures, the pictures of the other tracks and the copy for offline play.
+async function startGame() {
+  if (invite && !(inviteV && inviteV !== GAME_VERSION) && Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel)) level = inviteLevel;
+  showLoading("all", level); await painted();
+  applyQuality(false); applyFps(); buildMyCar(); loadBar(0.2); await painted();
+  setLevel(level, true); st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; loadBar(0.55); await painted();
+  await arrived(2500); loadBar(0.75); await painted();
+  mode = "menu"; showPanel("choose"); onNetChange(); checkPortrait();
+  if (invite) {
+    $("code").value = invite; togetherOpen = true; showView();
+    if (inviteV && inviteV !== GAME_VERSION) versionMismatch(inviteV); else netJoin(invite);
   }
+  last = performance.now(); render(0, 0); loadBar(1); hideLoading();
+  requestAnimationFrame(tick);
+  if (typeof loadModels === "function") loadModels();
+  chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
+  for (const k of PHOTOS) chore(() => surface(k));
+  for (const k in LEVELS) chore(() => { new Image().src = scenePic(k); });
+  if (updateReady) newVersionReady(); // a new release came in while this one was starting
 }
 function versionMismatch(theirs) {
   mismatchV = theirs;
@@ -1328,6 +1406,5 @@ function versionMismatch(theirs) {
   opt("reload", (el) => (el.hidden = !(theirs > GAME_VERSION)));
 }
 function hideMismatch() { mismatchV = 0; opt("versionBox", (el) => (el.hidden = true)); }
-requestAnimationFrame(tick);
-if (typeof loadModels === "function") loadModels();
+startGame();
 // @license-end

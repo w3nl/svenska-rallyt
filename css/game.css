@@ -155,6 +155,8 @@ body[data-dev="keys"] .ctl-keys, body[data-dev="pad"] .ctl-pad, body[data-dev="t
 .toggle { min-width: 64px; min-height: 40px; border: 0; border-radius: 20px; background: #ffffff22; color: #fff; font-weight: 800; }
 .toggle[aria-checked="true"] { background: var(--yellow); color: #0b1d33; }
 input[type="range"] { width: min(160px, 40vw); min-height: 32px; accent-color: var(--yellow); background: none; border: 0; padding: 0; }
+.setrow.stack { flex-wrap: wrap; }
+.setrow.stack > span { flex: 1 0 100%; }
 .seg3 { display: flex; gap: 4px; flex-wrap: wrap; }
 .seg3 button { border: 0; border-radius: 8px; background: #ffffff1c; color: #fff; font-weight: 800; font-size: 14px; min-height: 40px; padding: 0 12px; }
 .seg3 button.on { background: var(--yellow); color: #0b1d33; }
@@ -215,3 +217,20 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #introTitle p { margin: 0; font-size: clamp(16px, 2.4vw, 30px); font-weight: 500; color: var(--yellow); max-width: 80vw; }
 #introFade { position: absolute; inset: 0; background: #000; opacity: 1; }
 #introSkip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0008; color: #fff; font: 700 14px Rubik, sans-serif; padding: 9px 16px; z-index: 1; }
+
+/* the loading screen (js/loading.js): a picture of the track with a title and a bar, or only the picture behind the menu */
+#loading { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #0b2a45; transition: opacity .4s; }
+#loading.scene { z-index: 0; }
+#loading.away { opacity: 0; pointer-events: none; }
+#loadPic { width: 100%; height: 100%; object-fit: cover; display: block; }
+#loading.all #loadPic { animation: loadZoom 14s ease-out both; }
+@keyframes loadZoom { from { transform: scale(1); } to { transform: scale(1.09); } }
+.loadText { position: absolute; left: 0; right: 0; bottom: 0; padding: 90px max(28px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); background: linear-gradient(transparent, #061626e0 65%); color: #fff; display: grid; gap: 8px; justify-items: start; }
+#loading.scene .loadText { display: none; }
+#loadTitle { font-size: clamp(30px, 6vw, 62px); font-weight: 800; line-height: 1; text-shadow: 0 2px 14px #0008; }
+#loadSub { font-size: 17px; font-weight: 500; }
+#loadSub:empty { display: none; }
+.loadText i { display: block; width: min(420px, 100%); height: 6px; border-radius: 3px; background: #ffffff38; overflow: hidden; }
+#loadBar { display: block; height: 100%; border-radius: 3px; background: var(--yellow); transform: scaleX(.04); transform-origin: left; transition: transform .35s; }
+#loadTip { font-size: 14px; min-height: 1.4em; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { #loading.all #loadPic { animation: none; } }

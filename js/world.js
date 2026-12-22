@@ -2,8 +2,8 @@
 // Svenska Rallyt: the 3D scene, the track and its surroundings, the cars, dust and snow.
 
 const V3 = THREE.Vector3;
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, Q().ratio));
+const renderer = new THREE.WebGLRenderer({ antialias: SETTINGS.quality !== "low", powerPreference: "high-performance" });
+renderer.setPixelRatio(pixelRatio());
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
@@ -1279,7 +1279,7 @@ function buildWorld(key) {
 // picture quality) and draws the trees near by (TREE_NEAR) in full and those further away with fewer leaves. Of every
 // kind a trunk with bark, and needles or leaves painted on skirts and cards (look.js): a spruce with snow on its
 // branches in winter, a tall red-brown pine with its crown at the top, a birch (bare in winter).
-const TREE_CELL = 90, TREE_FAR = { low: 380, mid: 600 }, TREE_NEAR = { low: 0, mid: 65, high: 105 };
+const TREE_CELL = 90, TREE_FAR = { low: 380, mid: 600 }, TREE_NEAR = { low: 0, mid: 65, high: 105, ultra: 190 };
 function plantTrees(list, add) {
   const leafCols = (T.autumn ? [0xe0a92c, 0xcf7a26, 0xe8c244, 0xc4702a] : [0x92b04e, 0x7ea044, 0xa5bd5c, 0x769640]).map((c) => new THREE.Color(c));
   const needleCols = [0xffffff, 0xe6f0d8, 0xd2dccb, 0xf4eed2].map((c) => new THREE.Color(c)), wood = [0xffffff, 0xdcd6d0].map((c) => new THREE.Color(c));
@@ -1345,7 +1345,7 @@ function stepTrees(cx, cz) {
 // Grass: tufts of blades where the land was sown (list, [x, z, size, y]), and thick along both sides of the road, with
 // wild flowers in the summer; in cells like the trees, only near the camera. Its own numbers, not rnd(): how much
 // there is depends on the picture quality and changes nothing in the race.
-const GRASS_CELL = 45, GRASS_FAR = { low: 60, mid: 85, high: 120 };
+const GRASS_CELL = 45, GRASS_FAR = { low: 60, mid: 85, high: 120, ultra: 170 };
 function plantGrass(list, add, free, hilly) {
   const r = ownRnd(2024 + T.seed), far = GRASS_FAR[SETTINGS.quality], tufts = list.map(([x, z, s, y]) => [x, z, s, y, 0]), per = 8 * Q().grass;
   const step = Math.hypot(S[1].x - S[0].x, S[1].z - S[0].z);
@@ -2196,7 +2196,7 @@ function makeCar(def, label, extraljus = false) {
   };
   // the paint, with the shut lines of the doors, bonnet and boot drawn in it (LK_PAINT in look.js)
   const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16), doorE = P.wr + R * 0.45;
-  const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: SETTINGS.quality === "high", ...(SETTINGS.quality === "high" ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
+  const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
     look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - 0.22) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) } } });
   const paint = lacquer(def.col, true), roofM = lacquer(def.roof);
 

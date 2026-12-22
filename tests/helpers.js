@@ -29,10 +29,20 @@ async function seed(page, { lang = "en", settings = null, wildlife = false } = {
     localStorage.setItem("rallyt-settings", JSON.stringify(Object.assign({ quality: "low" }, settings)));
   }, [lang, settings]);
   await page.goto("/?lang=" + lang);
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   // the moose and reindeer that cross the road (crosser() in world.js) go by the clock, so a test would meet one
   // only now and then: they wait in the forest unless a test asks for them (wildlife)
   if (!wildlife) await page.evaluate(() => { wildCrossing = false; });
+}
+
+/** Wait until the game has started and shows the menu: the first drawing puts the shaders together, slow in software. */
+async function inMenu(page) {
+  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu", null, { timeout: 40_000 });
+}
+
+/** Wait until the track you picked in the menu is built (a moment after you stop picking). */
+async function trackBuilt(page) {
+  await page.waitForFunction(() => T.key === level, null, { timeout: 20_000 });
 }
 
 /** Start a race and play the countdown, so the car can drive. */
@@ -54,4 +64,4 @@ function installFrameStepper(defaultDt = 1 / 60) {
 /** No errors in the page or the console. */
 function noErrors(page) { expect(page.errors, page.errors.join("\n")).toEqual([]); }
 
-module.exports = { seed, startAndGo, installFrameStepper, noErrors };
+module.exports = { seed, inMenu, trackBuilt, startAndGo, installFrameStepper, noErrors };

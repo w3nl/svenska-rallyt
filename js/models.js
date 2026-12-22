@@ -72,7 +72,7 @@ function posed(m, shoulder, picture) {
 }
 // the crowd as instances, one mesh for each figure; list: the people of life.people, in the order they were placed
 function figureCrowd(list, add) {
-  const lod = SETTINGS.quality === "high" ? 0 : 1, meshes = [];
+  const lod = fine() ? 0 : 1, meshes = [];
   figures.forEach((f, k) => {
     const who = list.map((p, i) => i).filter((i) => (i * 5 + (i >> 3)) % figures.length === k); if (!who.length) return;
     const g = new THREE.InstancedBufferGeometry(); for (const a in f.geo[lod].attributes) g.setAttribute(a, f.geo[lod].attributes[a]); g.setIndex(f.geo[lod].index);

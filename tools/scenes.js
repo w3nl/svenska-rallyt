@@ -1,0 +1,49 @@
+// `npm run scenes [-- level …]`: the pictures of the loading screen, one per level, into icons/scenes/<level>.webp.
+// They are frames of little films in the game itself (openIntro() in js/intro.js) at high quality, through Playwright.
+// Look at them after a change to a level or to the graphics, and commit them. PW_CHROMIUM=/path/to/chrome as for the tests.
+const path = require("path"), fs = require("fs"), { spawn } = require("child_process");
+const { chromium } = require("@playwright/test");
+const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "icons", "scenes"), PORT = 4196, JOBS = 3;
+// per level a shot as in INTRO_SHOTS, and the moment of it (when, a share of its length)
+const SHOTS = {
+  smaland: { at: 0.31, cam: "front", cars: ["Falk", "Varg", "Gulsparv"], when: 0.45 },
+  varmland: { at: "bridge", lead: 2.4, cam: "front", cars: ["Älg", "Mård"], when: 0.45 },
+  jamtland: { at: 0.3, cam: "drone", cars: ["Uggla", "Falk"], when: 0.75 },
+  dalarna: { at: "bridge", lead: 2.2, cam: "front", cars: ["Järv", "Björn"], when: 0.5 },
+  abisko: { at: 0.1, cam: "front", cars: ["Örn", "Falk", "Järv"], when: 0.45 },
+  hogakusten: { at: "tunnel", lead: 3, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], when: 0.45 },
+  gotland: { at: 0.27, cam: "drone", cars: ["Svala", "Gulsparv", "Räv"], when: 0.75 },
+  stekenjokk: { at: 0.72, cam: "drone", cars: ["Lodjur", "Hjort"], when: 0.45 },
+  trollhattan: { at: "bridge", lead: 2.6, cam: "side", cars: ["Hjort", "Örn"], when: 0.5 },
+  roslagen: { at: 0.355, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], when: 0.7 },
+  arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
+};
+
+(async () => {
+  const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
+  try {
+    fs.mkdirSync(OUT, { recursive: true });
+    const keys = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SHOTS);
+    await Promise.all(Array.from({ length: Math.min(JOBS, keys.length) }, async () => {
+      const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"], ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 }, serviceWorkers: "block" });
+      for (let n = 0; ; n++) { try { await page.goto(`http://127.0.0.1:${PORT}/manifest.webmanifest`); break; } catch (e) { if (n > 50) throw e; await new Promise((r) => setTimeout(r, 100)); } }
+      await page.evaluate(() => localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "low", smooth: false })));
+      await page.goto(`http://127.0.0.1:${PORT}/?lang=en`);
+      await page.waitForFunction(() => mode === "menu" && figures && beasts, null, { timeout: 60000 });
+      await page.evaluate(async () => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); PHOTOS.forEach(surface); await arrived(20000); });
+      for (let key; (key = keys.shift());) {
+        const url = await page.evaluate(async ([key, shot]) => {
+          openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
+          const draw = renderer.render; renderer.render = () => {};
+          for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
+          renderer.render = draw; render(1, 1 / 60);
+          const url = renderer.domElement.toDataURL("image/webp", 0.72); endIntro(); return url;
+        }, [key, SHOTS[key]]);
+        fs.writeFileSync(path.join(OUT, key + ".webp"), Buffer.from(url.split(",")[1], "base64"));
+        console.log(key, Math.round(url.length * 0.75 / 1024) + " KB");
+      }
+      await browser.close();
+    }));
+  } finally { server.kill(); }
+})().catch((e) => { console.error(e); process.exit(1); });

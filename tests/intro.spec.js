@@ -29,7 +29,7 @@ test("the first Start plays the intro, a key skips it and the race starts", asyn
   await expect(page.locator("#intro")).toBeHidden();
   // seen once: the next Start races straight away
   await page.evaluate(() => { toMenu(); document.getElementById("go").click(); });
-  expect(await page.evaluate(() => mode)).toBe("race");
+  await page.waitForFunction(() => mode === "race"); // after the loading screen
 });
 
 test("the intro plays all its shots by itself and gives back the track and car you had", async ({ page }) => {
@@ -94,5 +94,6 @@ test("with an older cached intro.js, Start just races", async ({ page }) => {
   await fresh(page);
   // without the intro's file (an older cached release) Start still works
   await page.evaluate(() => { window.wantIntro = undefined; });
-  expect(await page.evaluate(() => { goRace(); return mode; })).toBe("race");
+  await page.evaluate(() => goRace());
+  expect(await page.evaluate(() => mode)).toBe("race");
 });

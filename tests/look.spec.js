@@ -10,7 +10,6 @@ test.use({ viewport: { width: 480, height: 270 } });
 
 const open = async (page, quality) => {
   await seed(page, { settings: { quality } });
-  await page.waitForFunction(() => typeof me !== "undefined" && !!me);
 };
 
 test("the world is made of textured materials and smooth shapes, not of flat facets", async ({ page }) => {

@@ -1,5 +1,6 @@
 // The web app: the manifest, its icons, the offline list and the versions.
 const { test, expect } = require("@playwright/test");
+const { inMenu } = require("./helpers");
 
 test("the manifest and its icons load", async ({ request }) => {
   const m = await (await request.get("/manifest.webmanifest")).json();
@@ -15,6 +16,7 @@ test("every file the app keeps offline loads, and the versions agree", async ({ 
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto("/");
+  await inMenu(page);
   const version = await page.evaluate(() => GAME_VERSION);
   expect(errors, errors.join("\n")).toEqual([]);
   expect(sw).toContain(`const CACHE = "rallyt-v${version}";`);
@@ -24,6 +26,7 @@ test("the game asks no other site for anything until you race together (its own 
   const others = [];
   page.on("request", (r) => { const u = new URL(r.url()); if (u.hostname !== "127.0.0.1") others.push(r.url()); });
   await page.goto("/?lang=sv");
+  await inMenu(page);
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.fonts.check("800 20px Rubik") && [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Rubik" && f.status === "loaded"))).toBe(true);
   expect(others).toEqual([]);
@@ -31,17 +34,19 @@ test("the game asks no other site for anything until you race together (its own 
 
 test("offline first: once installed, the game starts without a network", async ({ page, context }) => {
   await page.goto("/?lang=en");
+  await inMenu(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   expect(await page.evaluate(() => document.getElementById("go").textContent)).toBe("Start");
   await context.setOffline(false);
 });
 
 test("once installed, the relay test page still opens as itself, and offline a room link still opens the game", async ({ page, context }) => {
   await page.goto("/?lang=en");
+  await inMenu(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await page.goto("/relays.html?lang=en");
@@ -54,7 +59,7 @@ test("once installed, the relay test page still opens as itself, and offline a r
 
 test("a new version: in the menu the game reloads into it; in a room it offers a button", async ({ page }) => {
   await page.goto("/?lang=en");
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   // in a room: no reload, the button shows
   await page.evaluate(() => { window.stay = 1; NET.room = { leave() {} }; newVersionReady(); });
   await expect(page.locator("#updateBox")).toBeVisible();

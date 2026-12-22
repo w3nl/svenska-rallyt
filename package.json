@@ -14,6 +14,7 @@
     "icons": "python3 tools/icons.py",
     "build:aab": "node tools/build-aab.js",
     "store": "node tools/store-assets.js",
+    "scenes": "node tools/scenes.js",
     "maps": "node tools/maps.js",
     "video": "node tools/promo-video.js",
     "short": "node tools/promo-video.js short"

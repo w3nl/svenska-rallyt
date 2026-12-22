@@ -1,0 +1,95 @@
+// @ts-check
+// Starting up (js/loading.js, startGame() in js/main.js), picking a track, the picture before a race, and the picture
+// quality that suits the device.
+const { test, expect } = require("@playwright/test");
+const { seed, inMenu, trackBuilt, noErrors } = require("./helpers");
+
+test("a picture of your track shows while the game starts, then the menu; the rest comes later, in quiet moments", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  await page.evaluate(() => localStorage.setItem("rallyt-level", "dalarna"));
+  const asked = []; page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  await page.goto("/?lang=sv", { waitUntil: "commit" });
+  await expect(page.locator("#loading")).toBeVisible();
+  await expect(page.locator("#loadPic")).toHaveAttribute("src", "icons/scenes/dalarna.webp");
+  await expect(page.locator("#loadTitle")).toHaveText("Svenska Rallyt");
+  await inMenu(page);
+  await expect(page.locator("#loading")).toBeHidden();
+  expect(await page.evaluate(() => [level, T.key])).toEqual(["dalarna", "dalarna"]);
+  // the picture comes before the big files, and the spectators only after the menu is there
+  const at = (n) => asked.findIndex((u) => u.endsWith(n));
+  expect(at("dalarna.webp")).toBeLessThan(at("asphalt.webp"));
+  await expect.poll(() => at("people.bin")).toBeGreaterThan(at("asphalt.webp"));
+  await expect.poll(() => at("roslagen.webp"), { timeout: 60_000 }).toBeGreaterThan(at("people.bin")); // the other tracks' pictures
+  noErrors(page);
+});
+
+test("going through the tracks shows their pictures, and builds only the one you stop at", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    window.built = []; const old = buildWorld; buildWorld = (k) => { window.built.push(k); old(k); };
+    const out = []; for (let i = 0; i < 3; i++) { stepLevel(1); out.push([level, $("loadPic").getAttribute("src"), $("loading").className]); }
+    return out;
+  });
+  expect(r.map((x) => x[0])).toEqual(["varmland", "jamtland", "dalarna"]);
+  expect(r[2]).toEqual(["dalarna", "icons/scenes/dalarna.webp", "scene"]);
+  await expect(page.locator("#menu")).toBeVisible();
+  await trackBuilt(page);
+  expect(await page.evaluate(() => window.built)).toEqual(["dalarna"]);
+  await expect(page.locator("#loading")).toBeHidden();
+  noErrors(page);
+});
+
+test("Start right after picking a track: its picture and name, and then the race on that track", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => { stepLevel(1); $("go").click(); });
+  await expect(page.locator("#loadTitle")).toHaveText("Värmland");
+  await page.waitForFunction(() => mode === "race", null, { timeout: 30_000 });
+  expect(await page.evaluate(() => [T.key, st.running])).toEqual(["varmland", false]);
+  await expect(page.locator("#loading")).toBeHidden();
+  noErrors(page);
+});
+
+test("a race that starts by itself (a room) never waits for the picture", async ({ page }) => {
+  await seed(page);
+  expect(await page.evaluate(() => { stepLevel(1); startRace(true); return [mode, T.key, $("loading").classList.contains("away")]; })).toEqual(["race", "varmland", true]);
+});
+
+test("every level has its picture, small enough to be there at once", async ({ page, request }) => {
+  await seed(page);
+  for (const k of await page.evaluate(() => Object.keys(LEVELS))) {
+    const res = await request.get(`/icons/scenes/${k}.webp`);
+    expect(res.ok(), k).toBe(true); expect((await res.body()).length, k).toBeLessThan(150_000);
+  }
+});
+
+test("the quality suits the device by itself, and a choice of your own stays", async ({ page }) => {
+  await seed(page);
+  expect(await page.evaluate(() => [SETTINGS.quality, SETTINGS.autoQuality])).toEqual(["low", false]); // kept from before
+  await page.evaluate(() => localStorage.removeItem("rallyt-settings"));
+  await page.reload(); await inMenu(page);
+  expect(await page.evaluate(() => [SETTINGS.quality, SETTINGS.autoQuality])).toEqual(["low", true]); // no graphics card here
+  await page.click("#settingsBtn");
+  await expect(page.locator('#setQuality [data-q="auto"]')).toHaveClass(/on/);
+  await page.click('#setQuality [data-q="mid"]');
+  await expect(page.locator('#setQuality [data-q="mid"]')).toHaveClass(/on/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")))).toMatchObject({ quality: "mid", autoQuality: false });
+  noErrors(page);
+});
+
+test("too slow: fewer pixels; when that does not help, all of them back and a lower automatic quality in the menu", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; mode = "race"; setPace(1); SETTINGS.quality = "mid"; SETTINGS.autoQuality = true;
+    const at = (fps, secs) => { for (let i = 0; i < fps * secs + 1; i++) paceFps(1 / fps); return +paceScale.toFixed(2); }, out = {};
+    out.fine = at(60, 4); out.slow = at(40, 2.1); out.helped = at(60, 2.1);
+    setPace(1); at(20, 2.1); out.less = paceScale; at(20, 2.2); out.back = paceScale; out.lower = pace.lower;
+    setPace(1); at(30, 2.1); at(30, 2.1); out.capped = [paceScale, pace.lower];
+    pace.lower = true; mode = "menu"; paceMenu(); out.quality = SETTINGS.quality;
+    SETTINGS.smooth = false; mode = "race"; out.off = at(10, 5); return out;
+  });
+  expect(r.fine).toBe(1); expect(r.slow).toBe(0.85); expect(r.helped).toBe(0.85);
+  expect(r.less).toBeCloseTo(0.7); expect(r.back).toBe(1); expect(r.lower).toBe(true);
+  expect(r.capped).toEqual([1, false]); // a screen that shows 30 a second is no slow game
+  expect(r.quality).toBe("low"); expect(r.off).toBe(1);
+});

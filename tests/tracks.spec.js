@@ -1,6 +1,6 @@
 // The levels: each its own place, season and track; a road that goes up and down, the river and its bridges.
 const { test, expect } = require("@playwright/test");
-const { seed, startAndGo, noErrors } = require("./helpers");
+const { seed, inMenu, trackBuilt, startAndGo, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -18,10 +18,12 @@ test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season an
   await page.keyboard.press("ArrowUp");
   expect(await page.evaluate(() => level)).toBe(keys[keys.length - 1]);
   await page.click("#lNext");
+  await trackBuilt(page);
   expect(await page.evaluate(() => [level, T.key])).toEqual(["smaland", "smaland"]);
   await page.click("#lNext"); await page.click("#lNext");
   await expect(page.locator("#lName")).toHaveText("Jämtland");
   await expect(page.locator("#lDesc")).toHaveText("☀ Summer · Fells, a gravel road and reindeer");
+  await trackBuilt(page);
   // how far the race is: the laps times a lap's length, in all three languages
   const lap = await page.evaluate(() => num(T.len / 1000, 1) + "\u00a0km = " + num(T.len * LAPS / 1000, 1) + "\u00a0km");
   await expect(page.locator("#lLen")).toHaveText("🔁 3 laps × " + lap);
@@ -61,7 +63,7 @@ test("the old season keys still choose the track; best laps from the shorter roa
     localStorage.setItem("rallyt-best-fjall", "83.5"); localStorage.setItem("rallyt-best-jamtland", "41.2");
   });
   await page.reload();
-  await page.waitForFunction(() => typeof level !== "undefined" && T && T.key);
+  await inMenu(page);
   expect(await page.evaluate(() => [level, st.best, localStorage.getItem("rallyt-best-jamtland"), localStorage.getItem("rallyt-best-fjall")])).toEqual(["jamtland", null, null, null]);
 });
 
@@ -234,6 +236,7 @@ test("Gotland: a summer evening with headlights, the sea with its stacks, stone 
 test("Trollhättan: headlights in the rain and mist, with the lock and waterfall beside the bridges", async ({ page }) => {
   for (let n = 0; n < 3; n++) await page.click("#lPrev");
   await expect(page.locator("#lName")).toHaveText("Trollhättan");
+  await trackBuilt(page);
   for (const [lang, text] of [
     ["nl", "Göta älv, sluizen en waterval in de mist"],
     ["sv", "Göta älv, slussar och fall i dimman"],
@@ -268,6 +271,7 @@ test("Trollhättan: headlights in the rain and mist, with the lock and waterfall
 test("Roslagen: a 10 km stage up the archipelago coast, with skerries, boathouses, sailing boats and a lighthouse at the finish", async ({ page }) => {
   await page.click("#lPrev"); await page.click("#lPrev");
   await expect(page.locator("#lName")).toHaveText("Roslagen");
+  await trackBuilt(page);
   for (const [lang, text] of [
     ["nl", "Scherenkust, boothuizen en een vuurtoren"],
     ["sv", "Skärgårdskust, sjöbodar och en fyr"],
@@ -305,6 +309,7 @@ test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jum
   test.setTimeout(120000);
   await page.click("#lPrev");
   await expect(page.locator("#lName")).toHaveText("Arjeplog");
+  await trackBuilt(page);
   for (const [lang, text] of [
     ["nl", "Isväg over het meer, sprongen en een bevroren waterval"],
     ["sv", "Isväg över sjön, hopp och ett fruset fall"],

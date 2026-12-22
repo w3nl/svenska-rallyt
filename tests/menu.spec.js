@@ -1,6 +1,6 @@
 // The menu: cars, seasons, languages, the settings screen, the controls screen and installing.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors } = require("./helpers");
+const { seed, inMenu, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -61,7 +61,7 @@ test("the settings: the FPS counter goes on and stays on after a reload", async 
   await expect(page.locator("#fps")).toBeVisible();
   await expect(page.locator("#fps")).toContainText("FPS");
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   await expect(page.locator("#fps")).toBeVisible();
 });
 
@@ -100,12 +100,12 @@ test("building a car twice gives the same car, and each extra is a whole word", 
 test("the chosen car is kept by its name; a number saved before the new cars still names the same car", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("rallyt-car", "6")); // Örn, in the old list of eight
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   await expect(page.locator("#cName")).toHaveText("Örn");
   await page.keyboard.press("ArrowRight");
   expect(await page.evaluate(() => localStorage.getItem("rallyt-car"))).toBe(await page.evaluate(() => CARS[carI].name));
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   expect(await page.evaluate(() => CARS[carI].name)).toBe(await page.evaluate(() => localStorage.getItem("rallyt-car")));
 });
 
@@ -115,7 +115,7 @@ test("the camera: chosen in the settings, kept, and C switches it in a race", as
   await expect(page.locator('#setCamera [data-cam="low"]')).toHaveClass(/on/);
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   // a few frames with a long step: the camera eases all the way (60 frames are too slow on the CI machine)
   const height = () => page.evaluate(() => { run(1); for (let i = 0; i < 8; i++) render(1, 0.1); return camera.position.y - st.y; });
   await page.evaluate(() => { startRace(true); run(4 * 60); });

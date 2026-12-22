@@ -35,7 +35,7 @@ function dataTex(data, S, H, repeat) {
 }
 // how finely a texture is read, by the picture quality: at low quality with as little work as possible
 function sharp(t) {
-  const low = SETTINGS.quality === "low", a = low ? 1 : Math.min(SETTINGS.quality === "mid" ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+  const low = SETTINGS.quality === "low", a = low ? 1 : Math.min(Q().sharp, renderer.capabilities.getMaxAnisotropy());
   const min = low ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
   if (t.anisotropy !== a || t.minFilter !== min) { t.anisotropy = a; t.minFilter = min; t.needsUpdate = true; }
   return t;
@@ -160,7 +160,7 @@ function photoTile(kind, tex) {
     for (let i = 0, n = S * S; i < n; i++) for (let k = 0; k < 4; k++) out[i * 4 + k] = d[(i + k * n) * 4];
     tex.image = { data: out, width: S, height: S }; tex.needsUpdate = true; tex.photo = S;
   };
-  im.src = `vendor/textures/${kind}.webp`;
+  coming(im); im.src = `vendor/textures/${kind}.webp`;
 }
 
 // ---------- the shared light ----------
@@ -683,7 +683,7 @@ function foliage(k, arg) {
       const cv = document.createElement("canvas"), w = (cv.width = im.width), h = (cv.height = im.height), g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
       tex.image = { data: leafData(g, w, h), width: w, height: h }; tex.needsUpdate = true; tex.photo = w;
     };
-    im.src = `vendor/textures/leaf_${arg ? k + "_" + arg : k}.webp`;
+    coming(im); im.src = `vendor/textures/leaf_${arg ? k + "_" + arg : k}.webp`;
   }
   return tex;
 }
