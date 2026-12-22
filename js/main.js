@@ -1057,7 +1057,7 @@ function render(alpha, real) {
   // and the sound echoes off its walls: it swells in quickly past the portal and fades out behind it
   tunEcho += ((inTunnel(li) ? 1 : 0) - tunEcho) * Math.min(1, dt * 4);
   if (typeof tunnelEcho === "function") tunnelEcho(mode === "race" || mode === "pause" || mode === "watch" || film ? tunEcho : 0);
-  hemi.intensity = T.hemi[2] * (1 - 0.5 * tunDark); sun.intensity = T.sun[1] * (1 - 0.85 * tunDark);
+  hemi.intensity = T.hemi[2] * LIGHT.hemi * (1 - 0.5 * tunDark); sun.intensity = T.sun[1] * LIGHT.sun * (1 - 0.85 * tunDark);
   // the headlights and, on a car that has them, the rally lamps (a longer, narrower beam), each dimmer for every
   // lamp of its kind that is broken (dentCar() in world.js)
   const lampsOn = lit ? Math.max(T.lamps || 0, 0.8 * tunDark) : 0, beams = (lit && lit.userData.beams) || null;
@@ -1071,9 +1071,10 @@ function render(alpha, real) {
     rallyLight.target.position.set(p.x + sx * 60, p.y - 0.5, p.z + cz2 * 60);
   }
   // at night the lamps themselves glow brighter on the car you follow
-  if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 0.8 + 1.4 * lampsOn : m === me.lampM ? 0.8 : 0.6;
+  if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 1 + 2.2 * lampsOn : 0.12;
   if (me && me.grime) grimeCar(me, st.dirt || 0);
   stepSky(performance.now() / 1000);
+  stepLook(performance.now() / 1000, T.wind ? T.wind[1] : 3, tunDark);
   // the HUD shows the wind you feel, as an arrow (up: it blows the way you drive, a tailwind) and its strength
   // (the flags fly with the open air's wind in stepLife())
   const feel = windNow(st.idx), along = feel.x * Math.sin(ch) + feel.z * Math.cos(ch), left = feel.x * Math.cos(ch) - feel.z * Math.sin(ch);

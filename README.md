@@ -1,6 +1,6 @@
 # Svenska Rallyt
 
-A low-poly 3D rally game in the browser, set in Sweden. Pick a track somewhere in Sweden and one of fourteen classic Swedish-style rally cars, and drift round a winding forest road past falu-red cottages, birches, pines, lakes and moose. Race alone against the clock, or together with friends, peer to peer.
+A 3D rally game in the browser, set in Sweden. Pick a track somewhere in Sweden and one of fourteen classic Swedish-style rally cars, and drift round a winding forest road past falu-red cottages, birches, pines, lakes and moose. Race alone against the clock, or together with friends, peer to peer.
 
 The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follows the browser's language, `?lang=nl|en|sv` or the NL / EN / SV buttons in the menu choose and remember it. This README and the other notes in the repository are in English (en-GB).
 

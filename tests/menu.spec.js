@@ -19,7 +19,8 @@ test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
 
 test("every car builds: a shaped body, four wheels on the ground, and its description in three languages", async ({ page }) => {
   const cars = await page.evaluate(() => CARS.map((def) => {
-    const c = makeCar(def), box = new THREE.Box3().setFromObject(c.group), size = box.getSize(new THREE.Vector3());
+    const c = makeCar(def); c.group.remove(c.group.getObjectByName("under")); // the shadow on the road is no part of the car
+    const box = new THREE.Box3().setFromObject(c.group), size = box.getSize(new THREE.Vector3());
     const wheelY = c.wheels.map((w) => w.getWorldPosition(new THREE.Vector3()).y);
     return { name: def.name, wheels: c.wheels.length, len: size.z, wid: size.x, low: Math.min(...wheelY),
       shape: !!(def.shape && def.shape.body.length > 3 && def.shape.cab.length > 2), desc: ["nl", "en", "sv"].every((l) => def.desc && def.desc[l]) };

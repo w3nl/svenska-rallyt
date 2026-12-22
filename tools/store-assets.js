@@ -37,7 +37,9 @@ const SCENES = [
 function play({ level, car, drive, result, camera = "high" }) {
   SETTINGS.camera = camera;
   setLevel(level, true); setCar(Math.max(0, CARS.findIndex((c) => c.name === car)));
-  if (!drive) { for (let i = 0; i < 40; i++) render(1, 0.05); return; }
+  // the camera settles in small pictures, which are quick without a graphics card; the last one is full size
+  const settle = () => { const ratio = renderer.getPixelRatio(); renderer.setPixelRatio(0.1); for (let i = 0; i < 40; i++) render(1, 0.05); renderer.setPixelRatio(ratio); render(1, 0.05); };
+  if (!drive) { settle(); return; }
   startRace(true); run(4 * 60);
   run(Math.round(drive * 60), () => {
     // aim at the road a little ahead; ease off at speed so the car stays on the road
@@ -46,7 +48,7 @@ function play({ level, car, drive, result, camera = "high" }) {
     input.steer = Math.max(-1, Math.min(1, d * 2.5)); input.gas = st.vf > 22 ? 0.4 : 1; input.brake = 0; input.hand = false;
   });
   if (result) { st.laps = [61.84, 59.27, 58.93]; st.best = 58.93; finish(); }
-  for (let i = 0; i < 40; i++) render(1, 0.05);
+  settle();
 }
 
 async function main() {
@@ -56,12 +58,14 @@ async function main() {
   try {
     browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
     for (let k = 0; k < 50; k++) { try { await fetch(BASE); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 100)); } }
-    for (const lang of LANGS) {
+    // the languages side by side: drawing at this size without a graphics card takes seconds a frame
+    await Promise.all(LANGS.map(async (lang) => {
       const dir = path.join(OUT, lang);
       fs.rmSync(dir, { recursive: true, force: true });
       fs.mkdirSync(dir, { recursive: true });
       // 960×540 at twice the pixels: 1920×1080, with the HUD and menus at the size a phone shows them
       const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
+      page.setDefaultTimeout(300_000);
       page.on("pageerror", (e) => console.error(lang, e.message));
       await page.goto(BASE + "?lang=" + lang);
       await page.evaluate((lang) => {
@@ -71,6 +75,7 @@ async function main() {
       await page.reload();
       await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu");
       await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (fn) => (fn === tick ? 0 : raf(fn)); }); // the game stands still between the scenes
       for (const [n, scene] of SCENES.entries()) {
         await page.evaluate(() => { if (mode !== "menu") toMenu(); });
         await page.evaluate(play, scene);
@@ -85,6 +90,7 @@ async function main() {
       await page.evaluate(() => { dispatchEvent(new Event("resize")); for (let i = 0; i < 10; i++) render(1, 0.05); });
       const shot = "data:image/png;base64," + (await page.screenshot({ type: "png" })).toString("base64");
       const card = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });
+      card.setDefaultTimeout(300_000);
       await card.setContent(`<!doctype html><meta charset="utf-8">
         <style>${FONTS}html,body{margin:0;width:1024px;height:500px;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
         .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -100,7 +106,7 @@ async function main() {
       await card.close();
       await page.close();
       console.log("store artwork in " + path.relative(ROOT, dir) + "/");
-    }
+    }));
   } finally {
     if (browser) await browser.close();
     server.kill(); // also when the browser did not start, so the port is free again

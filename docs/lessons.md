@@ -148,3 +148,17 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   uses plain gravity and a higher cap, and the car must also stop driving, gripping and steering while it flies, or
   it turns in mid-air as if on the road. Mark the flight until it touches down again (`st.air`), not by its height in
   this step, or the landing's thump is missed.
+- **How the game looks must never change where things stand.** Every player builds the same world from `rnd()`, so what
+  depends on the picture quality or is only for the eye (textures, twigs, grass, the stones in a wall) takes its random
+  from `ownRnd()`. A test builds a level at low and at high quality and compares every obstacle.
+- **r128 has no colour management we can switch on halfway.** Turning on `outputEncoding` would have changed every sky,
+  sprite and sign at once. Patching the standard material's shader (linear light, film curve, back to the screen) left
+  those alone; the levels' light numbers stayed too, scaled once by `LIGHT`.
+- **An open shell shows its inside.** The dark hill over a tunnel looked like a lighting fault, but it was the unlit
+  underside of the mountain's back, seen over a portal with a flat top. Look at what you see before tuning its light.
+- **Count the things to draw, not only the triangles.** A cottage of small boxes (window frames, panes, posts) was over
+  a hundred draw calls; `fuse()` makes it one per material.
+- **Low quality must stay cheap without a graphics card.** The tests and old phones draw in software or nearly so. The
+  first textured version took 504 ms a frame there against 90 before, and the suite crawled. What helped most: plain
+  mipmaps without anisotropy, one texture read instead of three (`LK_FLAT`), and drawing the land and the sky last, so
+  that hardly a pixel is worked out twice (`renderOrder`). Measure a frame at low quality after changing a shader.

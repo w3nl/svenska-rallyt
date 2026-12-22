@@ -187,7 +187,7 @@ test("a forest level is real forest along the road, open land stays open, and no
     }
     // only the cells near the camera are drawn
     buildWorld("smaland"); stepTrees(S[0].x, S[0].z);
-    out.drawn = life.trees.filter((c) => c.meshes[0].visible).length; out.all = life.trees.length;
+    out.drawn = life.trees.filter((c) => c.meshes.some((m) => m.visible)).length; out.all = life.trees.length;
     return out;
   });
   for (const lv of Object.keys(r).filter((k) => r[k].forest != null)) {

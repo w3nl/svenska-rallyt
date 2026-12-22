@@ -2,7 +2,7 @@
 
 ## What Svenska Rallyt stands for
 
-Svenska Rallyt is an original low-poly rally game in the browser, set in Sweden in summer and in winter. You drive classic Swedish-style rally cars round a winding road, alone against the clock or together with friends, peer to peer.
+Svenska Rallyt is an original rally game in the browser, set in Sweden in summer and in winter. You drive classic Swedish-style rally cars round a winding road, alone against the clock or together with friends, peer to peer.
 
 The foundations:
 
@@ -10,7 +10,8 @@ The foundations:
 - **Fair and clear.** The same inputs always drive the same way (a fixed time step), on every device. Lap times are true, also when a tab was in the background.
 - **Play anywhere.** Keyboard, controller and touch, on a computer, a phone held sideways and a tablet; installable as an app and playable offline (racing together needs the internet).
 - **Together without a server.** Rooms with a code; the cars go straight from browser to browser over WebRTC. A race that has started is not joined halfway: newcomers watch it and race the next one.
-- **Our own work.** The cars are our own low-poly designs in the spirit of classic Swedish cars, recognisable by the real models' characteristic features, but with names of their own and no real brand names, badges or logos; everything is drawn in code.
+- **Our own work.** The cars are our own designs in the spirit of classic Swedish cars, recognisable by the real models' characteristic features, but with names of their own and no real brand names, badges or logos; everything is drawn in code.
+- **Beautiful, and still quick.** Smooth shapes, textured ground, foliage, water and lacquer in real light, all made in code when the game starts; the picture quality setting scales it down for a slow device and never changes the race itself.
 - **Three languages:** Dutch (nl-NL), English (en-GB) and Swedish (sv-SE).
 
 ## Technical basics
