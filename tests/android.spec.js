@@ -1,7 +1,7 @@
 // What the Android app (android/) uses from the game: the Back button (window.appBack) and the controller it passes
 // on itself (window.__nativePad), with analogue triggers and a press counter per button.
 const { test, expect } = require("@playwright/test");
-const { seed, startAndGo, noErrors } = require("./helpers");
+const { seed, inMenu, startAndGo, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -57,7 +57,7 @@ test("the app shares a website invitation with the track and version", async ({ 
     await route.fulfill({ response: await request.get("http://127.0.0.1:4191/" + url.pathname.replace("/assets/game/", "") + url.search) });
   });
   await page.goto("https://appassets.androidplatform.net/assets/game/?lang=en");
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   const result = await page.evaluate(() => {
     NET.room = { leave() {} }; NET.host = true; NET.code = "ABCDE";
     setLevel("dalarna"); showRoomLink();

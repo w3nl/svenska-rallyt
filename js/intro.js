@@ -182,7 +182,7 @@ function introFrame(dt, alpha) {
   });
   INTRO.cars.forEach((c, k) => {
     const p = pose[k], g = c.mesh.group;
-    g.position.set(p.x, p.y, p.z); g.rotation.y = p.h;
+    g.position.set(p.x, p.y, p.z); g.rotation.y = p.h; tiltCar(g, p.i, 1);
     c.mesh.body.rotation.z = p.roll; c.mesh.body.rotation.x = p.pitch;
     c.mesh.wheels[0].rotation.y = c.mesh.wheels[1].rotation.y = p.steer * 0.45;
     c.mesh.wheels.forEach((w) => { w.children[0].rotation.x += p.v * dt / (c.def.shape.r || 0.42); });
@@ -220,8 +220,9 @@ function introCam(sh, pose, u, dt) {
   if (kind === "side") {
     if (!INTRO.cam) { // where the leader is a little past the middle of the shot, on the outside of the bend
       const q = Math.round(INTRO.plan.steps * (sh.camAt || 0.5)), w = INTRO.plan.cars[0][q], s = S[w.i], k = INTRO.plan.kap[w.i];
-      const side = k > 0 ? -1 : 1, off = W / 2 + (sh.camOff || 9);
-      const x = s.x + s.nx * side * off, z = s.z + s.nz * side * off;
+      const side = k > 0 ? -1 : 1;
+      let off = W / 2 + (sh.camOff || 9), x, z; // nearer the road when it would stand among a tree's branches
+      for (; ; off -= 0.7) { x = s.x + s.nx * side * off; z = s.z + s.nz * side * off; if (off < W / 2 + 2.5 || !obstacles.some((o) => o.kind === "tree" && Math.hypot(o.x - x, o.z - z) < 4.5)) break; }
       INTRO.cam = { x, z, y: Math.max(s.y, groundY(x, z)) + (sh.camUp || 3) };
     }
     pos = INTRO.cam; look = { x: L.x, y: L.y + 0.9, z: L.z }; fov = 42;

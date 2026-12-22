@@ -30,6 +30,7 @@ test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("a tree head-on bends the front: dents, less power, steam, the HUD shows it, and a new race repairs it", async ({ page }) => {
   await startAndGo(page);
+  const lampsNew = await page.evaluate(() => { render(1, 1 / 60); return me.lampM.emissiveIntensity; }); // before the crash
   const r = await page.evaluate(() => {
     const hit = crash("tree", 0);
     const dented = dentDepth();
@@ -51,7 +52,7 @@ test("a tree head-on bends the front: dents, less power, steam, the HUD shows it
   expect(r.bar).toBeGreaterThan(5);
   // a new race: as good as new
   const n = await page.evaluate(() => { startRace(true); render(1, 1 / 60); return { d: carHealth(), dent: dentDepth(), hud: $("dmgBox").hidden, lamps: me.lampM.emissiveIntensity }; });
-  expect(n).toEqual({ d: 1, dent: 0, hud: true, lamps: 0.8 });
+  expect(n).toEqual({ d: 1, dent: 0, hud: true, lamps: lampsNew });
 });
 
 test("a nudge leaves no mark, a soft straw bale hardly any, and a bent side pulls the steering towards it", async ({ page }) => {

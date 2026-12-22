@@ -23,16 +23,25 @@ test("the flags wave: their free end moves, the edge at the pole stays", async (
 });
 
 test("spectators cheer and hop when a car comes by, and stand still when it is far away", async ({ page }) => {
+  await page.waitForFunction(() => !!figures);
   const r = await page.evaluate(() => {
-    const L = life.people, p = L.list[0], m = new THREE.Matrix4(), y = () => (L.torso.getMatrixAt(0, m), m.elements[13]);
-    const arm = () => (L.arms.getMatrixAt(1, m), m.elements[5]); // the right arm: up is negative (it hangs down)
-    posePeople(0.2, 1e9, 1e9); const far = [y(), arm()];
-    let high = -1e9, up = 1e9;
-    for (let t = 0; t < 1.2; t += 0.05) { posePeople(t, p.x, p.z); high = Math.max(high, y()); up = Math.min(up, arm()); }
-    return { far, high, up };
+    const L = life.people, p = L.list[0], m = new THREE.Matrix4(), out = {};
+    // the simple figures, and the models that take their place (iPose: left arm, right arm, hop); an arm hangs down at 0
+    const simple = { y: () => (L.torso.getMatrixAt(0, m), m.elements[13]), arm: () => (L.arms.getMatrixAt(1, m), -m.elements[5]) };
+    const model = { y: () => p.fig.m.geometry.attributes.iPose.getZ(p.fig.j), arm: () => -Math.cos(p.fig.m.geometry.attributes.iPose.getY(p.fig.j)) };
+    for (const [k, see] of [["simple", simple], ["model", model]]) {
+      if (k === "simple") { const f = figures; figures = null; drawCrowd(L); figures = f; } else drawCrowd(L);
+      posePeople(0.2, 1e9, 1e9); const far = see.y();
+      let high = -1e9, up = -1e9;
+      for (let t = 0; t < 1.2; t += 0.05) { posePeople(t, p.x, p.z); high = Math.max(high, see.y()); up = Math.max(up, see.arm()); }
+      out[k] = { hop: high - far, up };
+    }
+    return out;
   });
-  expect(r.high).toBeGreaterThan(r.far[0] + 0.1); // a hop
-  expect(r.up).toBeLessThan(-0.5); // an arm up in the air
+  for (const k of ["simple", "model"]) {
+    expect(r[k].hop).toBeGreaterThan(0.1);
+    expect(r[k].up).toBeGreaterThan(0.5); // an arm up in the air
+  }
 });
 
 for (const lv of ["smaland", "jamtland", "abisko"]) {
@@ -187,7 +196,7 @@ test("a forest level is real forest along the road, open land stays open, and no
     }
     // only the cells near the camera are drawn
     buildWorld("smaland"); stepTrees(S[0].x, S[0].z);
-    out.drawn = life.trees.filter((c) => c.meshes[0].visible).length; out.all = life.trees.length;
+    out.drawn = life.trees.filter((c) => c.meshes.some((m) => m.visible)).length; out.all = life.trees.length;
     return out;
   });
   for (const lv of Object.keys(r).filter((k) => r[k].forest != null)) {

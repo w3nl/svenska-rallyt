@@ -159,3 +159,55 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   uses plain gravity and a higher cap, and the car must also stop driving, gripping and steering while it flies, or
   it turns in mid-air as if on the road. Mark the flight until it touches down again (`st.air`), not by its height in
   this step, or the landing's thump is missed.
+- **How the game looks must never change where things stand.** Every player builds the same world from `rnd()`, so what
+  depends on the picture quality or is only for the eye (textures, twigs, grass, the stones in a wall) takes its random
+  from `ownRnd()`. A test builds a level at low and at high quality and compares every obstacle.
+- **r128 has no colour management we can switch on halfway.** Turning on `outputEncoding` would have changed every sky,
+  sprite and sign at once. Patching the standard material's shader (linear light, film curve, back to the screen) left
+  those alone; the levels' light numbers stayed too, scaled once by `LIGHT`.
+- **An open shell shows its inside.** The dark hill over a tunnel looked like a lighting fault, but it was the unlit
+  underside of the mountain's back, seen over a portal with a flat top. Look at what you see before tuning its light.
+- **Count the things to draw, not only the triangles.** A cottage of small boxes (window frames, panes, posts) was over
+  a hundred draw calls; `fuse()` makes it one per material.
+- **Low quality must stay cheap without a graphics card.** The tests and old phones draw in software or nearly so. The
+  first textured version took 504 ms a frame there against 90 before, and the suite crawled. What helped most: plain
+  mipmaps without anisotropy, one texture read instead of three (`LK_FLAT`), and drawing the land and the sky last, so
+  that hardly a pixel is worked out twice (`renderOrder`). Measure a frame at low quality after changing a shader.
+- **Photographs without losing the seasons.** A photo's own colour would give every season the same grass. The photo
+  textures keep only relief, light and dark, and warm and cool (one channel each), so the level's colour stays in charge
+  and it costs no extra texture read. Take the large light and dark areas out first, and soften lone dark spots, or the
+  eye finds the tile again and again (footprints in the snow were the worst).
+- **Nothing may wait for a download.** Textures and models replace a simple version that is already there. A test blocks
+  them all and still races, and another compares every obstacle with and without them.
+- **A crowd needs no skeleton.** One weight per point (how much it moves with an arm) and a pose per instance lift the
+  arms in the shader, and in the shadow's shader too, or people wave while their shadows stand still.
+- **A far tree seen from the side.** Flat whorls of branches look right from above, but float like plates against the
+  sky: far trees need branches that hang steeply, and a trunk up to the top.
+- **Measure where the time goes before making anything faster.** At low quality a frame took twice as long as before the
+  new graphics, and CI ran out of time. Three guesses at the shader won nothing. What did: skipping a headlight that is
+  off (both cost every pixel, by day too), and plain boxes for the thousands of fence rails and posts (a rounded one has
+  a lot more triangles). Compare with `main` in a worktree on another port, one change at a time.
+- **Every shader program is paid for at the start.** About 0.1 s each in software: 29 instead of 8 made the start 3 s
+  slower. Prefer a uniform to a define where the difference is small.
+- **A heavy test starves its neighbours.** Tests at high quality use a small viewport; what they check is not in the
+  picture's size, and menu tests beside them ran into their time limit.
+- **A start in steps needs a mode of its own.** The game now starts over several frames (`mode` `"load"`). Tests that
+  looked for a global or a filled `S` went on too early: wait for `mode === "menu"` (`inMenu()`), and for the track you
+  picked with `trackBuilt()`. A race started from the menu comes after its loading card, so wait for `mode === "race"`.
+- **A quiet moment may never come.** On a slow device the browser is never idle, so work for the background needs a time
+  limit (`requestIdleCallback` with `timeout`), and Start may not wait for all of it.
+- **Fewer pixels only help when pixels are the problem.** When the frame rate does not improve, `paceFps()` gives the
+  sharp picture back and lowers the quality instead. A steady 30 is a screen or a battery saver, not a slow game.
+- **A car is recognised by its lamps, openings and windows, not by its bulk.** The modern cars looked like toys while
+  their lamps and grilles were boxes stuck on. Laid onto the body as outlines that follow its curves, and with the
+  windows cut out of one side panel, the same bodies were recognisable at once. Work from photos: note where a part
+  starts and ends along the body, then give those points.
+- **A test may never count on the machine's speed.** The same shard took 10 minutes one time and 39 the next, and tests
+  failed on it that had nothing wrong. So: note a state at the moment it happens instead of looking for it afterwards,
+  step frames without drawing (`installFrameStepper`), let tests draw at half sharpness (`seed()`), and record a trace
+  only on a retry. After every `goto()` or `reload()` of the game comes `await inMenu(page)`. To find what is shaky, run
+  the suite with more workers than the machine has cores.
+- **Look at a car from the side on a slope.** Only the body followed the slope (your own car's), and the others' not at
+  all, so uphill the front wheels sank into the road and a low nose seemed to dig in. From behind nobody saw it.
+- **Your own car is built before the first level**, so `makeCar()` may not read `T`: with one car saved as the choice
+  the game stopped on its loading screen. A test that looked like a slow machine was right; repeat it before blaming one.

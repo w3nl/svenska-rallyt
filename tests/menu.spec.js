@@ -1,6 +1,6 @@
 // The menu: cars, seasons, languages, the settings screen, the controls screen and installing.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors } = require("./helpers");
+const { seed, inMenu, installFrameStepper, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -19,7 +19,8 @@ test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
 
 test("every car builds: a shaped body, four wheels on the ground, and its description in three languages", async ({ page }) => {
   const cars = await page.evaluate(() => CARS.map((def) => {
-    const c = makeCar(def), box = new THREE.Box3().setFromObject(c.group), size = box.getSize(new THREE.Vector3());
+    const c = makeCar(def); c.group.remove(c.group.getObjectByName("under")); // the shadow on the road is no part of the car
+    const box = new THREE.Box3().setFromObject(c.group), size = box.getSize(new THREE.Vector3());
     const wheelY = c.wheels.map((w) => w.getWorldPosition(new THREE.Vector3()).y);
     return { name: def.name, wheels: c.wheels.length, len: size.z, wid: size.x, low: Math.min(...wheelY),
       shape: !!(def.shape && def.shape.body.length > 3 && def.shape.cab.length > 2), desc: ["nl", "en", "sv"].every((l) => def.desc && def.desc[l]) };
@@ -60,7 +61,7 @@ test("the settings: the FPS counter goes on and stays on after a reload", async 
   await expect(page.locator("#fps")).toBeVisible();
   await expect(page.locator("#fps")).toContainText("FPS");
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   await expect(page.locator("#fps")).toBeVisible();
 });
 
@@ -99,12 +100,12 @@ test("building a car twice gives the same car, and each extra is a whole word", 
 test("the chosen car is kept by its name; a number saved before the new cars still names the same car", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("rallyt-car", "6")); // Örn, in the old list of eight
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   await expect(page.locator("#cName")).toHaveText("Örn");
   await page.keyboard.press("ArrowRight");
   expect(await page.evaluate(() => localStorage.getItem("rallyt-car"))).toBe(await page.evaluate(() => CARS[carI].name));
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
+  await inMenu(page);
   expect(await page.evaluate(() => CARS[carI].name)).toBe(await page.evaluate(() => localStorage.getItem("rallyt-car")));
 });
 
@@ -114,9 +115,10 @@ test("the camera: chosen in the settings, kept, and C switches it in a race", as
   await expect(page.locator('#setCamera [data-cam="low"]')).toHaveClass(/on/);
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect.poll(() => page.evaluate(() => typeof mode !== "undefined" && mode)).toBe("menu");
-  // a few frames with a long step: the camera eases all the way (60 frames are too slow on the CI machine)
-  const height = () => page.evaluate(() => { run(1); for (let i = 0; i < 8; i++) render(1, 0.1); return camera.position.y - st.y; });
+  await inMenu(page);
+  // frames with a long step: the camera eases all the way
+  await page.evaluate(installFrameStepper);
+  const height = () => page.evaluate(() => { run(1); frames(8, 0.1); return camera.position.y - st.y; });
   await page.evaluate(() => { startRace(true); run(4 * 60); });
   expect(await page.evaluate(() => SETTINGS.camera)).toBe("low");
   const low = await height();

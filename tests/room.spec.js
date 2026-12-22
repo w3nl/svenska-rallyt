@@ -1,7 +1,7 @@
 // Racing together in a room: who starts, seeing each other on the grid, the countdown together.
 // WebRTC does not run in the test browser, so the room is faked: NET.room set, messages caught in NET.send.
 const { test, expect } = require("@playwright/test");
-const { seed, installFrameStepper, noErrors } = require("./helpers");
+const { seed, inMenu, installFrameStepper, noErrors } = require("./helpers");
 
 // a stand-in for the P2P library, so a link can really join (WebRTC does not run in the test browser), also when
 // the address bar holds a room's link and a test reloads the page
@@ -159,6 +159,7 @@ test("making a room makes you its starter, also after a reload; a joined code do
   const r = await page.evaluate(() => [roomHost("AAAAA", true), roomHost("AAAAA"), roomHost("BBBBB")]);
   expect(r).toEqual([true, true, false]);
   await page.reload();
+  await inMenu(page); // the link is read when the game has started
   expect(await page.evaluate(() => [roomHost("AAAAA"), roomHost("BBBBB")])).toEqual([true, false]);
 });
 
@@ -386,6 +387,7 @@ test("a player on another version shows up with a warning in the room", async ({
 test("opening a link on the same version loads the host's track and joins as a guest", async ({ page }) => {
   const v = await page.evaluate(() => GAME_VERSION);
   await page.goto(`/?lang=en&room=QWERT&level=abisko&v=${v}`);
+  await inMenu(page); // the link is read when the game has started
   await expect.poll(() => page.evaluate(() => netOn() && [NET.code, NET.host, level])).toEqual(["QWERT", false, "abisko"]);
   await expect(page.locator("#versionBox")).toBeHidden();
 });
@@ -393,10 +395,12 @@ test("opening a link on the same version loads the host's track and joins as a g
 test("opening a link from another version tells you so instead of joining", async ({ page }) => {
   const v = await page.evaluate(() => GAME_VERSION);
   await page.goto(`/?lang=en&room=QWERT&level=abisko&v=${v + 1}`);
+  await inMenu(page); // the link is read when the game has started
   await expect(page.locator("#versionMsg")).toHaveText(`This room plays version ${v + 1}; you have version ${v}. Update the game to join.`);
   await expect(page.locator("#reload")).toBeVisible();
   expect(await page.evaluate(() => [NET.code, level])).toEqual(["", "smaland"]);
   await page.goto(`/?lang=en&room=QWERT&v=${v - 1}`);
+  await inMenu(page); // the link is read when the game has started
   await expect(page.locator("#versionMsg")).toContainText("Ask the host to reload the page");
   await expect(page.locator("#reload")).toBeHidden();
 });
@@ -416,6 +420,7 @@ test("a guest's invitation link carries the host's track, also while the guest's
 test("the version message follows a change of language", async ({ page }) => {
   const v = await page.evaluate(() => GAME_VERSION);
   await page.goto(`/?lang=en&room=QWERT&v=${v + 1}`);
+  await inMenu(page); // the link is read when the game has started
   await expect(page.locator("#versionMsg")).toContainText("Update the game to join");
   await page.locator('#langs button[data-lang="nl"]').click();
   await expect(page.locator("#versionMsg")).toContainText("Werk het spel bij om mee te doen");

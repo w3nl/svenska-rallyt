@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 44;
+const GAME_VERSION = 45;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -14,14 +14,44 @@ const STANDALONE = ANDROID_APP || matchMedia("(display-mode: standalone)").match
 
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
-  quality: matchMedia("(pointer: coarse)").matches ? "mid" : "high",
+  quality: "auto", autoQuality: true, smooth: true,
   fps: false, camera: "high", map: true, tilt: false, damage: "hit", wind: true
 };
+// What each picture quality means: ratio the most pixels per CSS pixel, over drawing more pixels than the screen has
+// (smoother edges), shadow the shadow map, sharp how finely textures are read at a slant, grass and lupins. How far
+// trees keep their branches and grass grows is TREE_NEAR and GRASS_FAR in world.js.
+const QUALITY = {
+  low: { ratio: 1, over: 1, shadow: 0, sharp: 1, grass: 0, lupins: 0 },
+  mid: { ratio: 1.5, over: 1, shadow: 1024, sharp: 4, grass: 0.5, lupins: 1 },
+  high: { ratio: 2, over: 1, shadow: 2048, sharp: 8, grass: 1, lupins: 1 },
+  ultra: { ratio: 3, over: 1.5, shadow: 4096, sharp: 16, grass: 1.8, lupins: 1 }
+};
+// "Automatic" (autoQuality): a first guess from the device, and a step down when it turns out too slow (paceFps()).
+// Ultra is only ever chosen by the player.
+function guessQuality() {
+  let gpu = "";
+  try {
+    const gl = document.createElement("canvas").getContext("webgl"), x = gl.getExtension("WEBGL_debug_renderer_info");
+    gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    const lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+  } catch (_) { /* no idea, then */ }
+  const cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8;
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu)) return "low"; // no graphics card at all
+  if (matchMedia("(pointer: coarse)").matches) return cores <= 4 || mem <= 3 ? "low" : "mid";
+  return cores <= 4 || mem <= 4 ? "mid" : "high";
+}
 const SETTINGS = (() => {
-  try { return Object.assign({}, SETTINGS_DEFAULT, JSON.parse(localStorage.getItem("rallyt-settings") || "{}")); }
-  catch (_) { return Object.assign({}, SETTINGS_DEFAULT); }
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem("rallyt-settings") || "{}") || {}; } catch (_) { /* no storage */ }
+  // a quality kept from before there was an automatic one was the player's own
+  if (QUALITY[kept.quality] && kept.autoQuality === undefined) kept.autoQuality = false;
+  return Object.assign({}, SETTINGS_DEFAULT, kept);
 })();
-if (!["low", "mid", "high"].includes(SETTINGS.quality)) SETTINGS.quality = SETTINGS_DEFAULT.quality;
+if (!Object.prototype.hasOwnProperty.call(QUALITY, SETTINGS.quality)) { SETTINGS.autoQuality = true; SETTINGS.quality = guessQuality(); }
+const Q = () => QUALITY[SETTINGS.quality];
+const fine = () => SETTINGS.quality === "high" || SETTINGS.quality === "ultra"; // the full shapes and lacquer
+let paceScale = 1; // how much of its resolution is left when the game is too slow (paceFps())
+const pixelRatio = () => Math.max(0.4, Math.min(devicePixelRatio * Q().over, Q().ratio) * paceScale);
 // the race camera: D metres behind the car, H above it, looking at a point ahead metres in front and up metres up;
 // on a screen held upright it stands further back (port). C in a race goes to the next one.
 const CAMS = {
@@ -36,21 +66,13 @@ if (!DAMAGE_SHOW.includes(SETTINGS.damage)) SETTINGS.damage = "hit";
 function nextCamera() { const k = Object.keys(CAMS); SETTINGS.camera = k[(k.indexOf(SETTINGS.camera) + 1) % k.length]; saveSettings(); }
 function saveSettings() { try { localStorage.setItem("rallyt-settings", JSON.stringify(SETTINGS)); } catch (_) {} }
 
-// what each picture quality means
-const QUALITY = {
-  low: { ratio: 1, shadow: 0, grass: 0, lupins: 0 },
-  mid: { ratio: 1.5, shadow: 1024, grass: 0.5, lupins: 1 },
-  high: { ratio: 2, shadow: 2048, grass: 1, lupins: 1 }
-};
-const Q = () => QUALITY[SETTINGS.quality];
-
 // ---------- the settings screen ----------
 let settingsFrom = "choose";
 
 function buildSettings() {
   const on = (k) => (SETTINGS[k] ? t("on") : t("off"));
   const sw = (id, key, label) => `<div class="setrow"><span>${t(label)}</span><button id="${id}" role="switch" aria-checked="${!!SETTINGS[key]}" class="toggle">${on(key)}</button></div>`;
-  const q = ["low", "mid", "high"].map((k) => `<button data-q="${k}" class="${SETTINGS.quality === k ? "on" : ""}">${t("q_" + k)}</button>`).join("");
+  const auto = SETTINGS.autoQuality, q = ["auto", ...Object.keys(QUALITY)].map((k) => `<button data-q="${k}" class="${(auto ? "auto" : SETTINGS.quality) === k ? "on" : ""}">${t("q_" + k)}${auto && k === "auto" ? " · " + t("q_" + SETTINGS.quality) : ""}</button>`).join("");
   const cam = Object.keys(CAMS).map((k) => `<button data-cam="${k}" class="${SETTINGS.camera === k ? "on" : ""}">${t("cam_" + k)}</button>`).join("");
   const dmg = DAMAGE_SHOW.map((k) => `<button data-dmg="${k}" class="${SETTINGS.damage === k ? "on" : ""}">${t("dmg_" + k)}</button>`).join("");
   const langs = Object.keys(LANGS).map((l) => `<button data-setlang="${l}" lang="${l}" class="${LANG === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("");
@@ -61,8 +83,10 @@ function buildSettings() {
     sw("setEngine", "engine", "engineSound") +
     sw("setEffects", "effects", "effectsSound") +
     `<h2>${t("picture")}</h2>` +
-    `<div class="setrow"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
+    `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +
+    sw("setSmooth", "smooth", "smooth") +
+    `<p class="help">${t("smoothHelp")}</p>` +
     `<div class="setrow"><span>${t("camera")}</span><div class="seg3" id="setCamera">${cam}</div></div>` +
     `<p class="help">${t("cameraHelp")}</p>` +
     sw("setMap", "map", "showMap") +
@@ -84,11 +108,14 @@ function buildSettings() {
   toggle("setMap", "map");
   toggle("setWind", "wind");
   toggle("setFps", "fps", applyFps);
+  toggle("setSmooth", "smooth", () => setPace(1));
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
   document.querySelectorAll("#setQuality button").forEach((b) => (b.onclick = () => {
-    if (SETTINGS.quality === b.dataset.q) return;
-    SETTINGS.quality = b.dataset.q; saveSettings(); applyQuality(true); refreshSettings("q:" + b.dataset.q);
+    const auto = b.dataset.q === "auto", was = SETTINGS.quality;
+    if (auto ? SETTINGS.autoQuality : !SETTINGS.autoQuality && was === b.dataset.q) return;
+    SETTINGS.autoQuality = auto; SETTINGS.quality = auto ? guessQuality() : b.dataset.q; saveSettings(); paceScale = 1;
+    if (SETTINGS.quality !== was) applyQuality(true); else setPace(1); refreshSettings("q:" + b.dataset.q);
   }));
   document.querySelectorAll("#setCamera button").forEach((b) => (b.onclick = () => { SETTINGS.camera = b.dataset.cam; saveSettings(); refreshSettings("c:" + b.dataset.cam); }));
   document.querySelectorAll("#setDamage button").forEach((b) => (b.onclick = () => { SETTINGS.damage = b.dataset.dmg; saveSettings(); refreshSettings("d:" + b.dataset.dmg); }));
@@ -118,7 +145,7 @@ function closeSettings() {
 // ---------- picture ----------
 function applyQuality(rebuild) {
   const q = Q();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.ratio));
+  renderer.setPixelRatio(pixelRatio());
   sun.castShadow = q.shadow > 0;
   if (q.shadow && sun.shadow.mapSize.x !== q.shadow) {
     sun.shadow.mapSize.setScalar(q.shadow);
@@ -127,6 +154,38 @@ function applyQuality(rebuild) {
   // the same season gives the same track, so a race carries on where it was; only the menu puts the car back
   if (rebuild && typeof level !== "undefined") { buildWorld(level); if (mode === "menu") menuPlace(true); }
   resize();
+}
+
+// Keeping it smooth (SETTINGS.smooth): when the frames come too slowly the picture is drawn with fewer pixels, and with
+// more again when there is time to spare. When fewer pixels do not help, it is not the pixels: then it goes back to all
+// of them, and with the automatic quality the next menu takes a step down. A screen that shows 30 a second (a phone
+// saving its battery) looks the same as a slow game, but nothing helps there: it is left alone.
+const pace = { n: 0, time: 0, good: 0, before: 0, from: 1, top: 1, off: false, lower: false };
+function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0 }); if (k === 1) Object.assign(pace, { top: 1, off: false, lower: false }); applyPixels(); }
+function applyPixels() { if (Math.abs(renderer.getPixelRatio() - pixelRatio()) > 0.01) renderer.setPixelRatio(pixelRatio()); }
+function paceFps(real) {
+  if (!SETTINGS.smooth || pace.off || real > 1 || document.hidden || (mode !== "race" && mode !== "watch")) { pace.n = pace.time = 0; return; }
+  pace.n++; pace.time += real;
+  if (pace.time < 2) return;
+  const fps = pace.n / pace.time; pace.n = pace.time = 0;
+  if (pace.before) { // did the last step down help?
+    const helped = fps > pace.before * 1.08; pace.before = 0;
+    if (!helped && fps < 45) { const capped = fps > 28 && fps < 31.5; paceScale = pace.from; pace.off = true; pace.lower = !capped; applyPixels(); return; }
+  }
+  if (fps < 45 && paceScale > 0.5) {
+    pace.before = fps; pace.from = paceScale; pace.top = Math.min(pace.top, paceScale); pace.good = 0;
+    paceScale = Math.max(0.5, paceScale * (fps < 28 ? 0.7 : 0.85)); applyPixels();
+  } else if (fps < 35) { pace.lower = true; pace.good = 0; }
+  else if (fps > 57 && paceScale < pace.top - 0.05) { if (++pace.good >= 4) { pace.good = 0; paceScale = Math.min(pace.top - 0.05, paceScale + 0.1); applyPixels(); } }
+  else pace.good = 0;
+}
+// back in the menu: a step down that the automatic quality needs
+function paceMenu() {
+  if (!pace.lower || !SETTINGS.autoQuality) return;
+  const steps = Object.keys(QUALITY), i = steps.indexOf(SETTINGS.quality); pace.lower = false;
+  if (i < 1) return;
+  SETTINGS.quality = steps[i - 1]; saveSettings(); paceScale = 1; Object.assign(pace, { top: 1, off: false, before: 0, good: 0 });
+  applyQuality(true);
 }
 
 let fpsFrames = 0, fpsTime = 0;
@@ -168,7 +227,11 @@ function installHelp() {
 if ("serviceWorker" in navigator && !EMBEDDED && !ANDROID_APP && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
   const hadWorker = !!navigator.serviceWorker.controller; // the first install of all is no update
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) newVersionReady(); });
-  addEventListener("load", () => {
+  // the whole game is fetched for offline play once it runs (startGame() in main.js), not while it is still starting
+  let asked = false;
+  addEventListener("load", () => setTimeout(() => dispatchEvent(new Event("rallytready")), 12000)); // whatever happens: how else would a repair arrive
+  addEventListener("rallytready", () => {
+    if (asked) return; asked = true;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
       const check = () => reg.update().catch(() => {}); // offline: try again later
       check();

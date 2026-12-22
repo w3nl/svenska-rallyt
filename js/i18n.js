@@ -227,13 +227,27 @@ const STR = {
   effectsSound: { nl: "Effecten", en: "Effects", sv: "Effekter" },
   picture: { nl: "Beeld", en: "Picture", sv: "Bild" },
   quality: { nl: "Kwaliteit", en: "Quality", sv: "Kvalitet" },
+  q_auto: { nl: "Automatisch", en: "Automatic", sv: "Automatisk" },
+  q_ultra: { nl: "Ultra", en: "Ultra", sv: "Ultra" },
+  smooth: { nl: "Vloeiend houden", en: "Keep it smooth", sv: "Håll det mjukt" },
+  smoothHelp: {
+    nl: "Tekent met minder beeldpunten zodra het spel te traag wordt, en weer met meer als het kan.",
+    en: "Draws fewer pixels as soon as the game gets too slow, and more again when it can.",
+    sv: "Ritar färre bildpunkter så snart spelet går för långsamt, och fler igen när det går."
+  },
+  loadTip1: { nl: "Tik de handrem aan om de staart om een krappe bocht te gooien.", en: "Tap the handbrake to swing the tail round a tight bend.", sv: "Nyp i handbromsen för att få runt bakdelen i en snäv kurva." },
+  loadTip2: { nl: "Op ijs en sneeuw rem je eerder en stuur je minder.", en: "On ice and snow, brake earlier and steer less.", sv: "På is och snö: bromsa tidigare och styr mindre." },
+  loadTip3: { nl: "Een geel bord met een eland? Er kan er zo een oversteken.", en: "A yellow sign with a moose? One may cross at any moment.", sv: "En gul skylt med en älg? Då kan det komma en över vägen." },
+  loadTip4: { nl: "Wind mee maakt je sneller; het pijltje in beeld laat zien waar hij heen waait.", en: "A tailwind makes you faster; the arrow on screen shows where the wind goes.", sv: "Medvind gör dig snabbare; pilen på skärmen visar vart vinden blåser." },
+  loadTip5: { nl: "Met C wissel je van camera, met M zet je het kaartje aan of uit.", en: "Press C for another camera, and M to switch the map on or off.", sv: "Tryck C för en annan kamera och M för att slå på eller av kartan." },
+  loadTip6: { nl: "Een sneeuwwal remt je zachter af dan een boom.", en: "A snowbank stops you more gently than a tree.", sv: "En snövall stoppar dig mjukare än ett träd." },
   q_low: { nl: "Laag", en: "Low", sv: "Låg" },
   q_mid: { nl: "Midden", en: "Medium", sv: "Mellan" },
   q_high: { nl: "Hoog", en: "High", sv: "Hög" },
   qualityHelp: {
-    nl: "Laag: geen schaduwen, gras of lupines, voor oudere telefoons. Hoog: scherpste beeld en schaduwen.",
-    en: "Low: no shadows, grass or lupins, for older phones. High: the sharpest picture and shadows.",
-    sv: "Låg: inga skuggor, gräs eller lupiner, för äldre telefoner. Hög: skarpast bild och skuggor."
+    nl: "Automatisch kiest wat je apparaat aankan. Laag: zonder schaduwen en gras, voor oudere apparaten. Ultra: het allermooist, voor een sterke videokaart.",
+    en: "Automatic picks what your device can handle. Low: no shadows or grass, for older devices. Ultra: the very best, for a strong graphics card.",
+    sv: "Automatisk väljer vad din enhet klarar. Låg: utan skuggor och gräs, för äldre enheter. Ultra: allra vackrast, för ett starkt grafikkort."
   },
   camera: { nl: "Camera", en: "Camera", sv: "Kamera" },
   cam_high: { nl: "Hoog", en: "High", sv: "Hög" },
