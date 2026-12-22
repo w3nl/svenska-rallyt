@@ -919,39 +919,72 @@ function roundCorners(pts, k = 0.2, times = 2) {
   return pts;
 }
 /** The patch: outline and hole in [u, y], `lift` metres above the skin (less at its edge, so that it looks set in);
+ * `rim`: the share of that lift at its edge; `fine` metres: how closely it follows the body;
  * `over` metres: it bridges a step in the body that wide instead of folding into it. */
-function patchGeo(skin0, yaw, outline, hole, lift, over = 0) {
+function patchGeo(skin0, yaw, outline, hole, lift, over = 0, fine = over ? 0.045 : 0.07, rim = 0.6) {
   const skin = !over ? skin0 : (u, y) => { let d = skin0(u, y); if (d != null) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) { const e = skin0(u + a * over, y + b * over); if (e != null && e > d && e < d + 0.2) d = e; } return d; };
   const cs = Math.cos(yaw), sn = Math.sin(yaw), path = (P, s) => { P.forEach(([u, y], i) => (i ? s.lineTo(u, y) : s.moveTo(u, y))); return s; };
   const sh = path(outline, new THREE.Shape()); if (hole) sh.holes.push(path(hole, new THREE.Path()));
-  const flat = fineGeo(new THREE.ShapeGeometry(sh), over ? 0.045 : 0.07).attributes.position.array, out = [], uv = [], us = outline.map((q) => q[0]), ys = outline.map((q) => q[1]);
+  const flat = fineGeo(new THREE.ShapeGeometry(sh), fine).attributes.position.array, out = [], uv = [], us = outline.map((q) => q[0]), ys = outline.map((q) => q[1]);
   const a = Math.min(...us), w = Math.max(...us) - a, b = Math.min(...ys), h = Math.max(...ys) - b, key = (u, y) => Math.round(u * 5e3) + "," + Math.round(y * 5e3), edge = new Set(outline.concat(hole || []).map((q) => key(q[0], q[1])));
   for (let i = 0; i < flat.length; i += 9) {
-    const V = [0, 3, 6].map((k) => { const u = flat[i + k], y = flat[i + k + 1], d = skin(u, y); return d == null ? null : [u, y, d + (edge.has(key(u, y)) ? lift * 0.6 : lift)]; });
+    const V = [0, 3, 6].map((k) => { const u = flat[i + k], y = flat[i + k + 1], d = skin(u, y); return d == null ? null : [u, y, d + (edge.has(key(u, y)) ? lift * rim : lift)]; });
     if (V.includes(null)) continue; // past the edge of the body
     for (const [u, y, d] of V) { out.push(u * cs + d * sn, y, -u * sn + d * cs); uv.push((u - a) / w, (y - b) / h); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   return creaseNormals(g, 50);
 }
+/** Cuts an opening straight down into what faces up above yMin: a cabin in a car's body. poly: its outline seen from
+ * above, [x, z] points in order round a shape without dents. */
+function holeGeo(g, poly, yMin) {
+  const p = g.attributes.position.array, out = [], area = poly.reduce((s, a, i) => { const b = poly[(i + 1) % poly.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0), way = Math.sign(area);
+  const fan = (P) => { for (let i = 1; i < P.length - 1; i++) out.push(...P[0], ...P[i], ...P[i + 1]); };
+  for (let i = 0; i < p.length; i += 9) {
+    const T = [0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2]]), [a, b, c] = T;
+    const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (Math.max(a[1], b[1], c[1]) < yMin || ny < 0.3 * Math.hypot(nx, ny, nz)) { fan(T); continue; }
+    let rest = T; const keep = [];
+    for (let e = 0; e < poly.length && rest.length > 2; e++) {
+      const A = poly[e], B = poly[(e + 1) % poly.length], d = (q) => way * ((B[0] - A[0]) * (q[2] - A[1]) - (B[1] - A[1]) * (q[0] - A[0])), inn = [], off = [];
+      rest.forEach((q, k) => {
+        const r = rest[(k + 1) % rest.length], dq = d(q), dr = d(r); (dq >= 0 ? inn : off).push(q);
+        if (dq >= 0 !== dr >= 0) { const f = dq / (dq - dr), m = q.map((v, j) => v + (r[j] - v) * f); inn.push(m); off.push(m); }
+      });
+      if (off.length > 2) keep.push(off); rest = inn;
+    }
+    if (rest.length > 2) keep.forEach(fan); else fan(T); // nothing of it lies in the opening: whole, as it was
+  }
+  const r = new THREE.BufferGeometry(); r.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); return creaseNormals(r, 38);
+}
+/** A strip with the cross-section sec ([out, y] points, from top to bottom) drawn along a path of [x, z, nx, nz] points
+ * (nx, nz points outwards): a bumper round a car's nose, a rubbing strip, a sill. Closed at both ends. */
+function sweepGeo(path, sec) {
+  const at = path.map(([x, z, nx, nz]) => sec.map(([o, y]) => [x + nx * o, y, z + nz * o])), tri = [], n = path.length - 1;
+  for (let i = 0; i < n; i++) for (let j = 0; j < sec.length - 1; j++) { const a = at[i][j], b = at[i + 1][j], c = at[i + 1][j + 1], d = at[i][j + 1]; tri.push([a, b, c], [a, c, d]); }
+  for (let j = 1; j < sec.length - 1; j++) tri.push([at[0][0], at[0][j], at[0][j + 1]], [at[n][0], at[n][j + 1], at[n][j]]);
+  const q = path[0], tx = path[1][0] - q[0], tz = path[1][1] - q[1], flip = tz * q[2] - tx * q[3] < 0; // which way round the path runs
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(tri.flatMap(([a, b, c]) => (flip ? [a, c, b] : [a, b, c]).flat()), 3));
+  return creaseNormals(g, 38);
+}
 /** The same patch on the other side of the car. */
 function mirrorGeo(g) {
   const m = g.clone(), p = m.attributes.position.array, u = m.attributes.uv.array;
   for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { p[i + k * 3] *= -1; }
-  for (let i = 0; i < p.length; i += 9) { for (let k = 0; k < 3; k++) { const q = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = q; } const j = i / 3; for (let k = 0; k < 2; k++) { const q = u[j + 2 + k]; u[j + 2 + k] = u[j + 4 + k]; u[j + 4 + k] = q; } }
+  for (let i = 0; i < p.length; i += 9) { for (let k = 0; k < 3; k++) { const q = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = q; } const j = i / 9 * 6; for (let k = 0; k < 2; k++) { const q = u[j + 2 + k]; u[j + 2 + k] = u[j + 4 + k]; u[j + 4 + k] = q; } }
   return creaseNormals(m, 50);
 }
 
-function tyreGeo(R, w) {
+function tyreGeo(R, w, low) { // low: a low-profile tyre, for a bigger rim (rimGeo() with fill 0.75)
   const h = w / 2, P = [[R * 0.62, -h * 0.8], [R * 0.7, -h * 0.98], [R * 0.84, -h], [R * 0.95, -h * 0.9], [R, -h * 0.68]];
   for (const k of [-0.4, 0, 0.4]) P.push([R, h * (k - 0.1)], [R - 0.012, h * (k - 0.07)], [R - 0.012, h * (k + 0.07)], [R, h * (k + 0.1)]);
   P.push([R, h * 0.68], [R * 0.95, h * 0.9], [R * 0.84, h], [R * 0.7, h * 0.98], [R * 0.62, h * 0.8]);
-  const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), 32); g.rotateZ(Math.PI / 2); return g;
+  const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(low ? R - (R - x) * 0.72 : x, y)), 32); g.rotateZ(Math.PI / 2); return g;
 }
 // a wheel's rim inside it, its face to +x: a dish with a rolled edge; spokes: five of them, else a round hub cap or a
 // steel wheel with holes round it
-function rimGeo(R, w, spokes, col, dark, style) {
-  const r = R * 0.66, h = w / 2, list = [], lathe = (P, c) => { const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), 32); g.rotateZ(-Math.PI / 2); list.push([g, c]); };
+function rimGeo(R, w, spokes, col, dark, style, fill = 0.66) {
+  const r = R * fill, h = w / 2, list = [], lathe = (P, c) => { const g = new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), 32); g.rotateZ(-Math.PI / 2); list.push([g, c]); };
   lathe([[r * 0.98, -h * 0.7], [r * 0.9, h * 0.1], [r * 0.93, h * 0.78], [r * 1.0, h * 0.92], [r * 1.02, h * 0.8]], col); // the barrel and its edge
   if (style === "aero") {
     // three broad flat spokes with a slot on both sides of each

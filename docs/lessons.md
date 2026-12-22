@@ -216,3 +216,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Work out the end speed of a drag.** Off the road the drag looked mild in the code, but full gas on grass came to 8 km/h.
 - **`creaseNormals()` takes degrees.** And a rock face needs sharp edges at its ledges: with smooth normals the photo of
   rock is laid on from above where the face is steep, and is drawn out into stripes.
+- **A patch on a patch needs its edge lifted too.** The grilles looked torn: `patchGeo()` lowers a patch's edge to 60% of
+  its lift, so its rim came level with the patch under it. For parts that lie on another part give `rim` 0.9 and lift
+  each layer some 5 mm more.
+- **What stands out of a car goes in `shell`.** A bumper as a loose part would float in front of a dented nose; in
+  `shell` it bends with the body and gets the same mud, and the lamps and slots are laid onto it.
