@@ -169,6 +169,21 @@ function collideStep(dt) {
       }
     }
   }
+  // the edge of the world (edgeAt() in world.js): the corner furthest past it touches the rock or the fence there
+  if (Math.hypot(st.x - S[st.idx].x, st.z - S[st.idx].z) > 90 && edgeAt(st.x, st.z) > -reach) {
+    const sh = Math.sin(st.h), ch = Math.cos(st.h);
+    let f = 0, px = 0, pz = 0;
+    for (const a of [-body.a, body.a]) for (const b of [-body.b, body.b]) {
+      const x = st.x + sh * a + ch * b, z = st.z + ch * a - sh * b, e = edgeAt(x, z);
+      if (e > f) { f = e; px = x; pz = z; }
+    }
+    if (f > 0) {
+      const [gx, gz] = edgeWay(px, pz), ct = { nx: -gx, nz: -gz, depth: f, px, pz }, mtl = edgeRock(px, pz) > 2.5 ? MATERIAL.wall : MATERIAL.rail;
+      st.x += ct.nx * f; st.z += ct.nz * f;
+      const j = impulse(ct, body, mtl, Infinity);
+      if (j > 0) note(j, mtl === MATERIAL.wall ? "stone" : mtl.fx, ct, mtl);
+    }
+  }
   // the other players' cars: both share the momentum by their masses; each side moves itself half the overlap
   for (const id in NET.peers) {
     const p = NET.peers[id], g = p.mesh && p.mesh.group;

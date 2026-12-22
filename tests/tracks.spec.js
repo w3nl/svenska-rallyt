@@ -475,3 +475,32 @@ test("the route map shows the river, the lakes and the bridges", async ({ page }
   await startAndGo(page);
   await expect.poll(() => page.evaluate(() => mapView.key.startsWith("dalarna") && mapView.water instanceof Path2D && mapView.brid instanceof Path2D && mapView.riverW > 0)).toBe(true);
 });
+
+test("the land ends in rock, a fence or water: on every level, wherever you drive off the road, you never get past it", async ({ page }) => {
+  test.setTimeout(240000);
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const out = {};
+    for (const k in LEVELS) {
+      setLevel(k, true); startRace(true); run(200); obstacles.length = 0;
+      let past = -1e9, stopped = 0, rock = 0;
+      // straight off the road at speed, to both sides, at 24 places
+      for (let n = 0; n < 24; n++) {
+        const i = Math.floor((n + 0.5) / 24 * M * 0.96), s = S[i], side = n % 2 ? 1 : -1, h = Math.atan2(s.nx * side, s.nz * side);
+        Object.assign(st, { x: s.x + s.nx * 9 * side, z: s.z + s.nz * 9 * side, h, vx: Math.sin(h) * 45, vz: Math.cos(h) * 45, w: 0, idx: i, sunk: 0, air: 0, vy: 0 });
+        repairCar();
+        let far = -1e9;
+        for (let q = 0; q < 700 && !st.sunk; q++) { input.gas = 1; input.steer = input.brake = 0; stepCar(1 / 60); if (!st.sunk) far = Math.max(far, edgeAt(st.x, st.z)); }
+        past = Math.max(past, far); if (far > -4) stopped++;
+      }
+      world.traverse((o) => { if (o.name === "edge") rock++; });
+      out[k] = { past, stopped, rock, road: Math.max(...S.map((s) => edgeAt(s.x, s.z))) };
+    }
+    return out;
+  });
+  for (const [k, o] of Object.entries(r)) {
+    expect(o.past, k).toBeLessThan(0.5); expect(o.stopped, k).toBeGreaterThan(4);
+    expect(o.rock, k).toBeGreaterThan(5); expect(o.road, k).toBeLessThan(-100);
+  }
+});

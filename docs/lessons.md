@@ -214,3 +214,5 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   per picture says little about a phone.
 - **A phone with a 120 Hz screen draws twice as often as needed**, gets warm, and slows itself down after some minutes.
 - **Work out the end speed of a drag.** Off the road the drag looked mild in the code, but full gas on grass came to 8 km/h.
+- **`creaseNormals()` takes degrees.** And a rock face needs sharp edges at its ledges: with smooth normals the photo of
+  rock is laid on from above where the face is steep, and is drawn out into stripes.
