@@ -1,7 +1,7 @@
 // tools/play-upload.js: the bundle goes to Google Play's internal testing track. Google is a stand-in here.
 const { test, expect } = require("@playwright/test");
 const crypto = require("crypto");
-const { upload, failure } = require("../tools/play-upload");
+const { upload, failure, releaseNotes } = require("../tools/play-upload");
 
 const pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const KEY = JSON.stringify({ type: "service_account", client_email: "robot@test", private_key: pair.privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: "https://elsewhere.test/" });
@@ -20,7 +20,8 @@ async function google(fail, run) {
   };
   try { return { calls, ...(await run().then((done) => ({ done }), (error) => ({ error }))) }; } finally { global.fetch = real; }
 }
-const send = () => upload(KEY, Buffer.from("aab"), "1.140 (game v59)");
+const NOTES = [{ language: "en-GB", text: "New" }];
+const send = () => upload(KEY, Buffer.from("aab"), "1.140 (game v59)", NOTES);
 const EDITS = "androidpublisher.googleapis.com/androidpublisher/v3/applications/nl.w3nl.svenskarallyt/edits";
 
 test("the bundle becomes a release on the internal testing track, and nothing else", async () => {
@@ -31,7 +32,7 @@ test("the bundle becomes a release on the internal testing track, and nothing el
   const [head, claims, sign] = calls[0].body.get("assertion").split(".");
   expect(crypto.verify("RSA-SHA256", Buffer.from(head + "." + claims), pair.publicKey, Buffer.from(sign, "base64url"))).toBe(true);
   expect(calls.slice(1).every((c) => c.auth === "Bearer tok")).toBe(true);
-  expect(JSON.parse(calls[3].body)).toEqual({ track: "internal", releases: [{ name: "1.140 (game v59)", versionCodes: ["140"], status: "completed" }] });
+  expect(JSON.parse(calls[3].body)).toEqual({ track: "internal", releases: [{ name: "1.140 (game v59)", versionCodes: ["140"], status: "completed", releaseNotes: NOTES }] });
   expect(calls[4].query).toBe("?changesInReviewBehavior=ERROR_IF_IN_REVIEW"); // never take back what Google is reviewing
 });
 
@@ -63,4 +64,10 @@ test("no clear answer to the last step is not called a failure: the release may 
   }
   const { error } = await google((c) => (c.at.endsWith(":commit") ? "Changes are in review." : ""), send);
   expect(failure(error)).toContain("Not in Google Play."); // a refusal is clear
+});
+
+test("what is new is there in the three languages, and fits in Google Play", async () => {
+  const notes = releaseNotes();
+  expect(notes.map((n) => n.language)).toEqual(["en-GB", "nl-NL", "sv-SE"]);
+  for (const n of notes) expect(n.text.length).toBeLessThanOrEqual(500);
 });

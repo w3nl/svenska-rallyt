@@ -42,5 +42,11 @@ const strKeys = (read("js/i18n.js").match(/^  [A-Za-z_][\w]*:/gm) || []).map((k)
 const seenKeys = new Set();
 for (const k of strKeys) { if (seenKeys.has(k)) fail(`js/i18n.js: the text key ${k} is there twice`); seenKeys.add(k); }
 
+// What's new in Google Play: a text for each language, not too long
+try {
+  const got = require("./play-upload.js").releaseNotes().map((n) => n.language).join();
+  if (got !== "en-GB,nl-NL,sv-SE") fail(`android/release-notes has ${got}, not en-GB, nl-NL and sv-SE`);
+} catch (e) { fail(e.message); }
+
 if (bad) process.exit(1);
 console.log("All scripts are fine, and the offline list is complete.");

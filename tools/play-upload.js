@@ -3,11 +3,22 @@
 // docs/android.md. No packages: the service account's key signs a short-lived token here, with Node's own crypto.
 //   PLAY_SERVICE_ACCOUNT   the service account's JSON key (a secret)
 //   node tools/play-upload.js <bundle.aab> <release name>
+// What players read under "What's new" is android/release-notes/<language>.txt.
 const crypto = require("crypto"), fs = require("fs"), path = require("path");
 
 const PACKAGE = "nl.w3nl.svenskarallyt", TRACK = "internal";
 const API = "https://androidpublisher.googleapis.com", SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const TOKEN_URL = "https://oauth2.googleapis.com/token"; // always Google's own, whatever the key file says
+
+const NOTES = path.join(__dirname, "../android/release-notes"), NOTES_MAX = 500; // Google Play's limit per language
+
+function releaseNotes() {
+  return fs.readdirSync(NOTES).filter((f) => f.endsWith(".txt")).sort().map((f) => {
+    const text = fs.readFileSync(path.join(NOTES, f), "utf8").trim();
+    if (!text || text.length > NOTES_MAX) throw new Error(`android/release-notes/${f}: ${text.length} characters, must be 1 to ${NOTES_MAX}`);
+    return { language: f.slice(0, -4), text };
+  });
+}
 
 function readKey(text) {
   let key;
@@ -34,7 +45,7 @@ async function token(key) {
 }
 
 // Everything happens in an "edit": nothing changes in Play Console until it is committed as a whole
-async function release(auth, bundle, name, status) {
+async function release(auth, bundle, name, releaseNotes, status) {
   const app = `/androidpublisher/v3/applications/${PACKAGE}/edits`, json = { ...auth, "Content-Type": "application/json" };
   let committing = false;
   const edit = await call("Opening the app", API + app, { method: "POST", headers: json, body: "{}" });
@@ -42,7 +53,7 @@ async function release(auth, bundle, name, status) {
     const { versionCode } = await call("Uploading the bundle", `${API}/upload${app}/${edit.id}/bundles?uploadType=media`,
       { method: "POST", headers: { ...auth, "Content-Type": "application/octet-stream" }, body: bundle });
     await call("Making the release", `${API}${app}/${edit.id}/tracks/${TRACK}`,
-      { method: "PUT", headers: json, body: JSON.stringify({ track: TRACK, releases: [{ name, versionCodes: [String(versionCode)], status }] }) });
+      { method: "PUT", headers: json, body: JSON.stringify({ track: TRACK, releases: [{ name, versionCodes: [String(versionCode)], status, releaseNotes }] }) });
     committing = true;
     // without this, a commit takes back whatever Google is reviewing (such as a production release)
     await call("Publishing the release", `${API}${app}/${edit.id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, { method: "POST", headers: auth });
@@ -55,18 +66,18 @@ async function release(auth, bundle, name, status) {
   }
 }
 
-async function upload(keyText, bundle, name) {
+async function upload(keyText, bundle, name, notes) {
   const auth = { Authorization: "Bearer " + await token(readKey(keyText)) };
-  try { return await release(auth, bundle, name, "completed"); } catch (e) {
+  try { return await release(auth, bundle, name, notes, "completed"); } catch (e) {
     if (!/draft app/i.test(e.message)) throw e;
-    return release(auth, bundle, name, "draft"); // an app that was never published only takes draft releases
+    return release(auth, bundle, name, notes, "draft"); // an app that was never published only takes draft releases
   }
 }
 
 async function main() {
   const [file, name] = process.argv.slice(2);
   if (!file || !name) throw new Error("Usage: node tools/play-upload.js <bundle.aab> <release name>");
-  const done = await upload(process.env.PLAY_SERVICE_ACCOUNT || "", fs.readFileSync(path.resolve(file)), name);
+  const done = await upload(process.env.PLAY_SERVICE_ACCOUNT || "", fs.readFileSync(path.resolve(file)), name, releaseNotes());
   console.log(`::notice::Google Play: "${name}" (version code ${done.versionCode}) is on the internal testing track` +
     (done.status === "draft" ? " as a draft: the app is not published yet, so roll it out in Play Console." : "."));
 }
@@ -75,4 +86,4 @@ const failure = (e) => (e.unsure ? "Google Play gave no clear answer, so the rel
   ` ${e.message} (see "Straight to Google Play" in docs/android.md)`;
 
 if (require.main === module) main().catch((e) => { console.log("::error::" + failure(e)); process.exitCode = 1; });
-module.exports = { upload, failure };
+module.exports = { upload, failure, releaseNotes };
