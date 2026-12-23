@@ -265,15 +265,17 @@ test("the damage bar shows for a few seconds after a hit, always, or never, as s
   await expect(page.locator('#setDamage [data-dmg="off"]')).toHaveClass(/on/);
 });
 
-test("the wind in the HUD can be switched off in the settings", async ({ page }) => {
+test("the wind in the HUD is off for a new player, and can be switched on and off in the settings", async ({ page }) => {
   await startAndGo(page);
-  const on = await page.evaluate(() => { render(1, 1 / 60); return !$("wind").hidden; });
-  expect(on).toBe(true); // on by default, as before
+  const shown = () => page.evaluate(() => { render(1, 1 / 60); return !$("wind").hidden; });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).wind);
+  expect(await shown()).toBe(false);
   await page.evaluate(() => { pause(); openSettings("pauseCard"); });
-  await page.locator("#setWind").click();
-  await expect(page.locator("#setWind")).toHaveAttribute("aria-checked", "false");
-  const off = await page.evaluate(() => { render(1, 1 / 60); return { hidden: $("wind").hidden, saved: JSON.parse(localStorage.getItem("rallyt-settings")).wind }; });
-  expect(off).toEqual({ hidden: true, saved: false });
+  for (const on of [true, false]) {
+    await page.locator("#setWind").click();
+    await expect(page.locator("#setWind")).toHaveAttribute("aria-checked", String(on));
+    expect([await shown(), await saved()]).toEqual([on, on]);
+  }
 });
 
 test("the ice fishers of Arjeplog sit behind a snow wall: a car on the ice never drives through one", async ({ page }) => {
