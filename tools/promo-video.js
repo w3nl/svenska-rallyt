@@ -288,9 +288,17 @@ async function openGame(browser, lang, secs, base, errors) {
 const say = (key, lang) => TEXT[key][lang];
 const RATE = 44100; // the sound's samples a second: a whole number a frame at every FPS that divides 60
 
+// What a recorded scene was made from. It is written beside the scene once that is complete, and PART=join takes only
+// scenes whose stamp is what it would record itself: no old, half-made or differently sized ones.
+const VERSION = /GAME_VERSION = (\d+)/.exec(fs.readFileSync(path.join(ROOT, "js", "settings.js"), "utf8"))[1];
+const stampOf = (j) => JSON.stringify({ scene: j.sc, text: TEXT[j.sc.cap], lang: j.lang, from: j.from, frames: j.frames, FPS, SCALE, SIZE, QUAL, VERSION });
+const stampFile = (j) => j.video.replace(/\.mp4$/, ".json");
+const recorded = (j) => { try { return fs.readFileSync(stampFile(j), "utf8") === stampOf(j); } catch (_) { return false; } };
+
 // One scene in one language (a job): its frames into job.video, its sound (raw floats) into job.sound
 async function recordScene(browser, job) {
   const { sc, lang, frames, from } = job, secs = frames / FPS, errors = [];
+  fs.rmSync(stampFile(job), { force: true });
   const page = await openGame(browser, lang, secs, from / FPS, errors);
   const cdp = await page.context().newCDPSession(page);
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", String(FPS), "-i", "-",
@@ -315,6 +323,7 @@ async function recordScene(browser, job) {
     await done;
     if (job.sound) fs.writeFileSync(job.sound, Buffer.from(await page.evaluate((n) => window.audioRender(n), frames * RATE / FPS), "base64"));
     if (errors.length) throw new Error(`errors in the page (${lang}, ${sc.id}):\n` + errors.join("\n"));
+    fs.writeFileSync(stampFile(job), stampOf(job));
   } finally {
     if (ff.exitCode === null) ff.kill();
     await page.close();
@@ -396,8 +405,8 @@ async function main() {
   const finish = () => { for (const lang of langs) assemble(tmp, jobs.filter((j) => j.lang === lang).sort((a, b) => a.i - b.i), name, lang); };
   if (join) {
     try {
-      const gone = jobs.filter((j) => !fs.existsSync(j.video) || !fs.existsSync(j.sound));
-      if (gone.length) throw new Error("not recorded: " + gone.map((j) => `${j.lang} ${j.sc.id}`).join(", "));
+      const gone = jobs.filter((j) => !recorded(j));
+      if (gone.length) throw new Error("not recorded (or not completely, or with other settings): " + gone.map((j) => `${j.lang} ${j.sc.id}`).join(", "));
       finish();
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     return;
