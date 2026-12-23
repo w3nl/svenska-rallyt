@@ -263,6 +263,30 @@ LEVELS.goteborg = {
   harbour: { ship: [170, -1], crane: [60, 1], freighter: [440, 1], cranes: [[400, 1], [480, 1], [250, 1], [-440, -1], [-60, -1]], tower: [-330, -1], tram: [0.397, -1], ferry: [-430, 1000, 9],
     containers: [[-560, -20, 1], [120, 360, 1], [330, 520, -1], [-540, -400, -1]] }
 };
+// Stockholm: a lap on a winter's evening before Christmas, blue snow and warm windows. Along the quay past the brick
+// town hall with its tower and through the streets under strings of lights, over the water to the southern heights,
+// through the woods and the lanes up there, down to the quay on that side, back over the second bridge and past the
+// Christmas market round its tree (market, garlands, deers, spires: placeYule() in js/city.js)
+LEVELS.stockholm = {
+  name: "Stockholm", season: "vinter", time: "nacht", seed: 191, samples: 2400,
+  desc: { nl: "Kerstavond in de hoofdstad: lichtjes, kades en verse sneeuw", en: "Christmas Eve in the capital: lights, quays and fresh snow", sv: "Julafton i huvudstaden: ljus, kajer och nysnö" },
+  sky: 0x2a3b66, fog: [130, 620], hemi: [0x9db2ea, 0x3a4260, 0.52], sun: [0xc0d0ff, 0.34], dome: [0x0c1838, 0x6f6a8c], clouds: 0.25,
+  route: [[-330,118,45], [190,118,40], [210,340,40], [400,430,45], [590,330,50], [440,175,40], [440,-175,40], [640,-260,45], [700,-480,50],
+    [500,-620,45], [330,-440,45], [150,-560,45], [190,-760,45], [-60,-850,50], [-220,-650,45], [-60,-480,40], [-120,-290,40],
+    [-330,-330,45], [-420,-550,45], [-650,-560,50], [-670,-310,45], [-520,-175,40], [-520,180,40], [-690,320,45], [-650,540,50],
+    [-420,580,45], [-420,380,40], [-300,300,30]],
+  // the quay and the streets behind it, a slightly arched bridge, up to the southern heights and down again, and the
+  // second bridge
+  rise: (u) => 6 + 8 * smooth01((u - 0.045) / 0.035) - 8 * smooth01((u - 0.125) / 0.035) + 1.8 * Math.sin(Math.PI * Math.max(0, Math.min(1, (u - 0.165) / 0.046))) +
+    30 * smooth01((u - 0.225) / 0.11) - 13 * smooth01((u - 0.43) / 0.05) + 9 * smooth01((u - 0.5) / 0.03) - 26 * smooth01((u - 0.61) / 0.11) +
+    1.8 * Math.sin(Math.PI * Math.max(0, Math.min(1, (u - 0.738) / 0.046))) + 9 * smooth01((u - 0.8) / 0.04) - 9 * smooth01((u - 0.91) / 0.04),
+  hills: 22, pines: 0.8, forest: 0.8, wind: [40, 3],
+  river: { a: 0, off: 0, w: 38, col: 0x1c3350, bridge: "arch", bend: 0.4, quay: true },
+  city: [[-0.075, 0.04, 1], [0.042, 0.262, 0], [0.525, 0.61, 0], [0.7, 0.925, 0]],
+  harbour: { hall: [70, 1], ship: [-90, -1], tram: [0.105, 1], ferry: [-430, 340, 6] },
+  market: [0.895, 1], deers: [0.031, -1], garlands: [[0.008, 0.028], [0.052, 0.098], [0.112, 0.15], [0.222, 0.255], [0.81, 0.845], [0.932, 0.955]],
+  spires: [[330, 270, 0.3], [-560, 400, -0.4], [-215, -420, 0.6]]
+};
 // Roslagen: a point-to-point stage of some 10 km up the archipelago coast on a summer morning, the low sun over the
 // sea and a fresh sea breeze. Along the shore past red boathouses and granite skerries with a lone pine, twice
 // inland over the pink granite hills and through the pine woods (a ladder of hairpins, a tunnel in a ridge, a

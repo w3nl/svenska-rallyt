@@ -447,7 +447,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
   for (const x of r) {
     expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(2); // every level crosses a river or goes through a mountain
     for (const b of x.bridges) {
-      expect(b.len, x.k).toBeLessThan(x.k === "goteborg" ? 180 : 90); // (its harbour is 76 m wide)
+      expect(b.len, x.k).toBeLessThan(["goteborg", "stockholm"].includes(x.k) ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);
       expect(b.fromStart, x.k).toBeGreaterThan(300);
     }
@@ -509,6 +509,37 @@ test("the land ends in rock, a fence or water: on every level, wherever you driv
     expect(o.past, k).toBeLessThan(0.5); expect(o.stopped, k).toBeGreaterThan(4);
     expect(o.rock, k).toBeGreaterThan(5); expect(o.road, k).toBeLessThan(-100);
   }
+});
+
+test("Stockholm: Christmas Eve by the water, with the town hall, the market and strings of lights over the streets", async ({ page }) => {
+  await page.evaluate(() => setLevel("stockholm", true));
+  for (const [lang, text] of [["nl", "Kerstavond in de hoofdstad"], ["sv", "Julafton i huvudstaden"], ["en", "Christmas Eve in the capital"]]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const names = ["townHall", "christmasMarket", "garlandMasts", "garlandStars", "yuleLights", "yuleBaubles", "spire", "barque", "tram", "ferry", "quay", "townHouses", "townBlocks", "streetLamps"];
+    const houses = obstacles.filter((o) => o.kind === "house");
+    const wallGap = Math.min(...houses.flatMap((o) => [-1, 1].flatMap((a) => [-1, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    // nothing stands in the big buildings, only the lit spruce on the market
+    const big = houses.filter((o) => o.hx > 6 || o.hz > 14), inside = obstacles.filter((o) => o.kind !== "house" && big.some((h) => {
+      const dx = o.x - h.x, dz = o.z - h.z, c = Math.cos(h.rot), s = Math.sin(h.rot); return Math.abs(dx * c - dz * s) < h.hx && Math.abs(dx * s + dz * c) < h.hz;
+    })).map((o) => o.kind);
+    const m = world.getObjectByName("christmasMarket").position, trees = obstacles.filter((o) => o.kind === "tree" && Math.hypot(o.x - m.x, o.z - m.z) < 16).length;
+    // every string of lights hangs well over the road
+    const stars = world.getObjectByName("garlandStars"), mx = new THREE.Matrix4(), p = new THREE.Vector3(), over = [];
+    for (let i = 0; ; i++) { stars.getMatrixAt(i, mx); p.setFromMatrixPosition(mx); if (!Number.isFinite(p.x)) break; over.push(p.y - heightAt(p.x, p.z)); }
+    let afloat = true; for (let q = 0; q < 400; q += 3) { stepCity(q); const g = life.ferry.g.position; if (waterAt(g.x, g.z) == null) afloat = false; }
+    return { missing: names.filter((n) => !world.getObjectByName(n)), wallGap, inside, trees, stars: over.length, low: Math.min(...over), afloat, wet: houses.filter((o) => waterAt(o.x, o.z) != null).length, len: T.len, winter: T.winter, lamps: T.lamps };
+  });
+  expect(r).toMatchObject({ missing: [], inside: [], trees: 1, afloat: true, wet: 0, winter: true, lamps: 1 });
+  expect(r.wallGap).toBeGreaterThan(9);
+  expect(r.stars).toBeGreaterThan(15);
+  expect(r.low).toBeGreaterThan(6);
+  expect(r.len).toBeGreaterThan(6000);
 });
 
 test("Göteborg: an 11 km stage from the car factory through the harbour town, over a great suspension bridge and along the sea", async ({ page }) => {

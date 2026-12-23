@@ -673,7 +673,7 @@ function* worldSteps(key) {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(new THREE.Mesh(g, waterMat(new THREE.Color(T.river.col).multiplyScalar(0.62)))).receiveShadow = true;
     // in winter a shelf of ice along both banks, the dark water running open between them
-    if (T.winter) for (const k of [-1, 1]) {
+    if (T.winter && !T.river.quay) for (const k of [-1, 1]) {
       const sp = [], si = [];
       P.forEach((q, i) => {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l * k, nz = (b.x - a.x) / l * k;
