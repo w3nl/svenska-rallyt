@@ -120,7 +120,7 @@ async function gameSettings() {
   // your own choices in the game (js/connect.js) count here too
   let own = {}; try { own = JSON.parse(localStorage.getItem("rallyt-net") || "{}") || {}; } catch (_) {}
   // the Android app gives its choices along in the address (js/connect.js)
-  if (location.hash.length > 1) try { const d = JSON.parse(decodeURIComponent(location.hash.slice(1))); own = { v: +d.v || 59, /* the app gives its version from 60 on */ way: d.way, relays: (Array.isArray(d.relays) ? d.relays : []).filter((u) => /^wss:\/\//.test(u)), turn: /^https:\/\//.test(d.turn) ? d.turn : "", kept: d.kept === true }; } catch (_) {}
+  if (location.hash.length > 1) try { const d = JSON.parse(decodeURIComponent(location.hash.slice(1))); own = { v: +d.v || 59, /* the app gives its version from 61 on */ way: d.way, relays: (Array.isArray(d.relays) ? d.relays : []).filter((u) => /^wss:\/\//.test(u)), turn: /^https:\/\//.test(d.turn) ? d.turn : "", kept: d.kept === true }; } catch (_) {}
   const game = { relays: m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => "wss://" + x[1]) : [], turn: (src.match(/const TURN_URL = "([^"]*)"/) || [])[1] || "" };
   if (Array.isArray(own.relays) && own.relays.length) { game.relays = own.relays; game.ownRelays = true; }
   game.way = own.way; // direct: never TURN; turn: only TURN
