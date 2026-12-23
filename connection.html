@@ -175,7 +175,7 @@ async function run() {
   try {
     if (typeof RTCPeerConnection === "undefined") { sum("bad", "sumNoRtc"); return; }
     const game = await gameSettings(), way = ["direct", "turn"].includes(game.way) ? game.way : "auto";
-    $("tested").textContent = tr("tested", { a: [tr("way_" + way), way !== "direct" && (game.kept ? tr("ownKept") : game.ownTurn ? tr("ownServer", { a: game.turn.replace(/^\w+:(\/\/)?/, "").replace(/[/?#].*$/, "") }) : tr("gameServer")), tr(game.ownRelays ? "ownRelays" : "gameRelays")].filter(Boolean).join(" · ") });
+    $("tested").textContent = tr("tested", { a: [tr("way_" + way), way !== "direct" && (game.kept ? tr("ownKept") : game.ownTurn ? tr("ownServer", { a: game.turn.replace(/^\w+:(\/\/)?/, "").replace(/[/?#].*$/, "").replace(/^.*@/, "") }) : tr("gameServer")), tr(game.ownRelays ? "ownRelays" : "gameRelays")].filter(Boolean).join(" · ") });
     const relays = async () => {
       const show = row("relays"), n = (await Promise.all(game.relays.map(opens))).filter(Boolean).length;
       show(n > 2 ? "ok" : n ? "warn" : "bad", tr("relaysN", { n, all: game.relays.length })); return n;

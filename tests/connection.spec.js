@@ -97,11 +97,18 @@ test("a password or a token in your own server's address never shows, and a serv
   await open(page, { turn: ["udp", "tls"], hash: "#" + await link("turns:t.test:443?transport=tcp") });
   await expect(step(page, "keys")).toContainText("not tested");
   await expect(page.locator("#summary")).toContainText("Your own server was not tested here");
+  // a name or password before an @ is not taken at all
+  expect(await game.evaluate(() => ["https://:SECRET@keys.test/", "https://me:SECRET@keys.test/"].map(turnUrl).concat(relayUrl("wss://:SECRET@relay.test")))).toEqual(["", "", ""]);
   // on the website: the page shows only which server
   await game.evaluate(() => saveNetOpts({ turn: "https://keys.test/?token=SECRET" }));
   const web = await context.newPage();
   await web.goto("/connection.html?lang=en");
   await web.route("https://keys.test/**", (r) => r.abort());
+  await web.click("#go");
+  await expect(web.locator("#tested")).toContainText("your own server (keys.test)");
+  await expect(web.locator("body")).not.toContainText("SECRET");
+  await web.evaluate(() => localStorage.setItem("rallyt-net", JSON.stringify({ turn: "https://:SECRET@keys.test/" }))); // saved by hand
+  await expect(web.locator("#go")).toBeEnabled({ timeout: 20000 });
   await web.click("#go");
   await expect(web.locator("#tested")).toContainText("your own server (keys.test)");
   await expect(web.locator("body")).not.toContainText("SECRET");

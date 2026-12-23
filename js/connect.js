@@ -8,14 +8,15 @@ const WAYS = ["auto", "direct", "turn"];
 function relayUrl(s) {
   s = String(s || "").trim(); if (!s) return "";
   if (!/^[a-z]+:\/\//i.test(s)) s = "wss://" + s;
-  try { const u = new URL(s); return u.protocol === "wss:" && !u.username && /^[\w.-]+$/.test(u.hostname) && (u.hostname.includes(".") || u.hostname === "localhost") ? u.href.replace(/\/$/, "") : ""; }
+  try { const u = new URL(s); return u.protocol === "wss:" && !u.username && !u.password && /^[\w.-]+$/.test(u.hostname) && (u.hostname.includes(".") || u.hostname === "localhost") ? u.href.replace(/\/$/, "") : ""; }
   catch (_) { return ""; }
 }
-// a TURN server's address (turn: or turns:) or a key service's (https:), or "" when it is neither
+// a TURN server's address (turn: or turns:) or a key service's (https:), or "" when it is neither (or holds a name or
+// password before an @: a browser does not fetch such an address)
 function turnUrl(s) {
   s = String(s || "").trim();
   if (/^turns?:[\w.-]+(:\d+)?(\?transport=(udp|tcp))?$/.test(s)) return s;
-  try { const u = new URL(s); return u.protocol === "https:" && !u.username ? u.href : ""; } catch (_) { return ""; }
+  try { const u = new URL(s); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch (_) { return ""; }
 }
 // The choices, checked again on every read: { way, relays ([] is the game's own list), turn, user, pass }
 function netOpts() {
@@ -42,7 +43,7 @@ function showNetNow() {
 // your choices for connection.html. Only a plain https address goes along: a password, or a token in a longer address,
 // stays here, and the page then says that it did not test your server
 function testHash() {
-  const { way, relays, turn } = netOpts(), plain = /^https:\/\/[^/?#]+\/?$/.test(turn);
+  const { way, relays, turn } = netOpts(), plain = /^https:\/\/[^/?#@]+\/?$/.test(turn);
   return encodeURIComponent(JSON.stringify({ way, relays, turn: plain ? turn : "", kept: !!turn && !plain }));
 }
 // Every choice has one place of its own: how you connect, each way with what it does; then, under "Your own server and
