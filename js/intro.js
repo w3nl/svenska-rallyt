@@ -27,6 +27,7 @@ const INTRO_SHOTS = [
   { lv: "abisko", at: 0.1, secs: 3.8, cam: "chase", cars: ["Örn", "Falk", "Järv"], cap: "intro4" },
   { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"], cap: "intro5" },
   { lv: "goteborg", at: 0.688, secs: 4.4, cam: "front", cars: ["Svan", "Gulsparv", "Falk"], cap: "intro10" },
+  { lv: "osterlen", at: 0.07, secs: 4.2, cam: "drone", cars: ["Svala", "Tjäder", "Räv"], cap: "intro11" },
   { lv: "roslagen", at: 0.008, secs: 3.8, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], cap: "intro7" },
   { lv: "arjeplog", at: "ice", lead: 0.5, secs: 3.8, cam: "drone", cars: ["Lodjur", "Uggla", "Järv"], cap: "intro8" },
   { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], cap: "intro9" },
