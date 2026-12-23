@@ -367,7 +367,8 @@ function showView() {
   if (v === "together") slot.appendChild($("levels")); else c.insertBefore($("levels"), $("carPick"));
 }
 function openTogether() { togetherOpen = true; showView(); opt("newCode", (b) => b.focus({ preventScroll: true })); }
-function closeTogether() { togetherOpen = false; hideMismatch(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
+// (back while a room is still being joined calls that off too, or it would pull you in later)
+function closeTogether() { if (NET.code && !NET.room) netLeave(); togetherOpen = false; hideMismatch(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
 opt("togetherBtn", (b) => (b.onclick = openTogether));
 opt("mpBack", (b) => (b.onclick = closeTogether));
 
@@ -1398,6 +1399,7 @@ function tick(ts) {
 // One step back, like B on a controller: a race pauses, a screen closes, watching stops. In the main menu it returns
 // false, and the app closes.
 window.appBack = () => {
+  if (mode === "menu" && menuMode() === "together") { closeTogether(); return true; }
   if (mode === "menu") return false;
   if (mode === "intro") { if (typeof skipIntro === "function") skipIntro(); return true; }
   uiAction(mode === "race" ? "pause" : "back", "app");

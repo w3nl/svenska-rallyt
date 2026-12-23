@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.AssetManager;
+import android.graphics.Bitmap;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
@@ -103,6 +104,15 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return asset(request.getUrl());
+            }
+
+            // A new page (the game started again, or came back from the privacy policy) has counted no presses yet: start
+            // from nothing too, or it would take every press so far for a new one and open menus by itself.
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (view != web) return;
+                Arrays.fill(presses, 0);
+                lastPad = "";
             }
 
             @Override
