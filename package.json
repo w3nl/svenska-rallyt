@@ -17,6 +17,7 @@
     "scenes": "node tools/scenes.js",
     "vendor:trystero": "node tools/vendor-trystero.js",
     "maps": "node tools/maps.js",
+    "levels": "node tools/levels.js",
     "video": "node tools/promo-video.js",
     "short": "node tools/promo-video.js short"
   },
