@@ -3,12 +3,13 @@
 const { test, expect } = require("@playwright/test");
 
 // turn: null (not set up), or which kinds of address get through
-async function open(page, { relays = true, stun = true, turn = null, way = "", lang = "en" } = {}) {
+async function open(page, { relays = true, stun = true, turn = null, way = "", lang = "en", keys = null, hash = "" } = {}) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   // never the real key service: a stand-in, or none
   await page.route(/js\/net\.js/, async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace(/const TURN_URL = "[^"]*"/, `const TURN_URL = "${turn ? "https://keys.test/" : ""}"`) }); });
-  if (turn) await page.route("https://keys.test/", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478?transport=udp", "turns:t.test:443?transport=tcp"], username: "u", credential: "p" }] } }));
+  if (keys) await page.route("https://keys.test/", (route) => (keys === "down" ? route.abort() : route.fulfill({ status: keys, headers: { "Access-Control-Allow-Origin": "*" }, json: { error: "x" } })));
+  else if (turn) await page.route("https://keys.test/", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478?transport=udp", "turns:t.test:443?transport=tcp"], username: "u", credential: "p" }] } }));
   await page.addInitScript(({ relays, stun, turn }) => {
     window.WebSocket = class { constructor() { setTimeout(() => (relays ? this.onopen() : this.onerror()), 10); } close() {} };
     let last = null;
@@ -26,7 +27,7 @@ async function open(page, { relays = true, stun = true, turn = null, way = "", l
     };
   }, { relays, stun, turn });
   if (way) await page.addInitScript((way) => localStorage.setItem("rallyt-net", JSON.stringify({ way })), way);
-  await page.goto("/connection.html?lang=" + lang);
+  await page.goto("/connection.html?lang=" + lang + hash);
   await page.click("#go");
   await expect(page.locator("#go")).toBeEnabled({ timeout: 20000 });
 }
@@ -62,6 +63,20 @@ test("the verdict goes by how you chose to connect in the game", async ({ page, 
   await open(third, { stun: true, turn: ["tls"], way: "turn" });
   await expect(third.locator("#summary")).toContainText("Racing together works on this network");
   expect([...page.errors, ...other.errors, ...third.errors]).toEqual([]);
+});
+
+test("when the key service gives no key, the page says why, and with which choices it tested", async ({ page, context }) => {
+  for (const [keys, text] of [[503, "its secrets"], [502, "none from Cloudflare"], [429, "too often"], ["down", "cannot be reached"]]) {
+    const p = await context.newPage();
+    await open(p, { turn: [], keys });
+    await expect(step(p, "keys")).toContainText(text);
+    expect(p.errors).toEqual([]);
+    await p.close();
+  }
+  // choices the Android app gives along in the address
+  await open(page, { turn: ["tls"], hash: "#" + encodeURIComponent(JSON.stringify({ way: "turn", turn: "https://keys.test/", relays: [] })) });
+  await expect(page.locator("#tested")).toHaveText("Tested with your choices in the game: Always through a server · your own server (keys.test) · the game's relays");
+  await expect(page.locator("#summary")).toContainText("Racing together works on this network");
 });
 
 test("a network without relays, or without any way out, says so", async ({ page, context }) => {

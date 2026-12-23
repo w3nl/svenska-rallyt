@@ -73,7 +73,7 @@
       <div class="mphead"><h2 data-i18n="together">Samen racen</h2><button id="mpBack" class="ghost" data-i18n="back">← Terug</button></div>
       <label><span data-i18n="yourName">Jouw naam</span> <input id="name" maxlength="16" autocomplete="nickname" data-i18n-ph="player" placeholder="Speler"></label>
       <div id="mpOff">
-        <p class="help" data-i18n="mpHelp">Iedereen in dezelfde kamer rijdt samen, rechtstreeks van browser naar browser.</p>
+        <p class="help" data-i18n="mpHelp">Iedereen in dezelfde kamer rijdt samen. Host er zelf een, of doe mee met een code.</p>
         <div id="versionBox" hidden><p id="versionMsg"></p><button id="reload" class="start" data-i18n="reload">🔄 Bijwerken</button></div>
         <h3 data-i18n="hostTitle">🏁 Hosten</h3>
         <p class="help" data-i18n="hostHelp">Kies de baan en host de kamer. Jij start de race, ook als je alleen bent.</p>
@@ -82,7 +82,7 @@
         <h3 data-i18n="joinTitle">🚗 Meedoen</h3>
         <p class="help" data-i18n="joinHelp">Met de code of link van de host. Je rijdt op de baan van de host; je kiest alleen je auto en naam.</p>
         <div class="row"><input id="code" maxlength="8" data-i18n-ph="roomCode" placeholder="Kamercode" autocapitalize="characters" data-i18n-aria="roomCode" aria-label="Kamercode"><button id="join" data-i18n="join">Doe mee</button></div>
-        <details id="netOpts"><summary data-i18n="netOpts">🔌 Verbinding</summary><div id="netOptsBody"></div></details>
+        <details id="netOpts"><summary><span data-i18n="netOpts">🔌 Verbinding</span><small id="netNow"></small></summary><div id="netOptsBody"></div></details>
       </div>
       <div id="mpOn" hidden>
         <p><span data-i18n="room">Kamer</span> <b id="roomCode" class="code"></b></p>

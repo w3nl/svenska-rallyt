@@ -31,44 +31,87 @@ function saveNetOpts(change) {
   try { localStorage.setItem("rallyt-net", JSON.stringify({ ...netOpts(), ...change })); } catch (_) {}
 }
 
+// Open on "your own" while nothing is filled in yet, and the address you had when you switch back and forth
+const netOwn = { turn: false, relays: false, lastTurn: "", lastRelays: [] };
+// what counts now, beside the heading, so you also see it while the panel is closed
+function showNetNow() {
+  const el = document.getElementById("netNow"); if (!el) return;
+  const o = netOpts();
+  el.textContent = [t("way_" + o.way), o.way !== "direct" && o.turn && t("nowServer"), o.relays.length && t("nowRelays")].filter(Boolean).join(" · ");
+}
+// Every choice has one place of its own: how you connect, each way with what it does; then, under "Your own server and
+// relays", the server and the relays: the game's, or your own with its fields. Direct has no server. That part opens by
+// itself when something in it was changed, so no choice works unseen.
 function buildNetOpts(focus) {
+  showNetNow();
   const box = document.getElementById("netOptsBody"); if (!box) return;
-  const o = netOpts(), plain = /^turns?:/.test(o.turn);
-  const ways = WAYS.map((w) => `<button data-way="${w}" class="${o.way === w ? "on" : ""}" aria-pressed="${o.way === w}">${t("way_" + w)}</button>`).join("");
-  const field = (id, label, value, type = "text") => `<label for="${id}">${t(label)}</label><input id="${id}" type="${type}" value="${esc(value)}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
-  // Only what belongs to the choice shows: Direct has no TURN fields, Through TURN shows them at once, and otherwise they
-  // are under Advanced with the relays. That opens by itself when something in it was changed, so no choice works unseen.
-  const turn = `${field("ownTurn", "ownTurn", o.turn)}<p class="help">${t("ownTurnHelp")}</p>` +
-    `<div id="turnLogin"${plain ? "" : " hidden"}>${field("turnUser", "turnUser", o.user)}${field("turnPass", "turnPass", o.pass, "password")}</div>`;
-  const relays = `<label for="ownRelays">${t("ownRelays")}</label><textarea id="ownRelays" rows="5" autocapitalize="off" spellcheck="false">${esc((o.relays.length ? o.relays : RELAYS).join("\n"))}</textarea><p class="help">${t("ownRelaysHelp")}</p>`;
-  const more = document.getElementById("netMore"), changed = o.relays.length > 0 || (o.way === "auto" && !!o.turn);
+  const o = netOpts(), more = document.getElementById("netMore"), isLogin = (u) => /^turns?:/.test(u);
+  const ownTurn = !!o.turn || netOwn.turn, ownRelays = o.relays.length > 0 || netOwn.relays, server = o.way !== "direct";
+  const field = (id, label, value, type = "text", more = "") => `<label for="${id}">${t(label)}</label><input id="${id}" type="${type}" value="${esc(value)}" autocomplete="off" autocapitalize="off" spellcheck="false"${more}>`;
+  const ways = WAYS.map((w) => `<button data-way="${w}" class="${o.way === w ? "on" : ""}" aria-pressed="${o.way === w}"><b>${t("way_" + w)}${w === "auto" ? ` <i>${t("wayBest")}</i>` : ""}</b><span>${t("wayHelp_" + w)}</span></button>`).join("");
+  const pick = (id, label, own) => `<div class="nethead" id="${id}Label">${t(label)}</div><div class="seg3" id="${id}" role="group" aria-labelledby="${id}Label">` +
+    [false, true].map((v) => `<button data-own="${v}" class="${own === v ? "on" : ""}" aria-pressed="${own === v}">${t(v ? "netOwn" : "netGame")}</button>`).join("") + "</div>";
+  const note = (id) => `<p class="help netnote" id="${id}" role="status"></p>`;
+  const turnBox = pick("pickTurn", "netServer", ownTurn) + (ownTurn
+    ? field("ownTurn", "ownTurn", o.turn, "text", ' inputmode="url" placeholder="https://…"') + note("turnNote") + `<p class="help">${t("ownTurnHelp")}</p>` +
+      `<div id="turnLogin"${isLogin(o.turn) ? "" : " hidden"}>${field("turnUser", "turnUser", o.user)}${field("turnPass", "turnPass", o.pass, "password")}</div>`
+    : `<p class="help">${t("gameTurnHelp")}</p>`);
+  const relayBox = pick("pickRelays", "netRelays", ownRelays) + (ownRelays
+    ? `<label for="ownRelays">${t("ownRelays")}</label><textarea id="ownRelays" rows="5" autocapitalize="off" spellcheck="false">${esc((o.relays.length ? o.relays : RELAYS).join("\n"))}</textarea>` + note("relayNote") : "") +
+    `<p class="help">${t("ownRelaysHelp")}</p>`;
+  const changed = o.way !== "auto" || ownTurn || ownRelays;
   box.innerHTML = `<p class="help">${t("netOptsHelp")}</p>` +
-    `<div class="nethead" id="netWayLabel">${t("netWay")}</div><div class="seg3" id="netWay" role="group" aria-labelledby="netWayLabel">${ways}</div><p class="help">${t("wayHelp_" + o.way)}</p>` +
-    (o.way === "turn" ? turn : "") +
-    `<p class="help bad" id="netBad" role="alert"></p>` +
-    `<details id="netMore"${changed || (more && more.open) ? " open" : ""}><summary>${t("netMore")}</summary>${o.way === "auto" ? turn : ""}${relays}<button id="netReset" class="ghost wide">${t("netReset")}</button></details>` +
-    `<a class="ghost" id="netTest" target="_blank" rel="noopener" href="${ANDROID_APP ? SITE_URL : ""}connection.html?lang=${LANG}">${t("netTest")}</a>`;
-  const wrong = (list) => { $("netBad").textContent = list.length ? t("netBad", { a: list.join(", ") }) : ""; };
+    `<div class="nethead" id="netWayLabel">${t("netWay")}</div><div id="netWay" role="group" aria-labelledby="netWayLabel">${ways}</div>` +
+    `<details id="netMore"${(server && ownTurn) || ownRelays || (more && more.open) ? " open" : ""}><summary>${t(server ? "netMore" : "netMoreDirect")}</summary>${server ? turnBox : ""}${relayBox}</details>` +
+    `<a class="ghost" id="netTest" target="_blank" rel="noopener" href="${ANDROID_APP ? SITE_URL : ""}connection.html?lang=${LANG}">${t("netTest")}</a><p class="help">${t("netTestHelp")}</p>` +
+    (changed ? `<button id="netReset" class="ghost wide">${t("netReset")}</button>` : "");
+  const say = (id, bad, key, vars) => { const n = $(id); n.classList.toggle("bad", bad); n.textContent = key ? t(key, vars) : ""; };
+  const saved = (id, change) => { saveNetOpts(change); say(id, false, "netSaved"); showNetNow(); };
   box.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => { saveNetOpts({ way: b.dataset.way }); buildNetOpts(`[data-way="${b.dataset.way}"]`); }));
-  if (o.way !== "direct") $("ownTurn").onchange = (e) => {
-    const s = e.target.value.trim(), url = turnUrl(s);
-    if (s && !url) { wrong([s]); return; }
-    wrong([]); saveNetOpts({ turn: url }); $("turnLogin").hidden = !/^turns?:/.test(url);
-  };
-  if (o.way !== "direct") $("turnUser").onchange = (e) => saveNetOpts({ user: e.target.value.trim() });
-  if (o.way !== "direct") $("turnPass").onchange = (e) => saveNetOpts({ pass: e.target.value });
-  $("ownRelays").onchange = (e) => {
-    const lines = e.target.value.split(/[\s,]+/).filter(Boolean), good = [...new Set(lines.map(relayUrl).filter(Boolean))];
+  box.querySelectorAll("#pickTurn button").forEach((b) => (b.onclick = () => {
+    const own = b.dataset.own === "true"; if (own === ownTurn) return;
+    if (!own) netOwn.lastTurn = netOpts().turn; // as saved by now, not when this was drawn
+    netOwn.turn = own; saveNetOpts({ turn: own ? netOwn.lastTurn : "" }); buildNetOpts(`#pickTurn [data-own="${own}"]`);
+  }));
+  box.querySelectorAll("#pickRelays button").forEach((b) => (b.onclick = () => {
+    const own = b.dataset.own === "true"; if (own === ownRelays) return;
+    if (!own) netOwn.lastRelays = netOpts().relays;
+    netOwn.relays = own; saveNetOpts({ relays: own ? netOwn.lastRelays : [] }); buildNetOpts(`#pickRelays [data-own="${own}"]`);
+  }));
+  if (server && ownTurn) {
+    if (!o.turn) say("turnNote", false, "turnEmpty");
+    $("ownTurn").onchange = (e) => {
+      const s = e.target.value.trim(), url = turnUrl(s);
+      if (s && !url) { say("turnNote", true, "netBad", { a: s }); return; }
+      netOwn.turn = true; saved("turnNote", { turn: url }); $("turnLogin").hidden = !isLogin(url);
+      if (!url) say("turnNote", false, "turnEmpty");
+    };
+    $("turnUser").onchange = (e) => saved("turnNote", { user: e.target.value.trim() });
+    $("turnPass").onchange = (e) => saved("turnNote", { pass: e.target.value });
+  }
+  if (ownRelays) $("ownRelays").onchange = (e) => {
+    const lines = e.target.value.split(/[\s,]+/).filter(Boolean), good = [...new Set(lines.map(relayUrl).filter(Boolean))], wrong = lines.filter((l) => !relayUrl(l));
     // the game's own list is not stored, so a newer list in a next release is used too
-    const own = good.length === RELAYS.length && good.every((u) => RELAYS.includes(u));
-    wrong(lines.filter((l) => !relayUrl(l))); saveNetOpts({ relays: own ? [] : good });
+    const same = good.length === RELAYS.length && good.every((u) => RELAYS.includes(u));
+    netOwn.relays = true; saved("relayNote", { relays: same ? [] : good });
+    if (wrong.length) say("relayNote", true, "netBad", { a: wrong.join(", ") });
     if (!good.length) e.target.value = RELAYS.join("\n");
   };
-  $("netReset").onclick = () => { try { localStorage.removeItem("rallyt-net"); } catch (_) {} $("netMore").open = false; buildNetOpts('[data-way="auto"]'); };
+  if (changed) $("netReset").onclick = () => {
+    try { localStorage.removeItem("rallyt-net"); } catch (_) {}
+    Object.assign(netOwn, { turn: false, relays: false, lastTurn: "", lastRelays: [] });
+    $("netMore").open = false; buildNetOpts('[data-way="auto"]');
+  };
+  // the app's test page opens on the website, which cannot read the app's choices: give them along (never a password)
+  if (ANDROID_APP) $("netTest").onclick = (e) => {
+    const { way, turn, relays } = netOpts();
+    e.currentTarget.href = `${SITE_URL}connection.html?lang=${LANG}#` + encodeURIComponent(JSON.stringify({ way, relays, turn: isLogin(turn) ? "" : turn }));
+  };
   if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
 }
 {
   const d = document.getElementById("netOpts"); // (not there on a page from the release before)
-  if (d) d.addEventListener("toggle", () => { if (d.open) buildNetOpts(); });
+  if (d) d.addEventListener("toggle", (e) => { if (e.target === d && d.open) buildNetOpts(); });
+  showNetNow();
 }
 // @license-end

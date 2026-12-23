@@ -229,7 +229,13 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #introFade { position: absolute; inset: 0; background: #000; opacity: 1; }
 #introSkip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0008; color: #fff; font: 700 14px Rubik, sans-serif; padding: 9px 16px; z-index: 1; }
 /* Race together: the choices about the connection (js/connect.js) */
-#netOpts { margin-top: 14px; }
+#netOpts { margin-top: 18px; border-top: 1px solid #ffffff2a; padding-top: 6px; }
+#netNow { margin-left: 8px; font-weight: 400; font-size: 13px; opacity: .8; }
+#netWay { display: grid; gap: 6px; }
+#netWay button { display: grid; gap: 2px; text-align: left; border: 1px solid #ffffff33; border-radius: 10px; background: #ffffff14; color: #fff; padding: 9px 12px; min-height: 44px; font-size: 13px; line-height: 1.35; }
+#netWay button.on { background: var(--yellow); color: #0b1d33; border-color: var(--yellow); }
+#netWay b { font-size: 15px; }
+#netWay i { font-style: normal; font-weight: 400; font-size: 13px; }
 #netOpts summary { cursor: pointer; font-weight: 800; min-height: 44px; display: flex; align-items: center; }
 #netOpts summary::before { content: "▸"; margin-right: 6px; }
 #netOpts[open] > summary::before, #netMore[open] > summary::before { content: "▾"; }
@@ -237,7 +243,8 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #netOpts .help { margin-top: 4px; }
 #netOpts textarea { font: 14px/1.4 ui-monospace, monospace; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #ffffff55; background: #ffffff14; color: #fff; resize: vertical; }
 #netOpts textarea:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-#netOpts .bad { color: #ffb3ab; opacity: 1; }
+#netOpts .netnote { color: #a9e6b4; opacity: 1; }
+#netOpts .netnote.bad { color: #ffb3ab; }
 #netMore { margin: 6px 0; }
 #netTest { display: grid; place-items: center; text-align: center; text-decoration: none; }
 

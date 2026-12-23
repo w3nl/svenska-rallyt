@@ -26,6 +26,7 @@
   <h1 data-t="title"></h1>
   <p data-t="intro"></p>
   <button id="go" data-t="go"></button>
+  <p id="tested"></p>
   <ul id="rows"></ul>
   <div id="summary" role="status"></div>
   <p><a id="relays" data-t="more"></a></p>
@@ -53,7 +54,19 @@ const S = {
   keys: { nl: "Omweg via een server (TURN)", en: "The way round through a server (TURN)", sv: "Omväg via en server (TURN)" },
   notSet: { nl: "nog niet ingesteld in het spel", en: "not set up in the game yet", sv: "inte inställt i spelet ännu" },
   notUsed: { nl: "niet gebruikt: je koos Rechtstreeks in het spel", en: "not used: you chose Direct in the game", sv: "används inte: du valde Direkt i spelet" },
+  tested: { nl: "Getest met je keuzes in het spel: {a}", en: "Tested with your choices in the game: {a}", sv: "Testat med dina val i spelet: {a}" },
+  way_auto: { nl: "Automatisch", en: "Automatic", sv: "Automatiskt" },
+  way_direct: { nl: "Rechtstreeks", en: "Direct", sv: "Direkt" },
+  way_turn: { nl: "Altijd via een server", en: "Always through a server", sv: "Alltid via en server" },
+  gameServer: { nl: "server van het spel", en: "the game's server", sv: "spelets server" },
+  ownServer: { nl: "eigen server ({a})", en: "your own server ({a})", sv: "egen server ({a})" },
+  gameRelays: { nl: "relays van het spel", en: "the game's relays", sv: "spelets reläer" },
+  ownRelays: { nl: "eigen relays", en: "your own relays", sv: "egna reläer" },
   noKeys: { nl: "geen sleutel gekregen", en: "got no key", sv: "fick ingen nyckel" },
+  keysReach: { nl: "geen sleutel: de server is niet bereikbaar, of laat dit spel niet toe", en: "no key: the server cannot be reached, or does not allow this game", sv: "ingen nyckel: servern går inte att nå, eller tillåter inte det här spelet" },
+  keysSetup: { nl: "geen sleutel: de server draait, maar zijn geheimen (TURN_KEY_ID en TURN_KEY_API_TOKEN) ontbreken", en: "no key: the server runs, but its secrets (TURN_KEY_ID and TURN_KEY_API_TOKEN) are missing", sv: "ingen nyckel: servern körs, men dess hemligheter (TURN_KEY_ID och TURN_KEY_API_TOKEN) saknas" },
+  keysMany: { nl: "geen sleutel: te vaak gevraagd, probeer het over een minuut opnieuw", en: "no key: asked too often, try again in a minute", sv: "ingen nyckel: för många försök, prova igen om en minut" },
+  keysRefused: { nl: "geen sleutel: de server krijgt er zelf geen van Cloudflare; kloppen zijn geheimen?", en: "no key: the server gets none from Cloudflare itself; are its secrets right?", sv: "ingen nyckel: servern får själv ingen från Cloudflare; stämmer dess hemligheter?" },
   gotKeys: { nl: "sleutel gekregen", en: "got a key", sv: "fick en nyckel" },
   turnUdp: { nl: "TURN, snel (UDP)", en: "TURN, fast (UDP)", sv: "TURN, snabb (UDP)" },
   turnTls: { nl: "TURN, als gewoon webverkeer (TLS)", en: "TURN, like ordinary web traffic (TLS)", sv: "TURN, som vanlig webbtrafik (TLS)" },
@@ -86,10 +99,12 @@ async function gameSettings() {
   const src = await (await fetch("js/net.js")).text(), m = src.match(/const RELAYS = \[([\s\S]*?)\]/);
   // your own choices in the game (js/connect.js) count here too
   let own = {}; try { own = JSON.parse(localStorage.getItem("rallyt-net") || "{}") || {}; } catch (_) {}
+  // the Android app gives its choices along in the address (js/connect.js)
+  if (location.hash.length > 1) try { const d = JSON.parse(decodeURIComponent(location.hash.slice(1))); own = { way: d.way, relays: (Array.isArray(d.relays) ? d.relays : []).filter((u) => /^wss:\/\//.test(u)), turn: /^https:\/\//.test(d.turn) ? d.turn : "" }; } catch (_) {}
   const game = { relays: m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => "wss://" + x[1]) : [], turn: (src.match(/const TURN_URL = "([^"]*)"/) || [])[1] || "" };
-  if (Array.isArray(own.relays) && own.relays.length) game.relays = own.relays;
+  if (Array.isArray(own.relays) && own.relays.length) { game.relays = own.relays; game.ownRelays = true; }
   game.way = own.way; // direct: never TURN; turn: only TURN
-  if (own.turn) Object.assign(game, { turn: own.turn, user: own.user, pass: own.pass });
+  if (own.turn) Object.assign(game, { ownTurn: true, turn: own.turn, user: own.user, pass: own.pass });
   return game;
 }
 const opens = (url) => new Promise((res) => {
@@ -109,11 +124,12 @@ async function stunWorks() {
     });
   } finally { pc.close(); }
 }
+// the TURN servers, or why there are none (the answers of cloudflare/turn/worker.mjs)
 async function turnKeys({ turn: url, user, pass }) {
-  if (/^turns?:/.test(url)) return [{ urls: url, username: user, credential: pass }];
+  if (/^turns?:/.test(url)) return { list: [{ urls: url, username: user, credential: pass }] };
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), WAIT);
-  try { const r = await fetch(url, { signal: stop.signal, credentials: "omit", cache: "no-store" }); return r.ok ? (await r.json()).iceServers || [] : []; }
-  catch (_) { return []; }
+  try { const r = await fetch(url, { signal: stop.signal, credentials: "omit", cache: "no-store" }); return r.ok ? { list: (await r.json()).iceServers || [] } : { list: [], why: { 429: "keysMany", 502: "keysRefused", 503: "keysSetup" }[r.status] }; }
+  catch (e) { return { list: [], why: e instanceof SyntaxError ? "noKeys" : "keysReach" }; }
   finally { clearTimeout(timer); }
 }
 // two connections in this page that may only use this TURN server: how long until a message came through, or null
@@ -148,7 +164,8 @@ async function run() {
   const sum = (cls, key) => { $("summary").className = cls; $("summary").textContent = tr(key); };
   try {
     if (typeof RTCPeerConnection === "undefined") { sum("bad", "sumNoRtc"); return; }
-    const game = await gameSettings();
+    const game = await gameSettings(), way = ["direct", "turn"].includes(game.way) ? game.way : "auto";
+    $("tested").textContent = tr("tested", { a: [tr("way_" + way), way !== "direct" && (game.ownTurn ? tr("ownServer", { a: game.turn.replace(/^https:\/\/|\/$/g, "") }) : tr("gameServer")), tr(game.ownRelays ? "ownRelays" : "gameRelays")].filter(Boolean).join(" · ") });
     const relays = async () => {
       const show = row("relays"), n = (await Promise.all(game.relays.map(opens))).filter(Boolean).length;
       show(n > 2 ? "ok" : n ? "warn" : "bad", tr("relaysN", { n, all: game.relays.length })); return n;
@@ -158,8 +175,8 @@ async function run() {
       const show = row("keys");
       if (game.way === "direct") { show("dim", tr("notUsed")); return false; }
       if (!game.turn) { show("dim", tr("notSet")); return false; }
-      const servers = await turnKeys(game);
-      if (!servers.length) { show("bad", tr("noKeys")); return false; }
+      const { list: servers, why } = await turnKeys(game);
+      if (!servers.length) { show("bad", tr(why || "noKeys")); return false; }
       show("ok", tr("gotKeys"));
       const all = servers.flatMap((s) => [].concat(s.urls).map((urls) => ({ ...s, urls })));
       const ok = await Promise.all(all.map(async (s) => {
