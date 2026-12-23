@@ -6,18 +6,19 @@ const OUT = path.join(ROOT, "docs/levels.md");
 
 function levelsTable() {
   const game = {};
-  vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js/data.js"), "utf8") + "\n;Object.assign(game, { LEVELS, SEASONS, LAPS, M_LAP, STAGE_RUNOUT, routePath });", { game, Math });
-  const { LEVELS, SEASONS, LAPS, M_LAP, STAGE_RUNOUT, routePath } = game;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js/data.js"), "utf8") + "\n;Object.assign(game, { LEVELS, SEASONS, LAPS, M_LAP, STAGE_RUNOUT, routePath, pitDrop });", { game, Math });
+  const { LEVELS, SEASONS, LAPS, M_LAP, STAGE_RUNOUT, routePath, pitDrop } = game;
   const season = { sommar: "Summer", vinter: "Winter", host: "Autumn" }, time = { dag: "Day", schemer: "Dusk", nacht: "Night" };
   const dirs = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
   const km = (m) => (m / 1000).toFixed(1) + " km", yes = (v, text) => (v ? [text] : []), many = (n, one) => (n ? [`${n} ${one}${n > 1 ? "s" : ""}`] : []);
   const rows = Object.entries(LEVELS).map(([key, L], i) => {
-    const len = routePath(L.route, L.samples || M_LAP, L.stage).len - (L.stage ? STAGE_RUNOUT : 0);
+    const way = routePath(L.route, L.samples || M_LAP, L.stage), len = way.len - (L.stage ? STAGE_RUNOUT : 0);
     let low = 0, high = 0;
     if (L.rise) { const ys = Array.from({ length: 2001 }, (_, u) => L.rise(u / 2000)); low = Math.min(...ys); high = Math.max(...ys); }
+    if (L.pit) low = Math.min(low, ...way.pts.map((p, i) => L.rise(i / way.pts.length) + pitDrop(L.pit, p.x, p.z)));
     const [from, ms] = L.wind || [0, 0], S = SEASONS[L.season];
     const on = [...many((L.tunnels || []).length, "tunnel"), ...many((L.jumps || []).length, "jump"), ...yes(L.river, "river"), ...yes(L.falls, L.falls && L.falls.frozen ? "frozen waterfall" : "waterfall"),
-      ...yes(L.locks, "canal lock"), ...yes(L.icelake, "ice road over a lake"), ...yes(L.lake, "causeway over a lake"), ...yes(L.sea, "sea"), ...yes(L.lighthouse, "lighthouse"), ...yes(L.city, "town"),
+      ...yes(L.pit, "open copper mine"), ...yes(L.locks, "canal lock"), ...yes(L.icelake, "ice road over a lake"), ...yes(L.lake, "causeway over a lake"), ...yes(L.sea, "sea"), ...yes(L.lighthouse, "lighthouse"), ...yes(L.city, "town"),
       ...yes(L.reindeer, "reindeer"), ...yes(L.aurora, "northern lights"), ...yes(L.rain, "rain"), ...yes(L.party, "midsummer party")];
     return [i + 1, `[${L.name}](maps/${key}.webp)`, L.stage ? "Point-to-point" : "Lap", km(len), L.stage ? "1" : String(LAPS), km(len * (L.stage ? 1 : LAPS)), season[L.season], time[L.time || "dag"],
       L.gravel ? "Gravel" : S.winter ? "Snow" : "Tarmac", `${Math.round(high - low)} m`, ms ? `${ms} m/s, ${dirs[Math.round(from / 45) % 8]}` : "none", on.join(", ") || "–", L.desc.en];

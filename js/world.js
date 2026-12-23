@@ -139,7 +139,7 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [] };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [] };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -155,6 +155,10 @@ function* worldSteps(key) {
     for (let i = 0; i < M; i++) { const p = curve.getPointAt(i / M), t = curve.getTangentAt(i / M); S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, nx: -t.z, nz: t.x, y: 0 }); }
   }
   if (T.rise) S.forEach((s, i) => (s.y = T.rise(i / M)));
+  if (T.pit) { // down into the pit by the distance from its middle, evened out over some 60 m (js/mine.js)
+    const y = S.map((s) => pitDrop(T.pit, s.x, s.z)), n = Math.round(30 / Math.hypot(S[1].x - S[0].x, S[1].z - S[0].z));
+    S.forEach((s, i) => { let sum = 0; for (let k = -n; k <= n; k++) sum += y[(i + k + M) % M]; s.y += sum / (2 * n + 1); });
+  }
   const hilly = !!T.rise || !!T.jumps;
   // the lap's length, the metres between two samples, and n metres as a number of samples (a stage: its road from
   // the first sample to the last, nothing joins its ends)
@@ -408,6 +412,7 @@ function* worldSteps(key) {
     for (const k of [-36, -12, 12, 36]) keep.push({ x: yard.x + yard.cos * k, z: yard.z - yard.sin * k, r: 27 });
     for (let i = -sm(62); i <= sm(62); i++) cityK[(yard.i + i + M) % M] = 1;
   }
+  if (T.pit) keep.push({ x: T.pit.x, z: T.pit.z, r: T.pit.r + 16 }, { x: T.pit.yard.x, z: T.pit.yard.z, r: T.pit.yard.r + 60 });
   let crop = null; // the fields (country, js/country.js), once what stands in the open land has its place
   const clear = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
     (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02);
@@ -450,8 +455,8 @@ function* worldSteps(key) {
     const pos = [], idx = [], col = [], st3 = [], c1 = new THREE.Color(color), c2 = new THREE.Color(onBridge);
     S.forEach((s, i) => {
       pos.push(s.x + s.nx * a, s.y + y, s.z + s.nz * a, s.x + s.nx * b, s.y + yb, s.z + s.nz * b);
-      const c = onBridge !== undefined && wet[i] ? c2 : c1;
-      col.push(c.r, c.g, c.b, c.r, c.g, c.b); st3.push(a, i * step, wet[i], b, i * step, wet[i]);
+      const mine = kind === "berm" && inPit(s.x, s.z), c = mine ? PIT_VERGE : onBridge !== undefined && wet[i] ? c2 : c1, bare = mine ? 1 : wet[i]; // (no grass on a bridge or in the mine)
+      col.push(c.r, c.g, c.b, c.r, c.g, c.b); st3.push(a, i * step, bare, b, i * step, bare);
     });
     for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
@@ -518,15 +523,18 @@ function* worldSteps(key) {
   // lakes: water you cannot drive into in summer, ice to drift on in winter; they lie where the land is low (where
   // the hills dip, not up in the mountains), so they never sit in a pit on a slope
   yield;
+  const lake = (x, z, r, y, col, edge) => {
+    const shore = add(new THREE.Mesh(new THREE.CircleGeometry(r + 2.5, 64), mat(edge, { tex: T.winter ? "snow" : "gravel" })));
+    shore.rotation.x = -Math.PI / 2; shore.position.set(x, y + 0.03, z);
+    const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 64), T.winter ? mat(0xb4d0e0, { map: iceMapFor(r), roughness: 0.22, shine: true }) : waterMat(col, { side: THREE.FrontSide })));
+    water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.08, z); water.receiveShadow = true;
+    lakes.push({ x, z, r, y }); keep.push({ x, z, r: r + 3 });
+  };
+  if (T.pit) for (const [x, z, r, col] of T.pit.pools) lake(T.pit.x + x, T.pit.z + z, r, -T.pit.deep, col, 0x9a6a44);
   for (let n = 0; n < 500 * fill && lakes.length < Math.round(5 * Math.min(fill, 1.4)); n++) {
     const r = 16 + rnd() * 16, [x, z] = spot(), d = trackDist(x, z);
     if (d < r + W / 2 + 8 || (T.peaks && d > 120) || hill(x, z) > 0.4 || !free(x, z, r + 6) || (river && riverAt(x, z) < r + river.w + 25)) continue;
-    const y = nb;
-    const shore = add(new THREE.Mesh(new THREE.CircleGeometry(r + 2.5, 64), mat(T.winter ? 0xf4f7fb : 0xa9966c, { tex: T.winter ? "snow" : "gravel" })));
-    shore.rotation.x = -Math.PI / 2; shore.position.set(x, y + 0.03, z);
-    const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 64), T.winter ? mat(0xb4d0e0, { map: iceMapFor(r), roughness: 0.22, shine: true }) : waterMat(0x24556f, { side: THREE.FrontSide })));
-    water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.08, z); water.receiveShadow = true;
-    lakes.push({ x, z, r, y }); keep.push({ x, z, r: r + 3 });
+    lake(x, z, r, nb, 0x24556f, T.winter ? 0xf4f7fb : 0xa9966c);
   }
 
   // open water: drive into it and you are put back on the road (main.js); the railings keep you off it on a bridge
@@ -590,6 +598,10 @@ function* worldSteps(key) {
       if (lift > 0) h += Math.max(0, cliff.top + 2.6 - h) * lift;
     }
     if (yard) { const k = yard.out(x, z); if (k < 30) h += (yard.y - h) * (1 - smooth(0, 30, k)) * smooth(W / 2 + 3.5, W / 2 + 11, d); }
+    if (T.pit) { // the mine: its yard is level, its terraces go down from the rim; beside the road the road's height stays
+      const Y = T.pit.yard, q = 1 - smooth(Y.r, Y.r + 60, Math.hypot(x - Y.x, z - Y.z)), k = Math.max(q, pitK(x, z));
+      if (k > 0) h += (pitLand(x, z) - h) * k * smooth(W / 2 + 7, W / 2 + 24, d);
+    }
     if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
     else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
     if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, offshore(x, z));
@@ -638,6 +650,7 @@ function* worldSteps(key) {
         if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
         if (river && rd < river.w + 4) c.lerp(bed, 0.7);
         if (quay && riverAt(x, z) < river.w + 46) c.lerp(paving, 1 - smooth(river.w + 27, river.w + 46, rd)); // gravel along the quays' paving
+        if (T.pit) { pitColour(c, x, z, y, n); c.lerp(PIT_VERGE, 0.75 * (1 - smooth(T.pit.yard.r - 20, T.pit.yard.r + 20, Math.hypot(x - T.pit.yard.x, z - T.pit.yard.z)))); }
         if (yard) c.lerp(paving, 1 - smooth(0, 6, yard.out(x, z)));
         if (T.city && cityK[ni]) c.lerp(paving, 0.5 * (1 - smooth(60, 130, trackDist(x, z))));
         if (T.beach) c.lerp(sand, smooth(-42, -24, offshore(x, z) + n * 4)); // a white beach
@@ -651,7 +664,7 @@ function* worldSteps(key) {
     g.computeVertexNormals();
     yield;
     const landM = mat(0xffffff, { vertexColors: true, tex: T.winter ? "snow" : "grass", def: T.winter ? ["LK_GROUND", "LK_SNOW"] : ["LK_GROUND"],
-      look: { uRockT: { value: surface("rock") }, uRock: { value: new THREE.Color(T.skerries ? 0x9c8986 : T.winter ? 0x8b8d92 : 0x7f7a70) } } });
+      look: { uRockT: { value: surface("rock") }, uRock: { value: new THREE.Color(T.pit ? 0x8a6450 : T.skerries ? 0x9c8986 : T.winter ? 0x8b8d92 : 0x7f7a70) } } });
     for (const q of landPieces(g, N, 10)) { const ground = add(new THREE.Mesh(q, landM)); ground.name = "land"; ground.receiveShadow = true; ground.renderOrder = 2; } // after what stands on it, so that little is drawn twice
   }
 
@@ -833,6 +846,8 @@ function* worldSteps(key) {
     placeCity({ river, riverAt, free, keep, sm, wet, cityK, yard, bankW: quay ? QUAY_WIDE + 2 : 10 }, add);
   }
 
+  if (T.pit) placeMine(keep, sm, add); // the copper mine (js/mine.js)
+
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
     const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
@@ -892,7 +907,7 @@ function* worldSteps(key) {
     [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]].forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i] && !inPit(x, z)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -1236,7 +1251,7 @@ function* worldSteps(key) {
       let best = -1, bv = 0;
       for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
         const c = i + (span >> 1);
-        if (taken(c) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
+        if (taken(c) || inPit(S[i].x, S[i].z) || inPit(S[(i + span) % M].x, S[(i + span) % M].z) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
         const v = Math.abs(bend(c)); if (v > bv) { bv = v; best = i; }
       }
       if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
@@ -1336,6 +1351,7 @@ function* worldSteps(key) {
 
   // a jetty with a rowing boat in summer, an ice-fishing hut in winter
   lakes.forEach((l) => {
+    if (inPit(l.x, l.z)) return; // the mine's pools
     const a = rnd() * 6, dx = Math.cos(a), dz = Math.sin(a), g = new THREE.Group();
     if (!T.winter) {
       const wood = mat(0x8a7a68, { tex: "wood", along: true });
@@ -1666,7 +1682,7 @@ function* plantGrass(list, add, free, hilly) {
   const step = Math.hypot(S[1].x - S[0].x, S[1].z - S[0].z);
   for (let i = 0; i < M; i++) {
     if (i % 100 === 0) yield;
-    if (bridgeK[i] || tunnelK[i] || iceK[i] || shelterK[i]) continue;
+    if (bridgeK[i] || tunnelK[i] || iceK[i] || shelterK[i] || inPit(S[i].x, S[i].z)) continue;
     const s = S[i];
     for (const k of [-1, 1]) for (let j = r() + per * step * 0.5; j >= 1; j--) {
       const u = r(), o = (W / 2 + 2.6 + u * u * 15) * k, f = (r() - 0.5) * step, x = s.x + s.nx * o + s.tx * f, z = s.z + s.nz * o + s.tz * f;
@@ -3850,6 +3866,7 @@ function stepLife(dt, t, cx, cz) {
     if (c.position.z - camZ > 700) c.position.z -= 1400; else if (camZ - c.position.z > 700) c.position.z += 1400;
   }
   // the mills' sails turn with the wind
+  if (life.wheel) life.wheel.rotation.z -= dt * 0.35;
   for (const m of life.mills) m.rotation.z += dt * (0.15 + wn.ms * 0.09);
   // the lighthouse's beam turns; the boats sail slow rounds, heeled over by the wind, their sails let out to it
   if (life.beacon) life.beacon.rotation.y += dt * 0.9;
