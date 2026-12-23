@@ -50,6 +50,7 @@ Last checked against the code: 23 December 2026.
 
 - **Natural collisions** with each thing's own weight, bounce and spin: `js/collide.js`.
 - **Damage that shows** (dents, broken lamps and glass, flat tyres), mud in summer and snow in winter: `dentCar()`, `grimeCar()` in `js/world.js`.
+- **Four-wheel drive** (`awd`) for Järv and the two tall estates, *Bäver* and *Hermelin*: more pull and hold on loose ground.
 - **Gear changes you can hear**, a turbo's whistle, tyre noise per surface: `js/audio.js`.
 - **Lights at night**: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`.
 - **Height on the road and real jumps**: `rise` and `jumps` in `LEVELS`.
