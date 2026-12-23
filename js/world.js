@@ -415,6 +415,23 @@ function* worldSteps(key) {
     for (let i = 0; i < M; i++) if (w0[i]) for (let k = -2; k <= 2; k++) wet[(i + k + M) % M] = 1;
   }
 
+  // a great waterfall (falls.great): the river itself drops over a cliff that runs across its valley
+  let cliff = null;
+  if (river && T.falls && T.falls.great) {
+    cliff = riverCliff(T.falls, river, wet);
+    // open views: no trees or lakes between the bridge and the fall, nor along the cliff
+    if (cliff) {
+      for (let a = -(T.falls.up || 60); a < 20; a += 14) keep.push({ x: cliff.x + cliff.ux * a, z: cliff.z + cliff.uz * a, r: river.w + 30 });
+      // and a clearing from the road that comes up to the bridge, so that you see the fall before you cross
+      const b = cliff.bridge;
+      for (let i = b - sm(230); i < b - sm(20); i += sm(24)) {
+        const s = S[(i + M) % M], dx = cliff.x - s.x, dz = cliff.z - s.z, d = Math.hypot(dx, dz);
+        for (let a = 26; a < d; a += 18) keep.push({ x: s.x + dx / d * a, z: s.z + dz / d * a, r: 15 });
+      }
+      for (const l of [-60, -40, 40, 60]) keep.push({ x: cliff.x - cliff.uz * l, z: cliff.z + cliff.ux * l, r: 20 });
+    }
+  }
+
   // a strip along the road from a to b metres beside it, y metres above the road (yb at b, if given)
   // (kind: "berm" the verge, "road" or "line": how look.js draws it; onBridge: another colour on the bridges; dash:
   // [on, every] samples, for a dashed line). strip: per point the metres beside and along the road, and 1 on a bridge
@@ -556,6 +573,12 @@ function* worldSteps(key) {
       if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl * vy;
       if (hilly) for (const l of lakes) h = l.y + (h - l.y) * smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z));
     } else if (!river && !hilly && !T.sea) return 0;
+    // upstream of a great waterfall the valley floor lies as high as the river above it (vy read rd above); the mesh
+    // comes up some metres further back, behind the rock face that greatFalls() draws
+    if (cliff && rd < 150) {
+      const lift = cliff.lift(x, z, mesh ? 9 : 0) * (1 - smooth(50, 150, rd)) * smooth(W / 2 + 22, W / 2 + 70, d);
+      if (lift > 0) h += Math.max(0, cliff.top + 2.6 - h) * lift;
+    }
     if (yard) { const k = yard.out(x, z); if (k < 30) h += (yard.y - h) * (1 - smooth(0, 30, k)) * smooth(W / 2 + 3.5, W / 2 + 11, d); }
     if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
     else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
@@ -659,7 +682,8 @@ function* worldSteps(key) {
   // a waterfall (T.falls { bridge, up, h }): beside the river, `up` metres upstream of the level's bridge number
   // `bridge` (0 the first along the road), a rock face h metres high on the bank where the land rises most, with a
   // stream pouring over its edge into a foaming pool in the river; seen from that bridge
-  if (river && T.falls) placeFalls(T.falls, river, wet, keep, add);
+  if (cliff) greatFalls(cliff, river.w, add);
+  else if (river && T.falls && !T.falls.great) placeFalls(T.falls, river, wet, keep, add);
 
   // the river's water, and bridges where the road crosses it
   yield;
@@ -2113,10 +2137,8 @@ function placeFalls(F, river, wet, keep, add) {
   if (F.frozen) { frozenFalls(F, grp, edge, wy, x0, z0, topY, RL); life.falls = { x: x0, z: z0, y: wy, h: edge, grp, sheets: [], foam: [], mist: [], side, frozen: true }; return; }
 
   // the water: a sheet that leaves the edge and curves out as it falls, a texture of streaks running down it
-  const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256;
-  const g2 = cv.getContext("2d"); g2.fillStyle = "#cfe6f0"; g2.fillRect(0, 0, 64, 256);
   let r0 = 4242; const rr = () => ((r0 = (r0 * 16807) % 2147483647) / 2147483647); // its own numbers: rnd() stays the world's
-  for (let i = 0; i < 90; i++) { g2.fillStyle = `rgba(${rr() < 0.5 ? "255,255,255" : "120,170,195"},${0.25 + rr() * 0.6})`; g2.fillRect(rr() * 64, rr() * 256, 1 + rr() * 3, 20 + rr() * 90); }
+  const cv = streaks(rr);
   const sheets = [];
   for (const [wdt, out, op, sp] of [[6.5, 0.2, 0.85, 1], [8, 0.9, 0.45, 1.45]]) {
     const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, edge / 14);
@@ -2138,10 +2160,7 @@ function placeFalls(F, river, wet, keep, add) {
   grp.add(new THREE.Mesh(sg2, mat(0x9cc8dc, { map: tex2, roughness: 0.15, shine: true, side: THREE.DoubleSide })));
   sheets.push({ tex: tex2, sp: -0.35 });
   // the pool: foam that swells and fades, and mist rising out of it
-  const soft = document.createElement("canvas"); soft.width = soft.height = 64;
-  const g3 = soft.getContext("2d"), grad = g3.createRadialGradient(32, 32, 2, 32, 32, 32);
-  grad.addColorStop(0, "rgba(255,255,255,0.9)"); grad.addColorStop(1, "rgba(255,255,255,0)"); g3.fillStyle = grad; g3.fillRect(0, 0, 64, 64);
-  const softT = new THREE.CanvasTexture(soft), foam = [];
+  const softT = softDot(), foam = [];
   // the plunge pool at the foot, running into the river
   const pool = new THREE.Mesh(new THREE.CircleGeometry(8, 24), waterMat(new THREE.Color(T.river.col).multiplyScalar(0.7), { side: THREE.FrontSide }));
   pool.rotation.x = -Math.PI / 2; pool.scale.set(1, 0.75, 1); pool.position.set(0, Math.max(0, groundY(x0, z0) - wy) + 0.08, 4); grp.add(pool);
@@ -2155,6 +2174,125 @@ function placeFalls(F, river, wet, keep, add) {
     grp.add(m); mist.push({ m, ph: i / 9, dx: (rr() - 0.5) * 5 });
   }
   life.falls = { x: x0, z: z0, y: wy, h: edge, grp, sheets, foam, mist, side };
+}
+// falling water: white and blue streaks running down (r: the caller's own random numbers)
+function streaks(r) {
+  const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256;
+  const g = cv.getContext("2d"); g.fillStyle = "#cfe6f0"; g.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "120,170,195"},${0.25 + r() * 0.6})`; g.fillRect(r() * 64, r() * 256, 1 + r() * 3, 20 + r() * 90); }
+  return cv;
+}
+// a soft white dot, for foam and mist
+function softDot() {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+  const g = cv.getContext("2d"), k = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  k.addColorStop(0, "rgba(255,255,255,0.9)"); k.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = k; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+}
+// A great waterfall (falls { great, bridge, up, h }): the whole river falls h metres over a cliff across its valley.
+// riverCliff() puts the step in the river's line, before the land is made: (x, z) the middle of the lip, (ux, uz)
+// upstream, y the water below and top the water above. lift(x, z, back) is how much the land there belongs to the
+// upper level (0…1): a sheer step by the river that eases into a slope further along the cliff.
+function riverCliff(F, river, wet) {
+  const at = riverByBridge(F.bridge || 0, F.up || 60, river, wet);
+  if (!at) return null;
+  const P = river.pts, { q } = at, k = P.indexOf(q), dir = P[0].y >= P[P.length - 1].y ? -1 : 1; // dir: upstream along P
+  const ux = at.rx * dir, uz = at.rz * dir, y = q.y, top = y + (F.h || 30);
+  for (let i = k + dir, d = 0; P[i]; i += dir) { d += 10; P[i].y = Math.max(P[i].y, top + d * 0.003); }
+  const foot = { x: q.x - ux * 0.3, z: q.z - uz * 0.3, t: q.t - 0.3 * dir, y }, lip = { x: q.x + ux * 0.3, z: q.z + uz * 0.3, t: q.t + 0.3 * dir, y: top };
+  P.splice(k, 1, ...(dir > 0 ? [foot, lip] : [lip, foot]));
+  const lift = (x, z, back) => {
+    const dx = x - q.x, dz = z - q.z, a = dx * ux + dz * uz - back, l = Math.abs(dz * ux - dx * uz), g = 0.5 + 0.4 * Math.max(0, l - river.w - 14);
+    return smooth01((a + g) / (2 * g));
+  };
+  return { x: q.x, z: q.z, ux, uz, y, top, lift, bridge: S.indexOf(at.s) };
+}
+// its rock face, the water in broad veils between dark outcrops, foam and mist below, and a rainbow in the mist
+function greatFalls(C, w, add) {
+  const h = C.top - C.y, turn = Math.atan2(-C.ux, -C.uz), cos = Math.cos(turn), sin = Math.sin(turn); // local +z: downstream
+  const grp = add(new THREE.Group()); grp.position.set(C.x, C.y, C.z); grp.rotation.y = turn; grp.name = "greatFalls";
+  const rr = ownRnd(4243), land = (x, z) => groundY(C.x + x * cos + z * sin, C.z - x * sin + z * cos) - C.y;
+  const n3 = (x, y, z) => Math.sin(x * 1.7 + y * 0.9) * Math.cos(z * 1.3 - y * 0.6) + 0.5 * Math.sin(x * 3.1 - z * 2.3 + y * 1.9);
+  // the outcrops: rock that parts the water, [middle, half-width] as shares of the river's half-width
+  const crops = [[-0.4, 0.075], [0.33, 0.06], [-0.75, 0.025], [0.02, 0.02], [0.7, 0.03]], crop = (x) => Math.max(...crops.map(([m, b]) => Math.max(0, 1 - Math.abs(x / w - m) / (b * 1.6))));
+  // the face from its top (f 0) to its foot (f 1): ledges, leaning out a little further down
+  const faceZ = (x, f) => 2.4 * f + 0.9 * Math.floor(f * 4 + 0.3 * Math.sin(x * 0.4)) / 4 + 0.7 * n3(x * 0.23, f * 5, 0) + 3.2 * crop(x) * (0.35 + f);
+  const REACH = w + 58, I = Math.round(REACH / 1.3), ROWS = 9, BACK = [0, -3, -8, -14, -22], pos = [], col = [], idx = [];
+  const dark = new THREE.Color(T.winter ? 0x6a6872 : 0x34353a), mid = new THREE.Color(T.winter ? 0xa9a8b4 : 0x62626a), wetC = new THREE.Color(0x2b2d30), moss = new THREE.Color(T.winter ? 0xd8e0ea : 0x5d6b3a);
+  const heath = new THREE.Color(T.winter ? 0xeef2f8 : T.autumn ? 0x9a5f34 : 0x6b7040), c = new THREE.Color();
+  for (let i = 0; i <= I; i++) {
+    const x = (i / I * 2 - 1) * REACH, inW = 1 - smooth01((Math.abs(x) - w) / 5), end = smooth01((REACH - Math.abs(x)) / 14);
+    const bed = h - 0.7 + 2.4 * crop(x), foot = Math.abs(x) < w + 4 ? -2.5 : land(x, 7) - 1.5;
+    const topAt = (z) => { const g = land(x, Math.min(z, -4)) + 0.35 + 0.5 * n3(x * 0.2, 0, z * 0.2); return g + (bed - g) * inW - (1 - end) * 2; };
+    BACK.slice().reverse().forEach((z, j) => {
+      pos.push(x, topAt(z) - (j ? 0 : 3), z + (z ? 0 : faceZ(x, 0)));
+      c.copy(n3(x * 0.4, 1, z * 0.3) > 0.1 ? moss : heath).lerp(j === BACK.length - 1 ? mid : c, 0.6).lerp(wetC, inW); col.push(c.r, c.g, c.b);
+    });
+    const y0 = topAt(0);
+    for (let r = 1; r <= ROWS; r++) {
+      const f = r / ROWS, y = y0 + (Math.min(foot, y0) - y0) * f;
+      pos.push(x + 0.4 * n3(x, f * 7, 2), y, faceZ(x, f));
+      c.copy(n3(x * 0.5, y * 0.35, 1) > 0.2 ? dark : mid).lerp(wetC, 0.85 * inW); if (r < 3 && !inW) c.lerp(moss, 0.3); col.push(c.r, c.g, c.b);
+    }
+  }
+  const R = BACK.length + ROWS;
+  for (let i = 0; i < I; i++) for (let j = 0; j < R - 1; j++) { const a = i * R + j; idx.push(a, a + 1, a + R, a + R, a + 1, a + R + 1); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const rock = new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, tex: "rock", tm: 6, tn: 1.8, round: true })); rock.castShadow = rock.receiveShadow = true; grp.add(rock);
+  // solid all along the cliff
+  for (const x of [-0.75, -0.25, 0.25, 0.75]) obstacles.push({ x: C.x + x * REACH * cos - 1.5 * sin, z: C.z - x * REACH * sin - 1.5 * cos, r: REACH / 4 + 1, kind: "rock", hx: REACH / 4 + 0.5, hz: 3, rot: turn });
+
+  // the water: [from, to] across the river (shares of its half-width), how far out it leaps, opacity, speed
+  const cv = document.createElement("canvas"), g2 = cv.getContext("2d"), sheets = []; cv.width = 256; cv.height = 512;
+  g2.fillStyle = "#8fa9b5"; g2.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 900; i++) { // streaks that begin and end softly, and run on over the picture's lower edge
+    const x = rr() * 256, y = rr() * 512, l = 40 + rr() * 190, wd = 0.6 + rr() * 3.4, tone = rr();
+    for (const o of [0, -512]) {
+      const k = g2.createLinearGradient(0, y + o, 0, y + o + l), rgb = tone < 0.62 ? "255,255,255" : tone < 0.85 ? "92,124,138" : "62,86,98";
+      k.addColorStop(0, `rgba(${rgb},0)`); k.addColorStop(0.3, `rgba(${rgb},${0.25 + 0.4 * rr()})`); k.addColorStop(1, `rgba(${rgb},0)`); g2.fillStyle = k; g2.fillRect(x, y + o, wd, l);
+    }
+  }
+  for (const [a, b, out, op, sp] of [[-1.02, -0.44, 0, 0.95, 1], [-0.36, 0.29, 0, 0.95, 1.1], [0.37, 1.02, 0, 0.95, 0.95], [-0.9, -0.62, 1.1, 0.5, 1.5], [-0.2, 0.18, 1.5, 0.55, 1.6], [0.5, 0.86, 1.1, 0.5, 1.4]]) {
+    const x0 = a * w, x1 = b * w, tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set((x1 - x0) / 15, h / 34); tex.offset.x = rr();
+    const NX = Math.ceil((x1 - x0) / 1.2), g = new THREE.PlaneGeometry(1, 1, NX, 16), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) + 0.5, f = 0.5 - p.getY(i), x = x0 + (x1 - x0) * u;
+      p.setXYZ(i, x + (u - 0.5) * 1.6 * f, h + 0.12 - (h + 1) * f, -0.8 + 2.2 * Math.min(1, f * 12) + out * Math.min(1, f * 4) + 4.6 * Math.sqrt(f) + (0.7 * Math.sin(x * 1.3 + f * 2) + 0.4 * Math.sin(x * 3.1 - f * 4)) * Math.min(1, f * 5) + 1.3 * smooth01((f - 0.62) / 0.06)); // and once more over a ledge
+    }
+    g.computeVertexNormals();
+    grp.add(new THREE.Mesh(g, mat(0xffffff, { map: tex, emissive: 0x2c3a42, roughness: 0.45, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false })));
+    sheets.push({ tex, sp });
+  }
+  // the river below, white near the fall and calming down on its way to the bridge
+  const ac = document.createElement("canvas"); ac.width = 128; ac.height = 128;
+  const ag = ac.getContext("2d");
+  const base = ag.createLinearGradient(0, 0, 0, 128); base.addColorStop(0, "rgba(255,255,255,0.95)"); base.addColorStop(0.35, "rgba(255,255,255,0.35)"); base.addColorStop(1, "rgba(255,255,255,0)");
+  ag.fillStyle = base; ag.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 700; i++) { const y = rr() ** 1.5 * 128, k = 1 - y / 128; ag.fillStyle = `rgba(255,255,255,${0.35 * k})`; ag.fillRect(4 + rr() * 120, y, 0.5 + rr() * 1.4, 3 + rr() * 14); }
+  const sides = ag.createLinearGradient(0, 0, 128, 0); for (const [k, o] of [[0, 0], [0.16, 1], [0.84, 1], [1, 0]]) sides.addColorStop(k, `rgba(0,0,0,${o})`); // soft towards the banks
+  ag.globalCompositeOperation = "destination-in"; ag.fillStyle = sides; ag.fillRect(0, 0, 128, 128);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.8, 48), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ac), transparent: true, opacity: 0.85, depthWrite: false, color: 0xe8eef2 }));
+  apron.rotation.x = -Math.PI / 2; apron.position.set(0, 0.12, 27); grp.add(apron);
+  const softT = softDot(), foam = [], mist = [];
+  for (let i = 0; i < 9; i++) {
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: softT, transparent: true, opacity: 0.8, depthWrite: false }));
+    f.rotation.x = -Math.PI / 2; f.position.set((i / 8 * 2 - 1) * w * 0.85, 0.16 + i * 0.01, 8 + rr() * 3); grp.add(f); foam.push(f);
+  }
+  for (let i = 0; i < 22; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softT, transparent: true, opacity: 0, depthWrite: false }));
+    grp.add(m); mist.push({ m, ph: i / 22, dx: (rr() * 2 - 1) * w * 0.85 });
+  }
+  // the rainbow in the mist: seen with the sun behind you (stepFalls()), its colours fading towards both ends
+  const bow = new THREE.RingGeometry(w * 1.15, w * 1.15 + 4.2, 72, 12, 0, Math.PI), bp = bow.attributes.position, bc = [], hue = new THREE.Color();
+  for (let i = 0; i < bp.count; i++) {
+    const x = bp.getX(i), y = bp.getY(i), k = (Math.hypot(x, y) - w * 1.15) / 4.2, e = Math.sin(Math.PI * k) * smooth01(Math.atan2(y, Math.abs(x)) / 0.7);
+    hue.setHSL(0.76 * (1 - k), 0.9, 0.5); bc.push(hue.r * e, hue.g * e, hue.b * e); // violet inside, red outside
+  }
+  bow.setAttribute("color", new THREE.Float32BufferAttribute(bc, 3));
+  const rainbow = new THREE.Mesh(bow, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  rainbow.position.set(0, 1, 16); rainbow.name = "rainbow"; grp.add(rainbow);
+  life.falls = { x: C.x, z: C.z, y: C.y, h, grp, sheets, foam, mist, great: true, big: 1.7, roar: 330, rainbow, dx: -C.ux, dz: -C.uz };
 }
 // a waterfall frozen in the winter (falls.frozen): the water stopped as it fell, a curtain of pale blue ice down the
 // face, long icicles from the edge, a frozen pool at its foot under snow, and the stream on top a white channel
@@ -2197,14 +2335,21 @@ function stepFalls(t) {
   F.foam.forEach((f, i) => { const k = (t * 0.7 + i / 3) % 1; f.scale.setScalar(3 + 5 * k); f.material.opacity = 0.75 * (1 - k); });
   for (const m of F.mist) {
     const k = (t * 0.12 + m.ph) % 1;
-    m.m.position.set(m.dx * (1 + k), 0.8 + k * F.h * 0.45, 4.5 + k * 3.5); m.m.scale.setScalar(4 + k * 9); m.m.material.opacity = 0.45 * Math.sin(k * Math.PI);
+    const b = F.big || 1; // a great fall throws its mist higher and further
+    m.m.position.set(m.dx * (F.great ? 1 + 0.2 * k : 1 + k), 0.8 + k * F.h * 0.45, (4.5 + k * 3.5) * b); m.m.scale.setScalar((4 + k * 9) * b); m.m.material.opacity = 0.45 / Math.sqrt(b) * Math.sin(k * Math.PI);
+  }
+  // the rainbow shows only from downstream, and fades when you come too near or see it from the side
+  if (F.rainbow) {
+    const x = camera.position.x - F.x, z = camera.position.z - F.z, d = Math.hypot(x, z) || 1;
+    F.rainbow.material.opacity = 0.26 * smooth01(((x * F.dx + z * F.dz) / d - 0.35) / 0.4) * smooth01((d - 25) / 30) * (1 - smooth01((d - 260) / 120));
+    F.rainbow.visible = F.rainbow.material.opacity > 0.01;
   }
 }
 // how loud the waterfall is where the camera stands, 0…1
 function fallsNear(cx, cz) {
   const F = life.falls; if (!F || F.frozen) return 0; // a frozen fall is silent
   const d = Math.hypot(cx - F.x, cz - F.z);
-  return Math.max(0, 1 - d / FALLS_ROAR) ** 2;
+  return Math.max(0, 1 - d / (F.roar || FALLS_ROAR)) ** 2;
 }
 
 // A deck and railings over the water, pillars in the river bed and, in the arch style, steel arches with hangers.
