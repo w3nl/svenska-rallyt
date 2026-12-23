@@ -291,7 +291,8 @@ const RATE = 44100; // the sound's samples a second: a whole number a frame at e
 // What a recorded scene was made from. It is written beside the scene once that is complete, and PART=join takes only
 // scenes whose stamp is what it would record itself: no old, half-made or differently sized ones.
 const VERSION = /GAME_VERSION = (\d+)/.exec(fs.readFileSync(path.join(ROOT, "js", "settings.js"), "utf8"))[1];
-const stampOf = (j) => JSON.stringify({ scene: j.sc, text: TEXT[j.sc.cap], lang: j.lang, from: j.from, frames: j.frames, FPS, SCALE, SIZE, QUAL, VERSION });
+const SCRIPT = require("crypto").createHash("sha256").update(fs.readFileSync(__filename)).digest("hex"); // the texts, the cards, how it films
+const stampOf = (j) => JSON.stringify({ scene: j.sc, script: SCRIPT, lang: j.lang, from: j.from, frames: j.frames, FPS, SCALE, SIZE, QUAL, VERSION });
 const stampFile = (j) => j.video.replace(/\.mp4$/, ".json");
 const recorded = (j) => { try { return fs.readFileSync(stampFile(j), "utf8") === stampOf(j); } catch (_) { return false; } };
 
