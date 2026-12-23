@@ -244,7 +244,7 @@ test("off the road a car is slower, on every season and with every car, but it g
       for (let i = 0; i < 2400; i++) { Object.assign(st, { x: s.x + s.nx * off, z: s.z + s.nz * off, h, idx: 30 }); st.y = st.py = 0; input.gas = 1; input.steer = input.brake = 0; stepCar(1 / 60); far = st.surf; }
       return { surf: far, kmh: Math.hypot(st.vx, st.vz) * 3.6 };
     };
-    for (const lv of ["smaland", "dalarna", "varmland"]) { buildWorld(lv); for (let c = 0; c < CARS.length; c++) { carI = c; C = CARS[c]; out.push({ who: CARS[c].name + " " + lv, road: flatOut(0, 0), verge: flatOut(W / 2 + 2, 0), grass: flatOut(W / 2 + 8, 0), up: flatOut(W / 2 + 8, 0.12) }); } }
+    for (const lv of ["smaland", "dalarna", "varmland"]) { level = lv; buildWorld(lv); for (let c = 0; c < CARS.length; c++) { carI = c; C = CARS[c]; out.push({ who: CARS[c].name + " " + lv, road: flatOut(0, 0), verge: flatOut(W / 2 + 2, 0), grass: flatOut(W / 2 + 8, 0), up: flatOut(W / 2 + 8, 0.12) }); } }
     return out;
   });
   for (const o of r) {
@@ -252,5 +252,29 @@ test("off the road a car is slower, on every season and with every car, but it g
     expect(o.verge.kmh / o.road.kmh, o.who).toBeGreaterThan(0.5); expect(o.verge.kmh / o.road.kmh, o.who).toBeLessThan(0.8);
     expect(o.grass.kmh / o.road.kmh, o.who).toBeGreaterThan(0.28); expect(o.grass.kmh / o.road.kmh, o.who).toBeLessThan(0.5);
     expect(o.up.kmh, o.who).toBeGreaterThan(15);
+  }
+});
+
+test("four-wheel drive pulls and holds better on loose ground, and changes nothing on dry tarmac", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const own = CARS.filter((c) => c.awd).map((c) => c.name), was = C, out = {};
+    heightAt = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 }); waterAt = () => null; collideStep = () => null;
+    // a second and a half flat out from 10 m/s, sliding sideways: the speed won, and the slide that is left
+    const go = (awd, off, gas) => {
+      C = Object.assign({}, CARS.find((c) => c.name === "Bäver"), { awd }); startRace(true); run(200);
+      const s = S[30], h = Math.atan2(s.tx, s.tz); Object.assign(st, { vx: s.tx * 10 + s.nx * 4, vz: s.tz * 10 + s.nz * 4, air: 0, steer: 0, w: 0, running: true });
+      for (let i = 0; i < 90; i++) { Object.assign(st, { x: s.x + s.nx * off, z: s.z + s.nz * off, h, idx: 30 }); input.gas = gas; input.steer = input.brake = 0; stepCar(1 / 60); }
+      return { on: st.vx * s.tx + st.vz * s.tz, side: Math.abs(st.vx * s.nx + st.vz * s.nz) };
+    };
+    for (const lv of ["smaland", "varmland"]) { level = lv; buildWorld(lv); for (const [k, off] of [["road", 0], ["grass", W / 2 + 8]]) out[lv + " " + k] = { two: go(false, off, 1), four: go(true, off, 1), coastTwo: go(false, off, 0), coastFour: go(true, off, 0) }; }
+    C = was; return { own, out };
+  });
+  expect(r.own).toEqual(["Järv", "Bäver", "Hermelin"]);
+  for (const k of Object.keys(r.out)) expect(r.out[k].two.on, k).toBeGreaterThan(r.out[k].coastTwo.on + 1); // the engine pulls
+  expect(r.out["smaland road"].four).toEqual(r.out["smaland road"].two); // dry tarmac
+  for (const k of ["smaland grass", "varmland road", "varmland grass"]) {
+    const o = r.out[k]; expect(o.four.on, k).toBeGreaterThan(o.two.on + 0.05); expect(o.four.side, k).toBeLessThan(o.two.side);
+    expect(o.coastFour, k).toEqual(o.coastTwo); // without gas it is a car like any other
   }
 });

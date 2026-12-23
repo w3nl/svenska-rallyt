@@ -38,6 +38,13 @@ test("every car builds: a shaped body, four wheels on the ground, and its descri
   }
 });
 
+test("the two tall estates stand higher over their wheels, and the menu says they have four-wheel drive", async ({ page }) => {
+  const r = await page.evaluate(() => ["Bäver", "Hermelin", "Säl"].map((n) => { const i = CARS.findIndex((c) => c.name === n), m = makeCar(CARS[i]); setCar(i); return { up: m.body.position.y, wheel: m.wheels[0].position.y === CARS[i].shape.r, spec: $("spec").textContent }; }));
+  expect(r[0].up).toBeGreaterThan(0.04); expect(r[1].up).toBeGreaterThan(0.04); expect(r[2].up).toBe(0);
+  expect(r.every((c) => c.wheel)).toBe(true);
+  expect(r.map((c) => c.spec.includes("four-wheel drive"))).toEqual([true, true, false]);
+});
+
 for (const [lang, start, settings, spec] of [
   ["nl", "Start", "⚙ Instellingen", "145 km/u · 0-100 in 14,5 s · V4 · 4 versnellingen"],
   ["en", "Start", "⚙ Settings", "145 km/h · 0-100 in 14.5 s · V4 · 4-speed"],

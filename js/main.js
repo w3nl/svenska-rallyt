@@ -62,7 +62,7 @@ function carHealth() {
 function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "");
+  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "") + (C.awd ? " · " + t("awd") : "");
   lampsInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
@@ -793,6 +793,9 @@ function carEngine(c) {
 // what rolling costs on each surface (road, verge, terrain, ice), beside the engine's share there (T.max): on grass a
 // car gets to about a third of its top speed, on the verge to nearly two thirds. Slower than the road, but you get back.
 const OFF_DRAG = [0, 0.03, 0.07, 0];
+// four-wheel drive (awd in CARS): the share it wins back of the drive a loose surface costs, and how much better it holds
+// its line under full gas where there is hardly any grip (nothing extra on dry tarmac, whose grip is AWD_DRY)
+const AWD_PULL = 0.4, AWD_GRIP = 0.3, AWD_DRY = 7;
 function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
   st.wt = (st.wt || 0) + dt; // the wind's clock (its gusts)
@@ -815,6 +818,7 @@ function stepCar(dt) {
   const dm = st.dmg || { f: 0, r: 0, l: 0, rt: 0 }, power = 1 - DMG_POWER * dm.f - 0.1 * dm.r;
   const flat = (dm.tyre || [0, 0, 0, 0]).map((v) => v > TYRE_FLAT), flats = flat.filter(Boolean).length;
   const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 - 0.15 * Math.max(dm.l, dm.rt)) * (1 - 0.12 * flats) * (st.ice ? ICE_ROAD_GRIP : 1);
+  const pullK = C.awd ? T.max[surf] + (1 - T.max[surf]) * AWD_PULL : T.max[surf];
   // in the air (over a jump) the wheels have nothing to push on, grip or steer with
   const air = !!st.air;
   eng.a *= Math.max(0.5, power * (1 - 0.1 * flats)); // never below half: a Swedish car always gets home
@@ -824,7 +828,7 @@ function stepCar(dt) {
   const target = ctl ? Math.max(-1, Math.min(1, input.steer + pull * Math.min(1, Math.abs(vf) / 10))) : 0;
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
-  if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * T.max[surf] * gas * dt; // gas while rolling backwards brakes first
+  if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * pullK * gas * dt; // gas while rolling backwards brakes first
   if (brk && !air) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
   if (hand && !air) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + (air ? 0 : OFF_DRAG[surf])) * dt; // air and rolling drag, more on gravel and grass
@@ -857,7 +861,7 @@ function stepCar(dt) {
   st.w *= Math.exp(-(1 + gripBase * 0.5) * dt);
   const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
   vf = st.vx * fx2 + st.vz * fz2; vl = st.vx * rx2 + st.vz * rz2;
-  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase, before = Math.hypot(vf, vl);
+  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase * (C.awd ? 1 + AWD_GRIP * gas * Math.max(0, 1 - T.grip[surf] / AWD_DRY) : 1), before = Math.hypot(vf, vl);
   vl *= Math.exp(-grip * dt);
   // of the speed the sideways damping took away, give back a share as forward speed (never more than before)
   const after = Math.hypot(vf, vl), keep = after + (before - after) * Math.min(0.85, grip / 8);
