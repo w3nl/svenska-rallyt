@@ -351,6 +351,8 @@ $("pSettings").onclick = () => openSettings("pauseCard");
 $("pHelp").onclick = () => openHelp("pauseCard");
 $("settingsBack").onclick = () => closeSettings();
 $("helpBack").onclick = () => closeHelp();
+$("statsBtn").onclick = () => openStats();
+$("statsBack").onclick = () => closeStats();
 $("reset").onclick = () => resetCar();
 opt("mapBtn", (b) => (b.onclick = () => { toggleMap(); b.blur(); }));
 
@@ -451,7 +453,7 @@ function peerList(L) {
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const PANELS = ["choose", "pauseCard", "result", "settings", "help"];
+const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel"];
 function showPanel(id) { PANELS.forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
 
 // Which race the room is in. Every race has a key "epoch:starter": an epoch (a counter) and the id of the player
@@ -578,6 +580,7 @@ function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
 // a race on your own pauses when the page is hidden (another tab, another app on the phone)
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "race" && !netOn()) pause(); });
 function toMenu() {
+  statSave();
   if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
   const wasRacing = racingNow() || mode === "result";
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = "";
@@ -592,7 +595,7 @@ function finish() {
   st.running = false; st.finished = true;
   const total = st.laps.reduce((a, b) => a + b, 0), best = Math.min(...st.laps);
   netSend("done", { total, best, r: NET.race });
-  sfx("finish");
+  sfx("finish"); statRace();
   st.total = total; NET.mine = { total, best };
   st.prize = winLamps();
   mode = "result"; document.body.classList.add("inmenu"); showResult();
@@ -696,6 +699,8 @@ function uiAction(a, from) {
     if (a === "back" || a === "pause") closeSettings(); else panelAction(a, from);
   } else if (mode === "help") {
     if (a === "back" || a === "pause" || a === "select") closeHelp(); else panelAction(a, from);
+  } else if (mode === "stats") {
+    if (a === "back" || a === "pause") closeStats(); else panelAction(a, from);
   } else if (mode === "pause") {
     if (a === "pause" || a === "back") resume(); else panelAction(a, from);
   } else if (mode === "result") {
@@ -874,7 +879,7 @@ function stepCar(dt) {
   const prev = st.idx, ni = nearest(st.x, st.z, st.idx, 40);
   if (ni > M * 0.45 && ni < M * 0.55) st.half = true;
   if (T.stage ? prev < T.fin && ni >= T.fin && st.half && st.running : prev > M * 0.8 && ni < M * 0.2 && st.half && st.running) {
-    const lt = now - st.lapStart; st.laps.push(lt); st.lapStart = now; st.half = false;
+    const lt = now - st.lapStart; st.laps.push(lt); st.lapStart = now; st.half = false; statLap(lt);
     if (st.best == null || lt < st.best) { st.best = lt; store.set(BEST + T.key, lt); }
     $("best").textContent = fmt(st.best);
     if (st.lap >= raceLaps()) finish(); else { st.lap++; sfx("lap"); }
@@ -888,6 +893,7 @@ function stepCar(dt) {
 
   // dust or snow spray, and steam from a badly bent front
   const speed = Math.hypot(st.vx, st.vz);
+  if (st.running) statDrive(dt, speed);
   // mud (or snow in winter) builds up on the car as it drives (grimeCar() draws it): fast off the road, slowly on a
   // gravel road, wet or snowy tarmac, hardly at all on dry tarmac; sliding throws up more
   if (speed > 3 && !st.sunk) {
@@ -1452,6 +1458,7 @@ function onLangChange() {
   if (typeof buildNetOpts === "function") buildNetOpts();
   if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
+  if (mode === "stats") buildStats();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
 }

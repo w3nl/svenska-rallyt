@@ -196,7 +196,7 @@ Answer every question truthfully for the version you upload; check the answers a
   - *Can users request that their data is deleted?* Nothing is held by the developer; the data on the device goes when the app's data is cleared or the app is removed.
 - **Government app, financial features, health, news, COVID-19:** no.
 - **Permissions:** only `INTERNET` (racing together). Steering by moving the phone reads the motion sensor through the WebView, which needs no permission; the readings stay on the device and are not collected.
-- **Backups:** the app allows Android's own device backup (settings and best laps can move to a new phone with the user's Google backup); `privacy.html` says so. This is the user's own backup, not data the developer receives.
+- **Backups:** the app allows Android's own device backup (settings, best laps and driving statistics can move to a new phone with the user's Google backup); `privacy.html` says so. This is the user's own backup, not data the developer receives.
 
 ## Making the artwork again
 

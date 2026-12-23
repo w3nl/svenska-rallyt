@@ -206,7 +206,18 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 @media (prefers-reduced-motion: reduce) { #rotate .phone { transform: rotate(-90deg); } }
 
 /* the intro (js/intro.js): a film in the game's own world, with a caption, the game's name at the end and fades */
-#setRow { grid-template-columns: 1fr 1fr auto; }
+#setRow { grid-template-columns: 1fr 1fr; }
+/* the statistics (js/stats.js) */
+.statgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; margin-top: 12px; }
+.statgrid div { background: #ffffff14; border-radius: 10px; padding: 8px 10px; }
+.statgrid b { display: block; font-size: 18px; color: var(--yellow); white-space: nowrap; }
+.statgrid span { font-size: 13px; opacity: .85; }
+#statsPanel h2 { font-size: 15px; font-weight: 800; color: var(--yellow); margin: 16px 0 6px; }
+.stattable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.stattable th { text-align: left; font-size: 13px; opacity: .75; font-weight: 500; }
+.stattable :is(td, th) { padding: 5px 8px 5px 0; border-bottom: 1px solid #ffffff1c; }
+.stattable td:nth-child(2) { font-weight: 800; font-variant-numeric: tabular-nums; }
+.stattable .none { opacity: .55; }
 #choose[data-view="room"] #introBtn { display: none; }
 body.inintro #menu, body.inintro #fps { display: none !important; }
 #intro { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
