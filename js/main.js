@@ -1314,7 +1314,7 @@ function mapFit(cv) {
   // a frozen big lake (icelake): pale ice, one little square per point of its grid
   const iceP = new Path2D();
   if (typeof iceMap !== "undefined" && iceMap) { const c = iceMap.cell * k * dpr; for (const [x, z] of iceMap.pts) { const [a, b] = mapView.f(x, z); iceP.rect(a - c / 2, b - c / 2, c + 0.5, c + 0.5); } }
-  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, iceP, ice: typeof iceMap !== "undefined" && !!iceMap, w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, iceP, ice: typeof iceMap !== "undefined" && iceMap ? (iceMap.open ? "open" : "ice") : "", w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
 }
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
@@ -1354,7 +1354,7 @@ function mapBase() {
   const cv = (mapView.base = document.createElement("canvas")); cv.width = mapView.w; cv.height = mapView.h;
   const g = cv.getContext("2d"), d = mapView.dpr, f = mapView.f;
   g.lineJoin = g.lineCap = "round";
-  if (mapView.ice) { g.fillStyle = "rgba(205,228,245,0.75)"; g.fill(mapView.iceP); }
+  if (mapView.ice) { g.fillStyle = mapView.ice === "open" ? "rgba(90,170,230,0.7)" : "rgba(205,228,245,0.75)"; g.fill(mapView.iceP); }
   if (mapView.water) {
     g.fillStyle = g.strokeStyle = "rgba(90,170,230,0.7)";
     if (mapView.riverW) { g.lineWidth = mapView.riverW * d; g.stroke(mapView.water); }

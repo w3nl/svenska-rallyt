@@ -100,6 +100,7 @@ let waterAt = () => null; // the water level at (x, z) if there is open water th
 let iceAt = () => false; // whether (x, z) lies on the frozen big lake (icelake): the car slides on its ice
 let iceMap = null; // the frozen big lake for the route map: { pts: [[x, z], …] on a grid of `cell` metres }, or null
 // a jump (jumps in LEVELS): how high its lip stands over the road, the metres of ramp up to it and of drop after it
+const DAM_UP = 1.9; // metres the causeway over an open lake (lake) lies above the water
 const JUMP_H = 2.4, JUMP_UP = 26, JUMP_DOWN = 30;
 
 // buildWorld(key): the level LEVELS[key]; T is its season, then its time of day, then the level itself (later wins)
@@ -138,7 +139,7 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null };
+  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [] };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -310,19 +311,23 @@ function* worldSteps(key) {
   // so its shore crosses the road near `from` and `to`, and it reaches some w metres out each way, its shore
   // wandering, with a couple of islands. lakeK(x, z) is 1 on the lake, 0 on land, between on the shore; iceY is the
   // ice (the road over it lies on top). Land near the rest of the road stays land.
+  // An open lake (lake { from, to, w, isles }) has the same shape, but lies there as water DAM_UP m below the road, which
+  // runs through it on a stone causeway: openK(x, z) is the lake without the causeway, lakeK() leaves the causeway out,
+  // iceY is the water, and dam[i] is 1 where road sample i has the lake beside it.
   let lakeK = null, iceY = 0, lakeOut = () => 1e9; // lakeOut: metres outside the lake's shore
-  const lakeIsles = [];
+  const lakeIsles = [], bigLake = T.icelake || T.lake, open = !T.icelake && !!T.lake, dam = new Uint8Array(M);
+  let openK = null;
   iceK.fill(0); iceMap = null;
   yield;
-  if (T.icelake) {
-    const L = T.icelake, i0 = Math.round(L.from * M), i1 = Math.round(L.to * M), mi = sm(L.w * 0.6), spine = [];
+  if (bigLake) {
+    const L = bigLake, i0 = Math.round(L.from * M), i1 = Math.round(L.to * M), mi = sm(L.w * 0.6), spine = [];
     for (let i = i0 + mi; i <= i1 - mi; i += 3) spine.push(S[i]);
-    iceY = S[Math.round((i0 + i1) / 2)].y - 0.02;
+    iceY = S[Math.round((i0 + i1) / 2)].y - (open ? DAM_UP : 0.02);
     const ss = (a, b, v) => smooth01((v - a) / (b - a)), R0 = L.w * 1.35;
     const x0 = Math.min(...spine.map((s) => s.x)) - R0, x1 = Math.max(...spine.map((s) => s.x)) + R0;
     const z0 = Math.min(...spine.map((s) => s.z)) - R0, z1 = Math.max(...spine.map((s) => s.z)) + R0;
     // islands: off the road, on either side of the lake's middle
-    for (const [f, side] of [[0.3, 1], [0.7, -1]]) {
+    for (const [f, side] of L.isles || [[0.3, 1], [0.7, -1]]) {
       const s = spine[Math.round(f * (spine.length - 1))], o = (L.w * 0.45 + rnd() * L.w * 0.15) * side;
       lakeIsles.push({ x: s.x + s.nx * o, z: s.z + s.nz * o, r: 16 + rnd() * 12 });
     }
@@ -340,7 +345,11 @@ function* worldSteps(key) {
       if (ni < i0 - sm(20) || ni > i1 + sm(20)) k *= ss(35, 90, d);
       return k;
     };
-    for (let i = i0 - sm(60); i <= i1 + sm(60); i++) if (lakeK(S[i].x, S[i].z) > 0.6) iceK[i] = 1;
+    if (open) {
+      openK = lakeK;
+      lakeK = (x, z) => { const k = openK(x, z); return k > 0 ? k * ss(W / 2 + 4, W / 2 + 11, trackDist(x, z)) : 0; };
+      for (let i = i0 - sm(60); i <= i1 + sm(60); i++) { const s = S[i], o = W / 2 + 10; if (openK(s.x + s.nx * o, s.z + s.nz * o) > 0.01 || openK(s.x - s.nx * o, s.z - s.nz * o) > 0.01) dam[i] = 1; }
+    } else for (let i = i0 - sm(60); i <= i1 + sm(60); i++) if (lakeK(S[i].x, S[i].z) > 0.6) iceK[i] = 1;
   }
 
   // the river: a meandering line right across the land, its water a few metres below the land
@@ -524,6 +533,7 @@ function* worldSteps(key) {
   waterAt = (x, z) => {
     if (!T.winter) for (const l of lakes) if ((l.x - x) ** 2 + (l.z - z) ** 2 < (l.r - 0.8) ** 2) return l.y + 0.08;
     if (T.sea && offshore(x, z) > 0 && groundY(x, z) < seaY - 0.3) return seaY;
+    if (open && lakeK(x, z) > 0 && groundY(x, z) < iceY - 0.3) return iceY;
     if (river && riverAt(x, z) < river.w + 0.5) return ry;
     return null;
   };
@@ -585,7 +595,11 @@ function* worldSteps(key) {
     if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, offshore(x, z));
     // the frozen big lake: the land falls to a bed under its ice, from a low bank round it (not beside the road); to
     // stand on (not the mesh), the ice itself
-    if (lakeK) {
+    if (open) {
+      const k = lakeK(x, z), k0 = d < W / 2 + 26 ? openK(x, z) : 0;
+      if (k > 0) { const hl = Math.max(h, iceY + 1.3 * smooth(W / 2 + 6, W / 2 + 40, d)); h = hl + (iceY - 3 - hl) * k; }
+      if (mesh && k0 > 0) h -= 1.4 * k0 * (1 - smooth(W / 2 + 12, W / 2 + 26, d)); // under the causeway's stones (causeway())
+    } else if (lakeK) {
       const k = lakeK(x, z);
       if (k > 0) {
         const hl = Math.max(h, iceY + 2.2 * smooth(W / 2 + 6, W / 2 + 40, d));
@@ -644,7 +658,10 @@ function* worldSteps(key) {
   // the frozen big lake's ice: one sheet over the lake (its edge runs under the bank), polished blue-grey where the wind
   // swept it bare, white where the snow drifted, with cracks; the car slides on it (iceAt(), stepCar() in main.js)
   yield;
-  if (lakeK) {
+  if (open) {
+    iceAt = () => false;
+    iceMap = openLake({ dam, lakeK, openK, iceY, w: T.lake.w, isles: lakeIsles, keep }, add);
+  } else if (lakeK) {
     iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY;
     const G2 = 8, xs = [], zs = [];
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -819,15 +836,17 @@ function* worldSteps(key) {
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
     const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
-    if (T.country || !free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
+    if (T.country || dam[Math.round(u * M) % M] || !free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
     const rot = Math.atan2(s.tx, s.tz);
     house(x, z, rot, n, groundY(x, z));
     // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
     keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 5.3, kind: "house", hx: 4.2, hz: 3.2, rot });
   });
 
+  let party = null;
   // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn (none in the south in May)
-  if (!T.country) {
+  if (T.party) party = placeParty(T.party, keep, add);
+  else if (!T.country) {
     const s = S[sm(38)], x = s.x + s.nx * (W / 2 + 9), z = s.z + s.nz * (W / 2 + 9), g = new THREE.Group();
     if (T.autumn) {
       const wood = mat(0x7a6048, { tex: "wood" });
@@ -873,7 +892,7 @@ function* worldSteps(key) {
     [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]].forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -923,7 +942,7 @@ function* worldSteps(key) {
       const i = Math.floor(((c + 0.2 + rnd() * 0.6) / want) * M), s = S[i];
       if (i < sm(120) || i > M - sm(120) || (T.stage && i > T.fin - sm(60))) continue;
       let ok = true;
-      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || corr[q] || iceK[q] || cityK[q]) ok = false; }
+      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || corr[q] || iceK[q] || cityK[q] || dam[q]) ok = false; }
       for (const u of T.jumps || []) if (Math.abs(i - u * M) < sm(160)) ok = false;
       const side = rnd() < 0.5 ? -1 : 1, D = W / 2 + 13;
       const ax = s.x + s.nx * D * side, az = s.z + s.nz * D * side, bx = s.x - s.nx * D * side, bz = s.z - s.nz * D * side;
@@ -1217,7 +1236,7 @@ function* worldSteps(key) {
       let best = -1, bv = 0;
       for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
         const c = i + (span >> 1);
-        if (taken(c) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M]) continue;
+        if (taken(c) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
         const v = Math.abs(bend(c)); if (v > bv) { bv = v; best = i; }
       }
       if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
@@ -1256,6 +1275,8 @@ function* worldSteps(key) {
         }
       }
     }
+    // the dancers round the midsummer pole, in a pen of their own (placeParty())
+    if (party) for (const p of party) { people.push(p); obstacles.push({ x: p.x, z: p.z, r: 0.4, kind: "person" }); }
     // the straw bales: small square ones, end to end along each piece, a little uneven
     {
       const n = bales.reduce((c, b) => c + Math.max(1, Math.round(b[3] / 1.05)), 0);
@@ -1339,7 +1360,8 @@ function* worldSteps(key) {
   // on the frozen big lake: pines on its islands, and the ice fishers' camps: a hut, a fisher on a box by the hole
   // with a short rod, and a kick-sled (spark) to come out on
   yield;
-  if (lakeK) {
+  if (open) placeIsles(lakeIsles, add);
+  else if (lakeK) {
     const tr = [];
     for (const is of lakeIsles) for (let j = 0; j < 9; j++) {
       const a = rnd() * 6.28, r = rnd() * is.r * 0.6, x = is.x + Math.cos(a) * r, z = is.z + Math.sin(a) * r;
@@ -1382,6 +1404,8 @@ function* worldSteps(key) {
       keep.push({ x, z, r: 8 }); c++;
     }
   }
+
+  if (T.mist) placeMist(river, open ? { iceY, lakeK, openK } : null, add);
 
   // raukar: limestone sea stacks along the coast, most standing in the shallow water, a few on the shore; worn
   // pillars of stacked blocks, some wider at the top (they draw from rnd() only on a level that has them)
@@ -2188,6 +2212,181 @@ function softDot() {
   const g = cv.getContext("2d"), k = g.createRadialGradient(32, 32, 2, 32, 32, 32);
   k.addColorStop(0, "rgba(255,255,255,0.9)"); k.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = k; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(cv);
+}
+// ---------- an open lake, a midsummer party and mist (Dalsland) ----------
+// The open big lake (lake in LEVELS): its water, the causeway the road runs on (its stone sides, drawn at the very height
+// the car stands on, groundY(); the land's own coarse mesh lies under them), reeds and water lilies where it is
+// shallow, and canoes. Returns the map's lake. It uses ownRnd(), so nothing else moves.
+function openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
+  const r = ownRnd(T.seed + 5), low = SETTINGS.quality === "low";
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  S.forEach((s, i) => { if (dam[i]) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); } });
+  x0 -= w * 1.3; x1 += w * 1.3; z0 -= w * 1.3; z1 += w * 1.3;
+  // the water: a sheet a little larger than the lake, its edge under the bank
+  const C = 16, nx = Math.ceil((x1 - x0) / C) + 1, nz = Math.ceil((z1 - z0) / C) + 1, k = new Float32Array(nx * nz), pos = [], idx = [];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * C, z = z0 + j * C; pos.push(x, iceY, z); k[j * nx + i] = openK(x, z); }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (Math.max(k[a], k[a + 1], k[a + nx], k[a + nx + 1]) > 0) idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); wg.setIndex(idx); wg.computeVertexNormals();
+  const water = add(new THREE.Mesh(wg, waterMat(T.lake.col || 0x24465c))); water.name = "openLake"; water.receiveShadow = true;
+  // the causeway: from the verge's edge down into the water, grass at the top and then stones
+  const D = [3.3, 4.6, 6, 7.6, 9.4, 11.5, 14], grass = new THREE.Color(T.berm), stone = new THREE.Color(0x8b867d), dark = new THREE.Color(0x4a4a48), c = new THREE.Color();
+  for (const side of [-1, 1]) {
+    const p = [], col = [], ix = [], n = D.length; let row = 0;
+    for (let i = 1; i < M - 1; i++) {
+      if (!dam[i] && !dam[i - 1] && !dam[i + 1]) { row = 0; continue; }
+      const s = S[i];
+      D.forEach((d, j) => {
+        const o = (W / 2 + d) * side, x = s.x + s.nx * o, z = s.z + s.nz * o, end = 1 - Math.min(1, openK(x, z) * 4); // (where the shore begins it sinks into the land)
+        const y = j ? groundY(x, z) + 0.05 - (j === n - 1 ? 1.5 : 1.2 * end) : s.y - 0.02;
+        p.push(x, y, z);
+        c.copy(grass).lerp(stone, Math.min(1, j * 0.55)).lerp(dark, Math.max(0, Math.min(1, (iceY + 0.35 - y) * 1.6))).multiplyScalar(0.9 + r() * 0.2); col.push(c.r, c.g, c.b);
+      });
+      if (row++) { const B = p.length / 3 - n, A = B - n; for (let j = 0; j < n - 1; j++) ix.push(A + j, B + j, A + j + 1, A + j + 1, B + j, B + j + 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals();
+    const m = add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, tex: "rock", tm: 2.6, tn: 1.6, round: true, side: THREE.DoubleSide }))); m.name = "causeway"; m.receiveShadow = true;
+  }
+  // big stones along the waterline of the causeway (small things in the water: nothing to bump into)
+  const on = []; for (let i = 0; i < M; i++) if (dam[i]) on.push(i);
+  const rocks = [], reeds = [], pads = [];
+  for (const i of on) for (const side of [-1, 1]) for (let q = 0; q < 2; q++) {
+    const s = S[i], o = (W / 2 + 7.4 + r() * 2.6) * side, x = s.x + s.nx * o + (r() - 0.5) * 2, z = s.z + s.nz * o + (r() - 0.5) * 2, y = groundY(x, z);
+    if (y < iceY + 0.4 && y > iceY - 1.6) rocks.push([x, y, z, 0.35 + r() * 0.6]);
+  }
+  const rm = add(new THREE.InstancedMesh(boulderGeo(low ? 1 : 2, 4), mat(0x827d75, { tex: "rock", tm: 2, round: true }), rocks.length)); rm.name = "causewayStones";
+  rocks.forEach(([x, y, z, q], i) => { dummy.position.set(x, y + q * 0.25, z); dummy.rotation.set(r(), r() * 6, r()); dummy.scale.set(q * 1.2, q * 0.8, q); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
+  rm.receiveShadow = true;
+  // reeds and lilies grow in beds: where a slow pattern of the place is high, in the shallows
+  for (let q = 0; q < (low ? 8000 : 24000); q++) {
+    const i = on[Math.floor(r() * on.length)], s = S[i], o = (q % 3 ? w * (0.65 + r() * 0.5) : W / 2 + 9 + r() * 5) * (r() < 0.5 ? -1 : 1), x = s.x + s.nx * o + (r() - 0.5) * 3, z = s.z + s.nz * o + (r() - 0.5) * 3, bed = Math.sin(x * 0.041 + 1) + Math.sin(z * 0.037 - x * 0.013);
+    if (Math.abs(bed) < 0.7 || !(lakeK(x, z) > 0)) continue;
+    const y = groundY(x, z);
+    if (bed > 0 ? y < iceY - 0.2 && y > iceY - 1.5 && reeds.length < 2600 : y < iceY - 0.7 && y > iceY - 2.7 && pads.length < 1800) (bed > 0 ? reeds : pads).push([x, z, 0.7 + r() * 0.6, r() * 6]);
+  }
+  const blades = []; for (let q = 0; q < 6; q++) { const g = new THREE.ConeGeometry(0.035, 2.1, 3, 1, true); g.translate(0, 0.85, 0); g.rotateZ((r() - 0.5) * 0.22); g.rotateY(r() * 6); g.translate((r() - 0.5) * 0.9, 0, (r() - 0.5) * 0.9); blades.push(g); }
+  const reed = add(new THREE.InstancedMesh(mergeGeo(blades), mat(0x7d8a45, { side: THREE.DoubleSide }), reeds.length)); reed.name = "reeds";
+  reeds.forEach(([x, z, q, a], i) => { dummy.position.set(x, iceY - 0.3, z); dummy.rotation.set(0, a, 0); dummy.scale.set(1, q, 1); dummy.updateMatrix(); reed.setMatrixAt(i, dummy.matrix); });
+  const pg = new THREE.CircleGeometry(0.3, 12, 0.25, 5.9); pg.rotateX(-Math.PI / 2);
+  const pad = add(new THREE.InstancedMesh(pg, mat(0x3f7040, { roughness: 0.55 }), pads.length)); pad.name = "lilies";
+  const flower = add(new THREE.InstancedMesh(new THREE.ConeGeometry(0.13, 0.16, 7, 1, true).rotateX(Math.PI), mat(0xffffff, { side: THREE.DoubleSide }), Math.ceil(pads.length / 5)));
+  pads.forEach(([x, z, q, a], i) => {
+    dummy.position.set(x, iceY + 0.03, z); dummy.rotation.set(0, a, 0); dummy.scale.setScalar(q); dummy.updateMatrix(); pad.setMatrixAt(i, dummy.matrix);
+    if (i % 5 === 0) { dummy.position.y = iceY + 0.13; dummy.scale.setScalar(1); dummy.updateMatrix(); flower.setMatrixAt(i / 5, dummy.matrix); }
+  });
+  // canoes on slow rounds, two people paddling in each (life.boats: placed by the clock, the same for every player)
+  const wood = mat(0x9a7a56, { tex: "wood" }), coat = [0xd8322b, 0x1f4f8a, 0xe0b23c, 0x2f5a3a];
+  for (let q = 0, n = 0; q < 400 && n < 5; q++) {
+    const s = S[on[Math.floor((0.12 + 0.76 * r()) * on.length)]], R = 14 + r() * 14, o = (R + 20 + r() * w * 0.2) * (n % 2 ? 1 : -1), x = s.x + s.nx * o, z = s.z + s.nz * o;
+    let ok = !life.boats.some((b) => Math.hypot(b.x - x, b.z - z) < 90);
+    for (let a = 0; ok && a < 6.28; a += 0.5) if (lakeK(x + Math.cos(a) * (R + 5), z + Math.sin(a) * (R + 5)) < 0.75) ok = false;
+    if (!ok) continue;
+    const g = new THREE.Group(), heel = new THREE.Group(); g.add(heel);
+    const hull = new THREE.Mesh(canoeGeo(), mat([0xb3261e, 0x2f6a4a, 0xd9b23c][n % 3], { roughness: 0.45, shine: true, side: THREE.DoubleSide })); hull.position.y = 0.32; heel.add(hull);
+    [-1.2, 1.3].forEach((pz, j) => {
+      const body = new THREE.Mesh(PEOPLE.torso(), mat(coat[(n + j * 2) % 4], { tex: "fur" })); body.position.set(0, 0.66, pz); heel.add(body);
+      const head = new THREE.Mesh(PEOPLE.head(), mat(0xe0ac87, { vertexColors: true })); head.position.set(0, 1.2, pz + 0.02); heel.add(head);
+      const pd = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 5), wood); pd.position.set(j ? 0.42 : -0.42, 0.62, pz + 0.35); pd.rotation.z = j ? 0.35 : -0.35; heel.add(pd);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.4, 0.17), wood); bl.position.set(j ? 0.7 : -0.7, -0.05, pz + 0.35); bl.rotation.z = j ? 0.35 : -0.35; heel.add(bl);
+    });
+    g.traverse((m) => { m.castShadow = true; }); g.name = "canoe"; g.position.set(x, iceY, z); add(g);
+    life.boats.push({ g, heel, sail: new THREE.Group(), x, z, y: iceY, ph: r() * 6, r: R, canoe: true }); n++;
+  }
+  const pts = [];
+  for (let z = z0; z <= z1; z += 12) for (let x = x0; x <= x1; x += 12) if (waterAt(x, z) === iceY) pts.push([x, z]);
+  return { pts, cell: 12, open: true };
+}
+// a canoe's hull, 5 m long: pointed and swept up at both ends
+function canoeGeo() {
+  const pos = [], idx = [], N = 18, K = 8;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N * 2 - 1, b = 0.44 * Math.max(0.02, 1 - Math.abs(u) ** 2.6), up = 0.26 * Math.abs(u) ** 4;
+    for (let k = 0; k <= K; k++) { const a = k / K * Math.PI; pos.push(-Math.cos(a) * b, up * (1 - Math.sin(a) * 0.6) - Math.sin(a) ** 0.7 * 0.4, u * 2.5); }
+  }
+  for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const A = i * (K + 1) + k, B = A + K + 1; idx.push(A, B, A + 1, A + 1, B, B + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+// the lake's islands: a rim of rock and a clump of pines and spruces (out in the water, where no car comes)
+function placeIsles(isles, add) {
+  const r = ownRnd(T.seed + 9), tr = [], rk = [];
+  for (const is of isles) {
+    for (let j = 0; j < 22; j++) { const a = r() * 6.28, d = Math.sqrt(r()) * (is.r + 6), x = is.x + Math.cos(a) * d, z = is.z + Math.sin(a) * d; if (waterAt(x, z) == null) tr.push([x, groundY(x, z), z, 0.6 + r() * 0.7, r() * 6, r() < 0.6]); }
+    for (let j = 0; j < 26; j++) { const a = r() * 6.28, d = is.r * 0.75 + r() * 12, x = is.x + Math.cos(a) * d, z = is.z + Math.sin(a) * d; rk.push([x, groundY(x, z), z, 0.8 + r() * 2]); }
+  }
+  const pine = tr.filter((q) => q[5]), fir = tr.filter((q) => !q[5]), low = SETTINGS.quality === "low";
+  const bark = mat(0x7a5038, { tex: "bark" }), trunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 7, 9), bark, tr.length));
+  tr.forEach(([x, y, z, k, a], i) => { dummy.position.set(x, y + 3.2 * k, z); dummy.rotation.set(0, a, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); trunk.setMatrixAt(i, dummy.matrix); });
+  const crown = add(new THREE.InstancedMesh(crownGeo([[0, 0.1, 0, 2.1, 1.6, 14, 2.2], [0.7, -1.4, 0.3, 1.3, 0.9, 7, 1.8]], 9), leafMat("pine", 0xffffff, { sway: 0.03 }), pine.length));
+  pine.forEach(([x, y, z, k, a], i) => { dummy.position.set(x, y + 7 * k, z); dummy.rotation.set(0, a, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); crown.setMatrixAt(i, dummy.matrix); });
+  const firs = add(new THREE.InstancedMesh(branchesGeo(-3.2, 4.6, 2.1, low ? 7 : 11, low ? 7 : 10, 31), leafMat("spruce", 0xffffff, { sway: 0.02 }), fir.length));
+  fir.forEach(([x, y, z, k, a], i) => { dummy.position.set(x, y + 4.4 * k, z); dummy.rotation.set(0, a, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); firs.setMatrixAt(i, dummy.matrix); });
+  trunk.castShadow = crown.castShadow = firs.castShadow = true; crown.customDepthMaterial = leafShadow("pine"); firs.customDepthMaterial = leafShadow("spruce");
+  const rm = add(new THREE.InstancedMesh(boulderGeo(low ? 2 : 3, 7), mat(0x8f8a82, { tex: "rock", tm: 2.4, round: true }), rk.length)); rm.castShadow = rm.receiveShadow = true;
+  rk.forEach(([x, y, z, k], i) => { dummy.position.set(x, y + k * 0.15, z); dummy.rotation.set(0, r() * 6, 0); dummy.scale.set(k, k * 0.6, k); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
+}
+// A midsummer party in a meadow beside the road (party [u, side]): the pole dressed in leaves and flowers, a ring of
+// people round it, a long table, and strings of lights on posts, all in a pen of rails that keeps the cars out.
+// Returns the dancers, which join the spectators (they wave, and cheer when a car comes by).
+const PARTY_R = 10;
+function placeParty([u, side], keep, add) {
+  const s = S[Math.round(u * M)], o = (W / 2 + PARTY_R + 7) * side, x = s.x + s.nx * o, z = s.z + s.nz * o, y = groundY(x, z), r = ownRnd(T.seed + 3), rot = Math.atan2(s.tx, s.tz);
+  const g = new THREE.Group(); g.name = "party"; g.position.set(x, y, z); g.rotation.y = rot;
+  const put = (geo, m, px, py, pz) => { const q = new THREE.Mesh(geo, m); q.position.set(px, py, pz); g.add(q); return q; };
+  const leaf = mat(0x6fbf52, { tex: "grass", tm: 1.4, tn: 1.6 }), wood = mat(0x8a7a66, { tex: "wood", along: true }), cloth = mat(0xf6f4ee), flowers = [0xfecc02, 0xe86fa8, 0xffffff, 0x5a7fd0].map((c) => mat(c));
+  put(new THREE.CylinderGeometry(0.17, 0.25, 11, 14), leaf, 0, 5.5, 0);
+  put(roundBox(5, 0.34, 0.34, 0.14), leaf, 0, 8.6, 0);
+  for (const k of [-1, 1]) { put(new THREE.TorusGeometry(0.95, 0.17, 12, 32), leaf, k * 2.2, 7.4, 0); for (let j = 0; j < 8; j++) put(new THREE.IcosahedronGeometry(0.12, 1), flowers[j % 4], k * 2.2 + Math.cos(j * 0.785) * 0.95, 7.4 + Math.sin(j * 0.785) * 0.95, 0.14); }
+  for (let j = 0; j < 40; j++) put(new THREE.IcosahedronGeometry(0.17, 1), flowers[j % 4], Math.sin(j * 1.9) * 0.24, 1.4 + j * 0.23, Math.cos(j * 1.9) * 0.24);
+  put(new THREE.IcosahedronGeometry(0.4, 2), flowers[0], 0, 11.1, 0);
+  // the table, laid for the feast, with its benches
+  put(new THREE.BoxGeometry(1, 0.08, 6), cloth, side * 8, 0.78, 0); for (const k of [-1, 1]) { put(new THREE.BoxGeometry(0.9, 0.74, 0.1), wood, side * 8, 0.37, k * 2.6); put(new THREE.BoxGeometry(0.32, 0.07, 6), wood, side * 8 + k * 0.85, 0.46, 0); for (const e of [-1, 1]) put(new THREE.BoxGeometry(0.28, 0.44, 0.08), wood, side * 8 + k * 0.85, 0.22, e * 2.6); }
+  for (let j = 0; j < 9; j++) put(new THREE.CylinderGeometry(0.1, 0.08, 0.16, 10), flowers[j % 4], side * 8 + (r() - 0.5) * 0.6, 0.9, -2.6 + j * 0.65);
+  fuse(g); g.traverse((m) => { m.castShadow = true; m.receiveShadow = true; }); add(g);
+  obstacles.push({ x, z, r: 0.4, kind: "post" }); keep.push({ x, z, r: PARTY_R + 7 });
+  for (const k of [-16, 0, 16]) keep.push({ x: s.x + s.nx * (W / 2 + 6) * side + s.tx * k, z: s.z + s.nz * (W / 2 + 6) * side + s.tz * k, r: 9 }); // open to the road
+  // the pen, and the lights on its posts: a warm bulb every half metre, hanging in a bow from post to post
+  const N = 16, P = (i) => { const a = i / N * Math.PI * 2, px = x + Math.cos(a) * PARTY_R, pz = z + Math.sin(a) * PARTY_R; return [px, groundY(px, pz), pz]; };
+  const rail = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.1, 1), wood, N * 2)), post = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.07, 3.6, 8), wood, N));
+  const bulbs = add(new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd58a }), N * 7)); bulbs.name = "partyLights";
+  for (let i = 0; i < N; i++) {
+    const a = P(i), b = P(i + 1), L = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.atan2(b[0] - a[0], b[2] - a[2]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2;
+    [0.55, 1].forEach((up, j) => { dummy.position.set(mx, my + up, mz); dummy.rotation.set(0, h, 0); dummy.scale.set(1, 1, L + 0.1); dummy.updateMatrix(); rail.setMatrixAt(i * 2 + j, dummy.matrix); });
+    dummy.scale.set(1, 1, 1); dummy.position.set(a[0], a[1] + 1.8, a[2]); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
+    for (let j = 0; j < 7; j++) { const f = j / 7; dummy.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f + 3.5 - 2.4 * f * (1 - f), a[2] + (b[2] - a[2]) * f); dummy.updateMatrix(); bulbs.setMatrixAt(i * 7 + j, dummy.matrix); }
+    obstacles.push({ x: mx, z: mz, r: L / 2 + 0.4, kind: "rail", hx: 0.15, hz: L / 2 + 0.1, rot: h });
+  }
+  post.castShadow = rail.castShadow = true;
+  const list = [];
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + 0.2, px = x + Math.cos(a) * 4.6, pz = z + Math.sin(a) * 4.6; list.push({ x: px, z: pz, face: Math.atan2(x - px, z - pz), flag: false, h: 0.9 + r() * 0.2, y: groundY(px, pz) }); }
+  return list;
+}
+// Evening mist (mist in LEVELS): long soft veils that lie low over the big lake, the small lakes and the river and
+// creep along with the wind (stepMist(), only to look at). A veil fades as the camera comes into it.
+function placeMist(river, big, add) {
+  const r = ownRnd(T.seed + 7), at = [], low = SETTINGS.quality === "low";
+  if (big) for (let q = 0, n = 0; q < 600 && n < 22; q++) {
+    const s = S[Math.floor((T.lake.from + (T.lake.to - T.lake.from) * r()) * M)], o = (34 + r() * T.lake.w * 0.75) * (r() < 0.5 ? -1 : 1), x = s.x + s.nx * o, z = s.z + s.nz * o;
+    if (big.lakeK(x, z) > 0.6 && !at.some((m) => Math.hypot(m[0] - x, m[2] - z) < 45)) { at.push([x, big.iceY, z, 46 + r() * 40]); n++; }
+  }
+  for (const l of lakes) at.push([l.x, l.y, l.z, l.r * 2.2]);
+  if (river) river.pts.forEach((q, i) => { if (i % 14 === 5 && trackDistNear(q.x, q.z) < 160) at.push([q.x, q.y, q.z, 34 + r() * 16]); });
+  at.forEach(([x, y, z, w], i) => {
+    if (low && i % 2) return;
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: T.mist, transparent: true, opacity: 0, depthWrite: false })), h = 9 + r() * 6;
+    m.scale.set(w, h, 1); m.renderOrder = 4; m.name = "mist"; add(m);
+    life.mist.push({ m, x, y: y + h * 0.4, z, w, ph: r() * 6, k: 0.55 + r() * 0.25 });
+  });
+  stepMist(0, 0, 0);
+}
+const trackDistNear = (x, z) => { let b = 1e18; for (let i = 0; i < M; i += 12) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
+function stepMist(t, wx, wz) {
+  const l = Math.hypot(wx, wz) || 1, cx = camera.position.x, cz = camera.position.z;
+  for (const q of life.mist) {
+    const a = Math.sin(t * 0.03 + q.ph) * 12, x = q.x + wx / l * a, z = q.z + wz / l * a, d = Math.hypot(x - cx, z - cz);
+    q.m.position.set(x, q.y, z);
+    q.m.material.opacity = q.k * Math.max(0, Math.min(1, (d - q.w * 0.25) / 40)) * (0.85 + 0.15 * Math.sin(t * 0.11 + q.ph * 2));
+    q.m.visible = q.m.material.opacity > 0.01;
+  }
 }
 // A great waterfall (falls { great, bridge, up, h }): the whole river falls h metres over a cliff across its valley.
 // riverCliff() puts the step in the river's line, before the land is made: (x, z) the middle of the lip, (ux, uz)
@@ -3576,9 +3775,10 @@ function stepLife(dt, t, cx, cz) {
     b.g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
     const off = Math.atan2(Math.sin(wa - b.g.rotation.y), Math.cos(wa - b.g.rotation.y));
     b.sail.rotation.y = Math.max(-1.3, Math.min(1.3, off * 0.5));
-    b.heel.rotation.z = -Math.sign(off || 1) * Math.min(0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
+    b.heel.rotation.z = -Math.sign(off || 1) * Math.min(b.canoe ? 0.03 : 0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
   }
   if (life.ferry) stepCity(now);
+  if (life.mist && life.mist.length) stepMist(t, wn.x, wn.z);
   stepFalls(t);
   stepSmoke(t, wn.x, wn.z);
   stepRain(Math.min(dt, 0.1), cx, cz, wn.x, wn.z);

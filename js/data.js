@@ -51,7 +51,9 @@ const TIMES = {
 // shores and islets with lone pines and sailing boats), boathouses (red sjöbodar with piers along the shore),
 // lighthouse (a lighthouse on the shore beyond the stage's finish, its beam turning), seaCol (the sea's colour),
 // icelake { from, to, w } (a big frozen lake the road crosses on a ploughed ice road between snowbanks, from lap
-// fraction `from` to `to`, some w metres wide each way; rise(u) must keep the road flat over it), jumps [u, …] (kickers
+// fraction `from` to `to`, some w metres wide each way; rise(u) must keep the road flat over it), lake { from, to, w, isles, col }
+// (a big open lake the road crosses on a causeway, water on both sides; also flat; isles [[place along it 0…1, side], …]),
+// party [u, side] (a midsummer party beside the road), mist (the colour of the mist over the water), jumps [u, …] (kickers
 // on the road where the car really flies: a ramp up to a lip and a long drop after it, with a crowd and a warning
 // sign), sami (a Sami camp: kåtor with smoke from their fires, sleds and a reindeer fence), dome [top, glow] (a sky
 // that fades from the fog's colour at the horizon to `top` overhead, with a `glow` round the low sun), forest (0 open
@@ -356,6 +358,28 @@ LEVELS.tannforsen = {
   rise: (u) => 5 + 57 * smooth01((u - 0.28) / 0.21) - 22 * smooth01((u - 0.6) / 0.085) - 35 * smooth01((u - 0.735) / 0.16) + 1.3 * Math.sin(u * Math.PI * 38),
   hills: 28, peaks: 210, treeline: 46, pines: 0.4, reindeer: true, tunnels: [[0.572, 0.6]],
   river: { a: 0, off: 0, w: 17, col: 0x3f7f98, bridge: "wood", bend: 0.45 }, falls: { great: true, bridge: 0, up: 110, h: 30 }, forest: 0.85, wind: [250, 5]
+};
+// Dalsland on midsummer night, when it never gets quite dark: a point-to-point stage of some 11 km on gravel. Through deep
+// forest and over a jump, then straight across a great lake on a narrow causeway with open water on both sides, past
+// canoes, reeds and veils of mist and a midsummer party on the far shore; up a ladder of hairpins, over a second jump and
+// three times over the canal, with its lock beside the first bridge, to the finish.
+LEVELS.dalsland = {
+  name: "Dalsland", season: "sommar", time: "schemer", seed: 263, stage: true, samples: 3900,
+  desc: { nl: "Midzomernacht: over een smalle dam dwars door het meer", en: "Midsummer night: a narrow causeway right across the lake", sv: "Midsommarnatt: en smal vägbank tvärs över sjön" },
+  sky: 0xd6a9b4, fog: [150, 900], hemi: [0xb9b6ee, 0x4a4a62, 0.5], sun: [0xff9d78, 0.42], sunAt: [30, 10, 95], lamps: 0.8,
+  dome: [0x35468c, 0xffb27a], clouds: 0.35, gravel: true, road: 0x8d7f70, mark: 0xb9a78f, dust: 0xc4b199, mist: 0xf0dfe8,
+  route: [[-840, -1360, 0], [-470, -1400, 60], [-320, -1270, 50], [-110, -1370, 45], [130, -1280, 50], [370, -1390, 60], [640, -1330, 60],
+    [730, -1080, 70], [620, -840, 90], [400, -740, 200], [60, -660, 260], [-260, -360, 260], [-640, -240, 90], [-820, -20, 60], [-660, 140, 50], [-430, 60, 45],
+    [-200, 190, 50], [60, 110, 50], [280, 250, 50], [560, 180, 60], [800, 330, 60], [740, 540, 60], [480, 600, 50], [220, 500, 50], [-60, 470, 40],
+    [-420, 520, 24], [-430, 590, 24], [-120, 645, 24], [-110, 715, 24], [-450, 750, 50], [-700, 640, 60], [-880, 820, 60], [-740, 1060, 60],
+    [-460, 1030, 50], [-220, 1130, 50], [40, 1040, 50], [240, 800, 50], [560, 780, 60], [760, 1050, 60], [700, 1290, 60], [440, 1330, 50],
+    [190, 1230, 60], [-180, 1290, 0]],
+  // flat over the lake, up the hairpins into the high forest and down again to the canal
+  rise: (u) => 12 + 9 * smooth01((u - 0.02) / 0.06) - 9 * smooth01((u - 0.11) / 0.07) + 8 * smooth01((u - 0.42) / 0.06) + 20 * smooth01((u - 0.585) / 0.075) -
+    26 * smooth01((u - 0.665) / 0.06) + 8 * smooth01((u - 0.91) / 0.07) + 1.6 * Math.sin(u * Math.PI * 40) * (1 - smooth01((u - 0.17) / 0.02) + smooth01((u - 0.345) / 0.03)),
+  hills: 24, pines: 0.55, lake: { from: 0.212, to: 0.312, w: 270, col: 0x2a4a66, isles: [[0.12, 1], [0.34, -1], [0.6, 1], [0.85, -1]] },
+  jumps: [0.15, 0.595, 0.911], party: [0.341, 1], crossing: 1.4,
+  river: { a: 0, off: 920, w: 8, col: 0x3a5f78, bridge: "wood", bend: 0.6 }, locks: { bridge: 0, up: 60 }, forest: 1.1, wind: [200, 2.5]
 };
 // Arjeplog in Lapland in the blue hour of a winter afternoon: a point-to-point stage of some 10 km. From the village
 // through snow-laden spruce forest and over the first jump, down onto the frozen lake and across it on a ploughed

@@ -360,6 +360,68 @@ test("Tännforsen: the whole river falls over a cliff in front of the road, with
   }
 });
 
+test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake", async ({ page }) => {
+  test.setTimeout(120000);
+  await backTo(page, "Dalsland");
+  for (const [lang, text] of [
+    ["nl", "Midzomernacht: over een smalle dam dwars door het meer"],
+    ["sv", "Midsommarnatt: en smal vägbank tvärs över sjön"],
+    ["en", "Midsummer night: a narrow causeway right across the lake"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  await expect(page.locator("#lLen")).toContainText("11");
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    // the causeway: a long run of road with open water on both sides, flat, above the water, and never under it
+    const level = waterAt(S[Math.round(0.262 * M)].x + S[Math.round(0.262 * M)].nx * 40, S[Math.round(0.262 * M)].z + S[Math.round(0.262 * M)].nz * 40), on = [];
+    for (let i = 0; i < M; i++) if ([-1, 1].every((k) => waterAt(S[i].x + S[i].nx * 25 * k, S[i].z + S[i].nz * 25 * k) === level)) on.push(i);
+    const ys = on.map((i) => S[i].y), edge = on.every((i) => [-1, 1].every((k) => waterAt(S[i].x + S[i].nx * (W / 2 + 3.5) * k, S[i].z + S[i].nz * (W / 2 + 3.5) * k) === null));
+    const wet = obstacles.filter((o) => ["tree", "house", "person", "fence", "elk", "rail", "straw", "rock"].includes(o.kind) && waterAt(o.x, o.z) === level).map((o) => o.kind);
+    const canoes = life.boats.filter((b) => b.canoe), afloat = canoes.every((b) => { for (let a = 0; a < 6.28; a += 0.3) if (waterAt(b.x + Math.cos(a) * b.r, b.z + Math.sin(a) * b.r) !== level) return false; return true; });
+    return {
+      stage: T.stage, len: T.len, level, dam: on.length * T.len / T.fin, flat: Math.max(...ys) - Math.min(...ys), up: Math.min(...ys) - level, edge, wet, canoes: canoes.length, afloat,
+      ice: iceAt(S[on[0]].x + 30, S[on[0]].z), map: iceMap.open && iceMap.pts.length, mist: life.mist.length, lights: !!world.getObjectByName("partyLights"), lock: bridgeK.reduce((a, b, i) => a + (b && !bridgeK[i - 1] ? 1 : 0), 0)
+    };
+  });
+  expect(r).toMatchObject({ stage: true, edge: true, wet: [], afloat: true, ice: false, lights: true, lock: 3 });
+  expect(r.len).toBeGreaterThan(10500);
+  expect(r.dam).toBeGreaterThan(700);
+  expect(r.flat).toBeLessThan(0.01);
+  expect(r.up).toBeGreaterThan(1.5);
+  expect(r.canoes).toBeGreaterThan(2);
+  expect(r.map).toBeGreaterThan(500);
+  expect(r.mist).toBeGreaterThan(5);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60); windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const c = Math.round(0.262 * M), out = {};
+    // along the causeway it is a road like any other; off its side the car goes into the water and comes back
+    place(c); run(30); out.surf = st.surf; out.dry = !st.sunk;
+    out.sides = [-1, 1].map((k) => {
+      place(c); const s = S[c]; st.h = Math.atan2(s.nx * k, s.nz * k); st.vx = s.nx * k * 12; st.vz = s.nz * k * 12;
+      let sunk = false; run(150, () => { if (st.sunk) sunk = true; });
+      run(Math.ceil(SUNK_TIME * 60) + 60);
+      return { sunk, back: !st.sunk && Math.abs(st.idx - c) < 40 };
+    });
+    // the jumps
+    out.jumps = T.jumps.map((u) => {
+      const c = Math.round(u * M), s = S[c - 25]; let air = 0;
+      place(c - 25); st.vx = s.tx * 30; st.vz = s.tz * 30;
+      run(240, () => { const q = S[Math.min(M - 1, st.idx + 8)], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); input.gas = 1; if (st.air) air += 1 / 60; });
+      input.gas = input.steer = 0; return air > 0.5 && st.idx > c + 10;
+    });
+    // and straight at the dancers from the road: the pen's rails stop the car
+    const p = life.people.list.filter((q) => Math.hypot(q.x - S[Math.round(T.party[0] * M)].x, q.z - S[Math.round(T.party[0] * M)].z) < 30), i = Math.round(T.party[0] * M), s = S[i], k = T.party[1];
+    place(i); st.h = Math.atan2(s.nx * k, s.nz * k); st.vx = s.nx * k * 25; st.vz = s.nz * k * 25;
+    let near = 1e9; run(150, () => { input.gas = 1; for (const q of p) near = Math.min(near, Math.hypot(q.x - st.x, q.z - st.z)); });
+    input.gas = 0;
+    return { ...out, dancers: p.length, near };
+  });
+  expect(d).toMatchObject({ surf: 0, dry: true, sides: [{ sunk: true, back: true }, { sunk: true, back: true }], jumps: [true, true, true], dancers: 14 });
+  expect(d.near).toBeGreaterThan(2);
+});
+
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
   test.setTimeout(120000);
   await page.click("#lPrev");
