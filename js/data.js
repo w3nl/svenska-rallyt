@@ -62,6 +62,9 @@ const TIMES = {
 // right, 0 both), factory [u, side] (the car factory with its yard of new cars beside the road), harbour { … } (ships,
 // cranes, containers and a ferry on the river: js/city.js), with river.quay (a harbour at sea level between stone
 // quays), river.bend (how much it meanders, 1 by default) and river.cable (the bridge that is a suspension bridge),
+// country { … } (the open farmland of the south, js/country.js: fields of rape and wheat, farms, a castle and a church,
+// avenues, orchards and a stone ship), groves [[from, to], …] (forest only along these stretches), beech (beeches
+// instead of spruces and pines), beach (white sand along the sea),
 // sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
@@ -282,6 +285,35 @@ LEVELS.roslagen = {
     9 * smooth01((u - 0.88) / 0.08) + 1.5 * Math.sin(u * Math.PI * 30),
   hills: 18, pines: 0.85, sea: true, shore: true, seaCol: 0x3f86ad, coast: 70, skerries: true, boathouses: true, lighthouse: true,
   tunnels: [[0.503, 0.515]], river: { a: 0, off: -150, w: 6, col: 0x3a6a88, bridge: "wood" }, forest: 0.8, wind: [95, 8]
+};
+// Österlen in Skåne in May, the far south: a point-to-point stage of some 11 km between the castle and the Baltic. Big
+// fields of rape in flower under a blue sky, half-timbered farms, avenues of pollard willows, a stream over three
+// little bridges, up through a beech wood in its first green, orchards in blossom, a jump between the yellow fields,
+// and past the ship of standing stones on the cliff down to the finish at the lighthouse
+LEVELS.osterlen = {
+  name: "Österlen", season: "sommar", seed: 191, stage: true, samples: 3900,
+  desc: { nl: "Gele koolzaadvelden, vakwerkboerderijen en de Oostzee", en: "Yellow rape fields, half-timbered farms and the Baltic", sv: "Gula rapsfält, korsvirkesgårdar och Östersjön" },
+  sky: 0xbfdff4, fog: [260, 1100], hemi: [0xffffff, 0x6f8a45, 0.52], sun: [0xfff0cc, 0.78], sunAt: [-70, 52, -34], clouds: 0.4, dome: [0x3f86cc, 0xfff0c8],
+  ground: 0x86b84e, road: 0x64646a,
+  route: [[560, -1480, 0], [600, -1230, 80], [400, -1120, 60], [170, -1200, 60], [-60, -1060, 70], [-330, -1130, 60], [-600, -1010, 70], [-650, -760, 70],
+    [-430, -650, 45], [-200, -730, 50], [60, -610, 60], [330, -710, 50], [610, -600, 60], [640, -330, 50], [430, -330, 45], [415, -545, 45], [275, -545, 45],
+    [250, -300, 50], [480, -190, 40], [540, -50, 40], [380, 40, 40], [220, -110, 42], [50, 20, 50], [-180, -70, 50], [-420, 60, 60], [-660, -20, 50],
+    [-700, 220, 70], [-470, 320, 50], [-220, 210, 50], [40, 330, 60], [290, 210, 50], [570, 340, 60], [610, 610, 70], [350, 690, 45], [380, 880, 45],
+    [90, 800, 50], [-170, 910, 60], [-420, 800, 50], [-680, 930, 70], [-650, 1190, 60], [-390, 1240, 45], [-160, 1120, 50], [70, 1260, 60], [-110, 1450, 45],
+    [-390, 1410, 60], [-660, 1580, 0]],
+  // rolling land: down to the sea, back up to the stream, over the hill with the beech wood, the sea again, up to the
+  // cliff with the stone ship and down to the beach
+  rise: (u) => 16 - 8 * smooth01((u - 0.065) / 0.05) + 8 * smooth01((u - 0.165) / 0.06) - 4 * smooth01((u - 0.24) / 0.035) + 26 * smooth01((u - 0.373) / 0.05) -
+    32 * smooth01((u - 0.442) / 0.065) + 12 * smooth01((u - 0.55) / 0.08) + 8 * smooth01((u - 0.785) / 0.05) - 20 * smooth01((u - 0.862) / 0.1) +
+    1.2 * Math.sin(u * Math.PI * 44) + 0.8 * Math.sin(u * Math.PI * 128) * (1 - smooth01((u - 0.27) / 0.01) + smooth01((u - 0.375) / 0.01)),
+  hills: 13, sea: true, shore: true, seaCol: 0x3a8cb4, coast: 95, beach: true, lighthouse: true, boathouses: true, mills: true, jumps: [0.77],
+  beech: true, forest: 1.7, groves: [[0.378, 0.452]], river: { a: 0, off: -440, w: 5, col: 0x4a86a0, bridge: "wood", bend: 0.3 }, wind: [120, 6],
+  country: {
+    castle: [614, -1126, 0.3], church: [-105, -800, 0.4], ship: [0.845, 1],
+    farms: [[0.033, -1], [0.098, 1], [0.195, 1], [0.27, -1], [0.472, 1], [0.578, -1], [0.632, 1], [0.7, -1], [0.79, 1], [0.892, -1], [0.935, 1]],
+    cots: [[0.055, 1], [0.077, -1], [0.128, -1], [0.216, 1], [0.243, -1], [0.497, -1], [0.56, 1], [0.61, -1], [0.685, 1], [0.81, -1], [0.87, 1], [0.912, 1], [0.96, -1]],
+    avenue: [[0.066, 0.084], [0.206, 0.226], [0.597, 0.617], [0.905, 0.92]], orchard: [[0.65, 0.669, 0], [0.532, 0.545, -1], [0.948, 0.965, -1]]
+  }
 };
 // Arjeplog in Lapland in the blue hour of a winter afternoon: a point-to-point stage of some 10 km. From the village
 // through snow-laden spruce forest and over the first jump, down onto the frozen lake and across it on a ploughed

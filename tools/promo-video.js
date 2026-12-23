@@ -65,6 +65,7 @@ const SCENES = [
   { id: "trollhattan", secs: 4.4, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"] }, cap: "intro6", str: true },
   { id: "town", secs: 4.6, race: { lv: "goteborg", car: "Svan", cam: "chase", at: 0.31, pace: 0.9 }, cap: "town" },
   { id: "goteborg", secs: 4.6, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
+  { id: "osterlen", secs: 4.6, race: { lv: "osterlen", car: "Svala", cam: "chase", at: 0.75, pace: 0.9 }, cap: "intro11", str: true },
   { id: "roslagen", secs: 4.6, race: { lv: "roslagen", car: "Älg", cam: "chase", at: 0.005, pace: 0.9 }, cap: "coast" },
   { id: "iceroad", secs: 4.6, race: { lv: "arjeplog", car: "Järv", cam: "chase", at: 0.27, pace: 0.85 }, cap: "ice" },
   { id: "jump", secs: 4.4, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
@@ -73,7 +74,7 @@ const SCENES = [
 ];
 // the short: under a minute, upright
 const SHORT_SCENES = [["title", 3], ["start", 5], ["dalarna", 4], ["hairpins", 4.2], ["snow", 4.2],
-  ["abisko", 4.2], ["tunnel", 4.4], ["goteborg", 4.2], ["iceroad", 4.2], ["jump", 4.2], ["gotland", 4], ["together", 4], ["end", 4]]
+  ["abisko", 4.2], ["tunnel", 4.4], ["goteborg", 4.2], ["osterlen", 4.2], ["iceroad", 4.2], ["jump", 4.2], ["gotland", 4], ["together", 4], ["end", 4]]
   .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }));
 
 // ---------- in the page ----------

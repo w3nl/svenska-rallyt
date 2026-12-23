@@ -216,6 +216,7 @@ const STR = {
   intro6: { nl: "Trollhättan: langs de autofabriek in de herfstmist", en: "Trollhättan: past the car factory in the autumn mist", sv: "Trollhättan: förbi bilfabriken i höstdimman" },
   intro7: { nl: "Roslagen: langs de scherenkust naar de vuurtoren", en: "Roslagen: along the archipelago to the lighthouse", sv: "Roslagen: längs skärgården mot fyren" },
   intro8: { nl: "Arjeplog: een isväg over het bevroren meer", en: "Arjeplog: an ice road across the frozen lake", sv: "Arjeplog: en isväg över den frusna sjön" },
+  intro11: { nl: "Österlen: tussen gele koolzaadvelden", en: "Österlen: between yellow fields of rape", sv: "Österlen: mellan gula rapsfält" },
   intro10: { nl: "Göteborg: over de hangbrug, hoog boven de haven", en: "Göteborg: over the suspension bridge, high above the harbour", sv: "Göteborg: över hängbron, högt över hamnen" },
   intro9: { nl: "…en vliegend over de sprongen", en: "…and flying over the jumps", sv: "…och flygande över hoppen" },
   back: { nl: "Terug", en: "Back", sv: "Tillbaka" },

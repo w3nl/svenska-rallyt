@@ -398,8 +398,12 @@ function* worldSteps(key) {
     for (const k of [-36, -12, 12, 36]) keep.push({ x: yard.x + yard.cos * k, z: yard.z - yard.sin * k, r: 27 });
     for (let i = -sm(62); i <= sm(62); i++) cityK[(yard.i + i + M) % M] = 1;
   }
-  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
+  let crop = null; // the fields (country, js/country.js), once what stands in the open land has its place
+  const clear = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
     (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02);
+  const free = (x, z, pad) => clear(x, z, pad) && !(crop && crop.at(x, z));
+  // groves [[from, to], …]: the forest only along these stretches of the road; inGrove(i) for road sample i
+  const inGrove = (i) => !T.groves || T.groves.some(([a, b]) => i >= a * M && i <= b * M);
 
   // road samples on a bridge: where the road or its verges come near the river
   const wet = bridgeK;
@@ -529,6 +533,7 @@ function* worldSteps(key) {
   edgeRock = (x, z) => {
     const n = Math.sin(x * 0.0083 + T.seed) + Math.sin(z * 0.0097 - T.seed * 0.6) + 0.5 * Math.sin((x - z) * 0.021);
     let h = (T.stonewall ? 9 : 14 + 4 * Math.sin(x * 0.017 - z * 0.014)) * (T.treeline ? 1 : smooth(-0.75, -0.2, n));
+    if (T.country) h = 4.5 * smooth(0.3, 0.8, n); // the open south: mostly a fence, now and then a low bank of rock
     if (river) h *= smooth(river.w + 20, river.w + 130, riverAt(x, z)); // the river's valley stays open
     if (T.sea) h *= 1 - smooth(-75, -20, offshore(x, z)); // down before the beach, where the boathouses stand
     return h;
@@ -577,7 +582,7 @@ function* worldSteps(key) {
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = landCol.clone(), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
-    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334), paving = new THREE.Color(0x7c7a74);
+    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), sand = new THREE.Color(0xf0e4c4), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334), paving = new THREE.Color(0x7c7a74);
     for (let i = 0; i < p.count; i++) {
       if (i % 200 === 0) yield 0.1 + 0.3 * i / p.count;
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true), roadGap = T.forest ? trackDist(x, z) : 0;
@@ -590,13 +595,14 @@ function* worldSteps(key) {
         if (T.autumn) c.lerp(leaf, Math.max(0, n) * 0.3);
         // above the tree line the fell's heath: dwarf birch and blueberry bushes, red and brown in the autumn
         // under the trees moss and old needles instead of grass
-        if (T.forest) c.lerp(litter, Math.max(0, Math.min(1, woods(x, z) * 1.5)) * smooth(W / 2 + 7, W / 2 + 15, roadGap) * 0.72 * T.forest);
+        if (T.forest && inGrove(ni)) c.lerp(litter, Math.max(0, Math.min(1, woods(x, z) * 1.5)) * smooth(W / 2 + 7, W / 2 + 15, roadGap) * 0.72 * Math.min(1, T.forest));
         if (T.treeline) c.lerp(heath, smooth(T.treeline - 4, T.treeline + 14, y) * (0.55 + 0.25 * n));
         if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
         if (river && rd < river.w + 4) c.lerp(bed, 0.7);
         if (quay && riverAt(x, z) < river.w + 46) c.lerp(paving, 1 - smooth(river.w + 27, river.w + 46, rd)); // gravel along the quays' paving
         if (yard) c.lerp(paving, 1 - smooth(0, 6, yard.out(x, z)));
         if (T.city && cityK[ni]) c.lerp(paving, 0.5 * (1 - smooth(60, 130, trackDist(x, z))));
+        if (T.beach) c.lerp(sand, smooth(-42, -24, offshore(x, z) + n * 4)); // a white beach
         // the archipelago's bare pink granite: smooth slabs along the shore and on the tops of the hills
         if (T.skerries) c.lerp(granite, Math.max(1 - smooth(4, 45, -offshore(x, z)), smooth(7, 14, above + n * 4)) * (0.75 + 0.2 * n));
       }
@@ -788,15 +794,15 @@ function* worldSteps(key) {
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
     const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
-    if (!free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
+    if (T.country || !free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
     const rot = Math.atan2(s.tx, s.tz);
     house(x, z, rot, n, groundY(x, z));
     // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
     keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 5.3, kind: "house", hx: 4.2, hz: 3.2, rot });
   });
 
-  // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn
-  {
+  // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn (none in the south in May)
+  if (!T.country) {
     const s = S[sm(38)], x = s.x + s.nx * (W / 2 + 9), z = s.z + s.nz * (W / 2 + 9), g = new THREE.Group();
     if (T.autumn) {
       const wood = mat(0x7a6048, { tex: "wood" });
@@ -823,6 +829,16 @@ function* worldSteps(key) {
     else obstacles.push({ x, z, r: 0.4, kind: "post" });
     keep.push({ x, z, r: 4 });
   }
+
+  // the open farmland of the south (js/country.js): what is built there first, then the fields round it
+  yield;
+  let planted = [];
+  if (T.country) {
+    planted = placeCountry({ clear, keep, sm }, add);
+    const groveOut = () => { let d = 1e9; for (const [a, b] of T.groves || []) d = Math.min(d, Math.max(a * M - ni, ni - b * M) * step - 6); return d; };
+    crop = cropPlan({ keep, offshore, riverAt, river, groveOut });
+  }
+  cropAt = crop ? crop.at : () => null;
 
   // gärdsgård: the diagonal wooden fence. Every piece of it (one per road sample) is a box the car cannot slip
   // through: a stone wall stands firm, a wooden piece breaks out of the fence (kind "fence") and falls, like a road
@@ -914,23 +930,25 @@ function* worldSteps(key) {
     const ty = groundY(x, z), up = T.treeline ? (ty - T.treeline) / 12 + 0.5 * Math.sin(x * 0.07 + z * 0.05) : -9;
     if (up > 0) return false;
     const conifer = rnd() < (T.pines || 0.58) * Math.min(1, -up), tall = rnd() < 0.4;
-    const kind = !conifer || up > -1 ? "birch" : tall && !T.winter ? "pine" : "spruce";
+    const kind = T.beech ? (conifer || !tall ? "beech" : "birch") : !conifer || up > -1 ? "birch" : tall && !T.winter ? "pine" : "spruce";
     trees.push({ x, z, y: ty - 0.3, kind, s: (big ? 1.15 + rnd() * 0.8 : 0.8 + rnd() * 0.7) * (up > -1 ? 0.75 : 1), r: rnd() * 6 });
     obstacles.push({ x, z, r: 0.45, kind: "tree" });
     return true;
   };
+  for (const [x, z, kind, s, r] of planted) { trees.push({ x, z, y: groundY(x, z) - 0.2, kind, s, r }); obstacles.push({ x, z, r: kind === "apple" ? 0.25 : 0.5, kind: "tree" }); }
   yield;
   for (let n = 0, c = 0; n < 1200 * fill && c < 560 * fill; n++) {
     const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
     if (cityK[ni] && (d < W / 2 + 12 || c % 4)) { c++; continue; } // few trees in a town, none in its streets
+    if (T.country && !inGrove(ni) && c % 6) { c++; continue; } // a tree here and there in the open land
     if (treeAt(x, z, false)) c++;
   }
   yield;
   if (T.forest) {
     const bands = [[6, 14, 1], [14, 40, 1.6], [40, 110, 0.7]]; // metres past the road's edge, and trees per 3 m of road
     for (let i = 0; i < M; i += sm(3)) {
-      if (corr[i] || wet[i] || iceK[i] || cityK[i]) continue;
+      if (corr[i] || wet[i] || iceK[i] || cityK[i] || !inGrove(i)) continue;
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
@@ -1354,7 +1372,7 @@ function* worldSteps(key) {
       const s = S[Math.round(u * M)], side = n % 2 ? -1 : 1;
       for (const off of [W / 2 + 24, W / 2 + 34, W / 2 + 46]) {
         const x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
-        if (!free(x, z, 6) || waterAt(x, z) != null) continue;
+        if (!clear(x, z, 6) || waterAt(x, z) != null) continue;
         const g = new THREE.Group(), wood = mat(0x6e5d4a, { tex: "boards" }), dark = mat(0x4a3d31, { tex: "wood" }), y = groundY(x, z);
         const box = (w, h, l, px, py, pz, m, to = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); to.add(o); return o; };
         // the trestle with its post, the house on top with a gabled roof, the tail pole down to the ground behind
@@ -1389,6 +1407,7 @@ function* worldSteps(key) {
   if (T.sami) placeSamiCamp(free, keep, add);
   if (T.sea && T.boathouses) placeBoathouses(coastX, seaY, free, keep, bz, add);
   if (T.sea && T.lighthouse) placeLighthouse(coastX, seaY, keep, add);
+  if (crop) yield* placeFields(crop, keep, add); // last: round everything that stands
 
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
   snow.visible = T.winter;
@@ -1432,7 +1451,7 @@ function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
   const plant = (x, z, s) => {
     const y = groundY(x, z);
     if (beach(x, z) || waterAt(x, z) != null || edgeAt(x, z) < 3 || (T.treeline && y > T.treeline - 6) || homes.some((h) => Math.hypot(h[0] - x, h[1] - z) < 11)) return;
-    const kind = own() < Math.max(0.5, T.pines || 0.7) ? (own() < 0.35 && !T.winter ? "pine" : "spruce") : "birch";
+    const kind = T.beech ? (own() < 0.8 ? "beech" : "birch") : own() < Math.max(0.5, T.pines || 0.7) ? (own() < 0.35 && !T.winter ? "pine" : "spruce") : "birch";
     trees.push({ x, z, y: y - 0.4, kind, s, r: own() * 6, edge: true });
   };
   yield;
@@ -1456,6 +1475,7 @@ function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
       if (k - last < 60 || p.wet || pts[k - 4].h + pts[(k + 4) % n].h + p.h > 0.5) continue;
       const x = p.x + p.nx * 15, z = p.z + p.nz * 15;
       if (edgeAt(x, z) < 9 || waterAt(x, z) != null || (T.harbour && beach(x, z))) continue;
+      if (T.country) continue;
       house(x, z, Math.atan2(-p.nx, -p.nz), k, groundY(x, z)); homes.push([x, z]); last = k;
     }
     for (let a = 0; a < n; a += 24) {
@@ -1536,6 +1556,15 @@ function plantTrees(list, add) {
       T.winter ? [[crownGeo([[0, 6.6, 0, 1.2, 2.2, 12, 3.2]], 8), crownGeo([[0, 6.6, 0, 1, 1.8, 5, 4]], 8)], leafMat("twigs", 0xffffff, { sway: 0.03 }), needleCols, leafShadow("twigs")]
         : [[crownGeo([[0, 8.4, 0, 1.25, 2.4, 24, 1.5], [0.9, 6.6, 0.5, 1.25, 1.5, 16, 1.4], [-0.8, 6.2, -0.6, 1.2, 1.4, 15, 1.4], [-0.3, 7.2, 1, 1, 1.4, 11, 1.4], [0.3, 5.1, -0.9, 1, 1, 8, 1.3]], 7), crownGeo([[0, 8.3, 0, 1.2, 2.2, 7, 2.2], [0.8, 6.4, 0.4, 1.1, 1.3, 4, 2.1], [-0.8, 5.9, -0.5, 1.1, 1.2, 4, 2]], 8)], leafMat("birch", 0xffffff, { sway: 0.035 }), leafCols, leafShadow("birch")]] }
   };
+  if (T.country) { // the south's trees: beeches with a wide crown in their first green, pollard willows, and apple trees in blossom
+    const fresh = [0xa9cf4e, 0x98c244, 0xb9d862, 0x8db83e].map((c) => new THREE.Color(c)), silver = [0xb2c878, 0xa3bb6c, 0xc0d088].map((c) => new THREE.Color(c)), bloom = [0xffffff, 0xfff0f4, 0xffe4ec].map((c) => new THREE.Color(c));
+    KINDS.beech = { sy: 1, parts: [[[boughs(trunk(0.14, 0.42, 9, 11), 0.13, [[3.6, 0.5, 2, 2.2], [4.2, 2.7, 2.1, 2.3], [4.8, 4.7, 2, 2.3], [5.8, 1.5, 1.7, 2.1], [6.6, 3.7, 1.5, 1.9]]), trunk(0.16, 0.42, 8.5, 5)], mat(0xa8a49a, { tex: "bark", tn: 0.35 }), wood],
+      [[crownGeo([[0, 9.2, 0, 2.6, 2.7, 34, 2.1], [2, 6.8, 0.8, 1.9, 1.7, 17, 1.9], [-1.8, 6.6, -1.2, 1.9, 1.7, 17, 1.9], [-0.7, 7, 2, 1.8, 1.7, 15, 1.9], [0.7, 6.4, -2, 1.7, 1.5, 13, 1.8]], 17), crownGeo([[0, 9.1, 0, 2.4, 2.5, 9, 3.2], [1.9, 6.7, 0.7, 1.8, 1.5, 4, 3], [-1.7, 6.5, -1.1, 1.8, 1.5, 4, 3], [-0.6, 6.8, 1.8, 1.7, 1.5, 4, 2.9]], 18)], leafMat("birch", 0xffffff, { sway: 0.025 }), fresh, leafShadow("birch")]] };
+    KINDS.willow = { sy: 1, parts: [[[mergeGeo([trunk(0.42, 0.48, 2.9, 10), ball(0.62, 0.45, 0.62, 0, 2.95, 0, 10)]), trunk(0.45, 0.48, 3.1, 6)], mat(0x7d7262, { tex: "bark", tn: 1.6 }), wood],
+      [[crownGeo([[0, 4.7, 0, 1.6, 1.75, 34, 1.5]], 23), crownGeo([[0, 4.7, 0, 1.5, 1.6, 10, 2.2]], 24)], leafMat("birch", 0xffffff, { sway: 0.05 }), silver, leafShadow("birch")]] };
+    KINDS.apple = { sy: 1, parts: [[[boughs(trunk(0.08, 0.16, 2.4, 8), 0.06, [[1.2, 0.5, 0.9, 0.8], [1.3, 2.6, 0.9, 0.8], [1.4, 4.6, 0.9, 0.9]]), trunk(0.1, 0.16, 2.2, 5)], mat(0x6d5c4c, { tex: "bark" }), wood],
+      [[crownGeo([[0, 2.9, 0, 1.65, 1.15, 30, 1.15]], 27), crownGeo([[0, 2.9, 0, 1.5, 1.05, 9, 1.8]], 28)], leafMat("blossom", 0xffffff, { sway: 0.03 }), bloom, leafShadow("blossom")]] };
+  }
   // the places of every kind, and its meshes for the zones of sight.js: near by in full, further away the simple
   // shape, apart for those whose shadow falls in the picture; the parts of a tree share their places
   life.trees = [];

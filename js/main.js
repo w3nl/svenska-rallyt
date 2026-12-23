@@ -901,7 +901,8 @@ function stepCar(dt) {
     puff(st.x + fx2 * bz, st.z + fz2 * bz, 0.25 + dm.f * 0.45, grey * 0x10101, st.y + 0.4);
   }
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
-    for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, undefined, st.y);
+    const petals = surf === 2 && cropAt(st.x, st.z) === "rape" ? 0xf6dc2c : undefined; // through a field of rape: petals instead of dust
+    for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, petals, st.y + (petals ? 0.8 : 0));
   }
 
   // into the water (off the road): a splash, a message, the car sinks and stops, and after SUNK_TIME seconds it is

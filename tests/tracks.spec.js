@@ -557,3 +557,50 @@ test("Göteborg: an 11 km stage from the car factory through the harbour town, o
   expect(r.shore).toBeGreaterThan(0.15);
   expect(r.lighthouse).toBeLessThan(140);
 });
+
+test("Österlen: an 11 km stage through yellow fields you can drive into, past a castle, a church, farms and a stone ship to the Baltic", async ({ page }) => {
+  await page.evaluate(() => setLevel("osterlen", true));
+  for (const [lang, text] of [
+    ["nl", "Gele koolzaadvelden, vakwerkboerderijen en de Oostzee"],
+    ["sv", "Gula rapsfält, korsvirkesgårdar och Östersjön"],
+    ["en", "Yellow rape fields, half-timbered farms and the Baltic"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    const names = ["castle", "church", "farm", "thatchedCottage", "storks", "stoneShip", "rapeField", "wheatField", "lighthouse"];
+    const wallGap = Math.min(...obstacles.filter((o) => o.kind === "house").flatMap((o) => [-1, 1].flatMap((a) => [-1, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    // the fields: beside a good part of the road, never on it, and nothing hidden in them that a car could hit
+    let yellow = 0, onRoad = 0, at = -1;
+    for (let i = 0; i < M; i++) {
+      const s = S[i], side = [-1, 1].filter((k) => cropAt(s.x + s.nx * 25 * k, s.z + s.nz * 25 * k) === "rape");
+      if (side.length) yellow++; if (cropAt(s.x + s.nx * 8, s.z + s.nz * 8) || cropAt(s.x, s.z)) onRoad++;
+      if (at < 0 && i > 200 && side.includes(1) && [40, 60, 80].every((d) => cropAt(s.x + s.nx * d, s.z + s.nz * d) === "rape")) at = i;
+    }
+    const hidden = obstacles.filter((o) => o.kind === "rock" && cropAt(o.x, o.z)).length;
+    // straight off the road into the yellow: slower, but on through it
+    startRace(true); run(4 * 60);
+    const s = S[at]; Object.assign(st, { x: s.x + s.nx * 20, z: s.z + s.nz * 20, h: Math.atan2(s.nx, s.nz), idx: at }); st.vx = Math.sin(st.h) * 15; st.vz = Math.cos(st.h) * 15;
+    let inIt = 0; run(120, () => { input.gas = 1; input.steer = 0; if (cropAt(st.x, st.z) === "rape") inIt++; }); input.gas = 0;
+    const through = Math.hypot(st.x - s.x, st.z - s.z);
+    // and over the jump the car flies
+    place(Math.round(T.jumps[0] * M) - 25); st.vx = Math.sin(st.h) * 40; st.vz = Math.cos(st.h) * 40;
+    let air = 0; run(150, () => { input.gas = 1; if (st.air) air++; }); input.gas = 0;
+    const ship = world.getObjectByName("stoneShip");
+    let bridges = 0; for (let i = 1; i < M; i++) if (bridgeK[i] && !bridgeK[i - 1]) bridges++;
+    return { missing: names.filter((n) => !world.getObjectByName(n)), wallGap, yellow: yellow / M, onRoad, hidden, at, inIt, through, air, bridges, len: T.len, stones: ship.userData.all || ship.count,
+      sea: S.filter((s) => [110, 160].some((d) => waterAt(s.x - d, s.z) != null)).length / M };
+  });
+  expect(r).toMatchObject({ missing: [], onRoad: 0, hidden: 0, stones: 59, bridges: 3 });
+  expect(r.wallGap).toBeGreaterThan(9);
+  expect(r.yellow).toBeGreaterThan(0.3);
+  expect(r.at).toBeGreaterThan(0);
+  expect(r.inIt).toBeGreaterThan(60);
+  expect(r.through).toBeGreaterThan(35);
+  expect(r.air).toBeGreaterThan(15);
+  expect(r.len).toBeGreaterThan(10500);
+  expect(r.sea).toBeGreaterThan(0.05);
+});
