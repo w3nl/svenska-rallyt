@@ -580,7 +580,10 @@ test("Österlen: an 11 km stage through yellow fields you can drive into, past a
       if (side.length) yellow++; if (cropAt(s.x + s.nx * 8, s.z + s.nz * 8) || cropAt(s.x, s.z)) onRoad++;
       if (at < 0 && i > 200 && side.includes(1) && [40, 60, 80].every((d) => cropAt(s.x + s.nx * d, s.z + s.nz * d) === "rape")) at = i;
     }
-    const hidden = obstacles.filter((o) => o.kind === "rock" && cropAt(o.x, o.z)).length;
+    const hidden = obstacles.filter((o) => ["rock", "tree", "house"].includes(o.kind) && cropAt(o.x, o.z)).length;
+    // the church's porch, which sticks out of the nave, is as solid as the rest
+    const [chx, chz, turn] = T.country.church, px = chx + 2 * Math.cos(turn) + 8 * Math.sin(turn), pz = chz - 2 * Math.sin(turn) + 8 * Math.cos(turn);
+    const porch = obstacles.some((o) => { const dx = px - o.x, dz = pz - o.z, c = Math.cos(o.rot), s = Math.sin(o.rot); return o.kind === "house" && Math.abs(dx * c - dz * s) < o.hx && Math.abs(dx * s + dz * c) < o.hz; });
     // straight off the road into the yellow: slower, but on through it
     startRace(true); run(4 * 60);
     const s = S[at]; Object.assign(st, { x: s.x + s.nx * 20, z: s.z + s.nz * 20, h: Math.atan2(s.nx, s.nz), idx: at }); st.vx = Math.sin(st.h) * 15; st.vz = Math.cos(st.h) * 15;
@@ -591,10 +594,10 @@ test("Österlen: an 11 km stage through yellow fields you can drive into, past a
     let air = 0; run(150, () => { input.gas = 1; if (st.air) air++; }); input.gas = 0;
     const ship = world.getObjectByName("stoneShip");
     let bridges = 0; for (let i = 1; i < M; i++) if (bridgeK[i] && !bridgeK[i - 1]) bridges++;
-    return { missing: names.filter((n) => !world.getObjectByName(n)), wallGap, yellow: yellow / M, onRoad, hidden, at, inIt, through, air, bridges, len: T.len, stones: ship.userData.all || ship.count,
+    return { missing: names.filter((n) => !world.getObjectByName(n)), wallGap, porch, yellow: yellow / M, onRoad, hidden, at, inIt, through, air, bridges, len: T.len, stones: ship.userData.all || ship.count,
       sea: S.filter((s) => [110, 160].some((d) => waterAt(s.x - d, s.z) != null)).length / M };
   });
-  expect(r).toMatchObject({ missing: [], onRoad: 0, hidden: 0, stones: 59, bridges: 3 });
+  expect(r).toMatchObject({ missing: [], onRoad: 0, hidden: 0, porch: true, stones: 59, bridges: 3 });
   expect(r.wallGap).toBeGreaterThan(9);
   expect(r.yellow).toBeGreaterThan(0.3);
   expect(r.at).toBeGreaterThan(0);
@@ -603,4 +606,13 @@ test("Österlen: an 11 km stage through yellow fields you can drive into, past a
   expect(r.air).toBeGreaterThan(15);
   expect(r.len).toBeGreaterThan(10500);
   expect(r.sea).toBeGreaterThan(0.05);
+});
+
+test("beeches also grow on a level without the open farmland, and are drawn there", async ({ page }) => {
+  const kinds = await page.evaluate(() => {
+    Object.assign(LEVELS.smaland, { beech: true, forest: 1 });
+    setLevel("smaland", true);
+    return life.trees.filter((k) => k.n > 0).map((k) => k.kind);
+  });
+  expect(kinds).toContain("beech");
 });

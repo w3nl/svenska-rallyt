@@ -169,7 +169,7 @@ function placeCountry({ clear, keep, sm }, add) {
     mesh(g, mergeGeo(holes), pane());
     const cross = mesh(g, mergeGeo([box(0.12, 2.4, 0.12, -8.3, 25, 0), box(0.12, 0.12, 1.2, -8.3, 25.4, 0)]), mat(0xc8a43a, { roughness: 0.4 })); cross.castShadow = false;
     g.position.set(x, y, z); g.rotation.y = rot; g.name = "church"; add(g);
-    solid(x + Math.cos(rot) * 1.5, z - Math.sin(rot) * 1.5, rot, 18, 5); keep.push({ x, z, r: 30 });
+    solid(x + Math.cos(rot) * 1.5, z - Math.sin(rot) * 1.5, rot, 18, 5); solid(x + 2 * Math.cos(rot) + 6.5 * Math.sin(rot), z - 2 * Math.sin(rot) + 6.5 * Math.cos(rot), rot, 2.5, 2.75); keep.push({ x, z, r: 30 }); // (the second one: its porch)
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + 0.2, tx = x + Math.cos(a) * 26, tz = z + Math.sin(a) * 26; trees.push([tx, tz, "beech", 0.95 + r() * 0.2, r() * 6]); }
   }
   // the farms, their yard open to the road, and the cottages by the road
@@ -182,7 +182,7 @@ function placeCountry({ clear, keep, sm }, add) {
     wing(wings, ...at(0, -13), rot, 11); wing(wings, ...at(-14.6, 1), rot + Math.PI / 2, 11); wing(wings, ...at(14.6, 1), rot - Math.PI / 2, 11);
     stork = stork || wings[wings.length - 3];
     trees.push([...at(5, 1), "beech", 1.05, 1], [...at(-24, -20), "beech", 1.1, 2], [...at(24, -21), "beech", 1.2, 3], [...at(3, -24), "beech", 1, 4]);
-    keep.push({ x, z, r: 29 });
+    keep.push({ x, z, r: 29 }, ...[[-24, -20], [24, -21]].map(([a, b]) => { const [tx, tz] = at(a, b); return { x: tx, z: tz, r: 3 }; })); // (the two trees that stand further out)
   }
   for (const [u, side] of C.cots) {
     const s = S[Math.round(u * M)], o = (W / 2 + 15) * side, x = s.x + s.nx * o, z = s.z + s.nz * o, rot = Math.atan2(-s.nx * side, -s.nz * side);
