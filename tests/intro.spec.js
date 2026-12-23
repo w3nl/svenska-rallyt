@@ -67,6 +67,19 @@ test("the intro plays all its shots by itself and gives back the track and car y
   await expect(page.locator("#menu")).toBeVisible();
 });
 
+test("in Trollhättan and Göteborg drive only the cars of that town: in the intro, the videos and the loading pictures", async ({ page }) => {
+  await seed(page);
+  const { home, cars, shots } = await page.evaluate(() => ({ home: HOME_CARS, cars: CARS.map((c) => c.name), shots: INTRO_SHOTS }));
+  expect(Object.values(home).flat().sort()).toEqual([...cars].sort()); // every car has its town, once
+  const read = (f) => require("fs").readFileSync(require("path").join(__dirname, "..", "tools", f), "utf8").split("\n");
+  const lines = [...shots.map((s) => JSON.stringify(s)), ...read("promo-video.js"), ...read("scenes.js")];
+  for (const town of Object.keys(home)) {
+    const here = lines.filter((l) => new RegExp(`"${town}"|^\\s*${town}: \\{`).test(l) && /cars?"?: ?["[]/.test(l));
+    expect(here.length, town).toBeGreaterThanOrEqual(3);
+    for (const l of here) for (const c of cars) if (l.includes(`"${c}"`)) expect(home[town], l).toContain(c);
+  }
+});
+
 test("between two levels their photo is there while the next one is built, never a black picture", async ({ page }) => {
   await seed(page);
   const r = await page.evaluate(() => {

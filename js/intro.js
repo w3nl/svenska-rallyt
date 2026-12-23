@@ -13,15 +13,20 @@
 // leader passes it, `camOff` how far beside the road and `camUp` how high it stands), the
 // cars (names in CARS, the first leads), the caption (a key in STR) and `title` for the last shot, under which the
 // game's name appears. Shots on the same level follow each other, so it is built once (the big stages take a while).
+// In Trollhättan and Göteborg only cars in the spirit of those built in that town drive (HOME_CARS), in the videos too.
 // Between two levels the next one's photo (scenePic()) fades in over the end of the shot, the level is built under it a
 // few milliseconds per picture (introLoads()), and the photo fades into the film again: it never stands still on black.
+const HOME_CARS = {
+  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake"],
+  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink"]
+};
 const INTRO_SHOTS = [
   { lv: "smaland", at: 0.31, secs: 4.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },
   { lv: "dalarna", at: "bridge", lead: 2.2, secs: 3.8, cam: "front", cars: ["Järv", "Björn"], cap: "intro2" },
-  { lv: "trollhattan", at: 0, secs: 3.8, cam: "side", camOff: 7, cars: ["Hjort", "Säl"], cap: "intro6" },
+  { lv: "trollhattan", at: 0, secs: 3.8, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"], cap: "intro6" },
   { lv: "abisko", at: 0.1, secs: 3.8, cam: "chase", cars: ["Örn", "Falk", "Järv"], cap: "intro4" },
   { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"], cap: "intro5" },
-  { lv: "goteborg", at: 0.688, secs: 4.4, cam: "front", cars: ["Svan", "Tjäder", "Rödhake"], cap: "intro10" },
+  { lv: "goteborg", at: 0.688, secs: 4.4, cam: "front", cars: ["Svan", "Gulsparv", "Falk"], cap: "intro10" },
   { lv: "roslagen", at: 0.008, secs: 3.8, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], cap: "intro7" },
   { lv: "arjeplog", at: "ice", lead: 0.5, secs: 3.8, cam: "drone", cars: ["Lodjur", "Uggla", "Järv"], cap: "intro8" },
   { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], cap: "intro9" },

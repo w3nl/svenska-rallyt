@@ -14,7 +14,7 @@ const SHOTS = {
   hogakusten: { at: "tunnel", lead: 3, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], when: 0.45 },
   gotland: { at: 0.27, cam: "drone", cars: ["Svala", "Gulsparv", "Räv"], when: 0.75 },
   stekenjokk: { at: 0.72, cam: "drone", cars: ["Lodjur", "Hjort"], when: 0.45 },
-  trollhattan: { at: 0.0, cam: "side", camAt: 0.5, camOff: 7, cars: ["Hjort", "Örn"], when: 0.5 },
+  trollhattan: { at: 0.0, cam: "side", camAt: 0.5, camOff: 7, cars: ["Hjort", "Säl"], when: 0.5 },
   goteborg: { at: 0.696, cam: "front", cars: ["Älg", "Falk", "Gulsparv"], when: 0.5 },
   roslagen: { at: 0.355, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], when: 0.7 },
   arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
