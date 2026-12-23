@@ -1,6 +1,6 @@
 // `npm run check`: every script parses and keeps its GNU LibreJS licence lines; CACHE in sw.js matches GAME_VERSION;
 // every script in index.html, and every file the app needs offline, is in CORE and copied by the site build;
-// the Cloudflare Pages build watch paths in docs/cloudflare-pages.md match what the build copies.
+// the Cloudflare Pages build watch paths in docs/cloudflare-pages.md match what the build copies; docs/levels.md is up to date.
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
@@ -47,6 +47,12 @@ try {
   const got = require("./play-upload.js").releaseNotes().map((n) => n.language).join();
   if (got !== "en-GB,nl-NL,sv-SE") fail(`android/release-notes has ${got}, not en-GB, nl-NL and sv-SE`);
 } catch (e) { fail(e.message); }
+
+// The table of the levels (docs/levels.md) matches the game's data
+try {
+  const { levelsTable, OUT } = require("./levels.js");
+  if (!fs.existsSync(OUT) || fs.readFileSync(OUT, "utf8") !== levelsTable()) fail("docs/levels.md is older than js/data.js: run npm run levels");
+} catch (e) { fail("docs/levels.md: " + e.message); }
 
 if (bad) process.exit(1);
 console.log("All scripts are fine, and the offline list is complete.");
