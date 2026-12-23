@@ -4,11 +4,13 @@ const { test, expect } = require("@playwright/test");
 const { seed } = require("./helpers");
 
 // turn: null (not set up), or which kinds of address get through
-async function open(page, { relays = true, stun = true, turn = null, way = "", lang = "en", keys = null, hash = "" } = {}) {
+async function open(page, { relays = true, stun = true, turn = null, way = "", lang = "en", keys = null, hash = "", real = false } = {}) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   // never the real key service: a stand-in, or none
-  await page.route(/js\/net\.js/, async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace(/const TURN_URL = "[^"]*"/, `const TURN_URL = "${turn ? "https://keys.test/" : ""}"`) }); });
+  // (the page asks for it as %6Eet.js, past an older game's cache; "real": the site's own, with the key service answered for)
+  if (real) await page.route("https://svenska-rallyt-turn.hckrnews.workers.dev/", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [] } }));
+  else await page.route(/js\/(n|%6E)et\.js/i, async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace(/const TURN_URL = "[^"]*"/, `const TURN_URL = "${turn ? "https://keys.test/" : ""}"`) }); });
   if (keys) await page.route("https://keys.test/", (route) => (keys === "down" ? route.abort() : route.fulfill({ status: keys[0], headers: { "Access-Control-Allow-Origin": "*" }, json: { error: keys[1] } })));
   else if (turn) await page.route("https://keys.test/", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478?transport=udp", "turns:t.test:443?transport=tcp"], username: "u", credential: "p" }] } }));
   await page.addInitScript(({ relays, stun, turn }) => {
@@ -91,7 +93,7 @@ test("a password or a token in your own server's address never shows, and a serv
   for (const own of ["https://keys.test/?token=SECRET", "https://keys.test/SECRET", "turns:t.test:443?transport=tcp"]) {
     const hash = await link(own);
     expect(hash).not.toContain("SECRET");
-    expect(JSON.parse(decodeURIComponent(hash))).toEqual({ way: "turn", relays: [], turn: "", kept: true });
+    expect(JSON.parse(decodeURIComponent(hash))).toEqual({ v: expect.any(Number), way: "turn", relays: [], turn: "", kept: true });
   }
   expect(JSON.parse(decodeURIComponent(await link("https://keys.test/")))).toMatchObject({ turn: "https://keys.test/", kept: false });
   await open(page, { turn: ["udp", "tls"], hash: "#" + await link("turns:t.test:443?transport=tcp") });
@@ -147,4 +149,33 @@ test("the key service gives the game short-lived keys, refuses other sites and n
     status = 401;
     expect((await ask("https://w3nl.github.io")).status).toBe(502);
   } finally { globalThis.fetch = real; }
+});
+
+// A browser that once had the game keeps a whole old release in its service worker's cache, js/net.js too.
+test("with an older game kept on the device, the page still tests with the newest settings and says the game is old", async ({ page }) => {
+  await page.goto("/manifest.webmanifest");
+  await page.goto("/relays.html"); // a page of the same site that installs nothing itself
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
+    const c = await caches.open((await caches.keys())[0]), js = { headers: { "Content-Type": "text/javascript" } };
+    await c.put("js/net.js", new Response('const TURN_URL = ""; const RELAYS = ["old.test"];', js));
+    await c.put("js/settings.js", new Response("const GAME_VERSION = 44;", js));
+    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener("controllerchange", r));
+  });
+  expect(await page.evaluate(async () => (await fetch("js/net.js")).text())).toContain("old.test"); // what the game on this device has
+  await open(page, { turn: ["udp", "tls"], real: true });
+  await expect(step(page, "relays")).toHaveText(/^\d+ of \d\d reachable$/);
+  await expect(page.locator('li[data-step="keys"]')).not.toContainText("not set up");
+  await expect(page.locator("#old")).toContainText("version 44");
+  expect(page.errors).toEqual([]);
+});
+
+test("the Android app gives its version along, and an app that is not the newest is told so", async ({ page, context }) => {
+  const hash = (d) => "#" + encodeURIComponent(JSON.stringify({ way: "auto", relays: [], turn: "", ...d }));
+  await open(page, { hash: hash({ v: 58 }) });
+  await expect(page.locator("#old")).toContainText("version 58");
+  const { version } = await (await page.request.get("/js/settings.js")).text().then((s) => ({ version: +s.match(/GAME_VERSION = (\d+)/)[1] }));
+  const same = await context.newPage();
+  await open(same, { hash: hash({ v: version }) });
+  await expect(same.locator("#old")).toBeEmpty();
 });

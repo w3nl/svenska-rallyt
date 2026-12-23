@@ -44,7 +44,7 @@ function showNetNow() {
 // stays here, and the page then says that it did not test your server
 function testHash() {
   const { way, relays, turn } = netOpts(), plain = /^https:\/\/[^/?#@]+\/?$/.test(turn);
-  return encodeURIComponent(JSON.stringify({ way, relays, turn: plain ? turn : "", kept: !!turn && !plain }));
+  return encodeURIComponent(JSON.stringify({ v: GAME_VERSION, way, relays, turn: plain ? turn : "", kept: !!turn && !plain }));
 }
 // Every choice has one place of its own: how you connect, each way with what it does; then, under "Your own server and
 // relays", the server and the relays: the game's, or your own with its fields. Direct has no server. That part opens by

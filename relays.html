@@ -97,8 +97,9 @@ $("conn").href = "connection.html?lang=" + LANG;
 
 const host = (s) => s.trim().replace(/^wss?:\/\//, "").replace(/\/+$/, "");
 let GAME = [];
+// (%6E is n: a service worker with an older game answers js/net.js from its own cache, but does not know this spelling)
 async function gameRelays() {
-  const src = await (await fetch("js/net.js", { cache: "no-store" })).text();
+  const src = await (await fetch("js/%6Eet.js", { cache: "no-store" })).text();
   const m = src.match(/const RELAYS = \[([\s\S]*?)\]/);
   return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => host(x[1])) : [];
 }
