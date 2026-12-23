@@ -15,11 +15,13 @@
 //   SCALE=1.5        the page's device scale: 2 (default) 2560×1440, the Short 1080×1920; 1.5 1920×1080 and 810×1440;
 //                    1 1280×720 and 540×960 (see docs/store-listings.md)
 //   QUALITY=mid      the game's picture quality (high by default)
+//   GL=mesa          draw with the computer's own OpenGL (Linux; Mesa's llvmpipe without a graphics card, faster than
+//                    Chromium's SwiftShader, the default)
 //   JOBS=5           how many scenes are recorded at the same time (by default three for every four of the processor's threads, at most 8)
 //   PART=2/9         record only this share of the scenes and keep them in PARTS (a folder), for several computers
 //                    side by side (.github/workflows/video.yml); PART=join makes the videos from all the shares
 //   PW_CHROMIUM=…    a Chromium that is already installed
-// Drawing is done in software (SwiftShader), so this takes a while; the scenes are recorded side by side (JOBS).
+// Drawing is done in software, so this takes a while; the scenes are recorded side by side (JOBS).
 const fs = require("fs"), os = require("os"), path = require("path");
 const { spawn, execFileSync } = require("child_process");
 const { chromium } = require("@playwright/test");
@@ -28,6 +30,8 @@ const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-as
 const PORT = 4197, BASE = `http://127.0.0.1:${PORT}/`;
 const SHORT = process.argv[2] === "short";
 const FPS = +process.env.FPS || 60, SCALE = +process.env.SCALE || 2, QUAL = process.env.QUALITY || "high";
+const GL = process.env.GL || "swiftshader";
+if (!["swiftshader", "mesa"].includes(GL)) throw new Error("GL must be swiftshader or mesa");
 if (60 % FPS) throw new Error("FPS must divide 60 (60, 30, 20, …)");
 const STEPS_PER_FRAME = 60 / FPS;
 const FADE = Math.round(FPS / 5); // frames of fading in and out of a scene
@@ -220,7 +224,9 @@ function startScene([sc, card, cap, t0, t1]) {
     else { st.lap = 2; st.half = false; st.laps = [61.3 + r.at * 7]; st.lapStart = now - (r.at * 58 + 4); st.best = st.laps[0]; }
     document.getElementById("best").textContent = fmt(st.best);
     camH = st.h;
-    for (let k = 0; k < 30; k++) { window.sceneDrive(); clock(1 / 60); step(); render(1, 1 / 60); } // the camera settles behind the car
+    // the camera settles behind the car; nobody sees these, so they are not drawn (each would take as long as a frame)
+    const draw = renderer.render; renderer.render = () => {};
+    try { for (let k = 0; k < 30; k++) { window.sceneDrive(); clock(1 / 60); step(); render(1, 1 / 60); } } finally { renderer.render = draw; }
   }
 }
 
@@ -278,6 +284,10 @@ async function openGame(browser, lang, secs, base, errors) {
   await page.goto(BASE + "?lang=" + lang);
   await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts, null, { polling: 100, timeout: 120000 }); // (polling: there are no animation frames, pageSetup())
   await page.evaluate(async () => { PHOTOS.forEach(surface); await arrived(60000); }); // the photo textures of every season
+  if (GL === "mesa") { // Chromium quietly takes SwiftShader when the libraries are not there
+    const by = await page.evaluate(() => { const g = renderer.getContext(), x = g.getExtension("WEBGL_debug_renderer_info"); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); });
+    if (/swiftshader/i.test(by)) throw new Error("GL=mesa, but it draws with " + by + " (install libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri)");
+  }
   await page.evaluate(() => document.fonts.ready);
   if (SHORT) await page.evaluate(() => document.getElementById("promo").classList.add("tall"));
   await page.evaluate(([secs, base]) => window.audioSetup(secs, base), [secs, base]);
@@ -292,7 +302,7 @@ const RATE = 44100; // the sound's samples a second: a whole number a frame at e
 // scenes whose stamp is what it would record itself: no old, half-made or differently sized ones.
 const VERSION = /GAME_VERSION = (\d+)/.exec(fs.readFileSync(path.join(ROOT, "js", "settings.js"), "utf8"))[1];
 const SCRIPT = require("crypto").createHash("sha256").update(fs.readFileSync(__filename)).digest("hex"); // the texts, the cards, how it films
-const stampOf = (j) => JSON.stringify({ scene: j.sc, script: SCRIPT, lang: j.lang, from: j.from, frames: j.frames, FPS, SCALE, SIZE, QUAL, VERSION });
+const stampOf = (j) => JSON.stringify({ scene: j.sc, script: SCRIPT, lang: j.lang, from: j.from, frames: j.frames, FPS, SCALE, SIZE, QUAL, GL, VERSION });
 const stampFile = (j) => j.video.replace(/\.mp4$/, ".json");
 const recorded = (j) => { try { return fs.readFileSync(stampFile(j), "utf8") === stampOf(j); } catch (_) { return false; } };
 
@@ -427,7 +437,7 @@ async function main() {
   console.log(`${name}: ${(only ? [langs[0]] : langs).join(", ")}, ${only ? "scene " + only : (total / FPS).toFixed(1) + " s"}${share ? `, part ${part} (${jobs.map((j) => j.sc.id).join(", ")})` : ""} at ${FPS} fps, ` +
     `${SIZE.w * SCALE}×${SIZE.h * SCALE}: ${work} frames, ${JOBS} at a time`);
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
-  const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+  const args = ["--use-gl=angle", "--use-angle=" + (GL === "mesa" ? "gl-egl" : "swiftshader"), "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
   const browsers = [];
   try {
     for (let k = 0; k < 50; k++) { try { await fetch(BASE); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 100)); } }
