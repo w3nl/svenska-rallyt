@@ -12,6 +12,7 @@ test.use({ serviceWorkers: "block" });
 
 test.beforeEach(async ({ page }) => {
   await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
+  await page.route(/\.workers\.dev\//, (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [] } })); // never the real TURN key service
   await seed(page);
   await page.evaluate(installFrameStepper, 1 / 30);
   await page.evaluate(() => {
@@ -656,36 +657,47 @@ test("joining asks the key service for TURN servers, takes only real ones, goes 
 
 test("under Connection you choose how you connect, your own TURN server and your own relays; the next room uses them", async ({ page }) => {
   await page.evaluate(() => { NET.room = null; NET.code = ""; onNetChange(); openTogether(); });
+  await expect(page.locator("#netNow")).toHaveText("Automatic"); // also while it is closed
   await page.locator("#netOpts > summary").click();
-  // only what belongs to the choice shows: nothing technical at first, TURN fields only with TURN
-  const seen = async () => { const r = []; for (const id of ["ownTurn", "turnUser", "ownRelays", "netReset"]) if (await page.locator("#" + id).isVisible()) r.push(id); return r; };
+  // only what belongs to the choice shows; every way says what it does
+  const seen = async () => { const r = []; for (const id of ["pickTurn", "ownTurn", "turnUser", "pickRelays", "ownRelays", "netReset"]) if (await page.locator("#" + id).isVisible()) r.push(id); return r; };
+  const own = (id, v = true) => page.locator(`#${id} [data-own="${v}"]`).click();
   expect(await seen()).toEqual([]);
+  await expect(page.locator('[data-way="auto"]')).toContainText("recommended");
+  await expect(page.locator("#netWay span")).toHaveCount(3);
+  await page.locator("#netMore summary").click();
+  expect(await seen()).toEqual(["pickTurn", "pickRelays"]);
   await page.locator('[data-way="direct"]').click();
-  expect(await seen()).toEqual([]);
-  await page.locator("#netMore summary").click();
-  expect(await seen()).toEqual(["ownRelays", "netReset"]);
-  await expect(page.locator("#ownRelays")).toHaveValue(/wss:\/\/relay\.primal\.net/);
-  await page.locator('[data-way="auto"]').click();
-  expect(await seen()).toEqual(["ownTurn", "ownRelays", "netReset"]);
-  await page.locator("#netMore summary").click();
+  expect(await seen()).toEqual(["pickRelays", "netReset"]); // direct has no server
   await page.locator('[data-way="turn"]').click();
-  expect(await seen()).toEqual(["ownTurn"]);
   await expect(page.locator('[data-way="turn"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#netNow")).toHaveText("Always through a server");
   // Only through TURN, and there is no TURN server: say so instead of searching in vain
   await page.evaluate(() => netJoin("ABCDE", true));
-  await expect(page.locator("#netStatus")).toContainText("No TURN server available");
+  await expect(page.locator("#netStatus")).toContainText("No server available");
+  await own("pickTurn");
+  expect(await seen()).toEqual(["pickTurn", "ownTurn", "pickRelays", "netReset"]);
+  await expect(page.locator("#turnNote")).toContainText("No address yet");
   await page.locator("#ownTurn").fill("nonsense");
   await page.locator("#ownTurn").blur();
-  await expect(page.locator("#netBad")).toContainText("nonsense");
+  await expect(page.locator("#turnNote")).toContainText("not saved: nonsense");
   await page.locator("#ownTurn").fill("turns:turn.example.org:443?transport=tcp");
   await page.locator("#ownTurn").blur();
+  await expect(page.locator("#turnNote")).toContainText("Saved");
+  await expect(page.locator("#netNow")).toHaveText("Always through a server · your own server");
   await page.locator("#turnUser").fill("me");
   await page.locator("#turnPass").fill('p"<b>');
-  expect(await seen()).toEqual(["ownTurn", "turnUser"]);
-  await page.locator("#netMore summary").click();
+  await page.locator("#turnPass").blur();
+  // the game's server and back again: your address is still there
+  await own("pickTurn", false);
+  expect(await page.evaluate(() => netOpts().turn)).toBe("");
+  await own("pickTurn");
+  await expect(page.locator("#ownTurn")).toHaveValue("turns:turn.example.org:443?transport=tcp");
+  await own("pickRelays");
+  await expect(page.locator("#ownRelays")).toHaveValue(/wss:\/\/relay\.primal\.net/);
   await page.locator("#ownRelays").fill("relay.example.org\nhttp://no.example\nwss://two.example.org/path");
   await page.locator("#ownRelays").blur();
-  await expect(page.locator("#netBad")).toContainText("http://no.example");
+  await expect(page.locator("#relayNote")).toContainText("http://no.example");
   const join = () => page.evaluate(async () => {
     let cfg; const room = { makeAction: () => ({ send: async () => {}, onMessage() {} }), onPeerJoin() {}, onPeerLeave() {} };
     openRoom({ joinRoom(c) { cfg = c; return room; } }, "ABCDE", await turnServers());
@@ -698,11 +710,14 @@ test("under Connection you choose how you connect, your own TURN server and your
   // kept, also in another language; direct leaves TURN out
   await page.evaluate(() => setLang("sv"));
   await expect(page.locator("#turnPass")).toHaveValue('p"<b>');
+  await expect(page.locator("#netNow")).toHaveText("Alltid via en server · egen server · egna reläer");
   await page.locator('[data-way="direct"]').click();
   expect(await join()).toMatchObject({ rtc: {}, turn: [] });
+  await expect(page.locator("#netNow")).toHaveText("Direkt · egna reläer");
   await expect(page.locator("#ownRelays")).toBeVisible(); // changed, so not hidden
   await page.locator("#netReset").click();
   expect(await seen()).toEqual([]);
+  await expect(page.locator("#netNow")).toHaveText("Automatiskt");
   const back = await join();
   expect(back).toMatchObject({ rtc: {}, turn: [] });
   expect(back.urls).toEqual(await page.evaluate(() => RELAYS));

@@ -21,7 +21,7 @@ const TRYSTERO_URL = new URL("vendor/trystero.min.js", document.baseURI).href;
 // The address of our own little key service (cloudflare/turn/, docs/turn.md), which hands out short-lived keys for
 // Cloudflare's TURN servers. Empty: no TURN, and players on strict networks may not reach each other. connection.html
 // reads this line too.
-const TURN_URL = "";
+const TURN_URL = "https://svenska-rallyt-turn.hckrnews.workers.dev/";
 const TURN_WAIT = 4000;            // the room does not wait longer than this for the keys; it goes on without
 const TURN_KEEP = 6 * 3600 * 1000; // ask for new keys after this long (they last a day)
 const APP_ID = "nl.w3nl.svenska-rallyt";
