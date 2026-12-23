@@ -655,6 +655,45 @@ test("joining asks the key service for TURN servers, takes only real ones, goes 
   expect(r.done).toEqual(["done", { total: 99, best: 30, r: "1:h" }, { target: "Q" }]);
 });
 
+test("under Connection every change says whether it was saved, also when you come back or the browser refuses", async ({ page }) => {
+  await page.evaluate(() => { NET.room = null; NET.code = ""; onNetChange(); openTogether(); });
+  const summary = page.locator("#netOpts > summary"), note = page.locator("#turnNote");
+  await summary.click();
+  await expect(page.locator("#wayNote")).toBeEmpty(); // nothing changed yet
+  await page.locator('[data-way="turn"]').click();
+  await expect(page.locator("#wayNote")).toHaveText("✓ Saved on this device");
+  await page.locator("#netMore summary").click();
+  await page.locator('#pickTurn [data-own="true"]').click();
+  await page.locator("#ownTurn").pressSequentially("https://turn.example.org/");
+  await expect(note).toHaveText("Not saved yet: press Save");
+  expect(await page.evaluate(() => netOpts().turn)).toBe("");
+  await page.locator("#turnSave").click();
+  await expect(note).toContainText("✓ Saved");
+  expect(await page.evaluate(() => netOpts().turn)).toBe("https://turn.example.org/");
+  // pasted: kept at once, also without https:// or with a line end; a wrong one says so at once
+  const paste = async (text) => { await page.locator("#ownTurn").fill(""); await page.keyboard.insertText(text); };
+  await paste("pasted.example.org\n");
+  await expect(note).toContainText("✓ Saved");
+  await expect(page.locator("#ownTurn")).toHaveValue("https://pasted.example.org/");
+  expect(await page.evaluate(() => netOpts().turn)).toBe("https://pasted.example.org/");
+  await page.evaluate(() => { const i = document.getElementById("ownTurn"); i.value = "no address"; i.dispatchEvent(new InputEvent("input", { inputType: "insertFromPaste" })); });
+  await expect(note).toContainText("not saved: no address");
+  expect(await page.evaluate(() => netOpts().turn)).toBe("https://pasted.example.org/");
+  await paste("https://turn.example.org/");
+  // closed and opened again: still there, and it says so
+  await summary.click(); await summary.click();
+  await expect(page.locator("#ownTurn")).toHaveValue("https://turn.example.org/");
+  await expect(note).toHaveText("✓ Saved on this device");
+  // a browser that stores nothing: never called saved
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("no"); }; });
+  await page.locator("#ownTurn").fill("https://other.example.org/");
+  await page.locator("#turnSave").click();
+  await expect(note).toContainText("Cannot save");
+  await expect(note).toHaveClass(/bad/);
+  await page.locator('[data-way="auto"]').click();
+  await expect(page.locator("#wayNote")).toContainText("Cannot save");
+});
+
 test("under Connection you choose how you connect, your own TURN server and your own relays; the next room uses them", async ({ page }) => {
   await page.evaluate(() => { NET.room = null; NET.code = ""; onNetChange(); openTogether(); });
   await expect(page.locator("#netNow")).toHaveText("Automatic"); // also while it is closed

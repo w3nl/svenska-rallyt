@@ -230,3 +230,7 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Read a choice once, before the first `await`.** `netJoin()` asked for TURN keys with one connection choice and opened
   the room with whatever was chosen by then, so *Direct* could still go through TURN. Take the choices at the press of
   the button and pass them on. The same in a test page: `connection.html` must judge by the player's own choice.
+- **A test page must not read the game through the game's own cache.** `connection.html` is not in `CORE`, so it is always
+  new, but its `fetch("js/net.js")` was answered by the service worker of whatever release the browser still kept: a new
+  page tested with old settings and said there was no TURN server. `cache: "no-store"` does not pass a service worker. Both
+  test pages ask for `js/%6Eet.js`, which no release's cache knows, and `connection.html` says when the game is old.

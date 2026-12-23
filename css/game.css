@@ -243,8 +243,10 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #netOpts .help { margin-top: 4px; }
 #netOpts textarea { font: 14px/1.4 ui-monospace, monospace; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #ffffff55; background: #ffffff14; color: #fff; resize: vertical; }
 #netOpts textarea:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-#netOpts .netnote { color: #a9e6b4; opacity: 1; }
+#netOpts .netnote { color: #a9e6b4; opacity: 1; font-weight: 700; overflow-wrap: anywhere; }
+#netOpts .netnote:empty { display: none; }
 #netOpts .netnote.bad { color: #ffb3ab; }
+#netOpts .netnote.wait { color: var(--yellow); }
 #netMore { margin: 6px 0; }
 #netTest { display: grid; place-items: center; text-align: center; text-decoration: none; }
 
