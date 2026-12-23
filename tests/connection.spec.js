@@ -179,3 +179,18 @@ test("the Android app gives its version along, and an app that is not the newest
   await open(same, { hash: hash({ v: version }) });
   await expect(same.locator("#old")).toBeEmpty();
 });
+
+test("settings that do not load are not called a blocked network, and an unknown version is not called old", async ({ page, context }) => {
+  await page.clock.install();
+  await page.goto("/connection.html?lang=en");
+  await page.route(/js\/%6Eet\.js/, () => {}); // never answers
+  await page.click("#go");
+  await expect(page.locator("#go")).toBeDisabled();
+  await page.clock.runFor(11000);
+  await expect(page.locator("#summary")).toContainText("could not be loaded");
+  await expect(page.locator("#go")).toBeEnabled();
+  const other = await context.newPage();
+  await other.route(/js\/settings\.js/, (r) => r.fulfill({ status: 500, body: "sorry" }));
+  await open(other);
+  await expect(other.locator("#old")).toBeEmpty();
+});
