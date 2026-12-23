@@ -85,12 +85,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      # Mesa draws faster than Chromium's own SwiftShader (GL=mesa)
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri
       - name: Record
         env:
           LANGS: ${{ matrix.lang }}
           FPS: ${{ inputs.fps }}
           SCALE: ${{ inputs.scale }}
+          GL: mesa
           PART: ${{ matrix.part }}/${{ needs.plan.outputs.count }}
           PARTS: parts
         run: npm run ${{ matrix.kind }}
@@ -132,6 +134,7 @@ jobs:
           LANGS: ${{ matrix.lang }}
           FPS: ${{ inputs.fps }}
           SCALE: ${{ inputs.scale }}
+          GL: mesa
           PART: join
           PARTS: parts
         run: npm run ${{ matrix.kind }}
