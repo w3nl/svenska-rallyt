@@ -52,6 +52,7 @@ const S = {
   stunBad: { nl: "geblokkeerd", en: "blocked", sv: "blockerat" },
   keys: { nl: "Omweg via een server (TURN)", en: "The way round through a server (TURN)", sv: "Omväg via en server (TURN)" },
   notSet: { nl: "nog niet ingesteld in het spel", en: "not set up in the game yet", sv: "inte inställt i spelet ännu" },
+  notUsed: { nl: "niet gebruikt: je koos Rechtstreeks in het spel", en: "not used: you chose Direct in the game", sv: "används inte: du valde Direkt i spelet" },
   noKeys: { nl: "geen sleutel gekregen", en: "got no key", sv: "fick ingen nyckel" },
   gotKeys: { nl: "sleutel gekregen", en: "got a key", sv: "fick en nyckel" },
   turnUdp: { nl: "TURN, snel (UDP)", en: "TURN, fast (UDP)", sv: "TURN, snabb (UDP)" },
@@ -62,6 +63,7 @@ const S = {
   sumNoRelay: { nl: "Dit netwerk blokkeert alle relays: je kunt andere spelers niet vinden. Probeer een ander netwerk, zoals mobiel internet.", en: "This network blocks every relay: you cannot find other players. Try another network, such as mobile data.", sv: "Det här nätverket blockerar alla reläer: du kan inte hitta andra spelare. Prova ett annat nätverk, till exempel mobildata." },
   sumTurn: { nl: "Samen racen kan op dit netwerk, ook als een directe verbinding niet lukt.", en: "Racing together works on this network, also when a direct connection fails.", sv: "Det går att köra tillsammans på det här nätverket, även när en direkt anslutning misslyckas." },
   sumDirect: { nl: "Samen racen lukt meestal op dit netwerk, maar niet met iedereen: er is geen omweg als een directe verbinding niet lukt.", en: "Racing together usually works on this network, but not with everyone: there is no way round when a direct connection fails.", sv: "Det går oftast att köra tillsammans på det här nätverket, men inte med alla: det finns ingen omväg när en direkt anslutning misslyckas." },
+  sumTurnOnly: { nl: "Je koos in het spel om alleen via een server (TURN) te verbinden, en dat lukt hier niet. Kies Automatisch bij Verbinding, of vul een TURN-server in die werkt.", en: "You chose in the game to connect only through a server (TURN), and that does not work here. Choose Automatic under Connection, or fill in a TURN server that works.", sv: "Du valde i spelet att bara ansluta via en server (TURN), och det fungerar inte här. Välj Automatiskt under Anslutning, eller fyll i en TURN-server som fungerar." },
   sumBlocked: { nl: "Dit netwerk laat geen verbinding naar buiten toe. Samen racen lukt hooguit met iemand op hetzelfde netwerk; probeer anders mobiel internet.", en: "This network allows no connection to the outside. Racing together works at most with someone on the same network; otherwise try mobile data.", sv: "Det här nätverket tillåter ingen anslutning utåt. Det går på sin höjd att köra med någon på samma nätverk; prova annars mobildata." }
 };
 const langs = ["nl", "en", "sv"];
@@ -85,6 +87,7 @@ async function gameSettings() {
   let own = {}; try { own = JSON.parse(localStorage.getItem("rallyt-net") || "{}") || {}; } catch (_) {}
   const game = { relays: m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => "wss://" + x[1]) : [], turn: (src.match(/const TURN_URL = "([^"]*)"/) || [])[1] || "" };
   if (Array.isArray(own.relays) && own.relays.length) game.relays = own.relays;
+  game.way = own.way; // direct: never TURN; turn: only TURN
   if (own.turn) Object.assign(game, { turn: own.turn, user: own.user, pass: own.pass });
   return game;
 }
@@ -152,6 +155,7 @@ async function run() {
     const stun = async () => { const show = row("stun"), ok = await stunWorks(); show(ok ? "ok" : "bad", tr(ok ? "stunOk" : "stunBad")); return ok; };
     const turn = async () => {
       const show = row("keys");
+      if (game.way === "direct") { show("dim", tr("notUsed")); return false; }
       if (!game.turn) { show("dim", tr("notSet")); return false; }
       const servers = await turnKeys(game);
       if (!servers.length) { show("bad", tr("noKeys")); return false; }
@@ -164,7 +168,7 @@ async function run() {
       return ok.some(Boolean);
     };
     const [n, direct, round] = await Promise.all([relays(), stun(), turn()]);
-    if (!n) sum("bad", "sumNoRelay"); else if (round) sum("ok", "sumTurn"); else if (direct) sum("warn", "sumDirect"); else sum("bad", "sumBlocked");
+    if (!n) sum("bad", "sumNoRelay"); else if (round) sum("ok", "sumTurn"); else if (game.way === "turn") sum("bad", "sumTurnOnly"); else if (direct) sum("warn", "sumDirect"); else sum("bad", "sumBlocked");
   } catch (_) { sum("bad", "sumNoRelay"); }
   finally { $("go").disabled = false; }
 }

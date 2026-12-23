@@ -707,3 +707,21 @@ test("under Connection you choose how you connect, your own TURN server and your
   expect(back).toMatchObject({ rtc: {}, turn: [] });
   expect(back.urls).toEqual(await page.evaluate(() => RELAYS));
 });
+
+test("a join keeps the connection you chose when you pressed it, also when you change it meanwhile", async ({ page }) => {
+  await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a);" }));
+  let answer; const asked = new Promise((res) => { answer = res; });
+  await page.route("https://keys.test/", async (route) => { await asked; await route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478"], username: "u", credential: "p" }] } }); });
+  await page.evaluate(() => {
+    window.__cfg = [];
+    window.__lib = { joinRoom(c) { __cfg.push(c); return { makeAction: () => ({ send: async () => {}, onMessage() {} }), onPeerJoin() {}, onPeerLeave() {}, leave: async () => {}, getSelf: async () => ({ peerId: "me" }) }; } };
+    saveNetOpts({ way: "turn", turn: "https://keys.test/" });
+    window.__join = netJoin("ABCDE", true);
+    saveNetOpts({ way: "direct" }); // changed while the keys are still on their way
+  });
+  answer();
+  const first = await page.evaluate(async () => { await __join; return [__cfg[0].turnConfig.length, __cfg[0].rtcConfig.iceTransportPolicy]; });
+  expect(first).toEqual([1, "relay"]); // all of it as chosen when joining, not half of each
+  const next = await page.evaluate(async () => { await netJoin("FGHIJ", true); return [__cfg[1].turnConfig.length, __cfg[1].rtcConfig.iceTransportPolicy || ""]; });
+  expect(next).toEqual([0, ""]); // the new choice counts for the next room
+});

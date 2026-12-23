@@ -3,7 +3,7 @@
 const { test, expect } = require("@playwright/test");
 
 // turn: null (not set up), or which kinds of address get through
-async function open(page, { relays = true, stun = true, turn = null, lang = "en" } = {}) {
+async function open(page, { relays = true, stun = true, turn = null, way = "", lang = "en" } = {}) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   if (turn) {
@@ -26,6 +26,7 @@ async function open(page, { relays = true, stun = true, turn = null, lang = "en"
       close() {}
     };
   }, { relays, stun, turn });
+  if (way) await page.addInitScript((way) => localStorage.setItem("rallyt-net", JSON.stringify({ way })), way);
   await page.goto("/connection.html?lang=" + lang);
   await page.click("#go");
   await expect(page.locator("#go")).toBeEnabled({ timeout: 20000 });
@@ -47,6 +48,21 @@ test("a strict network that only lets TURN over TLS through can still race toget
   await expect(step(page, "turnTls")).toHaveText(/^works \(\d+ ms\)$/);
   await expect(page.locator("#summary")).toHaveText("Racing together works on this network, also when a direct connection fails.");
   expect(page.errors).toEqual([]);
+});
+
+test("the verdict goes by how you chose to connect in the game", async ({ page, context }) => {
+  // Direct: a TURN server that works is not used, so it does not count
+  await open(page, { stun: false, turn: ["udp", "tls"], way: "direct" });
+  await expect(step(page, "keys")).toHaveText("not used: you chose Direct in the game");
+  await expect(page.locator("#summary")).toContainText("allows no connection to the outside");
+  // Through a server: without a TURN server that works there is no race, however well a direct connection goes
+  const other = await context.newPage();
+  await open(other, { stun: true, way: "turn" });
+  await expect(other.locator("#summary")).toContainText("Choose Automatic");
+  const third = await context.newPage();
+  await open(third, { stun: true, turn: ["tls"], way: "turn" });
+  await expect(third.locator("#summary")).toContainText("Racing together works on this network");
+  expect([...page.errors, ...other.errors, ...third.errors]).toEqual([]);
 });
 
 test("a network without relays, or without any way out, says so", async ({ page, context }) => {

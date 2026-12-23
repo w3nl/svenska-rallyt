@@ -179,7 +179,8 @@ async function netJoin(code, host) {
   NET.host = roomHost(code, host);
   NET.fresh = true; NET.late = false;
   netStatus(t("connectServers")); // canStart() is false from here until the room is joined
-  const keys = turnServers(); // asked for while the library loads
+  const opts = netOpts(); // as chosen now: a change while this waits counts for the next room
+  const keys = turnServers(opts); // asked for while the library loads
   let lib;
   try { lib = await import(TRYSTERO_URL); }
   catch (e) { NET.code = ""; netStatus(t("noLib")); return; }
@@ -189,8 +190,8 @@ async function netJoin(code, host) {
   if (NET.code !== code) return; // left or joined another room meanwhile
   if (typeof RTCPeerConnection === "undefined") { NET.code = ""; netStatus(t("noRtc")); return; }
   NET.relays = lib.getRelaySockets || null;
-  if (netOpts().way === "turn" && !turn.length) { NET.code = ""; netStatus(t("noTurn")); return; } // only through TURN, and there is none
-  const room = openRoom(lib, code, turn);
+  if (opts.way === "turn" && !turn.length) { NET.code = ""; netStatus(t("noTurn")); return; } // only through TURN, and there is none
+  const room = openRoom(lib, code, turn, opts);
   if (!room) { NET.code = ""; netStatus(t("joinFailed")); return; }
   NET.joining = room; // left by netLeave() too, should you leave before it is ready
   // your id in the room (Trystero 0.27 makes its keys first); one per tab, so two windows are two players
@@ -211,9 +212,8 @@ async function netJoin(code, host) {
 // Opens room `code` through the library and listens to it; null when the library refuses. identity "none": the
 // keys that sign who you are live only as long as the page, nothing is stored (as in privacy.html), and every tab is
 // a player of its own. Messages carry the sender's peerId, one per tab.
-function openRoom(lib, code, turn = []) {
+function openRoom(lib, code, turn = [], o = netOpts()) {
   let room;
-  const o = netOpts();
   try { room = lib.joinRoom({ appId: APP_ID, relayConfig: { urls: o.relays.length ? o.relays : RELAYS }, rtcConfig: o.way === "turn" ? { iceTransportPolicy: "relay" } : {}, identity: "none", turnConfig: turn, rtcPolyfill: PeerConnection }, "kamer-v" + NET_PROTO + "-" + code); }
   catch (e) { return null; }
   // a targeted send to someone who just left rejects: nothing to do about it

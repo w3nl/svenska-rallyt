@@ -1397,6 +1397,7 @@ function tick(ts) {
 // One step back, like B on a controller: a race pauses, a screen closes, watching stops. In the main menu it returns
 // false, and the app closes.
 window.appBack = () => {
+  if (mode === "menu" && menuMode() === "together") { closeTogether(); return true; }
   if (mode === "menu") return false;
   if (mode === "intro") { if (typeof skipIntro === "function") skipIntro(); return true; }
   uiAction(mode === "race" ? "pause" : "back", "app");
