@@ -170,6 +170,9 @@ test("a modern car's lamps and openings lie on its skin, the same on both sides;
   expect(r.length).toBeGreaterThan(5);
   for (const c of r) expect(c, c.name).toMatchObject({ near: true, even: true });
   expect(r.every((c) => c.lamps >= 2)).toBe(true);
+  // the estates with three openings in the nose: two projectors a side, and every part of the car a sound shape
+  const trio = await page.evaluate(() => CARS.filter((d) => d.shape.grille === "trio").map((def) => { const car = makeCar(def); let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; }); return [def.name, car.group.userData.beams.head.length, ok]; }));
+  expect(trio).toEqual([["Järv", 4, true], ["Säl", 4, true], ["Hermelin", 4, true]]);
   const seal = await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); return [C.gears.length, C.kmh, ENGINES[C.engine].turbo, ENGINES[C.engine].cyl]; });
   expect(seal).toEqual([6, 240, true, 4]);
 });
