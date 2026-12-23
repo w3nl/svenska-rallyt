@@ -57,7 +57,12 @@ const TIMES = {
 // land … 1 deep woods: how much of the road runs through forest, a wall of spruces, pines and birches from just past
 // the ditch, with clearings; left out, only the trees scattered over the land), crossing (how many places along the
 // lap where moose, or reindeer where the level has them, cross the road now and then, each with a warning sign before
-// it; 1 by default, 0 none).
+// it; 1 by default, 0 none),
+// city [[from, to, side], …] (lap fractions lined with town houses, blocks behind and street lamps; side 1 left, -1
+// right, 0 both), factory [u, side] (the car factory with its yard of new cars beside the road), harbour { … } (ships,
+// cranes, containers and a ferry on the river: js/city.js), with river.quay (a harbour at sea level between stone
+// quays), river.bend (how much it meanders, 1 by default) and river.cable (the bridge that is a suspension bridge),
+// sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -208,7 +213,8 @@ LEVELS.stekenjokk = {
   hills: 30, peaks: 230, treeline: 40, pines: 0.5, reindeer: true, tunnels: [[0.318, 0.338], [0.703, 0.719]],
   river: { a: -0.9, off: -300, w: 6, col: 0x3f86a8, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 28 }, forest: 0.8, wind: [300, 7]
 };
-// Trollhättan: wet tarmac beside the Göta älv, across the canal and past the falls, with a climb through the woods.
+// Trollhättan: wet tarmac beside the Göta älv, past the town's old houses and the car factory,
+// across the canal and past the falls, with a climb through the woods.
 LEVELS.trollhattan = {
   name: "Trollhättan", season: "host", time: "schemer", seed: 149,
   desc: { nl: "Göta älv, sluizen en waterval in de mist", en: "Göta älv, locks and falls in the mist", sv: "Göta älv, slussar och fall i dimman" },
@@ -219,7 +225,40 @@ LEVELS.trollhattan = {
     [-393, -160, 45], [-390, -310, 55], [-205, -355, 44], [115, -345, 50]],
   rise: (u) => 7 + 7 * Math.cos((u - 0.06) * Math.PI * 2) + 3.4 * Math.sin(u * Math.PI * 6 + 0.7) + 1.4 * Math.sin(u * Math.PI * 12),
   hills: 25, pines: 0.65, river: { a: Math.PI / 2, off: 15, w: 15, col: 0x365764, bridge: "arch" },
-  locks: { bridge: 0, up: 40 }, falls: { bridge: 1, up: 65, h: 18, bank: -3 }, forest: 0.75, wind: [225, 5.5]
+  locks: { bridge: 0, up: 40 }, falls: { bridge: 1, up: 65, h: 18, bank: -3 }, forest: 1, wind: [225, 5.5],
+  city: [[-0.05, 0.13, 0], [0.19, 0.235, 0], [0.3, 0.335, 0]], factory: [0.02, -1]
+};
+// Göteborg on a summer evening, the sun going down over the sea: a point-to-point stage of some 11 km from the gates of
+// the car factory to the sea. Over the forest hills and a low steel bridge into the harbour town on the west coast;
+// along its quays past a four-masted barque and up through streets of old wooden houses; over the big suspension bridge
+// at the river's mouth, high over the ships and in the side wind; past the old shipyard and out along the archipelago
+// coast, over the hills and back to the shore, to the finish at the lighthouse. (sea: "west" puts the sea on that side)
+LEVELS.goteborg = {
+  name: "Göteborg", season: "sommar", time: "schemer", seed: 173, stage: true, samples: 3800,
+  desc: { nl: "Havenstad aan zee, een grote hangbrug en de scheren", en: "A harbour town by the sea, a great suspension bridge and the skerries", sv: "Hamnstad vid havet, en stor hängbro och skärgård" },
+  sky: 0xe8a283, fog: [220, 900], hemi: [0xf6d2c4, 0x4c4a66, 0.5], sun: [0xffa566, 0.66], sunAt: [95, 21, 12], lamps: 0.75,
+  dome: [0x34508f, 0xffa765], clouds: 0.45, road: 0x54545c, berm: 0x8f8a80,
+  route: [[-760,1330,0], [-740,1100,70], [-500,1040,60], [-330,1160,50], [-120,1050,50], [-190,860,40], [-430,870,45], [-690,840,50],
+    [-700,620,50], [-500,560,40], [-330,650,45], [-130,560,45], [-170,370,40], [-400,340,45], [-630,300,60], [-630,-155,45],
+    [-130,-150,35], [-180,-280,30], [-60,-370,35], [60,-160,40], [300,-165,38], [270,-320,40], [100,-430,45], [-160,-460,50],
+    [-380,-330,45], [-590,-420,50], [-560,-650,50], [-300,-620,45], [-130,-780,50], [130,-720,45], [250,-880,45], [480,-820,50],
+    [420,-620,40], [590,-520,50], [590,190,45], [340,225,40], [270,380,40], [460,480,45], [680,440,60], [720,680,70], [520,800,50],
+    [290,700,45], [110,850,50], [240,1010,45], [470,960,45], [700,1050,60], [720,1290,60], [560,1420,50], [700,1570,50],
+    [730,1800,0]],
+  // the factory, over the hills to the low bridge, the quays with a street up the hill between them, the southern
+  // hills, the high bridge (its deck a little arched), the north quay, and twice from the coast over a hill
+  rise: (u) => 20 + 16 * smooth01((u - 0.04) / 0.09) - 14 * smooth01((u - 0.15) / 0.07) - 13 * smooth01((u - 0.222) / 0.05) - 4 * smooth01((u - 0.303) / 0.03) +
+    9 * smooth01((u - 0.345) / 0.02) - 8.5 * smooth01((u - 0.367) / 0.018) + 22 * smooth01((u - 0.415) / 0.09) + 6 * smooth01((u - 0.53) / 0.04) -
+    17.5 * smooth01((u - 0.6) / 0.08) + 1.6 * Math.sin(Math.PI * Math.max(0, Math.min(1, (u - 0.686) / 0.024))) - 9.5 * smooth01((u - 0.712) / 0.025) +
+    12 * smooth01((u - 0.74) / 0.025) - 13.5 * smooth01((u - 0.768) / 0.027) + 19 * smooth01((u - 0.82) / 0.035) - 19 * smooth01((u - 0.888) / 0.036) +
+    8 * smooth01((u - 0.945) / 0.016) - 8 * smooth01((u - 0.963) / 0.016) +
+    1.4 * Math.sin(u * Math.PI * 40) * (1 - smooth01((u - 0.24) / 0.02) + smooth01((u - 0.43) / 0.02) - smooth01((u - 0.65) / 0.02) + smooth01((u - 0.8) / 0.02) * (1 - smooth01((u - 0.9) / 0.02))),
+  hills: 24, pines: 0.6, forest: 1, wind: [255, 9], factory: [0.0085, -1],
+  sea: "west", shore: true, seaview: true, seaCol: 0x4a789c, coast: 52, skerries: true, boathouses: true, lighthouse: true,
+  river: { a: 0, off: 0, w: 38, col: 0x4a6f8c, bridge: "arch", bend: 0.5, quay: true, cable: 1 },
+  city: [[0.298, 0.343, -1], [0.346, 0.385, 0], [0.385, 0.41, -1], [0.412, 0.475, 0], [0.71, 0.74, -1]],
+  harbour: { ship: [170, -1], crane: [60, 1], freighter: [440, 1], cranes: [[400, 1], [480, 1], [250, 1], [-440, -1], [-60, -1]], tower: [-330, -1], tram: [0.397, -1], ferry: [-430, 1000, 9],
+    containers: [[-560, -20, 1], [120, 360, 1], [330, 520, -1], [-540, -400, -1]] }
 };
 // Roslagen: a point-to-point stage of some 10 km up the archipelago coast on a summer morning, the low sun over the
 // sea and a fresh sea breeze. Along the shore past red boathouses and granite skerries with a lone pine, twice

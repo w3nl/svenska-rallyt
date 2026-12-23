@@ -85,11 +85,13 @@ let edgeAt = () => -1e9, edgeRock = () => 0;
 // portal), shelterK how much of the wind is kept off (1 in a tunnel, part of it in a rock cutting)
 let tunnelK = new Uint8Array(M), darkK = new Float32Array(M), shelterK = new Float32Array(M);
 let bridgeK = new Uint8Array(M); // 1 on a bridge over the river
+let cityK = new Uint8Array(M); // 1 where the road runs through a town (city)
 let iceK = new Uint8Array(M); // 1 on the ice road over a frozen lake (icelake)
 // a level with more road samples (samplesOf()) gets per-sample arrays of its own length
 function sampleArrays(n) {
   M = n;
   if (tunnelK.length === n) return;
+  cityK = new Uint8Array(n);
   tunnelK = new Uint8Array(n); darkK = new Float32Array(n); shelterK = new Float32Array(n); bridgeK = new Uint8Array(n); iceK = new Uint8Array(n);
 }
 let riverLine = null; // the river's middle line { pts: [{ x, z, y }, …], w half-width } for the route map, or null
@@ -113,7 +115,7 @@ function buildWorld(key) {
   lightLook(); hemi.intensity = T.hemi[2] * LIGHT.hemi; sun.intensity = T.sun[1] * LIGHT.sun;
   seed = T.seed; obstacles = []; lakes = [];
   clearSight();
-  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [] };
+  life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null };
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -257,21 +259,24 @@ function buildWorld(key) {
     return h;
   };
   for (let i = 0; i < M; i += sm(9)) if (corr[i] > 0.05) keep.push({ x: S[i].x, z: S[i].z, r: 30 });
+  // sea: "west" puts all of it on the west side (+x) instead; everything below works with E·x, which grows inland
+  const E = T.sea === "west" ? -1 : 1;
   // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
-  const minX = Math.min(...S.map((s) => s.x)), seaY = Math.min(...S.map((s) => s.y)) - 4;
+  const minX = Math.min(...S.map((s) => E * s.x)), seaY = T.river && T.river.quay ? 0 : Math.min(...S.map((s) => s.y)) - 4; // (a harbour's river lies at the sea's level)
   // (coast: how far past the road's easternmost point the water begins, 120 m unless the level says)
   // shore: the coast follows the road instead of a straight line, so that bays reach in wherever the road turns
   // inland (the road's easternmost point within 160 m north or south, eased, never closer to the road than before)
   let shoreX = null;
   if (T.sea && T.shore) {
     const z0 = -bz - 400, n = Math.ceil((2 * bz + 800) / 10) + 1, m = new Float32Array(n).fill(1e9);
-    for (const s of S) for (let k = Math.max(0, Math.floor((s.z - 160 - z0) / 10)); k <= Math.min(n - 1, Math.ceil((s.z + 160 - z0) / 10)); k++) m[k] = Math.min(m[k], s.x);
+    for (const s of S) for (let k = Math.max(0, Math.floor((s.z - 160 - z0) / 10)); k <= Math.min(n - 1, Math.ceil((s.z + 160 - z0) / 10)); k++) m[k] = Math.min(m[k], E * s.x);
     for (let k = 0; k < n; k++) if (m[k] > 1e8) m[k] = minX;
     const e = Array.from(m, (v, k) => { let sum = 0, c = 0; for (let j = Math.max(0, k - 8); j <= Math.min(n - 1, k + 8); j++) { sum += m[j]; c++; } return Math.min(v, sum / c); });
     shoreX = (z) => { const u = Math.max(0, Math.min(n - 1.001, (z - z0) / 10)), k = Math.floor(u); return e[k] + (e[k + 1] - e[k]) * (u - k); };
   }
-  const coastX = shoreX ? (z) => shoreX(z) - T.coast + 12 * Math.sin(z * 0.009 + 1) + 6 * Math.sin(z * 0.031)
+  const coastE = shoreX ? (z) => shoreX(z) - T.coast + 12 * Math.sin(z * 0.009 + 1) + 6 * Math.sin(z * 0.031)
     : (z) => minX - (T.coast || 120) + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
+  const coastX = (z) => E * coastE(z), offshore = (x, z) => coastE(z) - E * x; // metres out to sea from the coast (below 0: inland)
 
   // the frozen big lake (icelake { from, to, w }): it lies round the road over the ice, less some way at both ends,
   // so its shore crosses the road near `from` and `to`, and it reaches some w metres out each way, its shore
@@ -314,10 +319,10 @@ function buildWorld(key) {
   if (T.river) {
     const R = T.river, dx = Math.cos(R.a), dz = Math.sin(R.a), pts = [];
     for (let t = -HALF - 100; t <= HALF + 100; t += 10) {
-      const off = R.off + Math.sin(t * 0.008 + R.a * 3) * 46 + Math.sin(t * 0.023 + 1) * 14;
+      const off = R.off + (Math.sin(t * 0.008 + R.a * 3) * 46 + Math.sin(t * 0.023 + 1) * 14) * (R.bend ?? 1);
       const x = dx * t - dz * off, z = dz * t + dx * off;
       if (Math.abs(x) > HALF - 10 || Math.abs(z) > HALF - 10) continue;
-      if (T.sea && x < coastX(z) - 40) continue; // it ends in the sea, not floating over it
+      if (T.sea && offshore(x, z) > 40) continue; // it ends in the sea, not floating over it
       trackDist(x, z); pts.push({ x, z, t, y: nb - 3.2 });
     }
     for (let pass = 0; pass < 6; pass++) {
@@ -330,6 +335,7 @@ function buildWorld(key) {
       const order = pts[0].y >= pts[pts.length - 1].y ? pts : pts.slice().reverse();
       for (let i = 1; i < order.length; i++) order[i].y = Math.min(order[i].y, order[i - 1].y);
     }
+    if (R.quay) pts.forEach((q) => (q.y = 0)); // a harbour lies at the sea's level all along
     river = { pts, w: R.w, dx, dz, off: R.off };
   }
   riverLine = river && { pts: river.pts, w: river.w };
@@ -351,13 +357,23 @@ function buildWorld(key) {
     }
     return (rd = Math.sqrt(rd));
   };
-  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + 5 + pad) &&
-    (!T.sea || x > coastX(z) + 25 + pad) && (!lakeK || lakeK(x, z) < 0.02);
+  const quay = !!(river && T.river.quay), bankW = quay ? QUAY_WIDE + 1 : 5; // stone quays (js/city.js); how much of the bank stays free
+  // a town along these stretches of the road (city): no forest, fences or cottages there
+  cityK.fill(0);
+  for (const [a, b] of T.city || []) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
+  // the car factory (factory [lap fraction, side], js/city.js): a level yard beside the road, at the road's height
+  const yard = T.factory ? factoryYard(T.factory, sm) : null;
+  if (yard) {
+    for (const k of [-36, -12, 12, 36]) keep.push({ x: yard.x + yard.cos * k, z: yard.z - yard.sin * k, r: 27 });
+    for (let i = -sm(62); i <= sm(62); i++) cityK[(yard.i + i + M) % M] = 1;
+  }
+  const free = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
+    (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02);
 
   // road samples on a bridge: where the road or its verges come near the river
   const wet = bridgeK;
   if (river) {
-    for (let i = 0; i < M; i++) { const s = S[i]; for (const k of [-1, 0, 1]) if (riverAt(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < river.w + 8) wet[i] = 1; }
+    for (let i = 0; i < M; i++) { const s = S[i]; for (const k of [-1, 0, 1]) if (riverAt(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < river.w + 8 || (quay && rd < river.w + 70 && S[i].y > quayBank(rd, river.w, ry) - 0.4)) wet[i] = 1; } // (from a quay the bridge goes on until the bank has come up to the road)
     const w0 = wet.slice();
     for (let i = 0; i < M; i++) if (w0[i]) for (let k = -2; k <= 2; k++) wet[(i + k + M) % M] = 1;
   }
@@ -385,14 +401,14 @@ function buildWorld(key) {
       look: { uTrack: { value: loose ? new THREE.Color(T.mark) : c1.clone().multiplyScalar(0.7) }, uGroundC: { value: landCol }, uWet: { value: wetK }, uGrassT: { value: surface(T.winter ? "snow" : "grass") }, uHalf: { value: W / 2 }, uLoose: { value: loose ? 1 : 0 } } })));
     m.receiveShadow = true; m.renderOrder = kind === "line" ? 1 : road ? 1.2 : 1.4; // from the top down, so that little is drawn twice
   };
-  ribbon("berm", -W / 2 - 3.5, W / 2 + 3.5, VERGE_UP, T.berm, VERGE_UP, river ? (T.river.bridge === "arch" ? 0xa29d94 : 0x8a6a4c) : undefined);
+  ribbon("berm", -W / 2 - 3.5, W / 2 + 3.5, VERGE_UP, T.berm, VERGE_UP, river ? (T.river.bridge !== "wood" ? 0xa29d94 : 0x8a6a4c) : undefined);
   ribbon("road", -W / 2, W / 2, ROAD_UP, loose ? T.road : new THREE.Color(T.road).multiplyScalar(0.78));
   if (!loose) {
     ribbon("line", W / 2 - 0.6, W / 2 - 0.42, 0.1, T.mark); ribbon("line", -W / 2 + 0.42, -W / 2 + 0.6, 0.1, T.mark);
     ribbon("line", -0.08, 0.08, 0.1, T.mark, 0.1, undefined, [sm(3), sm(12)]); // the dashed centre line: 3 m of line, 9 m gap
   }
   // on a road that goes up and down, a skirt from the verge down into the land hides any gap
-  if (hilly) for (const k of [-1, 1]) ribbon("berm", k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, landCol, -1, river ? (T.river.bridge === "arch" ? 0x8f8b84 : 0x6b5038) : undefined);
+  if (hilly) for (const k of [-1, 1]) ribbon("berm", k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, landCol, -1, river ? (T.river.bridge !== "wood" ? 0x8f8b84 : 0x6b5038) : undefined);
 
   // the start and finish line with an arch over the road: one on a lap; on a stage the start at sample 0 (a plain
   // white line) and the finish at T.fin (chequered), each with its own arch
@@ -450,7 +466,7 @@ function buildWorld(key) {
   // open water: drive into it and you are put back on the road (main.js); the railings keep you off it on a bridge
   waterAt = (x, z) => {
     if (!T.winter) for (const l of lakes) if ((l.x - x) ** 2 + (l.z - z) ** 2 < (l.r - 0.8) ** 2) return l.y + 0.08;
-    if (T.sea && x < coastX(z) && groundY(x, z) < seaY - 0.3) return seaY;
+    if (T.sea && offshore(x, z) > 0 && groundY(x, z) < seaY - 0.3) return seaY;
     if (river && riverAt(x, z) < river.w + 0.5) return ry;
     return null;
   };
@@ -479,7 +495,7 @@ function buildWorld(key) {
     const n = Math.sin(x * 0.0083 + T.seed) + Math.sin(z * 0.0097 - T.seed * 0.6) + 0.5 * Math.sin((x - z) * 0.021);
     let h = (T.stonewall ? 9 : 14 + 4 * Math.sin(x * 0.017 - z * 0.014)) * (T.treeline ? 1 : smooth(-0.75, -0.2, n));
     if (river) h *= smooth(river.w + 20, river.w + 130, riverAt(x, z)); // the river's valley stays open
-    if (T.sea) h *= 1 - smooth(-75, -20, coastX(z) - x); // down before the beach, where the boathouses stand
+    if (T.sea) h *= 1 - smooth(-75, -20, offshore(x, z)); // down before the beach, where the boathouses stand
     return h;
   };
   let lastBase = 0; // the base height of the last groundY() call, for the colours
@@ -499,8 +515,10 @@ function buildWorld(key) {
       if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl * vy;
       if (hilly) for (const l of lakes) h = l.y + (h - l.y) * smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z));
     } else if (!river && !hilly && !T.sea) return 0;
-    if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
-    if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, coastX(z) - x);
+    if (yard) { const k = yard.out(x, z); if (k < 30) h += (yard.y - h) * (1 - smooth(0, 30, k)) * smooth(W / 2 + 3.5, W / 2 + 11, d); }
+    if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
+    else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
+    if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, offshore(x, z));
     // the frozen big lake: the land falls to a bed under its ice, from a low bank round it (not beside the road); to
     // stand on (not the mesh), the ice itself
     if (lakeK) {
@@ -524,7 +542,7 @@ function buildWorld(key) {
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = landCol.clone(), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
-    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334);
+    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334), paving = new THREE.Color(0x7c7a74);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true), roadGap = T.forest ? trackDist(x, z) : 0;
       p.setY(i, y);
@@ -540,8 +558,11 @@ function buildWorld(key) {
         if (T.treeline) c.lerp(heath, smooth(T.treeline - 4, T.treeline + 14, y) * (0.55 + 0.25 * n));
         if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
         if (river && rd < river.w + 4) c.lerp(bed, 0.7);
+        if (quay && riverAt(x, z) < river.w + 46) c.lerp(paving, 1 - smooth(river.w + 27, river.w + 46, rd)); // gravel along the quays' paving
+        if (yard) c.lerp(paving, 1 - smooth(0, 6, yard.out(x, z)));
+        if (T.city && cityK[ni]) c.lerp(paving, 0.5 * (1 - smooth(60, 130, trackDist(x, z))));
         // the archipelago's bare pink granite: smooth slabs along the shore and on the tops of the hills
-        if (T.skerries) c.lerp(granite, Math.max(1 - smooth(4, 45, x - coastX(z)), smooth(7, 14, above + n * 4)) * (0.75 + 0.2 * n));
+        if (T.skerries) c.lerp(granite, Math.max(1 - smooth(4, 45, -offshore(x, z)), smooth(7, 14, above + n * 4)) * (0.75 + 0.2 * n));
       }
       col.push(c.r, c.g, c.b);
     }
@@ -617,23 +638,24 @@ function buildWorld(key) {
       const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeVertexNormals();
       add(new THREE.Mesh(sg, mat(0xdfeaf3, { roughness: 0.4, side: THREE.DoubleSide, tex: "snow" }))).receiveShadow = true;
     }
-    bridges(wet, T.river.bridge === "arch", groundY);
+    bridges(wet, T.river.bridge === "arch", groundY, T.river.cable ?? -1, riverAt);
+    if (quay) placeQuays(river, add, (x, z) => !T.sea || offshore(x, z) < 30);
     if (T.locks) placeCanalLock(T.locks, river, wet, add);
   }
 
   // the sea: one sheet of water off the coast, with white crests driven by the wind
   if (T.sea) {
     let x1 = minX - 60; // as far east as the water reaches (into the bays on a shore level)
-    if (shoreX) for (let z = -HALF; z <= HALF; z += 10) x1 = Math.max(x1, coastX(z) + 50);
+    if (shoreX) for (let z = -HALF; z <= HALF; z += 10) x1 = Math.max(x1, coastE(z) + 50);
     const wsea = x1 + HALF;
     const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, HALF * 2), waterMat(new THREE.Color(T.seaCol || 0x356a8e).multiplyScalar(0.6), { side: THREE.FrontSide })));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(x1 - wsea / 2, seaY, 0); sea.receiveShadow = true;
+    sea.rotation.x = -Math.PI / 2; sea.position.set(E * (x1 - wsea / 2), seaY, 0); sea.receiveShadow = true;
     if (shoreX) {
       // the shallows: a band of lighter, greener water along the shore, fading out to sea
       const pos = [], col = [], idx = [], deep = new THREE.Color(T.seaCol || 0x356a8e), lite = new THREE.Color(0x6fb3b8);
       for (let z = -HALF, k = 0; z <= HALF; z += 10, k++) {
-        const c = coastX(z);
-        [[c + 30, 1], [c - 6, 1], [c - 40, 0]].forEach(([x, f]) => { pos.push(x, seaY + 0.03, z); const m = deep.clone().lerp(lite, f * 0.75); col.push(m.r, m.g, m.b); });
+        const c = coastE(z);
+        [[c + 30, 1], [c - 6, 1], [c - 40, 0]].forEach(([x, f]) => { pos.push(E * x, seaY + 0.03, z); const m = deep.clone().lerp(lite, f * 0.75); col.push(m.r, m.g, m.b); });
         if (k) for (const j of [0, 1]) { const a = (k - 1) * 3 + j, b = k * 3 + j; idx.push(a, a + 1, b, a + 1, b + 1, b); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -643,7 +665,7 @@ function buildWorld(key) {
     const crest = [];
     for (let n = 0; n < 600 * fill && crest.length < 160 * fill; n++) {
       const x = -HALF + rnd() * (x1 + HALF), z = (rnd() - 0.5) * (HALF * 2 - 100);
-      if (x < coastX(z) - 25) crest.push([x, z, 2 + rnd() * 5]);
+      if (x < coastE(z) - 25) crest.push([E * x, z, 2 + rnd() * 5]);
     }
     const cm = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 10), mat(0xf4f8fb, { transparent: true, opacity: 0.55 }), crest.length));
     const a = T.wind ? T.wind[0] * Math.PI / 180 : 0; // the crests lie across the wind
@@ -714,10 +736,16 @@ function buildWorld(key) {
     }
   }
 
+  // the midsummer pole's place in the town, then its streets and harbour (js/city.js)
+  if (T.city) {
+    const s = S[sm(38)]; keep.push({ x: s.x + s.nx * (W / 2 + 9), z: s.z + s.nz * (W / 2 + 9), r: 5 });
+    placeCity({ river, riverAt, free, keep, sm, wet, cityK, yard, bankW: quay ? QUAY_WIDE + 2 : 10 }, add);
+  }
+
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
     const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
-    if (!free(x, z, 5)) return;
+    if (!free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
     const rot = Math.atan2(s.tx, s.tz);
     house(x, z, rot, n, groundY(x, z));
     // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
@@ -761,7 +789,7 @@ function buildWorld(key) {
     [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]].forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i]) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -811,7 +839,7 @@ function buildWorld(key) {
       const i = Math.floor(((c + 0.2 + rnd() * 0.6) / want) * M), s = S[i];
       if (i < sm(120) || i > M - sm(120) || (T.stage && i > T.fin - sm(60))) continue;
       let ok = true;
-      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || corr[q] || iceK[q]) ok = false; }
+      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || corr[q] || iceK[q] || cityK[q]) ok = false; }
       for (const u of T.jumps || []) if (Math.abs(i - u * M) < sm(160)) ok = false;
       const side = rnd() < 0.5 ? -1 : 1, D = W / 2 + 13;
       const ax = s.x + s.nx * D * side, az = s.z + s.nz * D * side, bx = s.x - s.nx * D * side, bz = s.z - s.nz * D * side;
@@ -851,21 +879,22 @@ function buildWorld(key) {
   for (let n = 0, c = 0; n < 1200 * fill && c < 560 * fill; n++) {
     const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
+    if (cityK[ni] && (d < W / 2 + 12 || c % 4)) { c++; continue; } // few trees in a town, none in its streets
     if (treeAt(x, z, false)) c++;
   }
   if (T.forest) {
     const bands = [[6, 14, 1], [14, 40, 1.6], [40, 110, 0.7]]; // metres past the road's edge, and trees per 3 m of road
     for (let i = 0; i < M; i += sm(3)) {
-      if (corr[i] || wet[i] || iceK[i]) continue;
+      if (corr[i] || wet[i] || iceK[i] || cityK[i]) continue;
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
-        if (trackDist(x, z) < W / 2 + 6 || !free(x, z, 1.5)) continue;
+        if (trackDist(x, z) < W / 2 + 6 || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0)) continue; // (seaview: open land between the road and the sea)
         treeAt(x, z, true);
       }
     }
   }
-  placeEdge(trees, bx, bz, EDGE_BACK, landCol, (x, z) => T.sea && x < coastX(z) + 16, add);
+  placeEdge(trees, bx, bz, EDGE_BACK, landCol, (x, z) => (T.sea && offshore(x, z) > -16) || (quay && riverAt(x, z) < river.w + QUAY_WIDE + 4), add);
   plantTrees(trees, add);
 
   // rocks in summer, snow heaps in winter
@@ -873,7 +902,7 @@ function buildWorld(key) {
     const list = [];
     for (let n = 0; n < 400 * fill && list.length < 90 * fill; n++) {
       const [x, z] = spot(), d = trackDist(x, z);
-      if (d > W / 2 + 4 && d < W / 2 + 18 && free(x, z, 1)) list.push([x, z, 0.5 + rnd() * 1.2, groundY(x, z)]);
+      if (d > W / 2 + 4 && d < W / 2 + 18 && free(x, z, 1) && !cityK[ni]) list.push([x, z, 0.5 + rnd() * 1.2, groundY(x, z)]);
     }
     const rm = add(new THREE.InstancedMesh(T.winter ? ball(1, 1, 1, 0, 0, 0, 22) : boulderGeo(3, 5), mat(T.winter ? 0xf4f7fc : 0x8f8a82, { tex: T.winter ? "snow" : "rock", tm: T.winter ? 3 : 2.2, round: true }), list.length));
     list.forEach(([x, z, s, y], i) => {
@@ -886,7 +915,7 @@ function buildWorld(key) {
   // moose near the road
   for (let n = 0, c = 0; n < 300 * fill && c < Math.round(6 * fill); n++) {
     const [x, z] = spot(), d = trackDist(x, z);
-    if (d < W / 2 + 9 || d > 40 || !free(x, z, 3)) continue;
+    if (d < W / 2 + 9 || d > 40 || !free(x, z, 3) || cityK[ni]) continue;
     walker(elk(x, z, rnd() * 6, groundY(x, z)), 14, W / 2 + 9, 1.1); c++; keep.push({ x, z, r: 3 });
   }
 
@@ -1029,12 +1058,12 @@ function buildWorld(key) {
       for (let j = 0; j < 14; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
         const x = si.x + si.nx * o + (rnd() - 0.5), z = si.z + si.nz * o + (rnd() - 0.5);
-        if (free(x, z, 0) && !T.autumn) lup.push([x, z, col, 0.7 + rnd() * 0.6, gy(x, z)]);
+        if (free(x, z, 0) && !T.autumn && !cityK[i]) lup.push([x, z, col, 0.7 + rnd() * 0.6, gy(x, z)]);
       }
     }
     for (let n = 0; n < 2600 * fill && grass.length < grassMax; n++) {
       const [x, z] = spot(), d = trackDist(x, z);
-      if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0)) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
+      if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0) && !cityK[ni]) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
     }
     const spike = add(new THREE.InstancedMesh(crossGeo(0.36, 1.05, 2), leafMat("lupin", 0xffffff, { sway: 0.25, near: 150 }), lup.length));
     const leaf = add(new THREE.InstancedMesh(crossGeo(1.05, 0.55, 3), leafMat("hands", 0xffffff, { sway: 0.15, near: 150 }), lup.length));
@@ -1044,7 +1073,7 @@ function buildWorld(key) {
       dummy.position.set(x, y + 0.38 * sc, z); dummy.updateMatrix(); spike.setMatrixAt(i, dummy.matrix); spike.setColorAt(i, cc.setHex(col));
       dummy.position.y = y - 0.03; dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
-    plantGrass(grass, add, free, hilly);
+    plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) : free, hilly);
   }
   seed = seedBefore;
 
@@ -1054,7 +1083,7 @@ function buildWorld(key) {
     const bg = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 32);
     for (let n = 0, c = 0; n < 200 && c < 7; n++) {
       const x = (rnd() - 0.5) * 600, z = (rnd() - 0.5) * 480, d = trackDist(x, z);
-      if (d < W / 2 + 14 || d > 45 || !free(x, z, 4)) continue;
+      if (d < W / 2 + 14 || d > 45 || !free(x, z, 4) || cityK[ni]) continue;
       c++; keep.push({ x, z, r: 4 });
       const cnt = 2 + Math.floor(rnd() * 3), a = rnd() * 6;
       for (let j = 0; j < cnt; j++) {
@@ -1242,13 +1271,13 @@ function buildWorld(key) {
   if (T.sea && T.raukar) {
     const parts = [];
     for (let z = -bz - 260; z < bz + 260; z += 10 + rnd() * 30) {
-      const x = coastX(z) + 12 - rnd() * 70, base = Math.max(groundY(x, z), seaY) - 1, hgt = 6 + rnd() * 9, wd = 2 + rnd() * 2.2;
+      const x = coastX(z) + E * (12 - rnd() * 70), base = Math.max(groundY(x, z), seaY) - 1, hgt = 6 + rnd() * 9, wd = 2 + rnd() * 2.2;
       const k = 3 + Math.floor(rnd() * 3), cap = rnd() < 0.45;
       for (let j = 0; j < k; j++) {
         const f = j / (k - 1), w = wd * (cap && j === k - 1 ? 1.35 : 1 - f * 0.35 + (rnd() - 0.5) * 0.25);
         parts.push([x + (rnd() - 0.5) * 0.6, base + f * hgt + 1, z + (rnd() - 0.5) * 0.6, w, hgt / k * 1.3, rnd() * 6]);
       }
-      if (x > coastX(z)) obstacles.push({ x, z, r: wd, kind: "rock" });
+      if (offshore(x, z) < 0) obstacles.push({ x, z, r: wd, kind: "rock" });
     }
     const rk = add(new THREE.InstancedMesh(boulderGeo(5, 9, 0.5), mat(0xcfc7b4, { tex: "rock", tm: 4, tn: 1.6, round: true }), parts.length));
     parts.forEach(([x, y, z, w, h, r], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r, 0); dummy.scale.set(w, h, w * 0.85); dummy.updateMatrix(); rk.setMatrixAt(i, dummy.matrix); });
@@ -1360,7 +1389,7 @@ function placeEdge(trees, bx, bz, back, landCol, beach, add) {
       const p = pts[k];
       if (k - last < 60 || p.wet || pts[k - 4].h + pts[(k + 4) % n].h + p.h > 0.5) continue;
       const x = p.x + p.nx * 15, z = p.z + p.nz * 15;
-      if (edgeAt(x, z) < 9 || waterAt(x, z) != null) continue;
+      if (edgeAt(x, z) < 9 || waterAt(x, z) != null || (T.harbour && beach(x, z))) continue;
       house(x, z, Math.atan2(-p.nx, -p.nz), k, groundY(x, z)); homes.push([x, z]); last = k;
     }
     for (let a = 0; a < n; a += 24) {
@@ -1639,9 +1668,11 @@ function stepSmoke(t, wx, wz) {
 // two bent by the wind; and a few sailing boats out on the water (life.boats, moved in stepLife())
 // (they draw from rnd() only on a level that has them)
 function placeSkerries(coastX, seaY, fill, bz, add) {
+  const E = T.sea === "west" ? -1 : 1;
   const rocks = [], pines = [];
   for (let n = 0; n < 900 && rocks.length < 90 * fill; n++) {
-    const z = (rnd() - 0.5) * 2 * (bz + 300), x = coastX(z) - 30 - rnd() * rnd() * 520;
+    const z = (rnd() - 0.5) * 2 * (bz + 300), x = coastX(z) - E * (30 + rnd() * rnd() * 520);
+    if (T.harbour && Math.abs(z) < 75) continue; // the fairway into the harbour
     const w = 3 + rnd() * rnd() * 22, h = 1.2 + rnd() * (1.5 + w * 0.2);
     if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + w)) continue;
     rocks.push([x, seaY - 0.4, z, w, h, rnd() * 6, 0.55 + rnd() * 0.4]);
@@ -1659,7 +1690,7 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
   trunk.castShadow = crown.castShadow = true; crown.customDepthMaterial = leafShadow("pine");
   // the boats: a white hull, a mast and a sail, out where the water is open
   for (let n = 0; n < 7; n++) {
-    const z = (rnd() - 0.5) * 2 * bz, x = coastX(z) - 160 - rnd() * 380;
+    const z = (rnd() - 0.5) * 2 * bz, x = coastX(z) - E * (160 + rnd() * 380);
     if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + 25)) continue;
     const g = new THREE.Group(), heel = new THREE.Group(), sail = new THREE.Group();
     g.add(heel);
@@ -1677,12 +1708,13 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
 
 // red boathouses (sjöbodar) on the shore, each with a short pier out into the water, their doors to the sea
 function placeBoathouses(coastX, seaY, free, keep, bz, add) {
+  const E = T.sea === "west" ? -1 : 1;
   const red = mat(0x9b2a22, { tex: "boards" }), white = mat(0xf2efe6, { tex: "wood", tn: 0.5 }), wood = mat(0x8a7c6a, { tex: "wood" }), dark = mat(0x3a3434, { tex: "tiles" });
   let n = 0;
   for (let z = -bz; z < bz && n < 14; z += 110 + rnd() * 170) {
     // the first dry spot on the shore, its back on land
-    const x = [3, 8, 14].map((d) => coastX(z) + d).find((x) => waterAt(x + 8, z) == null) ?? coastX(z) + 3;
-    if (roadDist(x, z) < W / 2 + 25 || !keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + 8) ** 2) || waterAt(x + 8, z) != null) continue;
+    const x = [3, 8, 14].map((d) => coastX(z) + E * d).find((x) => waterAt(x + E * 8, z) == null) ?? coastX(z) + E * 3;
+    if (roadDist(x, z) < W / 2 + 25 || !keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + 8) ** 2) || waterAt(x + E * 8, z) != null || (riverLine && T.river.quay && Math.abs(z) < riverLine.w + 60)) continue;
     const y = Math.max(groundY(x, z), seaY + 0.4), g = new THREE.Group();
     const b = (w, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     // the house on its stone foot, a gabled roof, white corners and a double door to the water (−x)
@@ -1704,7 +1736,7 @@ function placeBoathouses(coastX, seaY, free, keep, bz, add) {
     for (const k of [-0.6, 0.5]) { const q = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.24), wood); q.position.set(0, 0.14, k); boat.add(q); }
     { const q = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.04, 2.7), wood); q.position.set(0, -0.06, -0.25); boat.add(q); } // and its floor // the thwarts
     fuse(g);
-    g.position.set(x, 0, z); g.rotation.y = (rnd() - 0.5) * 0.25; add(g);
+    g.position.set(x, 0, z); g.rotation.y = (rnd() - 0.5) * 0.25 + (E < 0 ? Math.PI : 0); add(g);
     obstacles.push({ x, z, r: 3.6, kind: "house", hx: 2.5, hz: 3, rot: g.rotation.y });
     keep.push({ x, z, r: 9 });
     n++;
@@ -1714,7 +1746,7 @@ function placeBoathouses(coastX, seaY, free, keep, bz, add) {
 // a lighthouse on the granite shore beyond the stage's finish: a white tower with a red band, its gallery and a
 // lantern whose beam turns round (life.beacon, stepLife())
 function placeLighthouse(coastX, seaY, keep, add) {
-  const f = S[T.stage ? Math.min(M - 1, T.fin + Math.round(M * 0.006)) : 0], z = f.z, x = coastX(z) + 10;
+  const f = S[T.stage ? Math.min(M - 1, T.fin + Math.round(M * 0.006)) : 0], z = f.z, x = coastX(z) + (T.sea === "west" ? -10 : 10);
   const y = Math.max(groundY(x, z), seaY + 0.5), g = new THREE.Group(), white = mat(0xf2f0ea, { tex: "asphalt", tm: 3, tn: 0.6 }), red = mat(0xb3261e, { roughness: 0.6 });
   const cyl = (r0, r1, h, py, m, seg = 40) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.y = py; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   cyl(5.5, 6.5, 2.5, y - 0.5, mat(0xa89080, { tex: "rock", round: true }), 14); // the granite it stands on
@@ -2059,7 +2091,10 @@ function fallsNear(cx, cz) {
 }
 
 // A deck and railings over the water, pillars in the river bed and, in the arch style, steel arches with hangers.
-function bridges(wet, arch, gy) {
+// cable: the number of the bridge along the road (from 0) that hangs from pylons instead (cableBridge() in city.js).
+function bridges(wet, arch, gy, cable = -1, riverAt = null) {
+  const span = new Map(); // per sample: its bridge's number and length
+  for (let i = 0, k = 0; i < M; i++) if (wet[i] && !wet[(i + M - 1) % M]) { let n = 0; while (wet[(i + n) % M] && n < M) n++; for (let j = 0; j < n; j++) span.set((i + j) % M, { k, n, j }); k++; }
   const parts = {}, box = new THREE.BoxGeometry(1, 1, 1);
   const put = (kind) => (parts[kind] = parts[kind] || []).push(dummy.matrix.clone());
   const beam = (kind, ax, ay, az, bx, by, bz, w, h) => {
@@ -2093,7 +2128,8 @@ function bridges(wet, arch, gy) {
     }
     // pillars where the land is well below the deck
     const [cx, , cz] = side(s, 0), low = gy(cx, cz);
-    if (i % 3 === 0 && low < s.y - 1.5) for (const o of arch ? [-1, 1] : [-W / 2 - 2.5, -2.5, 2.5, W / 2 + 2.5]) {
+    const sp = span.get(i), every = sp.n > 36 ? 7 : 3; // a long bridge stands on fewer
+    if ((sp.n > 36 ? sp.j : i) % every === 0 && low < s.y - 1.5 && !(sp.k === cable && riverAt(cx, cz) < riverLine.w + 8)) for (const o of arch ? [-1, 1] : [-W / 2 - 2.5, -2.5, 2.5, W / 2 + 2.5]) {
       const [x, y, z] = side(s, arch ? o * (W / 2 + 1) : o);
       pole("pillar", x, z, Math.min(low, gy(x, z)) - 0.6, y - 0.8, arch ? 1.4 : 0.4);
     }
@@ -2101,8 +2137,9 @@ function bridges(wet, arch, gy) {
   // the arches, one pair over every bridge
   if (arch) for (let i = 0; i < M; i++) {
     if (!wet[i] || wet[(i - 1 + M) % M]) continue;
-    let n = 0; while (wet[(i + n) % M] && n < M) n++;
-    const top = Math.min(8, 3 + n * 0.25), at = (j) => S[(i + j) % M], hgt = (j) => 0.6 + top * Math.sin(Math.PI * j / (n - 1));
+    const { n, k: num } = span.get(i);
+    if (num === cable) { cableBridge(i, n, riverAt, riverLine.w, gy); continue; }
+    const top = Math.min(n > 36 ? 13 : 8, 3 + n * 0.25), at = (j) => S[(i + j) % M], hgt = (j) => 0.6 + top * Math.sin(Math.PI * j / (n - 1));
     for (let j = 0; j < n - 1; j++) for (const k of [-1, 1]) {
       const a = side(at(j), (R + 0.25) * k, hgt(j)), b = side(at(j + 1), (R + 0.25) * k, hgt(j + 1));
       beam("arch", ...a, ...b, 0.45, 0.6);
@@ -3051,6 +3088,7 @@ function stepLife(dt, t, cx, cz) {
     b.sail.rotation.y = Math.max(-1.3, Math.min(1.3, off * 0.5));
     b.heel.rotation.z = -Math.sign(off || 1) * Math.min(0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
   }
+  if (life.ferry) stepCity(now);
   stepFalls(t);
   stepSmoke(t, wn.x, wn.z);
   stepRain(Math.min(dt, 0.1), cx, cz, wn.x, wn.z);

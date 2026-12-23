@@ -48,7 +48,7 @@ TRACKS ACROSS SWEDEN, EACH ITS OWN LANDSCAPE
 ✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
 🌊 Höga Kusten: a steep coast by the sea, two tunnels through the rock and a hard sea wind.
 🌅 Gotland: a summer evening on the island, limestone gravel roads between stone walls, windmills and sea stacks.
-🏁 And more: point-to-point stages over the fells, up the archipelago coast and across a frozen lake, with new ones on the way.
+🏁 And more: point-to-point stages over the fells, up the archipelago coast and across a frozen lake, a harbour town at sunset, and new ones on the way.
 
 A GARAGE FULL OF CARS, EACH WITH ITS OWN CHARACTER
 From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
@@ -98,7 +98,7 @@ BANEN DOOR HEEL ZWEDEN, ELK MET EEN EIGEN LANDSCHAP
 ✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
 🌊 Höga Kusten: een steile kust aan zee, twee tunnels door de rots en een harde zeewind.
 🌅 Gotland: een zomeravond op het eiland, kalkstenen grindwegen tussen stenen muurtjes, molens en zeezuilen.
-🏁 En meer: klassementsproeven over het fjell, langs de scherenkust en over een bevroren meer, en er komen er nog bij.
+🏁 En meer: klassementsproeven over het fjell, langs de scherenkust en over een bevroren meer, een havenstad bij zonsondergang, en er komen er nog bij.
 
 EEN GARAGE VOL AUTO'S, ELK MET EEN EIGEN KARAKTER
 Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
@@ -148,7 +148,7 @@ BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
 🌅 Gotland: en sommarkväll på ön, grusvägar av kalksten mellan stenmurar, väderkvarnar och raukar.
-🏁 Och mer: sträckor över fjället, längs skärgårdskusten och över en frusen sjö, och fler är på väg.
+🏁 Och mer: sträckor över fjället, längs skärgårdskusten och över en frusen sjö, en hamnstad i solnedgång, och fler är på väg.
 
 ETT GARAGE FULLT AV BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
 Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
