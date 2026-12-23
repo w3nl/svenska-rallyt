@@ -20,13 +20,30 @@ The workflow **Build the Android app** (`.github/workflows/android.yml`) builds 
 - On `main` every build gets its own release, **android-v1.&lt;build&gt;** (the app's version; the build number is the version code), with `svenska-rallyt.apk`. It is never marked as the latest release.
 - With a fixed key in the secrets (below) it also builds `svenska-rallyt.aab` for Google Play. That bundle is **not public**: only in the artifact `rallyt-google-play`, as a 7z file with your `ANDROID_KEYSTORE_PASSWORD` as its password. Without a key the release bundle is still built (so errors show up), but not kept.
 
+### Straight to Google Play (also from a phone)
+
+Start the workflow by hand and the bundle goes to Google Play by itself, as a release on the **internal testing** track: no download, no 7-Zip, no password. On a phone: GitHub in the browser → *Actions → Build the Android app → Run workflow*, branch `main`, leave **Put it in Google Play** on. (Or ask Claude to start it.) Testers get it from Google Play within a while; from there *Promote release* in Play Console takes it to another track or to production, which this never does by itself.
+
+It only happens for a run started by hand on `main`, never after a merge or on a pull request. Without the secret below the run gives a warning and only makes the encrypted artifact, as before. When Google is still reviewing something for this app, the upload stops with an error instead of taking that back: try again when the review is done.
+
+**Set it up once** (the app must already exist in Play Console with one bundle uploaded by hand):
+
+1. [Google Cloud console](https://console.cloud.google.com/): pick or make a project, search for **Google Play Android Developer API** and press **Enable**.
+2. In the same project *IAM & Admin → Service Accounts → Create service account*, for example `rallyt-play`. Give it **no** roles in the project. Copy its e-mail address.
+3. Open the service account → *Keys → Add key → Create new key → JSON*. A file is downloaded: that is the key. Never put it in the repository or a chat.
+4. [Play Console](https://play.google.com/console) → *Users and permissions → Invite new users*: the service account's e-mail address. Under *App permissions* add only Svenska Rallyt, with only **View app information** and **Release apps to testing tracks**. Not production: then this key can never publish to everyone.
+5. GitHub → the repository's *Settings → Secrets and variables → Actions → New repository secret*: name `PLAY_SERVICE_ACCOUNT`, value the whole contents of the JSON file. Then delete the file.
+6. *Testing → Internal testing → Testers* in Play Console: make sure you are on the list yourself, and open the link there once on your phone.
+
+New permissions can take a while to work (Google says up to a day or two); until then the run says *The caller does not have permission*. If the key ever leaks, delete it under *Keys* in Google Cloud and make a new one.
+
 ### The Google Play bundle with one command
 
 ```bash
 npm run build:aab
 ```
 
-This starts **Build the Android app** on `main`, waits for it to finish, downloads the encrypted `rallyt-google-play` artifact and unpacks `svenska-rallyt.aab` to `dist/rallyt-aab-<run>/`. Type the key's password when 7-Zip asks for it. To build a branch instead, for example while testing a pull request:
+To upload the bundle yourself. This starts **Build the Android app** on `main` (without putting it in Google Play), waits for it to finish, downloads the encrypted `rallyt-google-play` artifact and unpacks `svenska-rallyt.aab` to `dist/rallyt-aab-<run>/`. Type the key's password when 7-Zip asks for it. To build a branch instead, for example while testing a pull request:
 
 ```bash
 npm run build:aab -- --ref my-branch
@@ -91,7 +108,7 @@ On a Mac use `base64 -i svenska-rallyt.jks | gh secret set …`. To use an exist
 4. **Store settings:** category **Game → Racing**, tags such as *Racing*, *Drifting*, *Arcade*; your contact e-mail.
 5. **Testing:** on a new personal developer account Google first asks for a **closed test with at least 12 testers for 14 days** before production. *Testing → Closed testing → Create track*, add the testers (a Google Group or e-mail list), upload `svenska-rallyt.aab` (from `npm run build:aab`) in a release and roll it out. Timmy's account has passed this already; if this app is published from the same account, *Internal testing* is enough to try a build first.
 6. **Production:** *Production → Create new release*, upload the `.aab` (or promote the tested release), write the release notes (for example "First version: rally tracks across Sweden, classic Swedish-style cars, racing together"; leave out exact numbers, as levels and cars keep being added) and send it for review. **Play App Signing** is on by default: Google keeps the real signing key; you upload with your upload key.
-7. **A new version:** run `npm run build:aab` after merging to `main` and upload the new `.aab` in a new release. The version code goes up by itself (the GitHub build number).
+7. **A new version:** after merging to `main` start the workflow by hand ([straight to Google Play](#straight-to-google-play-also-from-a-phone)) and promote the release, or run `npm run build:aab` and upload the new `.aab` in a new release. The version code goes up by itself (the GitHub build number).
 
 Good to know: Google Play raises the required Android version every year. The app targets API 36; if Play Console asks for more, raise `compileSdk` and `targetSdk` in `android/app/build.gradle.kts`.
 

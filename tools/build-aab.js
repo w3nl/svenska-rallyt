@@ -62,8 +62,9 @@ async function main() {
   // This call's own id goes into the run's name (run-name in the workflow), so another `npm run build:aab` at the
   // same time can never hand us its run, and the run is never cancelled by another one.
   const request = `aab-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+  // play=false: this command is for uploading the bundle yourself, and Google Play takes a version code only once
   console.log(`Starting ${workflow} on ${ref} (${request})…`);
-  run('gh', ['workflow', 'run', workflow, '--ref', ref, '-f', `request=${request}`]);
+  run('gh', ['workflow', 'run', workflow, '--ref', ref, '-f', `request=${request}`, '-f', 'play=false']);
 
   let id = null;
   const deadline = Date.now() + 90_000;
