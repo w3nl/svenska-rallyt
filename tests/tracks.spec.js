@@ -511,6 +511,22 @@ test("the land ends in rock, a fence or water: on every level, wherever you driv
   }
 });
 
+test("no tree stands in a building of a town", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    return Object.keys(LEVELS).filter((k) => LEVELS[k].city).map((k) => {
+      buildWorld(k);
+      const houses = obstacles.filter((o) => o.kind === "house" && o.hx);
+      return [k, houses.length > 20, obstacles.filter((o) => o.kind === "tree" && houses.some((h) => {
+        const dx = o.x - h.x, dz = o.z - h.z, c = Math.cos(h.rot || 0), s = Math.sin(h.rot || 0);
+        return Math.abs(dx * c - dz * s) < h.hx + 0.3 && Math.abs(dx * s + dz * c) < h.hz + 0.3;
+      })).length];
+    });
+  });
+  expect(r.length).toBeGreaterThan(1);
+  for (const [k, built, trees] of r) expect([k, built, trees]).toEqual([k, true, 0]);
+});
+
 test("Stockholm: Christmas Eve by the water, with the town hall, the market and strings of lights over the streets", async ({ page }) => {
   await page.evaluate(() => setLevel("stockholm", true));
   for (const [lang, text] of [["nl", "Kerstavond in de hoofdstad"], ["sv", "Julafton i huvudstaden"], ["en", "Christmas Eve in the capital"]]) {

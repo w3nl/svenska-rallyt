@@ -268,7 +268,7 @@ LEVELS.goteborg = {
 // through the woods and the lanes up there, down to the quay on that side, back over the second bridge and past the
 // Christmas market round its tree (market, garlands, deers, spires: placeYule() in js/city.js)
 LEVELS.stockholm = {
-  name: "Stockholm", season: "vinter", time: "nacht", seed: 191, samples: 2400,
+  name: "Stockholm", season: "vinter", time: "nacht", seed: 227, samples: 2400,
   desc: { nl: "Kerstavond in de hoofdstad: lichtjes, kades en verse sneeuw", en: "Christmas Eve in the capital: lights, quays and fresh snow", sv: "Julafton i huvudstaden: ljus, kajer och nysnö" },
   sky: 0x2a3b66, fog: [130, 620], hemi: [0x9db2ea, 0x3a4260, 0.52], sun: [0xc0d0ff, 0.34], dome: [0x0c1838, 0x6f6a8c], clouds: 0.25,
   route: [[-330,118,45], [190,118,40], [210,340,40], [400,430,45], [590,330,50], [440,175,40], [440,-175,40], [640,-260,45], [700,-480,50],
