@@ -16,6 +16,8 @@
 //                    1 1280×720 and 540×960 (see docs/store-listings.md)
 //   QUALITY=mid      the game's picture quality (high by default)
 //   JOBS=5           how many scenes are recorded at the same time (by default three for every four of the processor's threads, at most 8)
+//   PART=2/9         record only this share of the scenes and keep them in PARTS (a folder), for several computers
+//                    side by side (.github/workflows/video.yml); PART=join makes the videos from all the shares
 //   PW_CHROMIUM=…    a Chromium that is already installed
 // Drawing is done in software (SwiftShader), so this takes a while; the scenes are recorded side by side (JOBS).
 const fs = require("fs"), os = require("os"), path = require("path");
@@ -51,27 +53,29 @@ const TEXT = {
 // A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js) or `race` a race with the autopilot at
 // the wheel (level, car, camera, where on the lap `at`, how fast it may take the bends `pace`, `start` for the
 // countdown from the grid), or `menu` the car picker; `card` a title or end card over it; `cap` the caption (a key
-// of TEXT, or of the game's STR with `str`), and how long it lasts.
+// of TEXT, or of the game's STR with `str`), and how long it lasts (the whole promo little
+// more than a minute: PROMO_MAX); `short`: only for the Short.
 const SCENES = [
-  { id: "title", card: "title", secs: 3.6, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
+  { id: "title", card: "title", secs: 3, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
   { id: "start", secs: 5.2, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true }, cap: "tracks" },
-  { id: "dalarna", secs: 4.4, film: { lv: "dalarna", at: "bridge", lead: 2.2, secs: 4.6, cam: "front", cars: ["Järv", "Björn"] }, cap: "intro2", str: true },
-  { id: "hairpins", secs: 4.6, race: { lv: "jamtland", car: "Lodjur", cam: "high", at: 0.265, pace: 0.85 }, cap: "hairpins" },
-  { id: "snow", secs: 4.6, race: { lv: "varmland", car: "Säl", cam: "chase", at: 0.29, pace: 0.9 }, cap: "snow" },
-  { id: "cars", secs: 5, menu: { lv: "smaland", every: 0.5 }, cap: "cars" },
-  { id: "abisko", secs: 4.6, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
-  { id: "tunnel", secs: 4.6, film: { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"] }, cap: "intro5", str: true },
-  { id: "gotland", secs: 4.6, race: { lv: "gotland", car: "Gulsparv", cam: "chase", at: 0.38, pace: 0.9 }, cap: "gotland" },
-  { id: "trollhattan", secs: 4.4, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"] }, cap: "intro6", str: true },
-  { id: "town", secs: 4.6, race: { lv: "goteborg", car: "Svan", cam: "chase", at: 0.31, pace: 0.9 }, cap: "town" },
-  { id: "goteborg", secs: 4.6, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
-  { id: "osterlen", secs: 4.6, race: { lv: "osterlen", car: "Svala", cam: "chase", at: 0.75, pace: 0.9 }, cap: "intro11", str: true },
-  { id: "roslagen", secs: 4.6, race: { lv: "roslagen", car: "Älg", cam: "chase", at: 0.005, pace: 0.9 }, cap: "coast" },
-  { id: "iceroad", secs: 4.6, race: { lv: "arjeplog", car: "Järv", cam: "chase", at: 0.27, pace: 0.85 }, cap: "ice" },
-  { id: "jump", secs: 4.4, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
-  { id: "together", secs: 4.6, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
-  { id: "end", card: "end", secs: 4.6, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
+  { id: "dalarna", secs: 4, film: { lv: "dalarna", at: "bridge", lead: 2.2, secs: 4.6, cam: "front", cars: ["Järv", "Björn"] }, cap: "intro2", str: true },
+  { id: "hairpins", secs: 3.6, race: { lv: "jamtland", car: "Lodjur", cam: "high", at: 0.265, pace: 0.85 }, cap: "hairpins" },
+  { id: "snow", secs: 3.6, race: { lv: "varmland", car: "Säl", cam: "chase", at: 0.29, pace: 0.9 }, cap: "snow" },
+  { id: "cars", secs: 4, menu: { lv: "smaland", every: 0.5 }, cap: "cars" },
+  { id: "abisko", secs: 3.8, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
+  { id: "tunnel", secs: 4.4, film: { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"] }, cap: "intro5", str: true },
+  { id: "gotland", secs: 3.6, race: { lv: "gotland", car: "Gulsparv", cam: "chase", at: 0.38, pace: 0.9 }, cap: "gotland" },
+  { id: "trollhattan", secs: 3.8, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"] }, cap: "intro6", str: true },
+  { id: "town", secs: 3.6, race: { lv: "goteborg", car: "Svan", cam: "chase", at: 0.31, pace: 0.9 }, cap: "town" },
+  { id: "goteborg", short: true, secs: 4.6, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
+  { id: "osterlen", secs: 3.6, race: { lv: "osterlen", car: "Svala", cam: "chase", at: 0.75, pace: 0.9 }, cap: "intro11", str: true },
+  { id: "roslagen", secs: 3.6, race: { lv: "roslagen", car: "Älg", cam: "chase", at: 0.005, pace: 0.9 }, cap: "coast" },
+  { id: "iceroad", secs: 3.6, race: { lv: "arjeplog", car: "Järv", cam: "chase", at: 0.27, pace: 0.85 }, cap: "ice" },
+  { id: "jump", secs: 4.2, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
+  { id: "together", secs: 3.6, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
+  { id: "end", card: "end", secs: 4, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
 ];
+const PROMO_MAX = 66; // seconds
 // the short: under a minute, upright
 const SHORT_SCENES = [["title", 3], ["start", 5], ["dalarna", 4], ["hairpins", 4.2], ["snow", 4.2],
   ["abisko", 4.2], ["tunnel", 4.4], ["goteborg", 4.2], ["osterlen", 4.2], ["iceroad", 4.2], ["jump", 4.2], ["gotland", 4], ["together", 4], ["end", 4]]
@@ -284,9 +288,18 @@ async function openGame(browser, lang, secs, base, errors) {
 const say = (key, lang) => TEXT[key][lang];
 const RATE = 44100; // the sound's samples a second: a whole number a frame at every FPS that divides 60
 
+// What a recorded scene was made from. It is written beside the scene once that is complete, and PART=join takes only
+// scenes whose stamp is what it would record itself: no old, half-made or differently sized ones.
+const VERSION = /GAME_VERSION = (\d+)/.exec(fs.readFileSync(path.join(ROOT, "js", "settings.js"), "utf8"))[1];
+const SCRIPT = require("crypto").createHash("sha256").update(fs.readFileSync(__filename)).digest("hex"); // the texts, the cards, how it films
+const stampOf = (j) => JSON.stringify({ scene: j.sc, script: SCRIPT, lang: j.lang, from: j.from, frames: j.frames, FPS, SCALE, SIZE, QUAL, VERSION });
+const stampFile = (j) => j.video.replace(/\.mp4$/, ".json");
+const recorded = (j) => { try { return fs.readFileSync(stampFile(j), "utf8") === stampOf(j); } catch (_) { return false; } };
+
 // One scene in one language (a job): its frames into job.video, its sound (raw floats) into job.sound
 async function recordScene(browser, job) {
   const { sc, lang, frames, from } = job, secs = frames / FPS, errors = [];
+  fs.rmSync(stampFile(job), { force: true });
   const page = await openGame(browser, lang, secs, from / FPS, errors);
   const cdp = await page.context().newCDPSession(page);
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", String(FPS), "-i", "-",
@@ -311,6 +324,7 @@ async function recordScene(browser, job) {
     await done;
     if (job.sound) fs.writeFileSync(job.sound, Buffer.from(await page.evaluate((n) => window.audioRender(n), frames * RATE / FPS), "base64"));
     if (errors.length) throw new Error(`errors in the page (${lang}, ${sc.id}):\n` + errors.join("\n"));
+    fs.writeFileSync(stampFile(job), stampOf(job));
   } finally {
     if (ff.exitCode === null) ff.kill();
     await page.close();
@@ -369,23 +383,48 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const only = process.env.SCENE, langs = (process.env.LANGS || "en,nl,sv").split(",");
   const name = SHORT ? "rallyt-short" : "rallyt-promo";
-  const all = SHORT ? SHORT_SCENES : SCENES;
+  const all = SHORT ? SHORT_SCENES : SCENES.filter((s) => !s.short);
   if (only && !all.some((s) => s.id === only)) throw new Error("no scene " + only + "; there are " + all.map((s) => s.id).join(", "));
   const frames = all.map((s) => Math.round(s.secs * FPS)), total = frames.reduce((a, b) => a + b, 0);
   if (SHORT && !only && total / FPS >= 60) throw new Error(`the short is ${total / FPS} s, a minute or more`);
+  if (!SHORT && !only && total / FPS > PROMO_MAX) throw new Error(`the promo is ${total / FPS} s, more than ${PROMO_MAX}`);
+  const part = process.env.PART || "", join = part === "join", share = /^([1-9]\d*)\/([1-9]\d*)$/.exec(part);
+  if (part && (only || !(join || share && +share[1] <= +share[2]))) throw new Error("PART must be like 2/9, or join, and not with SCENE");
+  if (part && !process.env.PARTS) throw new Error("PART needs PARTS, the folder for the scenes");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rallyt-video-"));
-  const jobs = [];
+  const keep = part ? path.resolve(process.env.PARTS) : tmp; // where the recorded scenes go
+  fs.mkdirSync(keep, { recursive: true });
+  let jobs = [];
   for (const lang of only ? [langs[0]] : langs) {
     let from = 0;
     all.forEach((sc, i) => {
       if (!only || sc.id === only) jobs.push({ sc, lang, i, from, frames: frames[i],
-        video: path.join(tmp, `${lang}-${i}.mp4`), sound: only ? null : path.join(tmp, `${lang}-${i}.f32`) });
+        video: path.join(keep, `${name}-${lang}-${i}.mp4`), sound: only ? null : path.join(keep, `${name}-${lang}-${i}.f32`) });
       from += frames[i];
     });
   }
+  const finish = () => { for (const lang of langs) assemble(tmp, jobs.filter((j) => j.lang === lang).sort((a, b) => a.i - b.i), name, lang); };
+  if (join) {
+    try {
+      const gone = jobs.filter((j) => !recorded(j));
+      if (gone.length) throw new Error("not recorded (or not completely, or with other settings): " + gone.map((j) => `${j.lang} ${j.sc.id}`).join(", "));
+      finish();
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    return;
+  }
+  if (share) { // the longest scenes first, each to the share with the least to draw so far
+    const sums = Array(+share[2]).fill(0), mine = [];
+    for (const j of jobs.slice().sort((a, b) => b.frames - a.frames)) {
+      const k = sums.indexOf(Math.min(...sums));
+      sums[k] += j.frames;
+      if (k === share[1] - 1) mine.push(j);
+    }
+    jobs = mine;
+    if (!jobs.length) { console.log(`nothing to record in part ${part}`); fs.rmSync(tmp, { recursive: true, force: true }); return; }
+  }
   const JOBS = Math.max(1, Math.min(jobs.length, +process.env.JOBS || Math.min(8, Math.round(os.cpus().length * 0.75))));
   const work = jobs.reduce((k, j) => k + j.frames, 0);
-  console.log(`${name}: ${(only ? [langs[0]] : langs).join(", ")}, ${only ? "scene " + only : (total / FPS).toFixed(1) + " s"} at ${FPS} fps, ` +
+  console.log(`${name}: ${(only ? [langs[0]] : langs).join(", ")}, ${only ? "scene " + only : (total / FPS).toFixed(1) + " s"}${share ? `, part ${part} (${jobs.map((j) => j.sc.id).join(", ")})` : ""} at ${FPS} fps, ` +
     `${SIZE.w * SCALE}×${SIZE.h * SCALE}: ${work} frames, ${JOBS} at a time`);
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
@@ -412,9 +451,7 @@ async function main() {
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", jobs[0].video,
         "-vf", `select='not(mod(n\\,${Math.max(1, FPS / 2)}))',scale=${SHORT ? "180:320" : "426:240"},tile=${SHORT ? "6x2" : "3x4"}`, "-frames:v", "1", sheet]);
       console.log("Contact sheet:", path.relative(ROOT, sheet));
-    } else {
-      for (const lang of langs) assemble(tmp, jobs.filter((j) => j.lang === lang).sort((a, b) => a.i - b.i), name, lang);
-    }
+    } else if (!share) finish();
   } finally {
     try { await Promise.all(browsers.map((b) => b.close())); } finally { server.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }
   }

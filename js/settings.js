@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 54;
+const GAME_VERSION = 55;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -16,7 +16,7 @@ const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: "auto", autoQuality: true, smooth: true,
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
-  fps: false, camera: "high", map: true, tilt: false, damage: "hit", wind: true
+  fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false
 };
 // What each picture quality means: ratio the most pixels per CSS pixel, over drawing more pixels than the screen has
 // (smoother edges), shadow the shadow map, sharp how finely textures are read at a slant, grass and lupins. How far
@@ -60,7 +60,7 @@ const CAMS = {
   chase: { D: 8.5, H: 4, ahead: 9, up: 1.5, port: [11, 6] },
   low: { D: 6.5, H: 2.4, ahead: 12, up: 1.6, port: [8.5, 3.2] }
 };
-if (!CAMS[SETTINGS.camera]) SETTINGS.camera = "high";
+if (!CAMS[SETTINGS.camera]) SETTINGS.camera = SETTINGS_DEFAULT.camera;
 // the damage bar in the race: "hit" for a few seconds after new damage, "always" while the car is damaged, or "off"
 const DAMAGE_SHOW = ["hit", "always", "off"];
 if (!DAMAGE_SHOW.includes(SETTINGS.damage)) SETTINGS.damage = "hit";
