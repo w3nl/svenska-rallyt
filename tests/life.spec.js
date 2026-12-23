@@ -190,9 +190,10 @@ test("a forest level is real forest along the road, open land stays open, and no
     for (const lv of Object.keys(LEVELS)) {
       buildWorld(lv);
       const trees = obstacles.filter((o) => o.kind === "tree");
-      // trees within 40 m of the road's edge, per km of road outside a town (cityK: houses stand there instead), and
+      // trees within 40 m of the road's edge, per km of road outside a town (cityK: houses stand there instead)
+      // and outside an open mine (bare rock), and
       // where a level has its forest only along some stretches (groves) on those, and apart from them in the open land
-      const inWood = (i) => !T.groves || T.groves.some(([a, b]) => i >= a * M && i <= b * M);
+      const inWood = (i) => !inPit(S[i].x, S[i].z) && (!T.groves || T.groves.some(([a, b]) => i >= a * M && i <= b * M));
       const perKm = (road) => trees.filter((o) => road.some((q) => Math.hypot(o.x - q.x, o.z - q.z) < W / 2 + 40)).length / (T.len / 1000 * road.length / M);
       const near = perKm(S.filter((q, i) => !cityK[i] && inWood(i))), open = T.groves ? perKm(S.filter((q, i) => !cityK[i] && !inWood(i))) : 0;
       out[lv] = { forest: T.treeline ? 0 : T.forest || 0, near, open, onRoad: trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 4).length, drawn: life.trees.reduce((n, k) => n + k.n, 0) };

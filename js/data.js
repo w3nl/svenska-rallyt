@@ -389,7 +389,7 @@ LEVELS.dalsland = {
 // spiral that lies between the turns of the first, and out through the forest again.
 LEVELS.falun = {
   name: "Falun", season: "host", time: "nacht", seed: 283, samples: 2100,
-  desc: { nl: "Herfstnacht: in een spiraal van lampen de kopermijn in", en: "Autumn night: a spiral of lamps down into the copper mine", sv: "Höstnatt: en spiral av lampor ner i koppargruvan" },
+  desc: { nl: "In een spiraal van lampen de kopermijn in", en: "Down a spiral of lamps into the copper mine", sv: "Ner i koppargruvan längs en spiral av lampor" },
   gravel: true, road: 0x8a6a55, mark: 0x5e4436, berm: 0x8f6a4c, dust: 0xa87a5a, fog: [130, 720], hemi: [0x6b80b4, 0x2a2220, 0.42], clouds: 0.3,
   // the start, the forest in the east, the two legs in the north; the first spiral (from the rim in the north, once
   // round by the west and the south to the floor in the east); between the pools; the second spiral, the first one's mirror

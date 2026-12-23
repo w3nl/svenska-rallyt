@@ -365,9 +365,9 @@ test("Falun: a night lap down a spiral into the copper mine and up another", asy
   await backTo(page, "Falun");
   await trackBuilt(page);
   for (const [lang, text] of [
-    ["nl", "Herfstnacht: in een spiraal van lampen de kopermijn in"],
-    ["sv", "Höstnatt: en spiral av lampor ner i koppargruvan"],
-    ["en", "Autumn night: a spiral of lamps down into the copper mine"]
+    ["nl", "In een spiraal van lampen de kopermijn in"],
+    ["sv", "Ner i koppargruvan längs en spiral av lampor"],
+    ["en", "Down a spiral of lamps into the copper mine"]
   ]) {
     await page.evaluate((lang) => setLang(lang), lang);
     await expect(page.locator("#lDesc")).toContainText(text);
