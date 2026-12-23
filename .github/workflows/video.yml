@@ -1,6 +1,6 @@
 # Makes the promo video and the YouTube Short from the game itself (tools/promo-video.js), only when started by hand:
-# Actions → "Make the promo videos" → Run workflow. Every language is a job on a runner of its own, and every job
-# records its scenes side by side (JOBS, from the runner's threads). The videos come as artifacts of the run (one per
+# Actions → "Make the promo videos" → Run workflow. Drawing is slow without a graphics card, so the scenes of a
+# video are shared out over several runners (PART), and a last job puts them together (PART=join). The videos come as artifacts of the run (one per
 # kind and language); nothing is committed. See "The promo video and the YouTube Short" in docs/store-listings.md.
 name: Make the promo videos
 
@@ -36,6 +36,8 @@ jobs:
     outputs:
       kinds: ${{ steps.plan.outputs.kinds }}
       langs: ${{ steps.plan.outputs.langs }}
+      parts: ${{ steps.plan.outputs.parts }}
+      count: ${{ steps.plan.outputs.count }}
     steps:
       - id: plan
         env:
@@ -55,19 +57,26 @@ jobs:
             esac
           done
           [ -n "$langs" ] || { echo "::error::no language"; exit 1; }
+          # GitHub gives this account 20 runners at a time: share about 18 between the videos, and no more parts than
+          # there are scenes (14 in the Short)
+          videos=$(( $(echo "$kinds" | jq length) * $(echo "[$langs]" | jq length) ))
+          count=$(( 18 / videos )); [ "$count" -le 14 ] || count=14; [ "$count" -ge 1 ] || count=1
           echo "kinds=$kinds" >> "$GITHUB_OUTPUT"
           echo "langs=[$langs]" >> "$GITHUB_OUTPUT"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "parts=$(jq -cn "[range(1; $count + 1)]")" >> "$GITHUB_OUTPUT"
 
   record:
+    name: record (${{ matrix.kind }}, ${{ matrix.lang }}, ${{ matrix.part }}/${{ needs.plan.outputs.count }})
     needs: plan
     runs-on: ubuntu-latest
-    # about 20 to 25 minutes for one language at 2K and 60 fps on a standard runner; room for a slow day
-    timeout-minutes: 120
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         kind: ${{ fromJSON(needs.plan.outputs.kinds) }}
         lang: ${{ fromJSON(needs.plan.outputs.langs) }}
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -82,6 +91,49 @@ jobs:
           LANGS: ${{ matrix.lang }}
           FPS: ${{ inputs.fps }}
           SCALE: ${{ inputs.scale }}
+          PART: ${{ matrix.part }}/${{ needs.plan.outputs.count }}
+          PARTS: parts
+        run: npm run ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.kind }}-${{ matrix.lang }}-${{ matrix.part }}
+          path: parts/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  join:
+    name: join (${{ matrix.kind }}, ${{ matrix.lang }})
+    needs: [plan, record]
+    # also when a part of another video failed: PART=join itself says which scenes are missing
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(needs.plan.outputs.kinds) }}
+        lang: ${{ fromJSON(needs.plan.outputs.langs) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: part-${{ matrix.kind }}-${{ matrix.lang }}-*
+          path: parts
+          merge-multiple: true
+      - name: Put the scenes together
+        env:
+          LANGS: ${{ matrix.lang }}
+          FPS: ${{ inputs.fps }}
+          SCALE: ${{ inputs.scale }}
+          PART: join
+          PARTS: parts
         run: npm run ${{ matrix.kind }}
       - uses: actions/upload-artifact@v7
         with:
