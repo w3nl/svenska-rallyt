@@ -20,12 +20,12 @@ function statAdd(a, b) {
 function statRead() {
   let o = null; try { o = JSON.parse(store.get("stats", "null")); } catch (_) { /* broken: start again */ }
   const cars = {};
-  for (const { name } of CARS) { const a = statAdd(statAdd(statNew(), statOwn(statOwn(o, "cars"), name)), statOwn(statNow, name)); if (a.m || a.races || a.laps) cars[name] = a; }
+  for (const { name } of CARS) { const a = statAdd(statAdd(statNew(), statOwn(statOwn(o, "cars"), name)), statOwn(statNow, name)); if (a.m || a.s || a.races || a.laps) cars[name] = a; }
   return cars;
 }
 function statSave() {
   if (!Object.keys(statNow).length) return;
-  store.set("stats", JSON.stringify({ cars: statRead() })); statNow = {};
+  if (store.set("stats", JSON.stringify({ cars: statRead() }))) statNow = {}; // not stored (full, blocked): kept for the next time
 }
 const statMine = () => statNow[C.name] || (statNow[C.name] = statNew());
 // from stepCar(): one step of a race at speed v (m/s)

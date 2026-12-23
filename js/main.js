@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = localStorage.getItem("rallyt-" + k); return v === null ? d : v; } catch (_) { return d; } },
-  set(k, v) { try { localStorage.setItem("rallyt-" + k, v); } catch (_) {} }
+  set(k, v) { try { localStorage.setItem("rallyt-" + k, v); return true; } catch (_) { return false; } } // whether it was stored
 };
 const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math.floor(v / 60), s = v % 60; return m + ":" + (s < 10 ? "0" : "") + num(s, 2); };
 

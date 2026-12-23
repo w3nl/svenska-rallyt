@@ -75,3 +75,18 @@ test("two tabs add up, and broken storage does no harm", async ({ page }) => {
   });
   expect(r).toEqual([5020, 2, "0.0 km", "0.0 km", "0.0 km", "0.0 km", "0.0 km"]);
 });
+
+test("a save that fails keeps what you drove for the next one, and standing still counts as time", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    localStorage.removeItem("rallyt-stats"); statNow = {};
+    const set = Storage.prototype.setItem, stored = () => { const a = JSON.parse(localStorage.getItem("rallyt-stats") || "{}"); return a.cars && a.cars.Lodjur ? [a.cars.Lodjur.m, a.cars.Lodjur.s] : null; };
+    statDrive(30, 0); statSave(); const still = stored();
+    statDrive(10, 20);
+    Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
+    statSave(); const kept = statRead().Lodjur.m, failed = stored();
+    Storage.prototype.setItem = set;
+    statSave(); statSave();
+    return { still, kept, failed, after: stored() };
+  });
+  expect(r).toEqual({ still: [0, 30], kept: 200, failed: [0, 30], after: [200, 40] });
+});
