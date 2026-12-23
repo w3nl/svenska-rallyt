@@ -1,5 +1,6 @@
 # Builds the Android app (phone, tablet, Chromebook) with the game inside. On main every build becomes its own release
 # "android-v1.<run>" with svenska-rallyt.apk; with a fixed key in the secrets also a signed bundle (.aab) for Google Play.
+# A run started by hand on main also puts the bundle in Google Play, for internal testing (tools/play-upload.js).
 # See docs/android.md.
 name: Build the Android app
 # A run started by `npm run build:aab` carries its own id in its name, so that command finds its own run
@@ -17,6 +18,10 @@ on:
         description: "An id for this run (set by npm run build:aab); leave empty"
         required: false
         default: ""
+      play:
+        description: "Put it in Google Play (internal testing; only from main, needs the secret PLAY_SERVICE_ACCOUNT)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -158,3 +163,17 @@ jobs:
           fi
           gh release create "$TAG" svenska-rallyt.apk --target "$GITHUB_SHA" --latest=false --title "Android app $V (game v$G)" \
             --notes "Svenska Rallyt for Android (phone, tablet, Chromebook), version $V with game version $G. Install: see docs/android.md."
+
+      # Only when someone starts the workflow by hand on main and leaves "Put it in Google Play" on: never for a push or
+      # a pull request. Last, so the encrypted bundle above is there also when Google refuses it.
+      - name: Put the bundle in Google Play (internal testing)
+        if: github.event_name == 'workflow_dispatch' && inputs.play && github.ref == 'refs/heads/main' && env.HAS_KEY == 'true'
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT" ]; then
+            echo "::warning::Not in Google Play: first set the secret PLAY_SERVICE_ACCOUNT (see docs/android.md). The bundle is in the artifact rallyt-google-play."
+            exit 0
+          fi
+          G=$(grep -oP 'GAME_VERSION = \K[0-9]+' js/settings.js)
+          node tools/play-upload.js android/app/build/outputs/bundle/release/app-release.aab "1.$GITHUB_RUN_NUMBER (game v$G)"
