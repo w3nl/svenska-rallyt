@@ -323,6 +323,15 @@ const STR = {
   app: { nl: "App", en: "App", sv: "App" },
   install: { nl: "📲 Installeren als app", en: "📲 Install as an app", sv: "📲 Installera som app" },
   installedAlready: { nl: "✓ Je speelt al als app", en: "✓ You are already playing as an app", sv: "✓ Du spelar redan som app" },
+  checkUpdate: { nl: "🔄 Controleren op updates", en: "🔄 Check for updates", sv: "🔄 Sök efter uppdateringar" },
+  updateBusy: { nl: "Even kijken…", en: "Checking…", sv: "Söker…" },
+  updateLatest: { nl: "✓ Je hebt de nieuwste versie ({v}).", en: "✓ You have the newest version ({v}).", sv: "✓ Du har den senaste versionen ({v})." },
+  updateLoading: { nl: "Er is een nieuwe versie. Die wordt nu opgehaald…", en: "There is a new version. Downloading it now…", sv: "Det finns en ny version. Den hämtas nu…" },
+  updateFailed: {
+    nl: "Controleren of ophalen lukte niet. Heb je internet? Deze versie blijft gewoon werken, ook offline.",
+    en: "Could not check or download. Are you online? This version keeps working, also offline.",
+    sv: "Det gick inte att söka eller hämta. Är du uppkopplad? Den här versionen fungerar ändå, även offline."
+  },
   installEmbedded: {
     nl: "Open het spel op w3nl.github.io/svenska-rallyt om het als app te installeren.",
     en: "Open the game at w3nl.github.io/svenska-rallyt to install it as an app.",

@@ -3,11 +3,11 @@
 // Offline first, one whole release at a time: every file of the game comes from the cache of this release (CACHE),
 // filled at install and never patched file by file, so a page never mixes files of two releases. Checking for a new
 // release is the browser's job and the page's (settings.js): it fetches sw.js past every HTTP cache when the game
-// opens, when it comes back to the front and every half hour. A changed sw.js (a new CACHE) installs the whole new
+// opens, when it comes back to the front or online, every half hour and when the player asks for it in the settings. A changed sw.js (a new CACHE) installs the whole new
 // release beside the old one, then takes over; the page reloads into it, or offers to (see newVersionReady()).
 // Raise CACHE together with GAME_VERSION in js/settings.js on every change to the game, and put new files in CORE
 // (tools/check.js checks both): without a new CACHE nobody gets the change.
-const CACHE = "rallyt-v65";
+const CACHE = "rallyt-v66";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "LICENSE", "css/game.css", "vendor/three.min.js", "vendor/trystero.min.js", "vendor/fonts/rubik-500.woff2", "vendor/fonts/rubik-800.woff2",
   "js/loading.js", "js/i18n.js", "js/settings.js", "js/audio.js", "js/data.js", "js/look.js", "js/models.js", "js/world.js", "js/city.js", "js/country.js", "js/sight.js", "js/collide.js", "js/input.js", "js/net.js", "js/connect.js", "js/help.js", "js/intro.js", "js/stats.js", "js/main.js",
