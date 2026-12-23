@@ -676,6 +676,24 @@ const FOLIAGE = {
       g.fillStyle = c === "#ffd92e" ? "#e09a10" : "#ffce2e"; g.beginPath(); g.arc(x + b, 128 - l, 2.6, 0, 6.3); g.fill();
     }
   }, 76),
+  // apple blossom: white flowers, pink at the back, a few young leaves between them
+  blossom: () => leafTex(256, 256, (g, r) => {
+    for (let i = 0; i < 330; i++) {
+      const a = r() * 6.28, d = Math.sqrt(r()) * 110, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, v = 0.72 + 0.28 * i / 330;
+      if (i % 5 === 0) { g.fillStyle = `rgb(${130 * v},${168 * v},${74 * v})`; g.beginPath(); g.ellipse(x, y, 9, 4.5, r() * 6, 0, 6.3); g.fill(); continue; }
+      const pink = r(); g.fillStyle = `rgb(${255 * v},${(232 - pink * 34) * v + 12},${(238 - pink * 18) * v + 8})`;
+      for (let p = 0; p < 5; p++) { const b = p * 1.257 + i; g.beginPath(); g.ellipse(x + Math.cos(b) * 4.6, y + Math.sin(b) * 4.6, 4.8, 3.6, b, 0, 6.3); g.fill(); }
+      g.fillStyle = "#e8c85a"; g.beginPath(); g.arc(x, y, 1.8, 0, 6.3); g.fill();
+    }
+  }, 79),
+  // rape in flower: green stalks with grey-green leaves low down, a loose head of yellow flowers on top
+  rape: () => leafTex(256, 256, (g, r) => {
+    for (let i = 0; i < 30; i++) {
+      const x = 18 + r() * 220, l = 150 + r() * 92, b = (r() - 0.5) * 30, v = 0.7 + 0.35 * i / 30; g.strokeStyle = `rgb(${112 * v},${146 * v},${58 * v})`; g.lineWidth = 3.4; g.beginPath(); g.moveTo(x, 256); g.quadraticCurveTo(x, 256 - l * 0.6, x + b, 256 - l); g.stroke();
+      for (let q = 0; q < 4; q++) { g.fillStyle = `rgb(${98 * v},${134 * v},${76 * v})`; g.save(); g.translate(x + b * q * 0.1, 246 - q * 24); g.rotate((r() - 0.5) * 2.6); g.beginPath(); g.ellipse(0, -10, 5, 14, 0, 0, 6.3); g.fill(); g.restore(); }
+      for (let q = 0; q < 26; q++) { const u = r(), fx = x + b * (1 - u * 0.35) + (r() - 0.5) * (12 + u * 16), fy = 256 - l + u * 62 - 5; g.fillStyle = r() < 0.3 ? `rgb(${214 * v},${180 * v},18)` : `rgb(${Math.min(255, 268 * v)},${Math.min(236, 236 * v)},${34 * v})`; g.beginPath(); g.arc(fx, fy, 3 + r() * 2.4, 0, 6.3); g.fill(); }
+    }
+  }, 80),
   // a lupin's spike: rows of small flowers, light grey for its own colour
   lupin: () => leafTex(64, 256, (g, r) => {
     for (let y = 250; y > 8; y -= 6) { const u = (250 - y) / 242, w = 24 * (1 - u) ** 0.6 + 3; for (let i = 0; i < 9; i++) { const x = 32 + (r() * 2 - 1) * w, v = 150 + 100 * r() * (1 - Math.abs(x - 32) / 40); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(x, y, 5.5, 4, r() * 3, 0, 6.3); g.fill(); } }
