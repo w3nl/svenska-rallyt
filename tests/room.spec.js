@@ -707,3 +707,40 @@ test("under Connection you choose how you connect, your own TURN server and your
   expect(back).toMatchObject({ rtc: {}, turn: [] });
   expect(back.urls).toEqual(await page.evaluate(() => RELAYS));
 });
+
+test("a join keeps the connection you chose when you pressed it, also when you change it meanwhile", async ({ page }) => {
+  await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a);" }));
+  let answer; const asked = new Promise((res) => { answer = res; });
+  await page.route("https://keys.test/", async (route) => { await asked; await route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478"], username: "u", credential: "p" }] } }); });
+  await page.evaluate(() => {
+    window.__cfg = [];
+    window.__lib = { joinRoom(c) { __cfg.push(c); return { makeAction: () => ({ send: async () => {}, onMessage() {} }), onPeerJoin() {}, onPeerLeave() {}, leave: async () => {}, getSelf: async () => ({ peerId: "me" }) }; } };
+    saveNetOpts({ way: "turn", turn: "https://keys.test/" });
+    window.__join = netJoin("ABCDE", true);
+    saveNetOpts({ way: "direct" }); // changed while the keys are still on their way
+  });
+  answer();
+  const first = await page.evaluate(async () => { await __join; return [__cfg[0].turnConfig.length, __cfg[0].rtcConfig.iceTransportPolicy]; });
+  expect(first).toEqual([1, "relay"]); // all of it as chosen when joining, not half of each
+  const next = await page.evaluate(async () => { await netJoin("FGHIJ", true); return [__cfg[1].turnConfig.length, __cfg[1].rtcConfig.iceTransportPolicy || ""]; });
+  expect(next).toEqual([0, ""]); // the new choice counts for the next room
+});
+
+test("going back while a room is still being joined calls the join off, and the same code can be tried again", async ({ page }) => {
+  await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a);" }));
+  const r = await page.evaluate(async () => {
+    let rooms = 0, left = 0; const ready = [];
+    window.__lib = { joinRoom() { rooms++; return { makeAction: () => ({ send: async () => {}, onMessage() {} }), onPeerJoin() {}, onPeerLeave() {}, leave: async () => { left++; }, getSelf: () => new Promise((res) => ready.push(() => res({ peerId: "me" }))) }; } };
+    openTogether();
+    const early = netJoin("ABCDE", true); closeTogether(); // back before the library is there
+    openTogether();
+    const one = netJoin("ABCDE", true); // the same code again: only this one goes on
+    await early; while (!ready.length) await new Promise((res) => setTimeout(res, 10));
+    const opened = rooms;
+    window.appBack(); ready[0](); await one; // back while the room makes its keys
+    const back = [NET.code, netOn(), menuMode(), canStart(), left];
+    openTogether(); const two = netJoin("ABCDE", true); while (ready.length < 2) await new Promise((res) => setTimeout(res, 10)); ready[1](); await two;
+    return { opened, back, then: [NET.code, netOn(), rooms] };
+  });
+  expect(r).toEqual({ opened: 1, back: ["", false, "solo", true, 1], then: ["ABCDE", true, 2] });
+});
