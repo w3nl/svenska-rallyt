@@ -115,8 +115,9 @@ test("the menu and the HUD show the wind in every language", async ({ page }) =>
   await page.click('#langs [data-lang="en"]');
   await page.evaluate(() => setLevel("smaland", true));
   await expect(page.locator("#lWind")).toHaveText("🌬 Light wind from the south-west · 3,5\u00a0m/s".replace(",", "."));
-  await page.evaluate(() => setLevel("hogakusten", true));
+  await page.evaluate(() => { SETTINGS.wind = true; setLevel("hogakusten", true); }); // in the HUD only when switched on
   await startAndGo(page);
+  await expect(page.locator("#wind")).toBeVisible();
   await expect(page.locator("#windSpd")).toHaveText(/^1\d\u00a0m\/s$/);
   await expect(page.locator("#windArrow")).toHaveAttribute("style", /rotate\(-?\d+deg\)/);
   // in a tunnel the wind you feel drops to nothing

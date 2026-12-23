@@ -1,6 +1,6 @@
 // The menu: cars, seasons, languages, the settings screen, the controls screen and installing.
 const { test, expect } = require("@playwright/test");
-const { seed, inMenu, installFrameStepper, noErrors } = require("./helpers");
+const { seed, inMenu, startAndGo, installFrameStepper, noErrors } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -107,6 +107,16 @@ test("the chosen car is kept by its name; a number saved before the new cars sti
   await page.reload();
   await inMenu(page);
   expect(await page.evaluate(() => CARS[carI].name)).toBe(await page.evaluate(() => localStorage.getItem("rallyt-car")));
+});
+
+test("a new player starts with the camera behind the car and no wind in the HUD; a choice made before is kept", async ({ page }) => {
+  await startAndGo(page);
+  expect(await page.evaluate(() => { render(1, 1 / 60); return SETTINGS.camera; })).toBe("chase");
+  await expect(page.locator("#wind")).toBeHidden();
+  await seed(page, { settings: { quality: "low", camera: "high", wind: true } });
+  await startAndGo(page);
+  expect(await page.evaluate(() => { render(1, 1 / 60); return SETTINGS.camera; })).toBe("high");
+  await expect(page.locator("#wind")).toBeVisible();
 });
 
 test("the camera: chosen in the settings, kept, and C switches it in a race", async ({ page }) => {
