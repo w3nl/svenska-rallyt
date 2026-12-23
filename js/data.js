@@ -39,6 +39,7 @@ const TIMES = {
 // road, peaks of the mountains far away, river { a angle, off offset, w half-width, col, bridge: "wood" | "arch" },
 // gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights), clouds (0 a
 // clear sky … 1 many clouds; the season and the time of day set it too), rain, overcast (grey clouds and no sun disc),
+// falls { bridge, up, h } (a waterfall beside the river; with great: true the whole river falls over a cliff instead),
 // locks { bridge, up } (a canal lock in the river, `up` metres upstream of the given bridge, numbered from 0),
 // tunnels [[from, to], …] (lap fractions where the road goes through a mountain, with a rock cutting before and
 // after), sea (the coast on the east side: land beyond it drops into the sea; coast: how many metres past the road's
@@ -338,6 +339,23 @@ LEVELS.osterlen = {
     cots: [[0.055, 1], [0.077, -1], [0.128, -1], [0.216, 1], [0.243, -1], [0.497, -1], [0.56, 1], [0.61, -1], [0.685, 1], [0.81, -1], [0.87, 1], [0.912, 1], [0.96, -1]],
     avenue: [[0.066, 0.084], [0.206, 0.226], [0.597, 0.617], [0.905, 0.92]], orchard: [[0.65, 0.669, 0], [0.532, 0.545, -1], [0.948, 0.965, -1]]
   }
+};
+// Tännforsen in Jämtland, early on an autumn morning: a lap round the great waterfall, where the whole river falls over a
+// cliff. Past the birches in the valley and over the low bridge right in front of the fall, with a rainbow in its mist;
+// up a ladder of hairpins onto the red-brown fell, through a tunnel, over the river again above the fall and down
+// through the forest
+LEVELS.tannforsen = {
+  name: "Tännforsen", season: "host", seed: 241, samples: 1900,
+  desc: { nl: "Een grote waterval in de ochtendzon, met regenboog", en: "A great waterfall in the morning sun, with a rainbow", sv: "Ett stort vattenfall i morgonsol, med regnbåge" },
+  sky: 0xf0d2b4, fog: [170, 980], hemi: [0xffeedd, 0x6b5a48, 0.52], sun: [0xffcf94, 0.78], sunAt: [-92, 34, -30], dome: [0x5b95cf, 0xffd49a], clouds: 0.35,
+  route: [[560, -590, 60], [-300, -610, 70], [-570, -490, 60], [-620, -250, 50], [-465, -140, 40], [-385, 170, 50],
+    [-160, 215, 24], [-150, 281, 24], [-480, 330, 24], [-490, 398, 24], [-170, 440, 45], [40, 340, 45], [270, 440, 50], [560, 400, 60],
+    [610, 200, 55], [420, 110, 40], [420, -170, 45], [190, -230, 40], [150, -390, 40], [350, -440, 40], [560, -380, 45]],
+  // low in the valley and over the first bridge, up the hairpins to the fell, down to the river above the fall, and
+  // down past it to the start
+  rise: (u) => 5 + 57 * smooth01((u - 0.28) / 0.21) - 22 * smooth01((u - 0.6) / 0.085) - 35 * smooth01((u - 0.735) / 0.16) + 1.3 * Math.sin(u * Math.PI * 38),
+  hills: 28, peaks: 210, treeline: 46, pines: 0.4, reindeer: true, tunnels: [[0.572, 0.6]],
+  river: { a: 0, off: 0, w: 17, col: 0x3f7f98, bridge: "wood", bend: 0.45 }, falls: { great: true, bridge: 0, up: 110, h: 30 }, forest: 0.85, wind: [250, 5]
 };
 // Arjeplog in Lapland in the blue hour of a winter afternoon: a point-to-point stage of some 10 km. From the village
 // through snow-laden spruce forest and over the first jump, down onto the frozen lake and across it on a ploughed

@@ -310,6 +310,56 @@ test("Roslagen: a 10 km stage up the archipelago coast, with skerries, boathouse
   expect(r.lighthouse).toBeLessThan(120);
 });
 
+test("Tännforsen: the whole river falls over a cliff in front of the road, with a rainbow from downstream", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    setLevel("tannforsen", true);
+    const F = life.falls, at = (d, side = 0) => [F.x + F.dx * d + F.dz * side, F.z + F.dz * d - F.dx * side]; // d metres downstream
+    const bow = (d) => { [camera.position.x, camera.position.z] = at(d); stepFalls(3); return F.rainbow.visible; };
+    // the view from the road that comes up to the first bridge: no tree or house in the way
+    const first = S.findIndex((s, i) => bridgeK[i]), s = S[first - Math.round(100 / (T.len / M))], l = Math.hypot(F.x - s.x, F.z - s.z);
+    const inView = obstacles.filter((o) => ["tree", "house"].includes(o.kind) && (() => {
+      const a = ((o.x - s.x) * (F.x - s.x) + (o.z - s.z) * (F.z - s.z)) / l, b = Math.abs((o.x - s.x) * (F.z - s.z) - (o.z - s.z) * (F.x - s.x)) / l;
+      return a > 10 && a < l && b < 6;
+    })()).length;
+    const bridges = []; for (let i = 1; i < M; i++) if (bridgeK[i] && !bridgeK[i - 1]) {
+      let clear = null; // the least height over real water under this bridge
+      for (let j = i; bridgeK[j]; j++) { const w = waterAt(S[j].x, S[j].z); if (w !== null) clear = Math.min(clear ?? 1e9, S[j].y - w); }
+      bridges.push(clear);
+    }
+    return {
+      h: F.h, above: waterAt(...at(-15)) - F.y, below: waterAt(...at(15)) - F.y, landUp: groundY(...at(-20, 32)) - F.y, landDown: groundY(...at(20, 32)) - F.y,
+      bow: [bow(100), bow(-100)], near: fallsNear(F.x, F.z), inView, bridges, dist: Math.hypot(F.x - S[first].x, F.z - S[first].z)
+    };
+  });
+  expect(r.above).toBeGreaterThan(r.h - 0.5);
+  expect(r.below).toBeLessThan(0.5);
+  expect(r.landUp - r.landDown).toBeGreaterThan(18);
+  expect(r.bow).toEqual([true, false]);
+  expect(r.near).toBe(1);
+  expect(r.inView).toBe(0);
+  expect(r.dist).toBeLessThan(160);
+  expect(r.bridges.length).toBe(2);
+  for (const y of r.bridges) { expect(y).not.toBeNull(); expect(y).toBeGreaterThan(2); } // the decks clear the water, also above the fall
+  // a car driven from below at the cliff beside the water is stopped by the rock
+  await startAndGo(page);
+  const past = await page.evaluate(() => {
+    windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const F = life.falls, out = [];
+    for (const side of [-34, 34]) {
+      const x = F.x + F.dx * 40 + F.dz * side, z = F.z + F.dz * 40 - F.dx * side;
+      Object.assign(st, { x, z, h: Math.atan2(-F.dx, -F.dz), vx: -F.dx * 25, vz: -F.dz * 25, w: 0, sunk: 0, air: 0, vy: 0, idx: nearest(x, z, 0, M) });
+      let far = 1e9;
+      run(180, () => { input.gas = 1; far = Math.min(far, (st.x - F.x) * F.dx + (st.z - F.z) * F.dz); });
+      out.push(far);
+    }
+    input.gas = 0; return out;
+  });
+  for (const far of past) { // on both banks: up to the cliff, and not through it
+    expect(far).toBeGreaterThan(0);
+    expect(far).toBeLessThan(15);
+  }
+});
+
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
   test.setTimeout(120000);
   await page.click("#lPrev");

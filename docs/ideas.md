@@ -20,7 +20,7 @@ Last checked against the code: 23 December 2026.
 
 - **The forests and lakes inland of Göteborg.**
 - **A Värmland rally stage in winter**, over a frozen lake (`icelake` is there to use).
-- **Tännforsen**, the great waterfall of Jämtland, and falls on other rivers (`falls` is there to use).
+- **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
 - **Puddles** that splash and pull at the wheel in the rain.
 
@@ -61,7 +61,7 @@ Last checked against the code: 23 December 2026.
 - **Towns** (`js/city.js`): Trollhättan (steel bridges, a canal lock, a waterfall, the car factory), Göteborg (the harbour, the suspension bridge, the sea) and Stockholm (Christmas Eve: the town hall, the quays, strings of lights and a Christmas market).
 - **Coasts**: Gotland (sea stacks, mills), Höga Kusten, Roslagen (skerries, boathouses, a lighthouse).
 - **The far south in May**: Österlen (`js/country.js`), with rape fields to drive through.
-- **Mountains and the north**: Jämtland, Abisko, the Stekenjokk pass, and Arjeplog's ice road over a frozen lake.
+- **Mountains and the north**: Jämtland, Abisko, the Stekenjokk pass, Arjeplog's ice road over a frozen lake, and Tännforsen, where the whole river falls over a cliff (`falls.great`).
 - **Tunnels** with an echo: `tunnels`, `tunnelEcho()`. **Waterfalls**, also a frozen one: `falls`.
 - **Rain and a misty, overcast dusk**: `rain`, `overcast`.
 - **Real Swedish forest and wildlife**: deep woods, moose and reindeer that cross behind a warning sign and run from a car: `forest`, `crosser()`, `stepFlight()`.
