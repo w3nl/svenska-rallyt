@@ -367,7 +367,8 @@ function showView() {
   if (v === "together") slot.appendChild($("levels")); else c.insertBefore($("levels"), $("carPick"));
 }
 function openTogether() { togetherOpen = true; showView(); opt("newCode", (b) => b.focus({ preventScroll: true })); }
-function closeTogether() { togetherOpen = false; hideMismatch(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
+// (back while a room is still being joined calls that off too, or it would pull you in later)
+function closeTogether() { if (NET.code && !NET.room) netLeave(); togetherOpen = false; hideMismatch(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
 opt("togetherBtn", (b) => (b.onclick = openTogether));
 opt("mpBack", (b) => (b.onclick = closeTogether));
 

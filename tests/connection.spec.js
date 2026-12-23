@@ -54,7 +54,7 @@ test("the verdict goes by how you chose to connect in the game", async ({ page, 
   // Direct: a TURN server that works is not used, so it does not count
   await open(page, { stun: false, turn: ["udp", "tls"], way: "direct" });
   await expect(step(page, "keys")).toHaveText("not used: you chose Direct in the game");
-  await expect(page.locator("#summary")).toContainText("allows no connection to the outside");
+  await expect(page.locator("#summary")).toContainText("a direct connection does not work here. Choose Automatic");
   // Through a server: without a TURN server that works there is no race, however well a direct connection goes
   const other = await context.newPage();
   await open(other, { stun: true, way: "turn" });

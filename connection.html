@@ -64,6 +64,7 @@ const S = {
   sumTurn: { nl: "Samen racen kan op dit netwerk, ook als een directe verbinding niet lukt.", en: "Racing together works on this network, also when a direct connection fails.", sv: "Det går att köra tillsammans på det här nätverket, även när en direkt anslutning misslyckas." },
   sumDirect: { nl: "Samen racen lukt meestal op dit netwerk, maar niet met iedereen: er is geen omweg als een directe verbinding niet lukt.", en: "Racing together usually works on this network, but not with everyone: there is no way round when a direct connection fails.", sv: "Det går oftast att köra tillsammans på det här nätverket, men inte med alla: det finns ingen omväg när en direkt anslutning misslyckas." },
   sumTurnOnly: { nl: "Je koos in het spel om alleen via een server (TURN) te verbinden, en dat lukt hier niet. Kies Automatisch bij Verbinding, of vul een TURN-server in die werkt.", en: "You chose in the game to connect only through a server (TURN), and that does not work here. Choose Automatic under Connection, or fill in a TURN server that works.", sv: "Du valde i spelet att bara ansluta via en server (TURN), och det fungerar inte här. Välj Automatiskt under Anslutning, eller fyll i en TURN-server som fungerar." },
+  sumDirectOnly: { nl: "Je koos in het spel om alleen rechtstreeks te verbinden, maar een directe verbinding lukt hier niet. Kies Automatisch bij Verbinding en test opnieuw.", en: "You chose in the game to connect only directly, but a direct connection does not work here. Choose Automatic under Connection and test again.", sv: "Du valde i spelet att bara ansluta direkt, men en direkt anslutning fungerar inte här. Välj Automatiskt under Anslutning och testa igen." },
   sumBlocked: { nl: "Dit netwerk laat geen verbinding naar buiten toe. Samen racen lukt hooguit met iemand op hetzelfde netwerk; probeer anders mobiel internet.", en: "This network allows no connection to the outside. Racing together works at most with someone on the same network; otherwise try mobile data.", sv: "Det här nätverket tillåter ingen anslutning utåt. Det går på sin höjd att köra med någon på samma nätverk; prova annars mobildata." }
 };
 const langs = ["nl", "en", "sv"];
@@ -168,7 +169,7 @@ async function run() {
       return ok.some(Boolean);
     };
     const [n, direct, round] = await Promise.all([relays(), stun(), turn()]);
-    if (!n) sum("bad", "sumNoRelay"); else if (round) sum("ok", "sumTurn"); else if (game.way === "turn") sum("bad", "sumTurnOnly"); else if (direct) sum("warn", "sumDirect"); else sum("bad", "sumBlocked");
+    if (!n) sum("bad", "sumNoRelay"); else if (round) sum("ok", "sumTurn"); else if (game.way === "turn") sum("bad", "sumTurnOnly"); else if (direct) sum("warn", "sumDirect"); else if (game.way === "direct") sum("bad", "sumDirectOnly"); else sum("bad", "sumBlocked");
   } catch (_) { sum("bad", "sumNoRelay"); }
   finally { $("go").disabled = false; }
 }

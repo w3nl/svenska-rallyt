@@ -40,7 +40,7 @@ const RELAYS = [
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
 const NET_PROTO = 21; // 21: Trollhättan has a town and a factory: other obstacles; 20: off the road cars go faster than in 19 (OFF_DRAG) and the land has an edge (edgeAt()); 19: forests and wildlife crossings: other obstacles (knocks are shared by number), the car turns round its rear axle
 
-const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "", began: "", startAt: 0 };
+const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "", began: "", startAt: 0, tries: 0 };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
 // A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
@@ -175,6 +175,7 @@ async function netJoin(code, host) {
   code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (!code) return;
   netLeave();
+  const no = NET.tries; // netLeave() counts on: then this join is over, also when the same code is tried again
   NET.code = code;
   NET.host = roomHost(code, host);
   NET.fresh = true; NET.late = false;
@@ -183,11 +184,11 @@ async function netJoin(code, host) {
   const keys = turnServers(opts); // asked for while the library loads
   let lib;
   try { lib = await import(TRYSTERO_URL); }
-  catch (e) { NET.code = ""; netStatus(t("noLib")); return; }
+  catch (e) { if (NET.tries === no) { NET.code = ""; netStatus(t("noLib")); } return; }
   // Trystero refuses to join a room again until it has finished leaving it
   await NET.leaving;
   const turn = await keys;
-  if (NET.code !== code) return; // left or joined another room meanwhile
+  if (NET.tries !== no) return; // left or joined another room meanwhile
   if (typeof RTCPeerConnection === "undefined") { NET.code = ""; netStatus(t("noRtc")); return; }
   NET.relays = lib.getRelaySockets || null;
   if (opts.way === "turn" && !turn.length) { NET.code = ""; netStatus(t("noTurn")); return; } // only through TURN, and there is none
@@ -290,7 +291,7 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
 }
 
 function netLeave() {
-  const was = NET.room || NET.joining; NET.joining = null;
+  const was = NET.room || NET.joining; NET.joining = null; NET.tries++;
   if (was) { try { NET.leaving = Promise.resolve(was.leave()).catch(() => {}); } catch (_) {} }
   for (const id in NET.peers) removePeer(id);
   NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.pend = null; NET.race = ""; NET.top = ""; NET.epoch = 0;

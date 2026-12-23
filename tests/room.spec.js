@@ -725,3 +725,22 @@ test("a join keeps the connection you chose when you pressed it, also when you c
   const next = await page.evaluate(async () => { await netJoin("FGHIJ", true); return [__cfg[1].turnConfig.length, __cfg[1].rtcConfig.iceTransportPolicy || ""]; });
   expect(next).toEqual([0, ""]); // the new choice counts for the next room
 });
+
+test("going back while a room is still being joined calls the join off, and the same code can be tried again", async ({ page }) => {
+  await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a);" }));
+  const r = await page.evaluate(async () => {
+    let rooms = 0, left = 0; const ready = [];
+    window.__lib = { joinRoom() { rooms++; return { makeAction: () => ({ send: async () => {}, onMessage() {} }), onPeerJoin() {}, onPeerLeave() {}, leave: async () => { left++; }, getSelf: () => new Promise((res) => ready.push(() => res({ peerId: "me" }))) }; } };
+    openTogether();
+    const early = netJoin("ABCDE", true); closeTogether(); // back before the library is there
+    openTogether();
+    const one = netJoin("ABCDE", true); // the same code again: only this one goes on
+    await early; while (!ready.length) await new Promise((res) => setTimeout(res, 10));
+    const opened = rooms;
+    window.appBack(); ready[0](); await one; // back while the room makes its keys
+    const back = [NET.code, netOn(), menuMode(), canStart(), left];
+    openTogether(); const two = netJoin("ABCDE", true); while (ready.length < 2) await new Promise((res) => setTimeout(res, 10)); ready[1](); await two;
+    return { opened, back, then: [NET.code, netOn(), rooms] };
+  });
+  expect(r).toEqual({ opened: 1, back: ["", false, "solo", true, 1], then: ["ABCDE", true, 2] });
+});
