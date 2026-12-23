@@ -660,7 +660,7 @@ function* worldSteps(key) {
   yield;
   if (open) {
     iceAt = () => false;
-    iceMap = openLake({ dam, lakeK, openK, iceY, w: T.lake.w, isles: lakeIsles, keep }, add);
+    iceMap = yield* openLake({ dam, lakeK, openK, iceY, w: T.lake.w, isles: lakeIsles, keep }, add);
   } else if (lakeK) {
     iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY;
     const G2 = 8, xs = [], zs = [];
@@ -2217,14 +2217,14 @@ function softDot() {
 // The open big lake (lake in LEVELS): its water, the causeway the road runs on (its stone sides, drawn at the very height
 // the car stands on, groundY(); the land's own coarse mesh lies under them), reeds and water lilies where it is
 // shallow, and canoes. Returns the map's lake. It uses ownRnd(), so nothing else moves.
-function openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
+function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   const r = ownRnd(T.seed + 5), low = SETTINGS.quality === "low";
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   S.forEach((s, i) => { if (dam[i]) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); } });
   x0 -= w * 1.3; x1 += w * 1.3; z0 -= w * 1.3; z1 += w * 1.3;
   // the water: a sheet a little larger than the lake, its edge under the bank
   const C = 16, nx = Math.ceil((x1 - x0) / C) + 1, nz = Math.ceil((z1 - z0) / C) + 1, k = new Float32Array(nx * nz), pos = [], idx = [];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * C, z = z0 + j * C; pos.push(x, iceY, z); k[j * nx + i] = openK(x, z); }
+  for (let j = 0; j < nz; j++, yield) for (let i = 0; i < nx; i++) { const x = x0 + i * C, z = z0 + j * C; pos.push(x, iceY, z); k[j * nx + i] = openK(x, z); }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (Math.max(k[a], k[a + 1], k[a + nx], k[a + nx + 1]) > 0) idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
   const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); wg.setIndex(idx); wg.computeVertexNormals();
   const water = add(new THREE.Mesh(wg, waterMat(T.lake.col || 0x24465c))); water.name = "openLake"; water.receiveShadow = true;
@@ -2234,6 +2234,7 @@ function openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
     const p = [], col = [], ix = [], n = D.length; let row = 0;
     for (let i = 1; i < M - 1; i++) {
       if (!dam[i] && !dam[i - 1] && !dam[i + 1]) { row = 0; continue; }
+      if (i % 20 === 0) yield;
       const s = S[i];
       D.forEach((d, j) => {
         const o = (W / 2 + d) * side, x = s.x + s.nx * o, z = s.z + s.nz * o, end = 1 - Math.min(1, openK(x, z) * 4); // (where the shore begins it sinks into the land)
@@ -2249,6 +2250,7 @@ function openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   // big stones along the waterline of the causeway (small things in the water: nothing to bump into)
   const on = []; for (let i = 0; i < M; i++) if (dam[i]) on.push(i);
   const rocks = [], reeds = [], pads = [];
+  yield;
   for (const i of on) for (const side of [-1, 1]) for (let q = 0; q < 2; q++) {
     const s = S[i], o = (W / 2 + 7.4 + r() * 2.6) * side, x = s.x + s.nx * o + (r() - 0.5) * 2, z = s.z + s.nz * o + (r() - 0.5) * 2, y = groundY(x, z);
     if (y < iceY + 0.4 && y > iceY - 1.6) rocks.push([x, y, z, 0.35 + r() * 0.6]);
@@ -2258,6 +2260,7 @@ function openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   rm.receiveShadow = true;
   // reeds and lilies grow in beds: where a slow pattern of the place is high, in the shallows
   for (let q = 0; q < (low ? 8000 : 24000); q++) {
+    if (q % 500 === 0) yield;
     const i = on[Math.floor(r() * on.length)], s = S[i], o = (q % 3 ? w * (0.65 + r() * 0.5) : W / 2 + 9 + r() * 5) * (r() < 0.5 ? -1 : 1), x = s.x + s.nx * o + (r() - 0.5) * 3, z = s.z + s.nz * o + (r() - 0.5) * 3, bed = Math.sin(x * 0.041 + 1) + Math.sin(z * 0.037 - x * 0.013);
     if (Math.abs(bed) < 0.7 || !(lakeK(x, z) > 0)) continue;
     const y = groundY(x, z);
@@ -2274,6 +2277,7 @@ function openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
     if (i % 5 === 0) { dummy.position.y = iceY + 0.13; dummy.scale.setScalar(1); dummy.updateMatrix(); flower.setMatrixAt(i / 5, dummy.matrix); }
   });
   // canoes on slow rounds, two people paddling in each (life.boats: placed by the clock, the same for every player)
+  yield;
   const wood = mat(0x9a7a56, { tex: "wood" }), coat = [0xd8322b, 0x1f4f8a, 0xe0b23c, 0x2f5a3a];
   for (let q = 0, n = 0; q < 400 && n < 5; q++) {
     const s = S[on[Math.floor((0.12 + 0.76 * r()) * on.length)]], R = 14 + r() * 14, o = (R + 20 + r() * w * 0.2) * (n % 2 ? 1 : -1), x = s.x + s.nx * o, z = s.z + s.nz * o;
@@ -2292,7 +2296,7 @@ function openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
     life.boats.push({ g, heel, sail: new THREE.Group(), x, z, y: iceY, ph: r() * 6, r: R, canoe: true }); n++;
   }
   const pts = [];
-  for (let z = z0; z <= z1; z += 12) for (let x = x0; x <= x1; x += 12) if (waterAt(x, z) === iceY) pts.push([x, z]);
+  for (let z = z0; z <= z1; z += 12, yield) for (let x = x0; x <= x1; x += 12) if (waterAt(x, z) === iceY) pts.push([x, z]);
   return { pts, cell: 12, open: true };
 }
 // a canoe's hull, 5 m long: pointed and swept up at both ends

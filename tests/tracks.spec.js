@@ -363,6 +363,7 @@ test("Tännforsen: the whole river falls over a cliff in front of the road, with
 test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Dalsland");
+  await trackBuilt(page);
   for (const [lang, text] of [
     ["nl", "Midzomernacht: over een smalle dam dwars door het meer"],
     ["sv", "Midsommarnatt: en smal vägbank tvärs över sjön"],
