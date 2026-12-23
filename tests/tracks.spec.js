@@ -415,7 +415,8 @@ test("bridges lie on straight stretches away from the start and never in a tunne
   test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
-    let len = 0; for (let i = 0; i < M; i++) len += Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z);
+    let len = 0; for (let i = 0; i < (T.stage ? M - 1 : M); i++) len += // (nothing joins a stage's two ends)
+      Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z);
     const step = len / M, head = (i) => Math.atan2(S[(i + M) % M].tx, S[(i + M) % M].tz), dh = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
     const bridges = [];
     for (let i = 0; i < M; i++) if (bridgeK[i] && !bridgeK[(i + M - 1) % M]) {
