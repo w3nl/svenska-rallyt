@@ -23,9 +23,10 @@ test("the first Start plays the intro, a key skips it and the race starts", asyn
   const after = await page.evaluate(() => {
     run(30); INTRO.at -= 1000;
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
-    return [mode, countdown > 0, !!INTRO, localStorage.getItem("rallyt-intro")];
+    return [!!INTRO, localStorage.getItem("rallyt-intro")];
   });
-  expect(after).toEqual(["race", true, false, "1"]);
+  expect(after).toEqual([false, "1"]);
+  await page.waitForFunction(() => mode === "race" && countdown > 0, null, { timeout: 40_000 }); // your own track first, under its photo
   await expect(page.locator("#intro")).toBeHidden();
   // seen once: the next Start races straight away
   await page.evaluate(() => { toMenu(); document.getElementById("go").click(); });
@@ -57,13 +58,52 @@ test("the intro plays all its shots by itself and gives back the track and car y
   expect(seen.shots).toEqual(film.map((_, i) => i));
   expect(seen.mode).toBe("menu"); // the 🎬 button goes back to the menu, not into a race
   expect([seen.level, seen.car, seen.hidden, seen.vis]).toEqual(["jamtland", "Örn", true, true]);
-  expect(await page.evaluate(() => T.key)).toBe("jamtland");
+  await page.waitForFunction(() => worldReady("jamtland"), null, { timeout: 40_000 }); // built under its photo, in the menu
   expect(new Set(seen.views.map((f) => f.lv)).size).toBe(new Set(film).size); // every level the film visits
   for (const f of seen.views) {
     expect(f.off).toBeLessThan(6);
     expect(f.cam).toBeGreaterThan(-0.5);
   }
   await expect(page.locator("#menu")).toBeVisible();
+});
+
+test("in Trollhättan and Göteborg drive only the cars of that town: in the intro, the videos and the loading pictures", async ({ page }) => {
+  await seed(page);
+  const { home, cars, shots } = await page.evaluate(() => ({ home: HOME_CARS, cars: CARS.map((c) => c.name), shots: INTRO_SHOTS }));
+  expect(Object.values(home).flat().sort()).toEqual([...cars].sort()); // every car has its town, once
+  const read = (f) => require("fs").readFileSync(require("path").join(__dirname, "..", "tools", f), "utf8").split("\n");
+  const lines = [...shots.map((s) => JSON.stringify(s)), ...read("promo-video.js"), ...read("scenes.js")];
+  for (const town of Object.keys(home)) {
+    const here = lines.filter((l) => new RegExp(`"${town}"|^\\s*${town}: \\{`).test(l) && /cars?"?: ?["[]/.test(l));
+    expect(here.length, town).toBeGreaterThanOrEqual(3);
+    for (const l of here) for (const c of cars) if (l.includes(`"${c}"`)) expect(home[town], l).toContain(c);
+  }
+});
+
+test("between two levels their photo is there while the next one is built, never a black picture", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    const at = () => ({ pic: $("introPic").getAttribute("src"), k: +$("introPic").style.opacity, black: +$("introFade").style.opacity, cap: +$("introCap").style.opacity });
+    openIntro(null); introReady(); const out = {};
+    run(120); render(1, 1 / 60); out.film = at();
+    run(INTRO.plan.steps - INTRO.n - 1); render(1, 1 / 60); out.end = at();
+    run(1); out.wait = [INTRO.i, !!INTRO.plan, at()];
+    let n = 0; const from = performance.now();
+    while (introLoads() && performance.now() - from < 20000) n++;
+    out.pieces = n; out.lv = T.key; out.loaded = at();
+    run(1); render(1, 1 / 60); out.start = at();
+    INTRO.at -= 1000; skipIntro(); out.mode = [mode, !!INTRO];
+    return out;
+  });
+  const pic = "icons/scenes/dalarna.webp";
+  expect(r.film).toMatchObject({ pic, k: 0, black: 0, cap: 1 });
+  expect(r.end.pic).toBe(pic); expect(r.end.k).toBeGreaterThan(0.9); expect(r.end.black).toBe(0);
+  expect(r.wait).toMatchObject([1, false, { pic, k: 1 }]);
+  expect(r.pieces).toBeGreaterThan(10); expect(r.lv).toBe("dalarna");
+  expect(r.loaded).toMatchObject({ pic, k: 1, black: 0, cap: 1 });
+  expect(r.start.k).toBeGreaterThan(0.9); expect(r.start.black).toBe(0);
+  expect(r.mode).toEqual(["menu", false]);
 });
 
 test("a tap skips the intro; the skip button and captions speak the player's language", async ({ page }) => {

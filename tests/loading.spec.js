@@ -27,7 +27,7 @@ test("a picture of your track shows while the game starts, then the menu; the re
 test("going through the tracks shows their pictures, and builds only the one you stop at", async ({ page }) => {
   await seed(page);
   const r = await page.evaluate(() => {
-    window.built = []; const old = buildWorld; buildWorld = (k) => { window.built.push(k); old(k); };
+    window.built = []; const old = beginWorld; beginWorld = (k) => { window.built.push(k); old(k); };
     const out = []; for (let i = 0; i < 3; i++) { stepLevel(1); out.push([level, $("loadPic").getAttribute("src"), $("loading").className]); }
     return out;
   });
@@ -37,6 +37,28 @@ test("going through the tracks shows their pictures, and builds only the one you
   await trackBuilt(page);
   expect(await page.evaluate(() => window.built)).toEqual(["dalarna"]);
   await expect(page.locator("#loading")).toBeHidden();
+  noErrors(page);
+});
+
+test("the buttons keep working while a track is built: another pick drops it, and the world is the same however it is built", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(async () => {
+    const sum = () => obstacles.length + ":" + obstacles.reduce((a, o) => a + o.x * 3 + o.z, 0).toFixed(3) + ":" + groundY(120, 80).toFixed(4);
+    requestAnimationFrame = () => 0; clearTimeout(pickT);
+    buildWorld("goteborg"); const whole = sum();
+    beginWorld("goteborg"); let pieces = 0; do { pieces++; seed = 5; } while (!workWorld(4)); const same = sum() === whole;
+    // half a world, and then another pick: that one is built, with the car on its road
+    level = "goteborg"; beginWorld("goteborg"); workWorld(1); const half = worldOk;
+    stepLevel(1); const dropped = !BUILD && !worldOk; clearTimeout(pickT); pickT = 0;
+    let n = 0; while (!worldReady(level) && n++ < 5000) layWorld();
+    const shown = !$("loading").classList.contains("away"); // the photo is still there
+    while (layWorld() && n++ < 9000);
+    return { pieces, same, half, dropped, level, key: T.key, shown, away: $("loading").classList.contains("away"), off: roadDist(st.x, st.z) < W };
+  });
+  expect(r.pieces).toBeGreaterThan(20);
+  expect(r).toMatchObject({ same: true, half: false, dropped: true, level: "roslagen", key: "roslagen", shown: true, away: true, off: true });
+  // whatever reads the track half way gets a whole one first
+  expect(await page.evaluate(() => { beginWorld("smaland"); level = "smaland"; workWorld(1); run(1); render(1, 1 / 60); return worldReady("smaland"); })).toBe(true);
   noErrors(page);
 });
 
@@ -50,6 +72,14 @@ test("Start right after picking a track: its picture and name, and then the race
   expect(await page.evaluate(() => window.began)).toEqual(["varmland", false]);
   await expect(page.locator("#loading")).toBeHidden();
   noErrors(page);
+});
+
+test("how far a race is shows before its track is built, and is what the track turns out to be", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => ["dalarna", "goteborg"].map((k) => {
+    level = k; const early = lenLine(LEVELS[k]); buildWorld(k); return [early, lenLine(LEVELS[k])];
+  }));
+  for (const [early, late] of r) { expect(early).not.toBe(""); expect(early).toBe(late); }
 });
 
 test("a race that starts by itself (a room) never waits for the picture", async ({ page }) => {

@@ -37,7 +37,7 @@ function drawLevel(key) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const s of S) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
   x0 -= PAD; x1 += PAD; z0 -= PAD; z1 += PAD;
-  if (T.sea) x0 -= 120; // the coast lies east of the road (−x)
+  if (T.sea === "west") x1 += 120; else if (T.sea) x0 -= 120; // the coast lies east of the road (−x), or west
   const top = 46, W = Math.round((x1 - x0) / PX), H = Math.round((z1 - z0) / PX);
   // east to the right: x (west) runs from the right edge to the left
   const f = (x, z) => [(x1 - x) / PX, top + (z1 - z) / PX];

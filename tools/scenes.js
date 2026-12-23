@@ -14,7 +14,8 @@ const SHOTS = {
   hogakusten: { at: "tunnel", lead: 3, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], when: 0.45 },
   gotland: { at: 0.27, cam: "drone", cars: ["Svala", "Gulsparv", "Räv"], when: 0.75 },
   stekenjokk: { at: 0.72, cam: "drone", cars: ["Lodjur", "Hjort"], when: 0.45 },
-  trollhattan: { at: "bridge", lead: 2.6, cam: "side", cars: ["Hjort", "Örn"], when: 0.5 },
+  trollhattan: { at: 0.0, cam: "side", camAt: 0.5, camOff: 7, cars: ["Hjort", "Säl"], when: 0.5 },
+  goteborg: { at: 0.696, cam: "front", cars: ["Älg", "Falk", "Gulsparv"], when: 0.5 },
   roslagen: { at: 0.355, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], when: 0.7 },
   arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
 };
@@ -34,7 +35,7 @@ const SHOTS = {
       await page.evaluate(async () => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); PHOTOS.forEach(surface); await arrived(20000); });
       for (let key; (key = keys.shift());) {
         const url = await page.evaluate(async ([key, shot]) => {
-          openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
+          openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
           const draw = renderer.render; renderer.render = () => {};
           for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
           renderer.render = draw; render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame

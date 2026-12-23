@@ -48,7 +48,7 @@ TRACKS ACROSS SWEDEN, EACH ITS OWN LANDSCAPE
 ✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
 🌊 Höga Kusten: a steep coast by the sea, two tunnels through the rock and a hard sea wind.
 🌅 Gotland: a summer evening on the island, limestone gravel roads between stone walls, windmills and sea stacks.
-🏁 And more: point-to-point stages over the fells, up the archipelago coast and across a frozen lake, with new ones on the way.
+🏁 And more: point-to-point stages over the fells, up the archipelago coast and across a frozen lake, a harbour town at sunset, and new ones on the way.
 
 A GARAGE FULL OF CARS, EACH WITH ITS OWN CHARACTER
 From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
@@ -98,7 +98,7 @@ BANEN DOOR HEEL ZWEDEN, ELK MET EEN EIGEN LANDSCHAP
 ✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
 🌊 Höga Kusten: een steile kust aan zee, twee tunnels door de rots en een harde zeewind.
 🌅 Gotland: een zomeravond op het eiland, kalkstenen grindwegen tussen stenen muurtjes, molens en zeezuilen.
-🏁 En meer: klassementsproeven over het fjell, langs de scherenkust en over een bevroren meer, en er komen er nog bij.
+🏁 En meer: klassementsproeven over het fjell, langs de scherenkust en over een bevroren meer, een havenstad bij zonsondergang, en er komen er nog bij.
 
 EEN GARAGE VOL AUTO'S, ELK MET EEN EIGEN KARAKTER
 Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
@@ -148,7 +148,7 @@ BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
 🌅 Gotland: en sommarkväll på ön, grusvägar av kalksten mellan stenmurar, väderkvarnar och raukar.
-🏁 Och mer: sträckor över fjället, längs skärgårdskusten och över en frusen sjö, och fler är på väg.
+🏁 Och mer: sträckor över fjället, längs skärgårdskusten och över en frusen sjö, en hamnstad i solnedgång, och fler är på väg.
 
 ETT GARAGE FULLT AV BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
 Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
@@ -213,13 +213,13 @@ npm run video
 npm run short
 ```
 
-`tools/promo-video.js` films the game itself, like Timmy's promo video: Playwright plays short scenes at the game's fixed time step and every frame goes straight to ffmpeg (as PNG, so nothing is compressed twice and no frame is stored on disk). Every scene starts afresh, so the scenes of all the languages are recorded side by side, each on a page of its own in one of several browsers (`JOBS`), and put together at the end (the picture with ffmpeg's concat, without encoding it again; the sound sample by sample, made louder over the whole video). The scenes are the `SCENES` list in the script: a title card, races where an autopilot drives your car with the HUD on (the countdown in Småland, the hairpins of Jämtland, snow in Värmland, gravel on Gotland), shots made with the intro's cameras and a pack of cars (`js/intro.js`: the bridge in Dalarna, Värmland from beside the road, the northern lights in Abisko, the tunnel on the High Coast, a drone over Småland), the car picker, and an end card with where to play. The captions are in the game's three languages; the lines of the video itself are `TEXT` in the script, the film captions come from the game's `STR`.
+`tools/promo-video.js` films the game itself, like Timmy's promo video: Playwright plays short scenes at the game's fixed time step and every frame goes straight to ffmpeg (as PNG, so nothing is compressed twice and no frame is stored on disk). Every scene starts afresh, so the scenes of all the languages are recorded side by side, each on a page of its own in one of several browsers (`JOBS`), and put together at the end (the picture with ffmpeg's concat, without encoding it again; the sound sample by sample, made louder over the whole video). The scenes are the `SCENES` list in the script: a title card, races where an autopilot drives your car with the HUD on (the countdown in Småland, the hairpins of Jämtland, snow in Värmland, gravel on Gotland, the streets of Göteborg, the coast of Roslagen, the ice road in Arjeplog), shots made with the intro's cameras and a pack of cars (`js/intro.js`: the bridge in Dalarna, the northern lights in Abisko, the tunnel on the High Coast, the car factory in Trollhättan, the suspension bridge in Göteborg, the jump in Arjeplog, a drone over Småland), the car picker, and an end card with where to play. The captions are in the game's three languages; the lines of the video itself are `TEXT` in the script, the film captions come from the game's `STR`.
 
 The sound is the game's own (engines, countdown, bumps): the page's Web Audio plays into an `OfflineAudioContext` whose clock follows the video, rendered per scene and muxed in as AAC.
 
 It writes, per language (`en`, `nl`, `sv`):
 
-- `docs/store-assets/video/rallyt-promo-<lang>.mp4`: 2560×1440 (2K) at 60 fps, about 55 seconds, with sound; and `rallyt-promo-<lang>-silent.mp4`, the same picture without sound (copied, not encoded again), for places that play it muted.
+- `docs/store-assets/video/rallyt-promo-<lang>.mp4`: 2560×1440 (2K) at 60 fps, about 77 seconds, with sound; and `rallyt-promo-<lang>-silent.mp4`, the same picture without sound (copied, not encoded again), for places that play it muted.
 - `rallyt-short-<lang>.mp4` and `-silent.mp4` with `npm run short`: 1080×1920 at 60 fps, under a minute (the script stops if the scenes add up to a minute or more), captions a quarter up from the bottom, above what YouTube lays over a Short; its scenes are `SHORT_SCENES` (without the car picker, whose menu covers the car on an upright screen).
 
 It needs ffmpeg, and Playwright's Chromium as for `npm test` (`PW_CHROMIUM=/path/to/chrome` uses one you already have). Chromium draws in software here (SwiftShader), so one page takes roughly a second per 2K frame and uses little more than one core; with the scenes side by side a computer with many cores goes many times faster (on 4 threads, 3 at a time took the short from 251 to 114 s; more than the threads gains nothing). The script says how far it is and how long it expects still to take after every scene.

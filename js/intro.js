@@ -13,18 +13,29 @@
 // leader passes it, `camOff` how far beside the road and `camUp` how high it stands), the
 // cars (names in CARS, the first leads), the caption (a key in STR) and `title` for the last shot, under which the
 // game's name appears. Shots on the same level follow each other, so it is built once (the big stages take a while).
+// In Trollhättan and Göteborg only cars in the spirit of those built in that town drive (HOME_CARS), in the videos too.
+// Between two levels the next one's photo (scenePic()) fades in over the end of the shot, the level is built under it a
+// few milliseconds per picture (introLoads()), and the photo fades into the film again: it never stands still on black.
+const HOME_CARS = {
+  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake"],
+  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink"]
+};
 const INTRO_SHOTS = [
   { lv: "smaland", at: 0.31, secs: 4.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },
   { lv: "dalarna", at: "bridge", lead: 2.2, secs: 3.8, cam: "front", cars: ["Järv", "Björn"], cap: "intro2" },
-  { lv: "trollhattan", at: "bridge", lead: 2.6, secs: 3.8, cam: "side", cars: ["Hjort", "Örn"], cap: "intro6" },
+  { lv: "trollhattan", at: 0, secs: 3.8, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"], cap: "intro6" },
   { lv: "abisko", at: 0.1, secs: 3.8, cam: "chase", cars: ["Örn", "Falk", "Järv"], cap: "intro4" },
-  { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], cap: "intro5" },
+  { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"], cap: "intro5" },
+  { lv: "goteborg", at: 0.688, secs: 4.4, cam: "front", cars: ["Svan", "Gulsparv", "Falk"], cap: "intro10" },
   { lv: "roslagen", at: 0.008, secs: 3.8, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], cap: "intro7" },
   { lv: "arjeplog", at: "ice", lead: 0.5, secs: 3.8, cam: "drone", cars: ["Lodjur", "Uggla", "Järv"], cap: "intro8" },
   { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], cap: "intro9" },
   { lv: "gotland", at: 0.04, secs: 6, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"], title: true }
 ];
 const INTRO_FADE = 0.4;  // seconds of fading from and to black at the edges of a shot
+const INTRO_MELT = 0.6;  // seconds in which the photo of a level gives way to the film, and the other way round
+const INTRO_HOLD = 900;  // ms the photo stays at least, so it never flashes by
+const INTRO_WARM = 2000; // ms of warming up (warmUp() in main.js) at most
 const INTRO_GAP = 13;    // metres between the cars of the pack
 const INTRO_LEN = INTRO_SHOTS.reduce((n, s) => n + Math.round(s.secs * 60), 0); // the whole film, in steps
 
@@ -40,6 +51,7 @@ function wantIntro() {
 function openIntro(then, shots) {
   if (INTRO || (typeof netOn === "function" && netOn())) return;
   INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], cam: null, shots: shots || INTRO_SHOTS };
+  clearTimeout(pickT); pickT = covered = 0; hideLoading();
   mode = "intro";
   document.body.classList.add("inmenu", "inintro");
   showPanel(null);
@@ -50,9 +62,45 @@ function openIntro(then, shots) {
 // the next shot: its level, its cars and their whole way
 function introShot(i) {
   introClear();
-  INTRO.i = i; INTRO.n = 0; INTRO.cam = null; INTRO.camSet = false;
-  const sh = INTRO.shots[i];
-  if (!T || T.key !== sh.lv) buildWorld(sh.lv);
+  INTRO.i = i; INTRO.n = 0; INTRO.cam = null; INTRO.camSet = false; INTRO.plan = null;
+  const sh = INTRO.shots[i], prev = INTRO.shots[i - 1];
+  // a level of its own: its photo is there (the shot before faded it in), and stays until the level is
+  INTRO.photo = !prev || prev.lv !== sh.lv; INTRO.wait = performance.now();
+  if (INTRO.photo) introPhoto(sh.lv, 1);
+  opt("introCap", (el) => { el.textContent = sh.cap ? t(sh.cap) : ""; el.style.opacity = "0"; });
+  opt("introTitle", (el) => { el.hidden = !sh.title; el.style.opacity = "0"; });
+  if (!worldReady(sh.lv)) beginWorld(sh.lv); else if (!INTRO.photo) introStage();
+}
+function introPhoto(lv, k) {
+  opt("introPic", (el) => {
+    if (lv && el.getAttribute("src") !== scenePic(lv)) { el.setAttribute("src", scenePic(lv)); el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; }
+    el.style.opacity = String(Math.max(0, Math.min(1, k)));
+  });
+}
+// while the photo is there: a piece of the level, then the cars, then the materials; true as long as it takes (tick())
+function introLoads() {
+  if (!INTRO || (INTRO.plan && !INTRO.wait)) return false;
+  const ms = performance.now() - INTRO.wait;
+  if (typeof engineVoice === "function") engineVoice(ENGINES.i4, ENGINES.i4.idle, 0, 0);
+  opt("introFade", (el) => (el.style.opacity = "0"));
+  opt("introCap", (el) => (el.style.opacity = String(el.textContent ? Math.min(1, ms / 350) : 0)));
+  if (!INTRO.plan) { if (ms > 60 && workWorld(LAY_MS)) { introStage(); INTRO.warm = performance.now(); } return true; }
+  if (warmLeft() && performance.now() - INTRO.warm < INTRO_WARM) { warmSome(); return true; }
+  if (ms < INTRO_HOLD) return true;
+  INTRO.wait = 0;
+  render(0, 0); // the first whole picture takes longest: under the photo still
+  return true;
+}
+// the same all at once, for whoever cannot wait (the tests and the video step the film themselves)
+function introReady() {
+  if (!INTRO) return;
+  workWorld(Infinity);
+  if (!INTRO.plan) introStage();
+  INTRO.wait = 0;
+}
+// the level is there: the cars and their whole way
+function introStage() {
+  const sh = INTRO.shots[INTRO.i];
   if (typeof resetDebris === "function") resetDebris();
   INTRO.plan = filmPlan(sh);
   INTRO.cars = sh.cars.map((name) => {
@@ -60,8 +108,7 @@ function introShot(i) {
     scene.add(mesh.group);
     return { def, mesh, gr: gearing(def), rpm: 0, gear: 1 };
   });
-  opt("introCap", (el) => (el.textContent = sh.cap ? t(sh.cap) : ""));
-  opt("introTitle", (el) => (el.hidden = !sh.title));
+  if (!INTRO.photo) INTRO.wait = 0;
   if (typeof last !== "undefined") last = performance.now(); // a long build is not caught up with a jump in the film
 }
 function introClear() {
@@ -153,6 +200,7 @@ function filmPlan(sh) {
 // the film's fixed step (from step() in main.js): count, puff dust behind the cars, change shots, and end
 function stepIntro(dt) {
   if (!INTRO) return;
+  if (!INTRO.plan || INTRO.wait) introReady();
   INTRO.n++;
   const sh = INTRO.shots[INTRO.i], plan = INTRO.plan, q = Math.min(INTRO.n, plan.steps);
   INTRO.cars.forEach((c, k) => {
@@ -172,7 +220,8 @@ function stepIntro(dt) {
 // what render() needs: the cars placed between two steps, the camera set, and where it looks (for the sun, the
 // spectators, the headlights and the snow); null when no film plays
 function introFrame(dt, alpha) {
-  if (!INTRO || !INTRO.plan) return null;
+  if (!INTRO) return null;
+  if (!INTRO.plan) introReady();
   const sh = INTRO.shots[INTRO.i], plan = INTRO.plan;
   const q1 = Math.min(INTRO.n, plan.steps), q0 = Math.max(0, q1 - 1), a = INTRO.n >= plan.steps ? 1 : alpha;
   const lerp = (u, v) => u + (v - u) * a;
@@ -190,9 +239,13 @@ function introFrame(dt, alpha) {
   const time = (INTRO.n - 1 + a) / 60, u = Math.max(0, Math.min(1, time / sh.secs));
   const cam = introCam(sh, pose, u, dt);
   // fades, the caption and the title, all from the shot's own time, so a recorded frame looks the same
-  const edge = Math.min(time, sh.secs - time);
+  // a photo at an edge where the level changes (after the last shot: the menu's own track), black at the others
+  const next = INTRO.shots[INTRO.i + 1], to = next ? next.lv : INTRO.back, melt = to !== sh.lv, left = sh.secs - time;
+  const into = INTRO.photo ? 1 - time / INTRO_MELT : 0, out = melt ? 1 - left / INTRO_MELT : 0;
+  introPhoto(time > INTRO_MELT ? (melt ? to : "") : INTRO.photo ? sh.lv : "", Math.max(into, out)); // (the next photo is fetched early)
+  const edge = Math.min(INTRO.photo ? 9 : time, melt ? 9 : left);
   opt("introFade", (el) => (el.style.opacity = String(Math.max(0, 1 - edge / INTRO_FADE))));
-  const capOn = Math.max(0, Math.min(1, (time - 0.5) / 0.4, (sh.secs - 0.5 - time) / 0.4));
+  const capOn = Math.max(0, Math.min(1, INTRO.photo ? 1 : (time - 0.5) / 0.4, (sh.secs - 0.6 - time) / 0.4));
   opt("introCap", (el) => { el.style.opacity = String(sh.cap ? capOn : 0); });
   if (sh.title) opt("introTitle", (el) => (el.style.opacity = String(Math.max(0, Math.min(1, (time - 1.4) / 0.8, (sh.secs - 0.3 - time) / 0.3)))));
   // the engine you hear: the car nearest the camera, with its revs (gear picked like a driver would) and Doppler
@@ -275,8 +328,12 @@ function endIntro() {
   opt("intro", (el) => (el.hidden = true));
   document.body.classList.remove("inintro");
   mode = "menu";
-  setLevel(back, true);
+  level = back; BUILD = null;
+  if (!worldReady(back)) { // built under its photo (layWorld()), which is there at once: the film ended on it
+    showLoading("scene", back); opt("loading", (el) => el.classList.add("now")); covered = performance.now();
+  }
   toMenu();
+  if (worldReady(back)) levelBuilt();
   if (then) then();
 }
 

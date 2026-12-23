@@ -190,8 +190,9 @@ test("a forest level is real forest along the road, open land stays open, and no
     for (const lv of Object.keys(LEVELS)) {
       buildWorld(lv);
       const trees = obstacles.filter((o) => o.kind === "tree");
-      // trees within 40 m of the road's edge, per km of road
-      const near = trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 40).length / (T.len / 1000);
+      // trees within 40 m of the road's edge, per km of road outside a town (cityK: houses stand there instead)
+      const country = S.filter((q, i) => !cityK[i]);
+      const near = trees.filter((o) => country.some((q) => Math.hypot(o.x - q.x, o.z - q.z) < W / 2 + 40)).length / (T.len / 1000 * country.length / M);
       out[lv] = { forest: T.treeline ? 0 : T.forest || 0, near, onRoad: trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 4).length, drawn: life.trees.reduce((n, k) => n + k.n, 0) };
     }
     return out;

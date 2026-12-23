@@ -39,6 +39,7 @@ const TEXT = {
   hairpins: { en: "Hairpins up the fells of Jämtland", nl: "Haarspeldbochten de fjell op in Jämtland", sv: "Hårnålskurvor uppför fjällen i Jämtland" },
   snow: { en: "Drift on snow and ice", nl: "Driften op sneeuw en ijs", sv: "Glid fram på snö och is" },
   cars: { en: "A garage full of classic Swedish-style rally cars", nl: "Een garage vol klassieke Zweedse rallyauto's", sv: "Ett garage fullt av klassiska svenska rallybilar" },
+  town: { en: "Through a harbour town at sunset", nl: "Door een havenstad bij zonsondergang", sv: "Genom en hamnstad i solnedgången" },
   coast: { en: "Point-to-point stages up the archipelago coast", nl: "Klassementsproeven langs de scherenkust", sv: "Sträckor längs skärgårdskusten" },
   ice: { en: "An ice road across a frozen lake in Lapland", nl: "Een isväg over een bevroren meer in Lapland", sv: "En isväg över en frusen sjö i Lappland" },
   gotland: { en: "Limestone gravel at dusk on Gotland", nl: "Kalksteengrind in de schemering op Gotland", sv: "Kalkstensgrus i skymningen på Gotland" },
@@ -53,16 +54,17 @@ const TEXT = {
 // of TEXT, or of the game's STR with `str`), and how long it lasts.
 const SCENES = [
   { id: "title", card: "title", secs: 3.6, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
-  { id: "start", secs: 5.2, race: { lv: "smaland", car: "Falk", cam: "chase", start: true }, cap: "tracks" },
+  { id: "start", secs: 5.2, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true }, cap: "tracks" },
   { id: "dalarna", secs: 4.4, film: { lv: "dalarna", at: "bridge", lead: 2.2, secs: 4.6, cam: "front", cars: ["Järv", "Björn"] }, cap: "intro2", str: true },
   { id: "hairpins", secs: 4.6, race: { lv: "jamtland", car: "Lodjur", cam: "high", at: 0.265, pace: 0.85 }, cap: "hairpins" },
-  { id: "varmland", secs: 4.4, film: { lv: "varmland", at: 0.6, secs: 4.6, cam: "side", cars: ["Lodjur", "Uggla", "Älg"] }, cap: "intro3", str: true },
-  { id: "snow", secs: 4.6, race: { lv: "varmland", car: "Järv", cam: "chase", at: 0.29, pace: 0.9 }, cap: "snow" },
+  { id: "snow", secs: 4.6, race: { lv: "varmland", car: "Säl", cam: "chase", at: 0.29, pace: 0.9 }, cap: "snow" },
   { id: "cars", secs: 5, menu: { lv: "smaland", every: 0.5 }, cap: "cars" },
   { id: "abisko", secs: 4.6, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
-  { id: "tunnel", secs: 4.6, film: { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"] }, cap: "intro5", str: true },
+  { id: "tunnel", secs: 4.6, film: { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"] }, cap: "intro5", str: true },
   { id: "gotland", secs: 4.6, race: { lv: "gotland", car: "Gulsparv", cam: "chase", at: 0.38, pace: 0.9 }, cap: "gotland" },
-  { id: "trollhattan", secs: 4.4, film: { lv: "trollhattan", at: "bridge", lead: 2.6, secs: 4.6, cam: "side", cars: ["Hjort", "Örn"] }, cap: "intro6", str: true },
+  { id: "trollhattan", secs: 4.4, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"] }, cap: "intro6", str: true },
+  { id: "town", secs: 4.6, race: { lv: "goteborg", car: "Svan", cam: "chase", at: 0.31, pace: 0.9 }, cap: "town" },
+  { id: "goteborg", secs: 4.6, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
   { id: "roslagen", secs: 4.6, race: { lv: "roslagen", car: "Älg", cam: "chase", at: 0.005, pace: 0.9 }, cap: "coast" },
   { id: "iceroad", secs: 4.6, race: { lv: "arjeplog", car: "Järv", cam: "chase", at: 0.27, pace: 0.85 }, cap: "ice" },
   { id: "jump", secs: 4.4, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
@@ -71,7 +73,7 @@ const SCENES = [
 ];
 // the short: under a minute, upright
 const SHORT_SCENES = [["title", 3], ["start", 5], ["dalarna", 4], ["hairpins", 4.2], ["snow", 4.2],
-  ["abisko", 4.2], ["tunnel", 4.4], ["iceroad", 4.2], ["jump", 4.2], ["gotland", 4], ["together", 4], ["end", 4]]
+  ["abisko", 4.2], ["tunnel", 4.4], ["goteborg", 4.2], ["iceroad", 4.2], ["jump", 4.2], ["gotland", 4], ["together", 4], ["end", 4]]
   .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }));
 
 // ---------- in the page ----------
@@ -108,7 +110,7 @@ function pageSetup() {
       #promo.tall #promoCard p{font-size:28px}
       #promo.tall #promoCard small{font-size:22px}
       #promo.tall #promoCard .url{font-size:26px}
-      #introSkip,#introCap,#introFade,#introTitle,#tools,#fps,.pad,#rotate,#updateBox{visibility:hidden!important}`;
+      #introSkip,#introCap,#introPic,#introFade,#introTitle,#tools,#fps,.pad,#rotate,#updateBox{visibility:hidden!important}`;
     document.head.appendChild(st);
     const d = document.createElement("div");
     d.id = "promo";
@@ -191,7 +193,7 @@ function startScene([sc, card, cap, t0, t1]) {
   if (mode !== "menu") { mode = "menu"; st.running = false; countdown = 0; document.getElementById("big").textContent = ""; document.body.classList.add("inmenu"); showPanel("choose"); }
   window.scene = { sc, auto: null };
   if (sc.film) {
-    openIntro(null, [sc.film]);
+    openIntro(null, [sc.film]); introReady();
     return;
   }
   if (sc.menu) {
@@ -269,7 +271,7 @@ async function openGame(browser, lang, secs, base, errors) {
     localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, autoQuality: false, smooth: false, fps: false, map: true, sound: true, volume: 80 }));
   }, [lang, QUAL]);
   await page.goto(BASE + "?lang=" + lang);
-  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts);
+  await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts, null, { polling: 100, timeout: 120000 }); // (polling: there are no animation frames, pageSetup())
   await page.evaluate(async () => { PHOTOS.forEach(surface); await arrived(60000); }); // the photo textures of every season
   await page.evaluate(() => document.fonts.ready);
   if (SHORT) await page.evaluate(() => document.getElementById("promo").classList.add("tall"));

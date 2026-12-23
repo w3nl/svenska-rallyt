@@ -44,7 +44,7 @@ async function inMenu(page) {
 
 /** Wait until the track you picked in the menu is built (a moment after you stop picking). */
 async function trackBuilt(page) {
-  await page.waitForFunction(() => T.key === level, null, { timeout: 40_000 });
+  await page.waitForFunction(() => worldReady(level) && !pickT, null, { timeout: 40_000 });
 }
 
 /** Start a race and play the countdown, so the car can drive. */

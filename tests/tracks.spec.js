@@ -234,7 +234,7 @@ test("Gotland: a summer evening with headlights, the sea with its stacks, stone 
 });
 
 test("Trollhättan: headlights in the rain and mist, with the lock and waterfall beside the bridges", async ({ page }) => {
-  for (let n = 0; n < 3; n++) await page.click("#lPrev");
+  for (let n = 0; n < 4; n++) await page.click("#lPrev");
   await expect(page.locator("#lName")).toHaveText("Trollhättan");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -257,12 +257,13 @@ test("Trollhättan: headlights in the rain and mist, with the lock and waterfall
       raining: rain.visible, lamps: headLight.intensity > 0, mist: scene.fog.far < SEASONS.host.fog[1] && !sky.userData.sun,
       lockInWater: waterAt(lock.position.x, lock.position.z) !== null, clear,
       fallsIntoRiver: waterAt(falls.x, falls.z) !== null && groundY(falls.x, falls.z) < falls.y,
+      town: ['townHouses', 'carFactory'].every((n) => !!world.getObjectByName(n)),
       lockDistance: Math.min(...crossings.map((s) => distance(lock.position, s))),
       fallsDistance: Math.min(...crossings.map((s) => distance(falls, s))),
       roar: Math.max(...crossings.map((s) => fallsNear(s.x, s.z)))
     };
   });
-  expect(r).toMatchObject({ raining: true, lamps: true, mist: true, lockInWater: true, clear: true, fallsIntoRiver: true });
+  expect(r).toMatchObject({ raining: true, lamps: true, mist: true, lockInWater: true, clear: true, fallsIntoRiver: true, town: true });
   expect(r.lockDistance).toBeLessThan(80);
   expect(r.fallsDistance).toBeLessThan(110);
   expect(r.roar).toBeGreaterThan(0.35);
@@ -414,7 +415,8 @@ test("bridges lie on straight stretches away from the start and never in a tunne
   test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
-    let len = 0; for (let i = 0; i < M; i++) len += Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z);
+    let len = 0; for (let i = 0; i < (T.stage ? M - 1 : M); i++) len += // (nothing joins a stage's two ends)
+      Math.hypot(S[(i + 1) % M].x - S[i].x, S[(i + 1) % M].z - S[i].z);
     const step = len / M, head = (i) => Math.atan2(S[(i + M) % M].tx, S[(i + M) % M].tz), dh = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
     const bridges = [];
     for (let i = 0; i < M; i++) if (bridgeK[i] && !bridgeK[(i + M - 1) % M]) {
@@ -441,7 +443,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
   for (const x of r) {
     expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(2); // every level crosses a river or goes through a mountain
     for (const b of x.bridges) {
-      expect(b.len, x.k).toBeLessThan(90);
+      expect(b.len, x.k).toBeLessThan(x.k === "goteborg" ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);
       expect(b.fromStart, x.k).toBeGreaterThan(300);
     }
@@ -503,4 +505,55 @@ test("the land ends in rock, a fence or water: on every level, wherever you driv
     expect(o.past, k).toBeLessThan(0.5); expect(o.stopped, k).toBeGreaterThan(4);
     expect(o.rock, k).toBeGreaterThan(5); expect(o.road, k).toBeLessThan(-100);
   }
+});
+
+test("Göteborg: an 11 km stage from the car factory through the harbour town, over a great suspension bridge and along the sea", async ({ page }) => {
+  await page.evaluate(() => setLevel("goteborg", true));
+  for (const [lang, text] of [
+    ["nl", "Havenstad aan zee, een grote hangbrug en de scheren"],
+    ["sv", "Hamnstad vid havet, en stor hängbro och skärgård"],
+    ["en", "A harbour town by the sea, a great suspension bridge and the skerries"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const runs = [];
+    for (let i = 0; i < M; i++) if (bridgeK[i] && !bridgeK[i - 1]) { let n = 0; while (bridgeK[i + n]) n++; runs.push([i, n]); }
+    const over = runs.map(([i, n]) => { const s = S[i + (n >> 1)]; return s.y - waterAt(s.x, s.z); });
+    // the ferry sails the river by the clock, always on the water, and under the high bridge
+    const g = life.ferry.g, xs = []; let afloat = true;
+    for (let q = 0; q < 400; q++) { stepCity(q); xs.push(g.position.x); if (waterAt(g.position.x, g.position.z) == null) afloat = false; }
+    const names = ["townHouses", "townBlocks", "bridgeCables", "pylons", "quay", "gantryCrane", "harbourCrane", "containers", "barque", "tram", "redWhiteTower", "streetLamps", "freighter", "carFactory", "newCars", "lighthouse"];
+    // every building stands clear of the road and its verges, and none of the forest's trees in the streets
+    const wallGap = Math.min(...obstacles.filter((o) => o.kind === "house").flatMap((o) => [-1, 1].flatMap((a) => [-1, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    // beside the quay you fall into the water, on it you stand well over it
+    const q = riverLine.pts[riverLine.pts.length >> 1];
+    const quay = groundY(q.x, q.z + riverLine.w + 8) - q.y, wet = waterAt(q.x, q.z + riverLine.w - 2) === q.y;
+    // over the high bridge at speed, pushed against its railing: the car stays up on the deck
+    startRace(true); run(4 * 60);
+    const [b0] = runs[1]; let low = 1e9;
+    place(b0 + 4); st.h += 0.5; st.vx = Math.sin(st.h) * 25; st.vz = Math.cos(st.h) * 25;
+    run(180, () => { input.gas = 1; input.steer = 0; low = Math.min(low, st.y - q.y); }); input.gas = 0;
+    return { over, afloat, span: Math.max(...xs) - Math.min(...xs), missing: names.filter((n) => !world.getObjectByName(n)), wallGap, quay, wet, low, sunk: !!st.sunk, len: T.len,
+      sea: waterAt(Math.max(...S.map((s) => s.x)) + 300, 0) != null && T.sunAt[0] > 0,
+      shore: S.filter((s) => [90, 150, 220].some((d) => waterAt(s.x + d, s.z) != null)).length / M,
+      lighthouse: Math.hypot(world.getObjectByName("lighthouse").position.x - S[T.fin].x, world.getObjectByName("lighthouse").position.z - S[T.fin].z) };
+  });
+  expect(r.missing).toEqual([]);
+  expect(r.over).toHaveLength(2);
+  expect(r.over[1]).toBeGreaterThan(15); // the ferry and the ships pass under it
+  expect(r.over[0]).toBeLessThan(11);
+  expect(r).toMatchObject({ afloat: true, wet: true, sunk: false });
+  expect(r.span).toBeGreaterThan(600);
+  expect(r.wallGap).toBeGreaterThan(9);
+  expect(r.quay).toBeGreaterThan(2);
+  expect(r.low).toBeGreaterThan(12);
+  expect(r.len).toBeGreaterThan(10000);
+  expect(r.sea).toBe(true); // in the west, where the sun goes down
+  expect(r.shore).toBeGreaterThan(0.15);
+  expect(r.lighthouse).toBeLessThan(140);
 });

@@ -90,6 +90,7 @@ function winLamps() {
   return true;
 }
 function place(i, side = 0) {
+  needWorld();
   const s = S[i];
   st.x = s.x + s.nx * side; st.z = s.z + s.nz * side; st.h = Math.atan2(s.tx, s.tz);
   st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.vy = 0; st.gy = st.y; st.idx = i; st.air = false; st.landT = 0;
@@ -117,11 +118,15 @@ function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
 // ---------- menus ----------
 function setLevel(k, quiet) {
   level = k; store.set("level", k);
-  buildWorld(k); levelInfo(); menuPlace(true); camH = st.h; menuView.set = false; stageLabels(); warmAhead();
-  st.best = +store.get(BEST + k, 0) || null;
-  $("best").textContent = fmt(st.best);
+  buildWorld(k); levelBuilt();
   if (!quiet) netSend("hello", myHello());
   if (netOn() && NET.code) showRoomLink(); // the invitation link in the address bar follows the track
+}
+// what follows once the track is there
+function levelBuilt() {
+  levelInfo(); menuPlace(true); camH = st.h; menuView.set = false; stageLabels(); warmAhead();
+  st.best = +store.get(BEST + level, 0) || null;
+  $("best").textContent = fmt(st.best);
 }
 function setCar(i) {
   carI = (i + CARS.length) % CARS.length; store.set("car", CARS[carI].name);
@@ -141,6 +146,11 @@ function levelInfo() {
 const ROAD_LEN = {}; // per level, the T.len buildWorld() found
 function lenLine(L) {
   if (T && T.key === level) ROAD_LEN[level] = T.len;
+  if (!ROAD_LEN[level] && L.route) { // not built yet: as buildWorld() will find it
+    const n = samplesOf(L), p = routePath(L.route, n, L.stage).pts; let d = 0;
+    for (let i = L.stage ? 1 : 0; i < n; i++) { const q = p[(i || n) - 1]; d += Math.hypot(p[i].x - q.x, p[i].z - q.z); }
+    ROAD_LEN[level] = L.stage ? d - STAGE_RUNOUT : d;
+  }
   const len = ROAD_LEN[level];
   if (!len) return "";
   const km = (x) => num(x / 1000, 1);
@@ -150,19 +160,51 @@ function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
   const k = Object.keys(LEVELS), i = k.indexOf(level); pickLevel(k[(i + d + k.length) % k.length]);
 }
-// Going through the tracks: the name and a picture straight away, and the track itself once you stop for a moment.
-let pickT = 0;
+// Going through the tracks: the name and a picture straight away, and the track itself once you stop for a moment. It
+// is built a few milliseconds per picture (layWorld(), from tick()), so the buttons keep working, and another pick just
+// drops it. Only when the track is there and its materials are warmed up does the photo fade into the moving picture.
+let pickT = 0, covered = 0; // covered: since when the photo is over the menu's track
+const LAY_MS = 22, COVER_MAX = 2500; // ms of building per picture; ms of warming up at most, a slow device does the rest later
 function pickLevel(k) {
   level = k; store.set("level", k); levelInfo();
   st.best = +store.get(BEST + k, 0) || null; $("best").textContent = fmt(st.best);
-  if (T.key === k) { ensureWorld(); return; } // back where we were
-  showLoading("scene", k);
-  clearTimeout(pickT); pickT = setTimeout(() => painted().then(ensureWorld), 280);
+  clearTimeout(pickT); pickT = 0; BUILD = null;
+  if (worldReady(k)) { ensureWorld(); return; } // back where we were
+  showLoading("scene", k); covered = performance.now();
+  const from = covered, wait = () => { // until the photo has faded in (or takes too long to come)
+    const pic = $("loadPic");
+    pickT = pic && !pic.classList.contains("in") && performance.now() - from < 1500 ? setTimeout(wait, 100) : 0;
+  };
+  pickT = setTimeout(wait, 280);
+}
+// what a picture is for while there is no whole track to draw, or its photo is still over it: true when it was used
+function layWorld() {
+  document.body.classList.toggle("laying", !worldReady(level) && mode !== "intro"); // the route map is the old track's
+  if (mode === "intro") return typeof introLoads === "function" && introLoads();
+  if (starting) return !worldOk; // goRace() does it itself
+  if (!pickT && (!worldOk || (covered && T.key !== level))) {
+    if (!BUILD || BUILD.key !== level) beginWorld(level);
+    if (workWorld(LAY_MS)) { levelBuilt(); covered = performance.now(); }
+    return true;
+  }
+  if (!worldOk) return true;
+  if (covered && !pickT) {
+    if (mode === "menu" && warmLeft() && performance.now() - covered < COVER_MAX) { warmSome(); return true; }
+    covered = 0; if (mode === "menu") render(1, 0); // the first whole picture takes longest: under the photo still
+    hideLoading(); return true;
+  }
+  return false;
+}
+// whatever reads the track while it is being built: the rest of it at once
+function needWorld() {
+  if (worldOk || !T) return;
+  if (mode === "intro") introReady(); else ensureWorld();
 }
 // the track you see is the one you picked (whatever needs T, S or a race calls this first)
 function ensureWorld() {
-  clearTimeout(pickT); pickT = 0;
-  if (T.key !== level) setLevel(level, true);
+  clearTimeout(pickT); pickT = 0; covered = 0;
+  if (BUILD && BUILD.key === level) { workWorld(Infinity); levelBuilt(); }
+  else if (!worldReady(level)) setLevel(level, true);
   if (mode === "menu") hideLoading();
 }
 // Whatever a track shows for the first time makes the picture stand still for a moment: its shader is put together and
@@ -172,6 +214,7 @@ let warmed = null, warmList = null, warmWorld = null;
 const warmRT = new THREE.WebGLRenderTarget(8, 8), warmCam = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
 warmCam.layers.set(7);
 function warmLeft() {
+  if (!worldOk) return 1;
   if (warmed === world) return 0;
   if (warmWorld !== world) {
     warmWorld = world; warmList = []; const seen = new Set();
@@ -198,9 +241,10 @@ function warmUp(n) {
   if (!warmList.length) warmed = world;
 }
 const WARM_N = 8;
+function warmSome() { const end = performance.now() + LAY_MS; do warmUp(2); while (warmLeft() && performance.now() < end); } // a picture's worth
 function warmAhead() { // one chore for each piece, as long as this track is there
   const w = world;
-  chore(function piece() { if (w === world && warmLeft()) { warmUp(WARM_N); if (warmLeft()) chore(piece); } });
+  chore(function piece() { if (w === world && worldOk && warmLeft()) { warmUp(WARM_N); if (warmLeft()) chore(piece); } });
 }
 // in a room's menu: take the track the race starter picked
 function followLeader() {
@@ -210,6 +254,7 @@ function followLeader() {
 // in the menu your car stands in its grid slot when there are others in the room, else in the middle of the road
 let menuSlot = "";
 function menuPlace(force) {
+  if (!worldOk) return; // levelBuilt() does it
   const order = netOn() ? lobbyOrder() : [], n = order.indexOf(NET.selfId);
   const slot = n >= 0 && order.length > 1 ? gridSlot(n, order.length) : { i: 10, side: 0 }, key = level + ":" + slot.i + ":" + slot.side;
   if (!force && key === menuSlot) return;
@@ -223,13 +268,18 @@ $("next").onclick = () => setCar(carI + 1);
 let starting = false;
 async function goRace() {
   if (starting) return;
-  if (typeof wantIntro === "function" && wantIntro() && canStart()) { clearTimeout(pickT); hideLoading(); openIntro(() => startRace(true)); return; }
-  if (canStart() && (T.key !== level || warmLeft())) { // something is still to be done: a picture of the track meanwhile
+  if (typeof wantIntro === "function" && wantIntro() && canStart()) { clearTimeout(pickT); pickT = covered = 0; openIntro(goRace); return; }
+  if (canStart() && (!worldReady(level) || warmLeft())) { // something is still to be done: a picture of the track meanwhile
     starting = true;
     const from = performance.now();
     try {
       showLoading("all", level, LEVELS[level].name, [$("lDesc").textContent, CARS[carI].name].join(" · ")); await painted();
-      ensureWorld(); loadBar(0.35); await arrived(1500);
+      while (!worldReady(level)) { // in pieces, so the bar moves
+        if (!BUILD || BUILD.key !== level) beginWorld(level);
+        if (workWorld(40)) levelBuilt(); else { loadBar(0.35 * BUILD.done); await painted(); }
+        if (mode !== "menu") return;
+      }
+      loadBar(0.35); await arrived(1500);
       const all = warmLeft();
       while (warmLeft() && performance.now() - from < 4500) { // a slow device does the rest on the way
         warmUp(WARM_N); loadBar(0.4 + 0.6 * (1 - warmLeft() / all)); await painted();
@@ -1029,6 +1079,7 @@ function clock(real) {
 }
 
 function step() {
+  needWorld();
   if (frozen()) return;
   if (mode === "intro") { // the intro film (intro.js): its cars are planned ahead, the dust and snow drift as in a race
     const f = typeof stepIntro === "function" ? stepIntro(STEP) : null, wn = windNow(-1);
@@ -1059,6 +1110,7 @@ function run(n, fn) { for (let i = 0; i < n; i++) { if (fn) fn(i); clock(STEP); 
 // a text in the HUD: only touched when it changes, or the browser lays out the page again for every picture
 function say(id, txt) { const el = $(id); if (el.textContent !== txt) el.textContent = txt; }
 function render(alpha, real) {
+  needWorld();
   const dt = Math.min(0.1, real);
   // the car, between the last two steps
   const lerp = (a, b) => a + (b - a) * alpha;
@@ -1331,6 +1383,7 @@ function tick(ts) {
   const real = Math.max(0, (ts - last) / 1000); last = ts;
   pollInput();
   clock(real);
+  if (layWorld()) { acc = 0; requestAnimationFrame(tick); return; } // the track is on its way, under a photo
   // after a long pause, do not try to catch up more than a quarter second; while the race stands still (paused on
   // your own) the time between steps stands still too, or the car would be drawn sliding back and forth between them
   if (!frozen()) acc = Math.min(acc + real, 0.25);
