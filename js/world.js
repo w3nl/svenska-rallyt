@@ -103,7 +103,29 @@ let iceMap = null; // the frozen big lake for the route map: { pts: [[x, z], …
 const JUMP_H = 2.4, JUMP_UP = 26, JUMP_DOWN = 30;
 
 // buildWorld(key): the level LEVELS[key]; T is its season, then its time of day, then the level itself (later wins)
-function buildWorld(key) {
+// Building takes from half a second to several on a phone, too long to stand still for. So it is a generator that
+// stops at every `yield`: buildWorld() does all of it at once; beginWorld() and workWorld(ms) do it in pieces, a few
+// milliseconds per picture, under a photo of the track (js/main.js in the menu, js/intro.js between two shots).
+// worldOk is false while there is only half a world: nothing may read S, T or groundY() then (needWorld(), main.js).
+// Between two pieces rnd()'s seed is kept, so the world is the same however it is built.
+let BUILD = null, worldOk = false;
+function buildWorld(key) { beginWorld(key); workWorld(Infinity); }
+function beginWorld(key) { BUILD = { key, it: worldSteps(key), seed: 1, done: 0 }; }
+// some ms of building; true when nothing is left to do
+function workWorld(ms) {
+  const b = BUILD, end = performance.now() + ms; if (!b) return true;
+  const other = seed; seed = b.seed;
+  try {
+    do {
+      const n = b.it.next(); if (n.done) { BUILD = null; return true; }
+      if (n.value) b.done = n.value; // the share that is done, for the loading bar
+    } while (performance.now() < end);
+    b.seed = seed; seed = other; return false;
+  } catch (e) { BUILD = null; throw e; }
+}
+const worldReady = (key) => worldOk && !BUILD && T.key === key;
+function* worldSteps(key) {
+  worldOk = false;
   if (world) { scene.remove(world); disposeTree(world); }
   flagTex.tex = flagTex.mat = null; // a new texture with the new world (the old one went with disposeTree())
   const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
@@ -142,6 +164,7 @@ function buildWorld(key) {
   T.len = T.stage ? T.fin * step : lapLen;
   // jumps: a kicker on the road at each lap fraction, JUMP_H metres high: a ramp that steepens up to its lip, so the
   // car leaves it going up, and a long drop after it to land on (stepCar() in main.js lets the car fly there)
+  yield;
   for (const u of T.jumps || []) {
     const c = Math.round(u * M);
     for (let i = c - sm(JUMP_UP); i <= c + sm(JUMP_DOWN); i++) {
@@ -173,7 +196,9 @@ function buildWorld(key) {
   // then round the nearest of those)
   const FG = 32, FN = Math.ceil(HALF * 2 / FG) + 1, far = hilly ? new Float32Array(FN * FN) : null;
   const farD = new Float32Array(FN * FN), farI = new Uint16Array(FN * FN);
+  yield;
   for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) {
+    if (!i) yield 0.05;
     const x = -HALF + i * FG, z = -HALF + j * FG, k = j * FN + i;
     if (hilly) far[k] = farY(x, z);
     let b = 1e18, c = 0;
@@ -234,6 +259,7 @@ function buildWorld(key) {
   // rock cutting before and after it (CUT samples, some 45 m). The mountain over it rises TH metres above the road.
   const corr = new Float32Array(M), CUT = sm(45), TH = 15;
   tunnelK.fill(0); darkK.fill(0); shelterK.fill(0); bridgeK.fill(0);
+  yield;
   for (const [a, b] of T.tunnels || []) {
     const i0 = Math.round(a * M), i1 = Math.round(b * M);
     for (let i = i0 - CUT; i <= i1 + CUT; i++) {
@@ -267,6 +293,7 @@ function buildWorld(key) {
   // shore: the coast follows the road instead of a straight line, so that bays reach in wherever the road turns
   // inland (the road's easternmost point within 160 m north or south, eased, never closer to the road than before)
   let shoreX = null;
+  yield;
   if (T.sea && T.shore) {
     const z0 = -bz - 400, n = Math.ceil((2 * bz + 800) / 10) + 1, m = new Float32Array(n).fill(1e9);
     for (const s of S) for (let k = Math.max(0, Math.floor((s.z - 160 - z0) / 10)); k <= Math.min(n - 1, Math.ceil((s.z + 160 - z0) / 10)); k++) m[k] = Math.min(m[k], E * s.x);
@@ -285,6 +312,7 @@ function buildWorld(key) {
   let lakeK = null, iceY = 0, lakeOut = () => 1e9; // lakeOut: metres outside the lake's shore
   const lakeIsles = [];
   iceK.fill(0); iceMap = null;
+  yield;
   if (T.icelake) {
     const L = T.icelake, i0 = Math.round(L.from * M), i1 = Math.round(L.to * M), mi = sm(L.w * 0.6), spine = [];
     for (let i = i0 + mi; i <= i1 - mi; i += 3) spine.push(S[i]);
@@ -316,6 +344,7 @@ function buildWorld(key) {
 
   // the river: a meandering line right across the land, its water a few metres below the land
   let river = null, rd = 1e9, ry = 0;
+  yield;
   if (T.river) {
     const R = T.river, dx = Math.cos(R.a), dz = Math.sin(R.a), pts = [];
     for (let t = -HALF - 100; t <= HALF + 100; t += 10) {
@@ -360,9 +389,11 @@ function buildWorld(key) {
   const quay = !!(river && T.river.quay), bankW = quay ? QUAY_WIDE + 1 : 5; // stone quays (js/city.js); how much of the bank stays free
   // a town along these stretches of the road (city): no forest, fences or cottages there
   cityK.fill(0);
+  yield;
   for (const [a, b] of T.city || []) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
   // the car factory (factory [lap fraction, side], js/city.js): a level yard beside the road, at the road's height
   const yard = T.factory ? factoryYard(T.factory, sm) : null;
+  yield;
   if (yard) {
     for (const k of [-36, -12, 12, 36]) keep.push({ x: yard.x + yard.cos * k, z: yard.z - yard.sin * k, r: 27 });
     for (let i = -sm(62); i <= sm(62); i++) cityK[(yard.i + i + M) % M] = 1;
@@ -372,6 +403,7 @@ function buildWorld(key) {
 
   // road samples on a bridge: where the road or its verges come near the river
   const wet = bridgeK;
+  yield;
   if (river) {
     for (let i = 0; i < M; i++) { const s = S[i]; for (const k of [-1, 0, 1]) if (riverAt(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < river.w + 8 || (quay && rd < river.w + 70 && S[i].y > quayBank(rd, river.w, ry) - 0.4)) wet[i] = 1; } // (from a quay the bridge goes on until the bank has come up to the road)
     const w0 = wet.slice();
@@ -403,6 +435,7 @@ function buildWorld(key) {
   };
   ribbon("berm", -W / 2 - 3.5, W / 2 + 3.5, VERGE_UP, T.berm, VERGE_UP, river ? (T.river.bridge !== "wood" ? 0xa29d94 : 0x8a6a4c) : undefined);
   ribbon("road", -W / 2, W / 2, ROAD_UP, loose ? T.road : new THREE.Color(T.road).multiplyScalar(0.78));
+  yield;
   if (!loose) {
     ribbon("line", W / 2 - 0.6, W / 2 - 0.42, 0.1, T.mark); ribbon("line", -W / 2 + 0.42, -W / 2 + 0.6, 0.1, T.mark);
     ribbon("line", -0.08, 0.08, 0.1, T.mark, 0.1, undefined, [sm(3), sm(12)]); // the dashed centre line: 3 m of line, 9 m gap
@@ -430,6 +463,7 @@ function buildWorld(key) {
     arch.position.set(s.x, s.y, s.z); arch.rotation.y = h; add(arch);
     keep.push({ x: s.x, z: s.z, r: W });
   };
+  yield;
   if (T.stage) {
     gate(0, false); gate(T.fin, true);
     // the road's two ends: a row of straw bales across it just behind the start and at the end of the run-out
@@ -452,6 +486,7 @@ function buildWorld(key) {
   };
   // lakes: water you cannot drive into in summer, ice to drift on in winter; they lie where the land is low (where
   // the hills dip, not up in the mountains), so they never sit in a pit on a slope
+  yield;
   for (let n = 0; n < 500 * fill && lakes.length < Math.round(5 * Math.min(fill, 1.4)); n++) {
     const r = 16 + rnd() * 16, [x, z] = spot(), d = trackDist(x, z);
     if (d < r + W / 2 + 8 || (T.peaks && d > 120) || hill(x, z) > 0.4 || !free(x, z, r + 6) || (river && riverAt(x, z) < r + river.w + 25)) continue;
@@ -544,6 +579,7 @@ function buildWorld(key) {
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
     const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334), paving = new THREE.Color(0x7c7a74);
     for (let i = 0; i < p.count; i++) {
+      if (i % 200 === 0) yield 0.1 + 0.3 * i / p.count;
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true), roadGap = T.forest ? trackDist(x, z) : 0;
       p.setY(i, y);
       const n = Math.sin(x * 0.05 + z * 0.03) * Math.cos(z * 0.06 - x * 0.02) + (rnd() - 0.5) * 0.6;
@@ -567,7 +603,9 @@ function buildWorld(key) {
       col.push(c.r, c.g, c.b);
     }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    yield;
     g.computeVertexNormals();
+    yield;
     const landM = mat(0xffffff, { vertexColors: true, tex: T.winter ? "snow" : "grass", def: T.winter ? ["LK_GROUND", "LK_SNOW"] : ["LK_GROUND"],
       look: { uRockT: { value: surface("rock") }, uRock: { value: new THREE.Color(T.skerries ? 0x9c8986 : T.winter ? 0x8b8d92 : 0x7f7a70) } } });
     for (const q of landPieces(g, N, 10)) { const ground = add(new THREE.Mesh(q, landM)); ground.name = "land"; ground.receiveShadow = true; ground.renderOrder = 2; } // after what stands on it, so that little is drawn twice
@@ -575,6 +613,7 @@ function buildWorld(key) {
 
   // the frozen big lake's ice: one sheet over the lake (its edge runs under the bank), polished blue-grey where the wind
   // swept it bare, white where the snow drifted, with cracks; the car slides on it (iceAt(), stepCar() in main.js)
+  yield;
   if (lakeK) {
     iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY;
     const G2 = 8, xs = [], zs = [];
@@ -616,6 +655,7 @@ function buildWorld(key) {
   if (river && T.falls) placeFalls(T.falls, river, wet, keep, add);
 
   // the river's water, and bridges where the road crosses it
+  yield;
   if (river) {
     const P = river.pts, pos = [], idx = [], ww = river.w + 1.6;
     P.forEach((q, i) => {
@@ -644,6 +684,7 @@ function buildWorld(key) {
   }
 
   // the sea: one sheet of water off the coast, with white crests driven by the wind
+  yield;
   if (T.sea) {
     let x1 = minX - 60; // as far east as the water reaches (into the bays on a shore level)
     if (shoreX) for (let z = -HALF; z <= HALF; z += 10) x1 = Math.max(x1, coastE(z) + 50);
@@ -674,6 +715,7 @@ function buildWorld(key) {
 
   // tunnels: the tube (walls and a vaulted roof with lamps), the mountain's rock over it, the rock faces of the
   // cuttings before and after, a portal at each end, and walls the car bumps into
+  yield;
   if (tunnels) {
     const runs = []; // [first, last] sample of each tunnel and of each part of a cutting
     const spans = (pick) => { const out = []; for (let i = 0; i < M; i++) if (pick(i) && !pick((i + M - 1) % M)) { let n = 0; while (pick((i + n) % M) && n < M) n++; out.push([i, i + n - 1]); } return out; };
@@ -737,6 +779,7 @@ function buildWorld(key) {
   }
 
   // the midsummer pole's place in the town, then its streets and harbour (js/city.js)
+  yield;
   if (T.city) {
     const s = S[sm(38)]; keep.push({ x: s.x + s.nx * (W / 2 + 9), z: s.z + s.nz * (W / 2 + 9), r: 5 });
     placeCity({ river, riverAt, free, keep, sm, wet, cityK, yard, bankW: quay ? QUAY_WIDE + 2 : 10 }, add);
@@ -876,12 +919,14 @@ function buildWorld(key) {
     obstacles.push({ x, z, r: 0.45, kind: "tree" });
     return true;
   };
+  yield;
   for (let n = 0, c = 0; n < 1200 * fill && c < 560 * fill; n++) {
     const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
     if (cityK[ni] && (d < W / 2 + 12 || c % 4)) { c++; continue; } // few trees in a town, none in its streets
     if (treeAt(x, z, false)) c++;
   }
+  yield;
   if (T.forest) {
     const bands = [[6, 14, 1], [14, 40, 1.6], [40, 110, 0.7]]; // metres past the road's edge, and trees per 3 m of road
     for (let i = 0; i < M; i += sm(3)) {
@@ -894,7 +939,9 @@ function buildWorld(key) {
       }
     }
   }
-  placeEdge(trees, bx, bz, EDGE_BACK, landCol, (x, z) => (T.sea && offshore(x, z) > -16) || (quay && riverAt(x, z) < river.w + QUAY_WIDE + 4), add);
+  yield 0.55;
+  yield* placeEdge(trees, bx, bz, EDGE_BACK, landCol, (x, z) => (T.sea && offshore(x, z) > -16) || (quay && riverAt(x, z) < river.w + QUAY_WIDE + 4), add);
+  yield 0.7;
   plantTrees(trees, add);
 
   // rocks in summer, snow heaps in winter
@@ -913,13 +960,16 @@ function buildWorld(key) {
   }
 
   // moose near the road
+  yield;
   for (let n = 0, c = 0; n < 300 * fill && c < Math.round(6 * fill); n++) {
     const [x, z] = spot(), d = trackDist(x, z);
     if (d < W / 2 + 9 || d > 40 || !free(x, z, 3) || cityK[ni]) continue;
+    yield 0.75;
     walker(elk(x, z, rnd() * 6, groundY(x, z)), 14, W / 2 + 9, 1.1); c++; keep.push({ x, z, r: 3 });
   }
 
   // herds of reindeer in the mountains
+  yield;
   if (T.reindeer) for (let n = 0, c = 0; n < 300 * fill && c < Math.round(5 * fill); n++) {
     const [x, z] = spot(), d = trackDist(x, z);
     if (d < W / 2 + 19 || d > 66 || !free(x, z, 6)) continue; // the herd spreads up to 6.4 m round its centre
@@ -927,11 +977,13 @@ function buildWorld(key) {
     for (let j = 0, k = 3 + Math.floor(rnd() * 4); j < k; j++) {
       const rx = x + (rnd() - 0.5) * 9, rz = z + (rnd() - 0.5) * 9;
       if (waterAt(rx, rz) != null) continue;
+      yield 0.8;
       walker(reindeer(rx, rz, rnd() * 6, groundY(rx, rz), j), 10, W / 2 + 12, 1.4);
     }
   }
 
   // fly agarics in the autumn forest (small: you drive over them)
+  yield;
   if (T.autumn) {
     const list = [];
     for (let n = 0; n < 600 * fill && list.length < 160 * fill; n++) {
@@ -994,6 +1046,7 @@ function buildWorld(key) {
   // the ice road over the frozen lake: the snow ploughed off it lies in a low bank on either side (kind "snowbank": it
   // swallows a car's speed, the way a rally car leans on it), with little spruces stuck in it to mark the way
   // (granruskor, knocked over like the snow poles)
+  yield;
   if (iceK.some((v) => v)) {
     const runs = [];
     for (let i = 0; i < M; i++) if (iceK[i] && !iceK[i - 1]) { let n = 0; while (iceK[i + n]) n++; runs.push([i, i + n - 1]); }
@@ -1049,11 +1102,13 @@ function buildWorld(key) {
   // rnd() and then put its seed back: everything placed after them (hay bales, spectators, …) stands in the same
   // place for every player, whatever their quality, and the obstacles are numbered the same for knocks shared in a room
   const seedBefore = seed;
+  yield;
   if (!T.winter && Q().lupins) {
     const gy = (x, z) => (hilly ? groundY(x, z) : 0);
     const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass * fill);
     const lupCols = [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6];
     for (let n = 0; n < 70 * fill; n++) {
+      if (n % 30 === 0) yield;
       const i = Math.floor(rnd() * M), k = rnd() < 0.5 ? -1 : 1, col = lupCols[Math.floor(rnd() * lupCols.length)];
       for (let j = 0; j < 14; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
@@ -1062,6 +1117,7 @@ function buildWorld(key) {
       }
     }
     for (let n = 0; n < 2600 * fill && grass.length < grassMax; n++) {
+      if (n % 400 === 0) yield;
       const [x, z] = spot(), d = trackDist(x, z);
       if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0) && !cityK[ni]) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
     }
@@ -1073,11 +1129,13 @@ function buildWorld(key) {
       dummy.position.set(x, y + 0.38 * sc, z); dummy.updateMatrix(); spike.setMatrixAt(i, dummy.matrix); spike.setColorAt(i, cc.setHex(col));
       dummy.position.y = y - 0.03; dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
-    plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) : free, hilly);
+    yield 0.88;
+    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) : free, hilly);
   }
   seed = seedBefore;
 
   // white-wrapped hay bales in the meadows (summer)
+  yield;
   if (!T.winter) {
     const bm = mat(0xf0f0ec, { roughness: 0.32, tex: "snow", tm: 1.2, tn: 1.4, shine: true });
     const bg = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 32);
@@ -1187,6 +1245,7 @@ function buildWorld(key) {
   }
 
   // a warning sign before every jump, on the right: a red-rimmed yellow triangle with a crest on it
+  yield;
   if (T.jumps) {
     const face = mat(0xffffff, { map: crestSign(), transparent: true, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide });
     for (const u of T.jumps) {
@@ -1225,6 +1284,7 @@ function buildWorld(key) {
 
   // on the frozen big lake: pines on its islands, and the ice fishers' camps: a hut, a fisher on a box by the hole
   // with a short rod, and a kick-sled (spark) to come out on
+  yield;
   if (lakeK) {
     const tr = [];
     for (const is of lakeIsles) for (let j = 0; j < 9; j++) {
@@ -1268,6 +1328,7 @@ function buildWorld(key) {
 
   // raukar: limestone sea stacks along the coast, most standing in the shallow water, a few on the shore; worn
   // pillars of stacked blocks, some wider at the top (they draw from rnd() only on a level that has them)
+  yield;
   if (T.sea && T.raukar) {
     const parts = [];
     for (let z = -bz - 260; z < bz + 260; z += 10 + rnd() * 30) {
@@ -1286,6 +1347,7 @@ function buildWorld(key) {
 
   // old wooden post mills (mills): the whole house turns on its post into the wind, and the sails turn with it
   // (stepLife(); faster in a stronger wind)
+  yield;
   if (T.mills) {
     const a = (T.wind || [0, 0])[0] * Math.PI / 180, yaw = Math.atan2(-Math.sin(a), Math.cos(a)); // facing where the wind comes from
     [0.14, 0.36, 0.62, 0.86].forEach((u, n) => {
@@ -1332,16 +1394,18 @@ function buildWorld(key) {
   snow.visible = T.winter;
   rain.visible = !!T.rain;
   buildBirdsAndClouds(add);
+  yield 0.95;
   thinWorld(); // last: sight.js takes over the instances
+  worldOk = true;
 }
 
 // What stands along the edge of the world (edgeAt() = 0, see buildWorld()): the line is found on a grid, walked in steps
 // of some 5 m, and gets a rock face with boulders at its foot where edgeRock() is high, a game fence of wire on wooden
 // posts where it is low, forest behind both and now and then a red cottage behind the fence. Nothing here is an
 // obstacle (the line itself stops the car) and nothing uses rnd(), so every player's world stays the same.
-function placeEdge(trees, bx, bz, back, landCol, beach, add) {
+function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
   const G = 12, x0 = -bx - 260, z0 = -bz - 260, nx = Math.ceil(-2 * x0 / G) + 1, nz = Math.ceil(-2 * z0 / G) + 1, F = new Float32Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) F[j * nx + i] = edgeAt(x0 + i * G, z0 + j * G);
+  for (let j = 0; j < nz; j++) { yield; for (let i = 0; i < nx; i++) F[j * nx + i] = edgeAt(x0 + i * G, z0 + j * G); }
   // where the line crosses each cell; a crossing is named by the grid edge it lies on, so the pieces join up
   const at = new Map(), next = new Map(), cross = (a, b) => {
     const key = a * 2 + (b - a === 1 ? 0 : 1), k = F[a] / (F[a] - F[b]);
@@ -1371,6 +1435,7 @@ function placeEdge(trees, bx, bz, back, landCol, beach, add) {
     const kind = own() < Math.max(0.5, T.pines || 0.7) ? (own() < 0.35 && !T.winter ? "pine" : "spruce") : "birch";
     trees.push({ x, z, y: y - 0.4, kind, s, r: own() * 6, edge: true });
   };
+  yield;
   for (const line of lines) {
     // even steps along the line, each point put exactly on it, with n the way out of the world
     const pts = [];
@@ -1378,6 +1443,7 @@ function placeEdge(trees, bx, bz, back, landCol, beach, add) {
     const n = Math.max(8, Math.round(len / 5)), step = len / n;
     let i = 1, done = 0;
     for (let k = 0; k < n; k++) {
+      if (k % 30 === 0) yield;
       let l; while ((l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])) + done < k * step && i < line.length - 1) { done += l; i++; }
       const u = l ? Math.min(1, (k * step - done) / l) : 0;
       let x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * u, z = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * u, g = null;
@@ -1393,6 +1459,7 @@ function placeEdge(trees, bx, bz, back, landCol, beach, add) {
       house(x, z, Math.atan2(-p.nx, -p.nz), k, groundY(x, z)); homes.push([x, z]); last = k;
     }
     for (let a = 0; a < n; a += 24) {
+      yield;
       const pos = [], col = [], idx = [];
       for (let k = a; k <= Math.min(n, a + 24); k++) {
         const p = pts[k % n], r = ownRnd(T.seed * 1000 + (k % n) * 7 + n), crag = p.h * (0.86 + 0.16 * Math.sin((k % n) * 0.9) + 0.22 * r());
@@ -1424,6 +1491,7 @@ function placeEdge(trees, bx, bz, back, landCol, beach, add) {
       for (const d of p.h < 2.5 ? [6, 11, 17, 24] : k % 2 ? [8] : [14, 24]) plant(p.x + p.nx * (d + own() * 4) + tx * (o - 2), p.z + p.nz * (d + own() * 4) + tz * (o - 2), 0.9 + own() * 0.7);
     });
   }
+  yield;
   const rm = add(new THREE.InstancedMesh(boulderGeo(quality === "low" ? 2 : 3, 8), mat(T.stonewall ? 0xcfc7b4 : T.skerries ? 0xa08c89 : 0x8a847b, { tex: "rock", tm: 2.6, round: true }), stones.length));
   stones.forEach(([x, y, z, s, r], k) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r, 0); dummy.scale.set(s, s * 0.75, s); dummy.updateMatrix(); rm.setMatrixAt(k, dummy.matrix); });
   rm.castShadow = rm.receiveShadow = true;
@@ -1500,10 +1568,11 @@ function stepGrass(cx, cz) {
 // wild flowers in the summer; in cells like the trees, only near the camera. Its own numbers, not rnd(): how much
 // there is depends on the picture quality and changes nothing in the race.
 const GRASS_CELL = 45, GRASS_FAR = { low: 60, mid: 85, high: 120, ultra: 170 };
-function plantGrass(list, add, free, hilly) {
+function* plantGrass(list, add, free, hilly) {
   const r = ownRnd(2024 + T.seed), far = GRASS_FAR[SETTINGS.quality], tufts = list.map(([x, z, s, y]) => [x, z, s, y, 0]), per = 8 * Q().grass;
   const step = Math.hypot(S[1].x - S[0].x, S[1].z - S[0].z);
   for (let i = 0; i < M; i++) {
+    if (i % 100 === 0) yield;
     if (bridgeK[i] || tunnelK[i] || iceK[i] || shelterK[i]) continue;
     const s = S[i];
     for (const k of [-1, 1]) for (let j = r() + per * step * 0.5; j >= 1; j--) {
@@ -1518,7 +1587,10 @@ function plantGrass(list, add, free, hilly) {
   const cols = (T.autumn ? [0xa39a4c, 0xb8a052, 0x87883e, 0xc7aa60] : [0x7f9c4c, 0x8ea955, 0x708c40, 0xa0b060]).map((c) => new THREE.Color(c).lerp(new THREE.Color(T.ground), T.autumn ? 0.45 : 0.25)), white = new THREE.Color(0xffffff);
   const kinds = [[crossGeo(1.3, 0.62, 3), leafMat("grass", 0xffffff, { sway: 0.3, near: far })], [crossGeo(1.1, 0.62, 2), leafMat("flowers", 0xffffff, { sway: 0.3, near: far })]];
   life.grass = [];
+  yield;
+  let made = 0;
   for (const c of cells.values()) {
+    if (made++ % 40 === 0) yield;
     kinds.forEach(([geo, m], k) => {
       if (!c.t[k].length) return;
       const g = new THREE.BufferGeometry(); Object.assign(g.attributes, geo.attributes); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, c.y, c.z), GRASS_CELL * 0.75 + 12);

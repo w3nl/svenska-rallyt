@@ -10,8 +10,18 @@ const loadEl = (id) => document.getElementById(id);
 // pick is being built
 function showLoading(how, key, title, sub) {
   const box = loadEl("loading"); if (!box) return;
-  const src = scenePic(key), pic = loadEl("loadPic");
-  if (pic.getAttribute("src") !== src) pic.setAttribute("src", src);
+  const src = scenePic(key), pic = loadEl("loadPic"), seen = !box.hidden && !box.classList.contains("away");
+  if (pic.getAttribute("src") !== src) {
+    // going through the tracks: the picture before stays underneath while the new one fades in over it
+    for (const o of box.querySelectorAll(".loadOld")) o.remove();
+    if (seen && how === "scene" && pic.complete && pic.naturalWidth) {
+      const old = pic.cloneNode(); old.removeAttribute("id"); old.className = "loadOld"; pic.before(old);
+    }
+    pic.setAttribute("src", src);
+    pic.classList.remove("in"); // and faded in once it is there
+    const show = () => { if (pic.getAttribute("src") === src) pic.classList.add("in"); };
+    if (pic.decode) pic.decode().then(show, show); else show();
+  }
   box.className = how; box.hidden = false;
   if (how !== "all") return;
   loadEl("loadTitle").textContent = title || "Svenska Rallyt";
@@ -41,7 +51,7 @@ function chore(fn) { CHORES.push(fn); if (!choring) { choring = true; nextChore(
 function nextChore() {
   const go = () => {
     if (!CHORES.length) { choring = false; return; }
-    if (typeof mode !== "undefined" && ["race", "watch", "intro", "load"].includes(mode)) { setTimeout(nextChore, 700); return; }
+    if (typeof mode !== "undefined" && (["race", "watch", "intro", "load"].includes(mode) || !worldOk)) { setTimeout(nextChore, 700); return; }
     try { CHORES.shift()(); } catch (_) { /* it is only work ahead: done again when it is needed */ }
     nextChore();
   };

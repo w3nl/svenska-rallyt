@@ -35,7 +35,7 @@ const SHOTS = {
       await page.evaluate(async () => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); PHOTOS.forEach(surface); await arrived(20000); });
       for (let key; (key = keys.shift());) {
         const url = await page.evaluate(async ([key, shot]) => {
-          openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
+          openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
           const draw = renderer.render; renderer.render = () => {};
           for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
           renderer.render = draw; render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame

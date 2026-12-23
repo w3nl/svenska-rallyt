@@ -214,6 +214,7 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #introTitle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; text-shadow: 0 4px 24px #000a; }
 #introTitle h1 { margin: 0; font-size: clamp(44px, 9vw, 120px); font-weight: 800; color: #fff; letter-spacing: 1px; border-bottom: 8px solid var(--yellow); line-height: 1.05; }
 #introTitle p { margin: 0; font-size: clamp(16px, 2.4vw, 30px); font-weight: 500; color: var(--yellow); max-width: 80vw; }
+#introPic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; animation: loadZoom 14s ease-out both; }
 #introFade { position: absolute; inset: 0; background: #000; opacity: 1; }
 #introSkip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0008; color: #fff; font: 700 14px Rubik, sans-serif; padding: 9px 16px; z-index: 1; }
 /* Race together: the choices about the connection (js/connect.js) */
@@ -231,9 +232,14 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 
 /* the loading screen (js/loading.js): a picture of the track with a title and a bar, or only the picture behind the menu */
 #loading { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #0b2a45; transition: opacity .4s; }
-#loading.scene { z-index: 0; }
+#loading.scene { z-index: 0; background: none; }
+#loadPic, .loadOld { position: absolute; inset: 0; }
+#loading.scene #loadPic { opacity: 0; }
+#loading.scene #loadPic.in { opacity: 1; animation: loadIn .24s ease-out, loadZoom 14s ease-out both; }
+#loading.scene.now #loadPic { opacity: 1; animation: none; }
+@keyframes loadIn { from { opacity: 0; } to { opacity: 1; } }
 #loading.away { opacity: 0; pointer-events: none; }
-#loadPic { width: 100%; height: 100%; object-fit: cover; display: block; }
+#loadPic, .loadOld { width: 100%; height: 100%; object-fit: cover; display: block; }
 #loading.all #loadPic { animation: loadZoom 14s ease-out both; }
 @keyframes loadZoom { from { transform: scale(1); } to { transform: scale(1.09); } }
 .loadText { position: absolute; left: 0; right: 0; bottom: 0; padding: 90px max(28px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); background: linear-gradient(transparent, #061626e0 65%); color: #fff; display: grid; gap: 8px; justify-items: start; }
@@ -244,4 +250,8 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 .loadText i { display: block; width: min(420px, 100%); height: 6px; border-radius: 3px; background: #ffffff38; overflow: hidden; }
 #loadBar { display: block; height: 100%; border-radius: 3px; background: var(--yellow); transform: scaleX(.04); transform-origin: left; transition: transform .35s; }
 #loadTip { font-size: 14px; min-height: 1.4em; opacity: .85; }
-@media (prefers-reduced-motion: reduce) { #loading.all #loadPic { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #loading.all #loadPic, #loading.scene #loadPic.in, #introPic { animation: none; } }
+
+/* a track you just picked is still being built: the route map waits for it */
+#map { transition: opacity .25s; }
+body.laying #map { opacity: 0; }

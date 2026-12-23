@@ -221,3 +221,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   each layer some 5 mm more.
 - **What stands out of a car goes in `shell`.** A bumper as a loose part would float in front of a dented nose; in
   `shell` it bends with the body and gets the same mud, and the lamps and slots are laid onto it.
+- **A page without animation frames never sees `waitForFunction()` again.** Playwright polls on `requestAnimationFrame`,
+  which `tools/promo-video.js` switches off, so once the game started in steps (the loading screen) the video could not
+  be made any more, and nobody noticed. Pass `{ polling: 100 }` there, and film one scene after changing the start.
+- **A long job freezes the page, whatever lies over it.** A photo over a level that is being built hides the stutter but
+  not the dead buttons. As a generator (`worldSteps()`) the same code runs in pieces of some milliseconds; keep `rnd()`'s
+  seed between the pieces, and let every event that reads the world finish it first (`needWorld()`).
