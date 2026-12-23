@@ -17,8 +17,8 @@
 // Between two levels the next one's photo (scenePic()) fades in over the end of the shot, the level is built under it a
 // few milliseconds per picture (introLoads()), and the photo fades into the film again: it never stands still on black.
 const HOME_CARS = {
-  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake"],
-  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink"]
+  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin"],
+  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver"]
 };
 const INTRO_SHOTS = [
   { lv: "smaland", at: 0.31, secs: 4.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },

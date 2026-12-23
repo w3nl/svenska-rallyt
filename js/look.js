@@ -1014,6 +1014,14 @@ function rimGeo(R, w, spokes, col, dark, style, fill = 0.66) {
     lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
     for (let i = 0; i < 16; i++) { const s = roundBox(0.035, r * 0.96, r * 0.075, 0.01); s.translate(0, r * 0.47, 0); s.rotateX(i % 2 ? 0.26 : -0.26); s.translate(h * 0.68, 0, (i % 2 ? -1 : 1) * r * 0.13); s.rotateX(Math.floor(i / 2) * Math.PI / 4); list.push([s, col]); }
     lathe([[r * 0.88, h * 0.6], [r * 0.95, h * 0.94], [r * 1.0, h * 0.9]], col); lathe([[0.001, h * 0.95], [r * 0.2, h * 0.92], [r * 0.26, h * 0.7], [r * 0.26, h * 0.4]], col);
+  } else if (style === "six" || style === "pair") {
+    // six: six straight spokes; pair: five pairs of slim ones, open between them
+    lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
+    for (let i = 0; i < (style === "six" ? 6 : 10); i++) {
+      const s = roundBox(0.05, r * 0.94, r * (style === "six" ? 0.33 : 0.18), 0.018); s.translate(h * 0.66, r * 0.48, 0);
+      s.rotateX(style === "six" ? i * Math.PI / 3 : Math.floor(i / 2) * Math.PI * 2 / 5 + (i % 2 ? 0.19 : -0.19)); list.push([s, col]);
+    }
+    lathe([[0.001, h * 0.95], [r * 0.2, h * 0.92], [r * 0.28, h * 0.7], [r * 0.28, h * 0.4]], col);
   } else if (style === "slots") {
     // a flat face with a ring of narrow slots
     lathe([[0.001, h * 0.96], [r * 0.3, h * 0.92], [r * 0.4, h * 0.72], [r * 0.93, h * 0.68]], col);

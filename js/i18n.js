@@ -86,6 +86,7 @@ const STR = {
   eng_i5: { nl: "2,4 5-cilinder", en: "2.4 five-cylinder", sv: "2,4 femcylindrig" },
   eng_i5t: { nl: "5-cilinder turbo", en: "five-cylinder turbo", sv: "femcylindrig turbo" },
   eng_v6t: { nl: "V6 turbo", en: "V6 turbo", sv: "V6 turbo" },
+  awd: { nl: "vierwielaandrijving", en: "four-wheel drive", sv: "fyrhjulsdrift" },
   gearsN: { nl: "{n} versnellingen", en: "{n}-speed", sv: "{n}-växlad" },
   spec: { nl: "{kmh} km/u · 0-100 in {t} s", en: "{kmh} km/h · 0-100 in {t} s", sv: "{kmh} km/h · 0–100 på {t} s" },
   start: { nl: "Start", en: "Start", sv: "Starta" },
