@@ -6,10 +6,9 @@ const { test, expect } = require("@playwright/test");
 async function open(page, { relays = true, stun = true, turn = null, way = "", lang = "en" } = {}) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
-  if (turn) {
-    await page.route(/js\/net\.js/, async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace('const TURN_URL = ""', 'const TURN_URL = "https://keys.test/"') }); });
-    await page.route("https://keys.test/", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478?transport=udp", "turns:t.test:443?transport=tcp"], username: "u", credential: "p" }] } }));
-  }
+  // never the real key service: a stand-in, or none
+  await page.route(/js\/net\.js/, async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace(/const TURN_URL = "[^"]*"/, `const TURN_URL = "${turn ? "https://keys.test/" : ""}"`) }); });
+  if (turn) await page.route("https://keys.test/", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [{ urls: ["turn:t.test:3478?transport=udp", "turns:t.test:443?transport=tcp"], username: "u", credential: "p" }] } }));
   await page.addInitScript(({ relays, stun, turn }) => {
     window.WebSocket = class { constructor() { setTimeout(() => (relays ? this.onopen() : this.onerror()), 10); } close() {} };
     let last = null;

@@ -12,6 +12,7 @@ test.use({ serviceWorkers: "block" });
 
 test.beforeEach(async ({ page }) => {
   await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: fakeLib }));
+  await page.route(/\.workers\.dev\//, (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { iceServers: [] } })); // never the real TURN key service
   await seed(page);
   await page.evaluate(installFrameStepper, 1 / 30);
   await page.evaluate(() => {

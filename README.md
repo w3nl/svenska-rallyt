@@ -30,7 +30,7 @@ The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follow
 
 A WebSocket always needs a server in the middle. Browsers can talk to each other directly with **WebRTC**, but to start a WebRTC connection they first have to swap a few small messages (signalling). [Trystero](https://github.com/dmotz/trystero) (MIT) does that over public Nostr relays, so the game needs no game server of its own. Once two browsers have found each other, everything else (positions 15 times a second, start, finish) goes straight from browser to browser. See `js/net.js`.
 
-Trystero is part of the game (`vendor/`) and loaded only when you join a room. Some networks (strict company or school firewalls) block direct connections between players. For those, a TURN server can pass the encrypted messages on, once it is set up: see `docs/turn.md`. `connection.html` on the site tests whether your network can race together.
+Trystero is part of the game (`vendor/`) and loaded only when you join a room. Some networks (strict company or school firewalls) block direct connections between players. For those, a TURN server passes the encrypted messages on: see `docs/turn.md`. `connection.html` on the site tests whether your network can race together.
 
 ## Playing
 

@@ -2,6 +2,7 @@
 name = "svenska-rallyt-turn"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
+workers_dev = true # the game asks at the workers.dev address (TURN_URL in js/net.js): a deploy must not switch it off
 
 # at most 20 requests a minute from one address (a school or office shares one)
 [[ratelimits]]
