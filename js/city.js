@@ -79,6 +79,7 @@ function placeCity(env, add) {
   const low = (x, z, rot, hx, hz) => { let y = 1e9; const c = Math.cos(rot), s = Math.sin(rot); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.min(y, groundY(x + a * hx * c + b * hz * s, z - a * hx * s + b * hz * c)); return y; };
   const wall = [0xe9cf8a, 0xd9b26a, 0xbfd0b4, 0xe8dcc0, 0xc98f6a, 0xa8bcc6, 0xe3c0a4, 0xf0e8d4], brick = [0xb5654a, 0xc9a878, 0x9a5a48, 0xd8c8a8, 0xb8b4ac, 0xc4825c], tile = [0x9a4a34, 0x7a3a2c, 0x55504e, 0x8a4030];
   if (env.yard) placeFactory(env.yard, add);
+  if (T.market) placeYule(env, add);
   // rows of wooden houses along the streets
   for (const [a, b, only] of T.city) for (let i = Math.round(a * M); i <= Math.round(b * M); i += sm(19)) for (const k of [-1, 1]) {
     if (only && k !== only) continue;
@@ -112,7 +113,7 @@ function placeCity(env, add) {
   {
     const sh = new THREE.Shape(); sh.moveTo(-6.2, 0); sh.lineTo(6.2, 0); sh.lineTo(2.6, 3.2); sh.lineTo(-2.6, 3.2); sh.lineTo(-6.2, 0);
     const g = new THREE.ExtrudeGeometry(sh, { depth: 16.6, bevelEnabled: false }); g.translate(0, 0, -8.3); g.rotateY(Math.PI / 2);
-    crowdOf(add, g, mat(0xffffff, { tex: "tiles", round: true }), roofs);
+    crowdOf(add, g, mat(0xffffff, { tex: T.winter ? "snow" : "tiles", tm: T.winter ? 4 : undefined, round: true }), T.winter ? roofs.map((q) => [...q.slice(0, 4), 0xf1f5fb]) : roofs);
     const ch = []; roofs.slice(0, rowsN).forEach(([x, y, z, rot], i) => { for (const k of [-5, 4]) ch.push([x + Math.cos(rot) * (k + i % 3), y + 3.4, z - Math.sin(rot) * (k + i % 3), rot]); });
     crowdOf(add, new THREE.BoxGeometry(0.9, 2, 0.9), mat(0x8c5a48, { tex: "rock", tm: 1.6 }), ch);
   }
@@ -128,6 +129,78 @@ function placeCity(env, add) {
     obstacles.push({ x, z, r: 0.14, kind: "post" });
   }
   streetLamps(add, lampsAt);
+}
+// Christmas in town (market, garlands, deers, spires in LEVELS). Nothing here draws from rnd().
+function placeYule(env, add) {
+  const { keep, sm } = env, own = ownRnd(T.seed), bulbs = [], reds = [], cable = [];
+  const box = (g, bw, bh, bl, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bl), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const warm = mat(0xffd08a, { emissive: 0xffb860, emissiveIntensity: T.lamps ? 0.95 : 0 }), snowM = mat(0xf1f5fb, { tex: "snow", tm: 3 }), red = mat(0xa3271f, { tex: "boards" }), wood = mat(0x6b4a34, { tex: "wood", along: true }), gold = new THREE.MeshBasicMaterial({ color: 0xffd86a });
+  const beside = ([u, side], off) => { const i = (Math.round(u * M) + M) % M, s = S[i], o = (W / 2 + off) * side, x = s.x + s.nx * o, z = s.z + s.nz * o; return { x, z, y: groundY(x, z), rot: Math.atan2(-s.nx * side, -s.nz * side) }; }; // rot: +z to the road
+  // the market: a square with a tall spruce full of lights, and red stalls round it, their lit side to the tree
+  {
+    const p = beside(T.market, 30), g = add(new THREE.Group()), c = Math.cos(p.rot), s = Math.sin(p.rot), to = (x, z) => [p.x + c * x + s * z, p.z - s * x + c * z];
+    g.name = "christmasMarket"; g.position.set(p.x, p.y, p.z); g.rotation.y = p.rot;
+    const needles = mat(0x1f4a32, { tex: "fur", round: true });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 3, 10), wood); trunk.position.y = 1; g.add(trunk);
+    for (let k = 0; k < 6; k++) { const r = 5 - k * 0.78, o = new THREE.Mesh(new THREE.ConeGeometry(r, 4.6, 18), needles); o.position.y = 4 + k * 2.3; o.castShadow = true; g.add(o); }
+    for (let k = 0; k < 230; k++) { const h = k / 230, a = k * 0.42, r = 5.1 * (1 - h) + 0.15, [x, z] = to(Math.cos(a) * r, Math.sin(a) * r); (k % 9 === 4 ? reds : bulbs).push([x, p.y + 2.3 + h * 15, z, k % 9 === 4 ? 1.7 : 1]); }
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), gold); star.scale.z = 0.5; star.position.y = 18.6; g.add(star);
+    obstacles.push({ x: p.x, z: p.z, r: 2.2, kind: "tree" });
+    for (let k = 0; k < 8; k++) { // open to the road, so you see the lit stalls
+      const a = (0.32 + k / 7 * 1.36) * Math.PI, R = 14; const h = new THREE.Group(); h.position.set(Math.sin(a) * R, groundY(...to(Math.sin(a) * R, Math.cos(a) * R)) - p.y, Math.cos(a) * R); h.rotation.y = a + Math.PI; g.add(h);
+      box(h, 3.6, 1.5, 2.2, 0, 0.45, 0, red); box(h, 3.6, 2.8, 0.14, 0, 1.4, -1.05, red); for (const q of [-1, 1]) { box(h, 0.14, 2.8, 2.2, q * 1.75, 1.4, 0, red); }
+      box(h, 3.3, 1.2, 0.1, 0, 2, -0.9, warm); box(h, 3.9, 0.14, 0.7, 0, 1.2, 1.2, wood);
+      for (let q = 0; q < 6; q++) box(h, 0.32, 0.26, 0.3, -1.4 + q * 0.56, 1.4, 1.2, mat([0xd23c30, 0xf2c14a, 0x3f7a5a, 0xf1ece0][Math.floor(own() * 4)]));
+      const roof = box(h, 4.2, 0.3, 3.4, 0, 2.95, 0.25, snowM); roof.rotation.x = 0.16;
+      const [x, z] = to(h.position.x, h.position.z); obstacles.push({ x, z, r: 2.2, kind: "house", hx: 1.9, hz: 1.4, rot: p.rot + a });
+      for (let q = 0; q < 7; q++) { const [bx, bz] = to(h.position.x - Math.sin(a) * 1.85 + Math.cos(a) * (q - 3) * 0.62, h.position.z - Math.cos(a) * 1.85 - Math.sin(a) * (q - 3) * 0.62); bulbs.push([bx, p.y + h.position.y + 2.62, bz, 0.8]); }
+    }
+    fuse(g); for (const [x, z] of [to(0, 0)]) keep.push({ x, z, r: 18 });
+  }
+  // big moose made of lights, on the quay beside the road
+  if (T.deers) for (const k of [-1, 0, 1]) {
+    const p = beside(T.deers, 12 + (k ? 0 : 3)), c = Math.cos(p.rot), s = Math.sin(p.rot), ox = k * 9.5, X = p.x + c * ox, Z = p.z - s * ox, y0 = groundY(X, Z), Q = 1.35;
+    const line = (pts, q) => pts.forEach(([a, b], i) => { if (!i) return; const [a0, b0] = pts[i - 1], n = Math.max(1, Math.round(Math.hypot(a - a0, b - b0) / 0.24)); for (let j = 0; j < n; j++) { const x = a0 + (a - a0) * j / n, y = b0 + (b - b0) * j / n; bulbs.push([X + (c * x + s * q) * Q, y0 + y * Q, Z + (c * q - s * x) * Q, 1.3]); } });
+    for (const q of [-0.45, 0.45]) {
+      line([[-1.9, 3.3], [-0.6, 3.5], [0.9, 4], [1.6, 4.6], [2.7, 4.3], [2.8, 3.8], [1.9, 3.6], [1.3, 2.4], [-1.7, 2.2], [-1.9, 3.3]], q); // body and head
+      line([[-1.6, 2.2], [-1.8, 1.1], [-1.6, 0.1]], q); line([[1, 2.4], [1.05, 1.2], [1, 0.1]], q); // legs
+      line([[1.5, 4.7], [1.1, 5.5], [0.3, 6.1]], q * 2.6); line([[1.1, 5.5], [1.5, 6.4]], q * 2.6); line([[1.3, 5.1], [2.1, 5.9]], q * 2.6); // antlers
+    }
+    line([[-1.9, 3.3], [1.3, 3.3]], 0);
+    obstacles.push({ x: X, z: Z, r: 2.8, kind: "house", hx: 2.6, hz: 0.8, rot: p.rot }); keep.push({ x: X, z: Z, r: 6 });
+  }
+  // strings of lights over the streets between slim masts, a star in the middle of each
+  const masts = [], stars = [], H = 9.4, side = W / 2 + 4.6;
+  for (const [a, b] of T.garlands || []) for (let i = Math.round(a * M); i <= Math.round(b * M); i += sm(23)) {
+    const j = (i + M) % M, s = S[j]; if (env.wet[j]) continue;
+    for (const k of [-1, 1]) { const x = s.x + s.nx * side * k, z = s.z + s.nz * side * k; masts.push([x, s.y - 0.4, z, 0]); obstacles.push({ x, z, r: 0.12, kind: "post" }); }
+    let last = null;
+    for (let q = 0; q <= 28; q++) { const o = (q / 14 - 1) * side, y = s.y + H - 1.5 * (1 - (o / side) ** 2), at = [s.x + s.nx * o, y, s.z + s.nz * o]; bulbs.push([at[0], y - 0.1, at[2], 1]); if (last) cable.push([last, at]); last = at; }
+    stars.push([s.x, s.y + H - 2.3, s.z, Math.atan2(s.tx, s.tz)]);
+  }
+  if (masts.length) {
+    const pole = new THREE.CylinderGeometry(0.06, 0.1, H + 0.6, 8); pole.translate(0, (H + 0.6) / 2, 0);
+    crowdOf(add, pole, mat(0x2c3a36, { roughness: 0.6 }), masts).name = "garlandMasts";
+    const ray = (r) => { const q = new THREE.BoxGeometry(0.2, 1.5, 0.16); q.rotateZ(r); return q; }, st5 = mergeGeo([0, 1, 2, 3].map((k) => ray(k * Math.PI / 4)));
+    crowdOf(add, st5, gold, stars, false).name = "garlandStars";
+    const im = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.04, 0.04, 1), mat(0x22282a), cable.length)), v = new V3();
+    cable.forEach(([p, q], i) => { dummy.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, v.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]).length()); dummy.lookAt(...q); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+  }
+  const dots = (list, col, name) => { const im = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: col }), list.length)); im.name = name; list.forEach(([x, y, z, k], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); };
+  dots(bulbs, 0xffe0a0, "yuleLights"); dots(reds, 0xff4a34, "yuleBaubles");
+  // churches over the roofs: a brick nave under snow and a tower with a tall dark spire
+  for (const [x, z, rot] of T.spires || []) {
+    const y = groundY(x, z), g = add(new THREE.Group()), brick = mat(0x8f4a3a, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), iron = mat(0x2b3338, { roughness: 0.6 });
+    g.name = "spire"; g.position.set(x, y, z); g.rotation.y = rot;
+    box(g, 13, 15, 28, 0, 6, 0, brick); box(g, 9, 34, 9, 0, 15.5, 18, brick); box(g, 9.8, 0.7, 9.8, 0, 32.6, 18, mat(0xd9cdb8));
+    const sh = new THREE.Shape(); sh.moveTo(-7.2, 0); sh.lineTo(7.2, 0); sh.lineTo(0, 9); sh.lineTo(-7.2, 0);
+    const rg = new THREE.ExtrudeGeometry(sh, { depth: 28.8, bevelEnabled: false }); rg.translate(0, 13.4, -14.4); const r = new THREE.Mesh(rg, snowM); r.castShadow = true; g.add(r);
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(5.2, 34, 8), iron); sp.position.set(0, 50, 18); sp.castShadow = true; g.add(sp); box(g, 0.2, 3.4, 0.2, 0, 68, 18, gold); box(g, 1.6, 0.2, 0.2, 0, 68.6, 18, gold);
+    for (let q = -11; q <= 9; q += 4) for (const k of [-1, 1]) box(g, 0.14, 6, 1.5, k * 6.54, 7.4, q, warm);
+    for (const k of [-1, 1]) { box(g, 0.14, 4, 1.4, k * 4.54, 27, 18, warm); } box(g, 1.4, 4, 0.14, 0, 27, 22.54, warm);
+    fuse(g);
+    for (const [q, hx, hz] of [[0, 6.6, 14.1], [18, 4.6, 4.6]]) { const px = x + Math.sin(rot) * q, pz = z + Math.cos(rot) * q; obstacles.push({ x: px, z: pz, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot }); keep.push({ x: px, z: pz, r: Math.max(hx, hz) + 2 }); }
+  }
 }
 // lamp posts at [x, y, z, turn], their arm along the turn (+z)
 function streetLamps(add, list) {
@@ -199,6 +272,26 @@ function placeHarbour(env, add, done, fits) {
     part(15, 30, 27, 0, 0, 0, 0xd23c30, 0); part(15.2, 24, 21, 0, 30, -3, 0xf4f0e8, 1); part(15, 13, 15, 0, 54, -6, 0xd23c30, 0); part(10, 4, 10, 0, 67, -6, 0xf4f0e8, 1);
     bar(g, [0, 71, -6], [0, 82, -6], 0.3, mat(0xd8d8d4)); box(g, 0.7, 0.7, 0.7, 0, 82, -6, red);
     solid(p.x, p.z, 7.6, 13.6, p.rot);
+  }
+  // the brick town hall by the water: wings round a courtyard, an arcade to the quay, and the tall tower at the corner
+  // under an open lantern of green copper with three golden crowns
+  if (H.hall) {
+    const p = at(H.hall[0], H.hall[1], w + 26), g = group(p.x, top, p.z, p.rot, "townHall"), brick = mat(0x9a4c3c, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), copper = mat(0x6fa58c, { roughness: 0.7 }), pale = mat(0xd9cdb8), gold = mat(0xf2c14a, { roughness: 0.25, shine: true, emissive: 0xc07a18, emissiveIntensity: T.lamps ? 0.55 : 0 }), pane = lit(0xffc877, 0.95);
+    const roof = (bw, bl, h, x, y, z) => { const q = taperBox(bw, h, bl, 0, 0, 0.12); q.computeBoundingBox(); q.translate(0, -q.boundingBox.min.y, 0); const o = new THREE.Mesh(q, T.winter ? mat(0xf1f5fb, { tex: "snow", tm: 4 }) : copper); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
+    // the four wings (x across the quay, z along it) with rows of tall lit windows on both long sides
+    for (const [bw, bl, x, z] of [[9, 62, 11, 0], [9, 62, -11, 0], [13, 9, 0, 26.5], [13, 9, 0, -26.5]]) { box(g, bw, 17, bl, x, 7.5, z, brick); box(g, bw + 0.5, 0.6, bl + 0.5, x, 16.1, z, pale); roof(bw + 0.8, bl + 0.8, 4.4, x, 16.4, z); }
+    for (let z = -28.5; z <= 29; z += 3.8) for (const k of [-1, 1]) { box(g, 0.14, 3.6, 1.3, k * 15.54, 11.4, z, pane); box(g, 0.14, 2.2, 1.1, k * 15.54, 6.8, z, pane); box(g, 0.2, 0.1, 1.4, k * 15.56, 11.6, z, pale); }
+    for (let z = -26.6; z <= 27; z += 3.8) for (const k of [-1, 1]) box(g, 0.3, 3.2, 2.4, k * 15.42, 2.1, z, mat(0x2a1c1a)); // the arcade's arches
+    for (const k of [-1, 1]) for (let x = -12; x <= 12; x += 3.4) box(g, 1.2, 3.4, 0.14, x, 11.2, k * 31.04, pane);
+    // the tower
+    const tz = 35; box(g, 13, 62, 13, 9, 30, tz, brick); box(g, 13.8, 0.8, 13.8, 9, 60.6, tz, pale);
+    for (let y = 12; y < 56; y += 7) for (const k of [-1, 1]) { box(g, 0.14, 2.6, 0.8, 9 + k * 6.54, y, tz, pane); box(g, 0.8, 2.6, 0.14, 9, y, tz + k * 6.54, pane); }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { box(g, 1, 10, 1, 9 + a * 4, 66, tz + b * 4, copper); box(g, 1, 3.4, 1, 9 + a * 6.1, 62.6, tz + b * 6.1, copper); }
+    box(g, 4.6, 8.6, 4.6, 9, 65.4, tz, lit(0xffb860, 0.55)); box(g, 10, 1, 10, 9, 71.4, tz, copper); roof(9, 9, 4, 9, 71.8, tz); box(g, 2.6, 5, 2.6, 9, 77, tz, copper); bar(g, [9, 79, tz], [9, 90, tz], 0.34, gold);
+    for (const [y, dx] of [[86, -1.6], [86, 1.6], [89.4, 0]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.8, 1, 8, 1, true), gold); c.material.side = THREE.DoubleSide; c.position.set(9, y, tz + dx); g.add(c); for (let k = 0; k < 6; k++) box(g, 0.2, 0.7, 0.2, 9 + Math.cos(k * 1.047) * 1.1, y + 0.75, tz + dx + Math.sin(k * 1.047) * 1.1, gold); }
+    fuse(g);
+    solid(p.x, p.z, 15.6, 31.2, p.rot);
+    { const c = Math.cos(p.rot), s = Math.sin(p.rot); solid(p.x + c * 9 + s * tz, p.z - s * 9 + c * tz, 6.6, 6.6, p.rot); }
   }
   // the four-masted barque at the quay: a white hull with portholes, yards on three masts, strings of lights in her rigging
   if (H.ship) {
@@ -328,7 +421,7 @@ function stepCity(now) {
 // the land's coarse mesh, which drops into the river some way behind the wall (terrainY() in world.js).
 // (on: where there is land to stand on, not out in the sea)
 function placeQuays(river, add, on) {
-  const P = river.pts.filter((q) => on(q.x, q.z)), w = river.w, prof = [[w + 0.55, -2.5, 0x77726a], [w + 0.55, QUAY_UP + 0.18, 0x8d877c], [w + 0.6, QUAY_UP + 0.2, 0xb8b1a2], [w + 1.5, QUAY_UP + 0.2, 0xb8b1a2], [w + 1.55, QUAY_UP, 0x7d7a75], [w + QUAY_WIDE + 1, QUAY_UP + 0.04, 0x86827b]].map(([d, y, c]) => [d, y, new THREE.Color(c)]);
+  const snow = T.winter ? 0xe6ecf3 : 0, P = river.pts.filter((q) => on(q.x, q.z)), w = river.w, prof = [[w + 0.55, -2.5, 0x77726a], [w + 0.55, QUAY_UP + 0.18, 0x8d877c], [w + 0.6, QUAY_UP + 0.2, snow || 0xb8b1a2], [w + 1.5, QUAY_UP + 0.2, snow || 0xb8b1a2], [w + 1.55, QUAY_UP, snow || 0x7d7a75], [w + QUAY_WIDE + 1, QUAY_UP + 0.04, snow || 0x86827b]].map(([d, y, c]) => [d, y, new THREE.Color(c)]);
   const n = prof.length, posts = [];
   for (const k of [-1, 1]) {
     const pos = [], col = [], idx = [];

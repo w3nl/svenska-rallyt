@@ -674,7 +674,7 @@ function* worldSteps(key) {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(new THREE.Mesh(g, waterMat(new THREE.Color(T.river.col).multiplyScalar(0.62)))).receiveShadow = true;
     // in winter a shelf of ice along both banks, the dark water running open between them
-    if (T.winter) for (const k of [-1, 1]) {
+    if (T.winter && !T.river.quay) for (const k of [-1, 1]) {
       const sp = [], si = [];
       P.forEach((q, i) => {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l * k, nz = (b.x - a.x) / l * k;
@@ -926,13 +926,24 @@ function* worldSteps(key) {
   // (forest, 0 open … 1 deep woods) the road runs through it: a wall of trees from just past the ditch, thinning
   // further out, with clearings where the forest gives way. Every trunk is an obstacle; branches and needles give way.
   const trees = [];
+  // the long buildings of a town reach past the circle that free() keeps clear: no tree in their corners
+  const walls = obstacles.filter((o) => o.kind === "house" && o.hx);
+  const indoors = (x, z) => walls.find((h) => {
+    const dx = x - h.x, dz = z - h.z, c = Math.cos(h.rot || 0), n = Math.sin(h.rot || 0);
+    return Math.abs(dx * c - dz * n) < h.hx + 0.5 && Math.abs(dx * n + dz * c) < h.hz + 0.5;
+  });
   const treeAt = (x, z, big) => {
     // above the tree line (treeline, metres) the fell is bare; just below it only low mountain birches grow
     const ty = groundY(x, z), up = T.treeline ? (ty - T.treeline) / 12 + 0.5 * Math.sin(x * 0.07 + z * 0.05) : -9;
     if (up > 0) return false;
     const conifer = rnd() < (T.pines || 0.58) * Math.min(1, -up), tall = rnd() < 0.4;
     const kind = T.beech ? (conifer || !tall ? "beech" : "birch") : !conifer || up > -1 ? "birch" : tall && !T.winter ? "pine" : "spruce";
-    trees.push({ x, z, y: ty - 0.3, kind, s: (big ? 1.15 + rnd() * 0.8 : 0.8 + rnd() * 0.7) * (up > -1 ? 0.75 : 1), r: rnd() * 6 });
+    const tree = { x, z, y: ty - 0.3, kind, s: (big ? 1.15 + rnd() * 0.8 : 0.8 + rnd() * 0.7) * (up > -1 ? 0.75 : 1), r: rnd() * 6 };
+    // no tree there, but its number stays taken, by a core in the middle of the building: a knock is shared by the
+    // obstacle's number, also with a player on the version before. (After rnd() and counted: nothing else moves.)
+    const wall = indoors(x, z);
+    if (wall) { obstacles.push({ x: wall.x, z: wall.z, r: 0.45, kind: "house" }); return true; }
+    trees.push(tree);
     obstacles.push({ x, z, r: 0.45, kind: "tree" });
     return true;
   };
