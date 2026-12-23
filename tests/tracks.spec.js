@@ -541,6 +541,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     }
     const dry = S.every((s, i) => !(bridgeK[i] && shelterK[i] > 0));
     // the river: its water never climbs along it, and the land beside it is lower than further away (away from the road)
+    const reach = Math.max(600, ...S.map((s) => Math.max(Math.abs(s.x), Math.abs(s.z)))); // as far out as the road runs
     let down = true, near = 0, far = 0, n = 0;
     if (riverLine) {
       const P = riverLine.pts, dir = P[0].y >= P[P.length - 1].y ? 1 : -1;
@@ -549,12 +550,12 @@ test("bridges lie on straight stretches away from the start and never in a tunne
         const a = P[i - 1], b = P[i + 1], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz), nx = -tz / l, nz = tx / l;
         for (const side of [-1, 1]) {
           const x1 = P[i].x + nx * side * (riverLine.w + 25), z1 = P[i].z + nz * side * (riverLine.w + 25), x2 = P[i].x + nx * side * 220, z2 = P[i].z + nz * side * 220;
-          if (roadDist(x1, z1) < 60 || roadDist(x2, z2) < 60 || Math.abs(x2) > 600 || Math.abs(z2) > 600) continue;
+          if (roadDist(x1, z1) < 60 || roadDist(x2, z2) < 60 || Math.abs(x2) > reach || Math.abs(z2) > reach) continue;
           near += groundY(x1, z1); far += groundY(x2, z2); n++;
         }
       }
     }
-    return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, valley: n ? (far - near) / n : 0 };
+    return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, points: n, valley: n ? (far - near) / n : 0 };
   }));
   for (const x of r) {
     expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(2); // every level crosses a river or goes through a mountain
@@ -565,7 +566,10 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     }
     expect(x.dry, x.k).toBe(true);
     expect(x.down, x.k).toBe(true);
-    if (x.bridges.length) expect(x.valley, x.k).toBeGreaterThan(3);
+    if (x.bridges.length) {
+      expect(x.points, x.k).toBeGreaterThan(0); // somewhere to measure the valley
+      expect(x.valley, x.k).toBeGreaterThan(3);
+    }
   }
 });
 
