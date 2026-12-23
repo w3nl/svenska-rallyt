@@ -36,7 +36,6 @@ Last checked against the code: 23 December 2026.
 
 - **A championship**: several stages in a row, points per stage, a table at the end.
 - **More upgrades as prizes**: a roof rack, studded tyres, mud flaps, won by finishing stages or beating a time.
-- **Statistics**: total distance, best laps per car and season.
 - **Save codes**: copy your best times to another device.
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
 - **More places to play**: a Chrome and Firefox extension, a Linux snap, itch.io. *(from Timmy)*
@@ -77,6 +76,7 @@ Last checked against the code: 23 December 2026.
 - **The first prize**: the spotlights on the bumper, `extraljus()`.
 - **An intro film, promo videos and a loading picture per track**: `js/intro.js`, `tools/promo-video.js`, `js/loading.js`.
 - **The Android app**: `android/`, `docs/android.md`.
+- **Statistics** (`js/stats.js`): kilometres, time, races, top speed, and the best time per track and car. On the device only.
 
 ### Lessons from Timmy, in use
 
