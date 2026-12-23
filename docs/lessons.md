@@ -227,3 +227,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A long job freezes the page, whatever lies over it.** A photo over a level that is being built hides the stutter but
   not the dead buttons. As a generator (`worldSteps()`) the same code runs in pieces of some milliseconds; keep `rnd()`'s
   seed between the pieces, and let every event that reads the world finish it first (`needWorld()`).
+- **Read a choice once, before the first `await`.** `netJoin()` asked for TURN keys with one connection choice and opened
+  the room with whatever was chosen by then, so *Direct* could still go through TURN. Take the choices at the press of
+  the button and pass them on. The same in a test page: `connection.html` must judge by the player's own choice.

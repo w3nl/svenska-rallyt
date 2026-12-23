@@ -136,6 +136,7 @@ function* worldSteps(key) {
   [scene.fog.near, scene.fog.far] = T.fog;
   lightLook(); hemi.intensity = T.hemi[2] * LIGHT.hemi; sun.intensity = T.sun[1] * LIGHT.sun;
   seed = T.seed; obstacles = []; lakes = [];
+  const snowWalls = []; // round the ice fishers
   clearSight();
   life = { flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null };
   const add = (o) => { world.add(o); return o; };
@@ -1327,11 +1328,14 @@ function* worldSteps(key) {
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 5), mat(0x333333)); pipe.position.set(0.6, 2.4, -0.6); g.add(pipe);
       // the fisher on a box, bent over the hole, a rod in the hand
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.4), mat(0x3a5f8a)); box.position.set(2.6, 0.22, 0.6); g.add(box);
-      const body = new THREE.Mesh(PEOPLE.torso(), mat(coat[c % 4], { tex: "fur" })); body.position.set(2.6, 0.85, 0.75); body.rotation.x = 0.35; g.add(body);
+      const body = new THREE.Mesh(PEOPLE.torso(), mat(coat[c % 4], { tex: "fur" })); body.name = "iceFisher"; body.position.set(2.6, 0.85, 0.75); body.rotation.x = 0.35; g.add(body);
       const head = new THREE.Mesh(PEOPLE.head(), mat(0xe0ac87, { vertexColors: true })); head.position.set(2.6, 1.32, 0.95); g.add(head);
       const hat = new THREE.Mesh(PEOPLE.hat(), mat(0xd8322b, { tex: "fur" })); hat.position.set(2.6, 1.52, 0.95); g.add(hat);
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.7, 4), mat(0x222222)); rod.position.set(2.6, 0.75, 1.35); rod.rotation.x = 1.1; g.add(rod);
       const hole = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), mat(0x14283a)); hole.rotation.x = -Math.PI / 2; hole.position.set(2.6, 0.03, 1.75); g.add(hole);
+      // a low wall of snow against the wind, right round the fisher, which also keeps the cars out
+      const wall = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.34, 7, 26), mat(0xf4f7fb, { tex: "snow", tm: 3 })); wall.rotation.x = -Math.PI / 2; wall.scale.z = 1.5; wall.position.set(2.75, 0.12, 1.1); g.add(wall);
+      snowWalls.push({ x: x + 2.75 * Math.cos(a) + 1.1 * Math.sin(a), z: z - 2.75 * Math.sin(a) + 1.1 * Math.cos(a), r: 1.5, kind: "snowbank" });
       // the kick-sled: a chair on two long runners
       const sled = new THREE.Group(); sled.position.set(-2.2, 0, 1.2); sled.rotation.y = 0.4; g.add(sled);
       for (const k of [-0.25, 0.25]) { const run = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 2.6), mat(0x9aa0a6)); run.position.set(k, 0.04, 0); sled.add(run); const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 0.05), wood); st2.position.set(k, 0.55, -0.5); st2.rotation.x = -0.2; sled.add(st2); }
@@ -1414,6 +1418,7 @@ function* worldSteps(key) {
   rain.visible = !!T.rain;
   buildBirdsAndClouds(add);
   yield 0.95;
+  obstacles.push(...snowWalls); // after all others, so theirs keep the numbers they had (a knock is shared by number)
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
 }

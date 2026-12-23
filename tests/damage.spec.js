@@ -275,3 +275,20 @@ test("the wind in the HUD can be switched off in the settings", async ({ page })
   const off = await page.evaluate(() => { render(1, 1 / 60); return { hidden: $("wind").hidden, saved: JSON.parse(localStorage.getItem("rallyt-settings")).wind }; });
   expect(off).toEqual({ hidden: true, saved: false });
 });
+
+test("the ice fishers of Arjeplog sit behind a snow wall: a car on the ice never drives through one", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    setLevel("arjeplog", true); startRace(true); run(4 * 60);
+    const men = []; world.traverse((o) => { if (o.name === "iceFisher") { const p = o.getWorldPosition(new THREE.Vector3()); men.push([p.x, p.z]); } });
+    let touched = 0;
+    for (const [x, z] of men) for (let k = 0; k < 8; k++) {
+      const a = k / 8 * 2 * Math.PI; Object.assign(st, { x: x - Math.sin(a) * 12, z: z - Math.cos(a) * 12, h: a, w: 0, y: groundY(x, z) });
+      st.vx = Math.sin(a) * 30; st.vz = Math.cos(a) * 30;
+      run(60, () => { input.gas = 1; const dx = x - st.x, dz = z - st.z, s = Math.sin(st.h), c = Math.cos(st.h); if (Math.abs(dx * s + dz * c) < CARS[carI].len / 2 + 0.25 && Math.abs(dx * c - dz * s) < CARS[carI].wid / 2 + 0.25) touched++; });
+    }
+    input.gas = 0;
+    return { men: men.length, touched };
+  });
+  expect(r.men).toBeGreaterThan(2);
+  expect(r.touched).toBe(0);
+});

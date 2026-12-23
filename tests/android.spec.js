@@ -15,6 +15,11 @@ test("Back goes one step back, and in the main menu lets the app close", async (
   expect(await page.evaluate(() => { toMenu(); openHelp("choose"); return [window.appBack(), mode]; })).toEqual([true, "menu"]);
 });
 
+test("Back in Race together returns to the menu, and only then lets the app close", async ({ page }) => {
+  await page.click("#togetherBtn");
+  expect(await page.evaluate(() => [menuMode(), window.appBack(), menuMode(), window.appBack()])).toEqual(["together", true, "solo", false]);
+});
+
 test("the app's controller drives with analogue triggers", async ({ page }) => {
   await startAndGo(page);
   const half = await page.evaluate(() => {
