@@ -154,7 +154,7 @@ function placeCountry({ clear, keep, sm }, add) {
     mesh(g, mergeGeo(holes), pane());
     g.position.set(x, y, z); g.rotation.y = rot; g.name = "castle"; add(g);
     solid(x, z, rot, 16.6, 7.9); keep.push({ x, z, r: 34 });
-    { const f = add(new THREE.Group()), p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 12, 10), mat(0xf4f4f0)); p.position.y = 6; p.castShadow = true; f.add(p); const fx = x + Math.sin(rot) * 20, fz = z + Math.cos(rot) * 20; addFlag(f, 0, 11.6, 0, 3.2, 2, rot); f.position.set(fx, groundY(fx, fz), fz); obstacles.push({ x: fx, z: fz, r: 0.15, kind: "post" }); }
+    { const f = add(new THREE.Group()), p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 12, 10), mat(0xf4f4f0)); p.position.y = 6; p.castShadow = true; f.add(p); const fx = x + Math.sin(rot) * 20, fz = z + Math.cos(rot) * 20; addFlag(f, 0, 11.6, 0, 3.2, 2, 0); f.position.set(fx, groundY(fx, fz), fz); obstacles.push({ x: fx, z: fz, r: 0.15, kind: "post" }); }
   }
   { // the church: whitewashed, its broad tower with stepped gables, the nave under red tiles and a round apse
     const [x, z, rot] = C.church, y = low(x, z, rot, 17, 6), g = new THREE.Group();

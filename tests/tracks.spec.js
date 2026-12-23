@@ -5,6 +5,12 @@ const { seed, inMenu, trackBuilt, startAndGo, noErrors } = require("./helpers");
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
+// ◀ in the menu until this level is there, however many levels the game has by now
+async function backTo(page, name) {
+  for (let n = await page.evaluate(() => Object.keys(LEVELS).length); n > 0 && (await page.textContent("#lName")) !== name; n--) await page.click("#lPrev");
+  await expect(page.locator("#lName")).toHaveText(name);
+}
+
 test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season and track", async ({ page }) => {
   test.setTimeout(150000); // it builds every level twice, and CI draws in software
   const keys = await page.evaluate(() => Object.keys(LEVELS));
@@ -234,8 +240,7 @@ test("Gotland: a summer evening with headlights, the sea with its stacks, stone 
 });
 
 test("Trollhättan: headlights in the rain and mist, with the lock and waterfall beside the bridges", async ({ page }) => {
-  for (let n = 0; n < 4; n++) await page.click("#lPrev");
-  await expect(page.locator("#lName")).toHaveText("Trollhättan");
+  await backTo(page, "Trollhättan");
   await trackBuilt(page);
   for (const [lang, text] of [
     ["nl", "Göta älv, sluizen en waterval in de mist"],
@@ -270,8 +275,7 @@ test("Trollhättan: headlights in the rain and mist, with the lock and waterfall
 });
 
 test("Roslagen: a 10 km stage up the archipelago coast, with skerries, boathouses, sailing boats and a lighthouse at the finish", async ({ page }) => {
-  await page.click("#lPrev"); await page.click("#lPrev");
-  await expect(page.locator("#lName")).toHaveText("Roslagen");
+  await backTo(page, "Roslagen");
   await trackBuilt(page);
   for (const [lang, text] of [
     ["nl", "Scherenkust, boothuizen en een vuurtoren"],
