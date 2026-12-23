@@ -22,7 +22,7 @@ async function call(what, url, options) {
   try { body = text ? JSON.parse(text) : {}; } catch (_) { /* not JSON: the status says enough */ }
   if (res.ok) return body;
   const why = (body.error && body.error.message) || body.error_description || body.error || "no explanation";
-  throw new Error(`${what}: ${res.status} ${why}`);
+  throw Object.assign(new Error(`${what}: ${res.status} ${why}`), { refused: res.status < 500 });
 }
 
 async function token(key) {
@@ -36,16 +36,20 @@ async function token(key) {
 // Everything happens in an "edit": nothing changes in Play Console until it is committed as a whole
 async function release(auth, bundle, name, status) {
   const app = `/androidpublisher/v3/applications/${PACKAGE}/edits`, json = { ...auth, "Content-Type": "application/json" };
+  let committing = false;
   const edit = await call("Opening the app", API + app, { method: "POST", headers: json, body: "{}" });
   try {
     const { versionCode } = await call("Uploading the bundle", `${API}/upload${app}/${edit.id}/bundles?uploadType=media`,
       { method: "POST", headers: { ...auth, "Content-Type": "application/octet-stream" }, body: bundle });
     await call("Making the release", `${API}${app}/${edit.id}/tracks/${TRACK}`,
       { method: "PUT", headers: json, body: JSON.stringify({ track: TRACK, releases: [{ name, versionCodes: [String(versionCode)], status }] }) });
+    committing = true;
     // without this, a commit takes back whatever Google is reviewing (such as a production release)
     await call("Publishing the release", `${API}${app}/${edit.id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, { method: "POST", headers: auth });
     return { versionCode, status };
   } catch (e) {
+    // no clear answer to the commit (the line dropped, or an error on Google's side): the release may well be there
+    if (committing && !e.refused) throw Object.assign(e, { unsure: true });
     await fetch(`${API}${app}/${edit.id}`, { method: "DELETE", headers: auth }).catch(() => {}); // leave no half edit behind
     throw e;
   }
@@ -67,5 +71,8 @@ async function main() {
     (done.status === "draft" ? " as a draft: the app is not published yet, so roll it out in Play Console." : "."));
 }
 
-if (require.main === module) main().catch((e) => { console.log(`::error::Not in Google Play. ${e.message} (see "Straight to Google Play" in docs/android.md)`); process.exitCode = 1; });
-module.exports = { upload };
+const failure = (e) => (e.unsure ? "Google Play gave no clear answer, so the release may be there or not: look under Internal testing in Play Console before you start another build." : "Not in Google Play.") +
+  ` ${e.message} (see "Straight to Google Play" in docs/android.md)`;
+
+if (require.main === module) main().catch((e) => { console.log("::error::" + failure(e)); process.exitCode = 1; });
+module.exports = { upload, failure };

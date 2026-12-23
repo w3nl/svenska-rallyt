@@ -22,9 +22,9 @@ The workflow **Build the Android app** (`.github/workflows/android.yml`) builds 
 
 ### Straight to Google Play (also from a phone)
 
-Start the workflow by hand and the bundle goes to Google Play by itself, as a release on the **internal testing** track: no download, no 7-Zip, no password. On a phone: GitHub in the browser → *Actions → Build the Android app → Run workflow*, branch `main`, leave **Put it in Google Play** on. (Or ask Claude to start it.) Testers get it from Google Play within a while; from there *Promote release* in Play Console takes it to another track or to production, which this never does by itself.
+Start the workflow by hand and the bundle goes to Google Play by itself, as a release on the **internal testing** track: no download, no 7-Zip, no password. On a phone: GitHub in the browser → *Actions → Build the Android app → Run workflow*, branch `main`, leave **Put it in Google Play** on. (Or ask Claude to start it.) Testers get it from Google Play within a while. (As long as the app has never been published, Google only takes a **draft** release: the run says so, and you roll it out yourself in Play Console under *Internal testing*.) From there *Promote release* in Play Console takes it to another track or to production, which this never does by itself.
 
-It only happens for a run started by hand on `main`, never after a merge or on a pull request. Without the secret below the run gives a warning and only makes the encrypted artifact, as before. When Google is still reviewing something for this app, the upload stops with an error instead of taking that back: try again when the review is done.
+It only happens for a run started by hand on `main`, never after a merge or on a pull request. Without the secret below the run gives a warning and only makes the encrypted artifact, as before. When Google is still reviewing something for this app, the upload stops with an error instead of taking that back: try again when the review is done. When the run says Google gave *no clear answer*, look under *Internal testing* in Play Console first: the release may be there.
 
 **Set it up once** (the app must already exist in Play Console with one bundle uploaded by hand):
 

@@ -1,7 +1,7 @@
 // tools/play-upload.js: the bundle goes to Google Play's internal testing track. Google is a stand-in here.
 const { test, expect } = require("@playwright/test");
 const crypto = require("crypto");
-const { upload } = require("../tools/play-upload");
+const { upload, failure } = require("../tools/play-upload");
 
 const pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const KEY = JSON.stringify({ type: "service_account", client_email: "robot@test", private_key: pair.privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: "https://elsewhere.test/" });
@@ -13,7 +13,8 @@ async function google(fail, run) {
     const u = new URL(url), c = { at: `${o.method} ${u.host}${u.pathname}`, query: u.search, body: o.body, auth: (o.headers || {}).Authorization };
     calls.push(c);
     const no = fail(c, calls.filter((k) => k.at === c.at).length);
-    if (no) return new Response(JSON.stringify({ error: { message: no } }), { status: 403 });
+    if (no === "lost") throw new TypeError("fetch failed");
+    if (no) return new Response(JSON.stringify({ error: { message: no } }), { status: no === "Backend error" ? 503 : 403 });
     const body = u.host.startsWith("oauth2") ? { access_token: "tok" } : u.pathname.endsWith("/bundles") ? { versionCode: 140 } : { id: "e1" };
     return new Response(o.method === "DELETE" ? null : JSON.stringify(body), { status: o.method === "DELETE" ? 204 : 200 });
   };
@@ -42,6 +43,7 @@ test("an app that is not published yet gets a draft release", async () => {
 
 test("a refusal says what went wrong, and leaves nothing half done; a wrong key is never sent", async () => {
   const { calls, error } = await google((c) => (c.at.endsWith("/bundles") ? "Version code 140 has already been used." : ""), send);
+  expect(failure(error)).toContain("Not in Google Play.");
   expect(error.message).toBe("Uploading the bundle: 403 Version code 140 has already been used.");
   expect(calls.at(-1).at).toBe(`DELETE ${EDITS}/e1`);
   expect(calls.some((c) => /tracks|commit/.test(c.at))).toBe(false);
@@ -50,4 +52,15 @@ test("a refusal says what went wrong, and leaves nothing half done; a wrong key 
     expect(bad.error.message).toContain("PLAY_SERVICE_ACCOUNT");
     expect(bad.calls).toEqual([]);
   }
+});
+
+test("no clear answer to the last step is not called a failure: the release may be there", async () => {
+  for (const no of ["lost", "Backend error"]) {
+    const { calls, error } = await google((c) => (c.at.endsWith(":commit") ? no : ""), send);
+    expect(failure(error)).toContain("may be there or not");
+    expect(failure(error)).not.toContain("Not in Google Play");
+    expect(calls.at(-1).at).toBe(`POST ${EDITS}/e1:commit`); // no second try and nothing taken away
+  }
+  const { error } = await google((c) => (c.at.endsWith(":commit") ? "Changes are in review." : ""), send);
+  expect(failure(error)).toContain("Not in Google Play."); // a refusal is clear
 });
