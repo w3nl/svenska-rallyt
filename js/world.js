@@ -928,7 +928,7 @@ function* worldSteps(key) {
   const trees = [];
   // the long buildings of a town reach past the circle that free() keeps clear: no tree in their corners
   const walls = obstacles.filter((o) => o.kind === "house" && o.hx);
-  const indoors = (x, z) => walls.some((h) => {
+  const indoors = (x, z) => walls.find((h) => {
     const dx = x - h.x, dz = z - h.z, c = Math.cos(h.rot || 0), n = Math.sin(h.rot || 0);
     return Math.abs(dx * c - dz * n) < h.hx + 0.5 && Math.abs(dx * n + dz * c) < h.hz + 0.5;
   });
@@ -939,7 +939,10 @@ function* worldSteps(key) {
     const conifer = rnd() < (T.pines || 0.58) * Math.min(1, -up), tall = rnd() < 0.4;
     const kind = T.beech ? (conifer || !tall ? "beech" : "birch") : !conifer || up > -1 ? "birch" : tall && !T.winter ? "pine" : "spruce";
     const tree = { x, z, y: ty - 0.3, kind, s: (big ? 1.15 + rnd() * 0.8 : 0.8 + rnd() * 0.7) * (up > -1 ? 0.75 : 1), r: rnd() * 6 };
-    if (indoors(x, z)) return true; // (after rnd(), and counted, so that nothing else moves)
+    // no tree there, but its number stays taken, by a core in the middle of the building: a knock is shared by the
+    // obstacle's number, also with a player on the version before. (After rnd() and counted: nothing else moves.)
+    const wall = indoors(x, z);
+    if (wall) { obstacles.push({ x: wall.x, z: wall.z, r: 0.45, kind: "house" }); return true; }
     trees.push(tree);
     obstacles.push({ x, z, r: 0.45, kind: "tree" });
     return true;
