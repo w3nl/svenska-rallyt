@@ -30,7 +30,7 @@ Last checked against the code: 23 December 2026.
 - **Votes** for the track and the season before a race (now the host picks).
 - **A local test transport** (two tabs talking through `BroadcastChannel`), so racing together can be tested without the internet.
 - **Car-to-car bumps on the simulation clock**: a bump uses the other car's drawn (eased) position, which follows the screen's frame rate; predict their position per fixed step instead, so a bump is the same on a slow and a fast screen.
-- **A stronger brake on the TURN key service** than 20 requests a minute per address (`docs/turn.md`, *Abuse*), if the usage in Cloudflare's dashboard looks odd.
+- **A stronger brake on the TURN key service** than 60 requests a minute per address (`docs/turn.md`, *Abuse*), if the usage in Cloudflare's dashboard looks odd.
 
 ### The game around it
 

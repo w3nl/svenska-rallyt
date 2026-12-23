@@ -39,6 +39,12 @@ function showNetNow() {
   const o = netOpts();
   el.textContent = [t("way_" + o.way), o.way !== "direct" && o.turn && t("nowServer"), o.relays.length && t("nowRelays")].filter(Boolean).join(" · ");
 }
+// your choices for connection.html. Only a plain https address goes along: a password, or a token in a longer address,
+// stays here, and the page then says that it did not test your server
+function testHash() {
+  const { way, relays, turn } = netOpts(), plain = /^https:\/\/[^/?#]+\/?$/.test(turn);
+  return encodeURIComponent(JSON.stringify({ way, relays, turn: plain ? turn : "", kept: !!turn && !plain }));
+}
 // Every choice has one place of its own: how you connect, each way with what it does; then, under "Your own server and
 // relays", the server and the relays: the game's, or your own with its fields. Direct has no server. That part opens by
 // itself when something in it was changed, so no choice works unseen.
@@ -102,11 +108,8 @@ function buildNetOpts(focus) {
     Object.assign(netOwn, { turn: false, relays: false, lastTurn: "", lastRelays: [] });
     $("netMore").open = false; buildNetOpts('[data-way="auto"]');
   };
-  // the app's test page opens on the website, which cannot read the app's choices: give them along (never a password)
-  if (ANDROID_APP) $("netTest").onclick = (e) => {
-    const { way, turn, relays } = netOpts();
-    e.currentTarget.href = `${SITE_URL}connection.html?lang=${LANG}#` + encodeURIComponent(JSON.stringify({ way, relays, turn: isLogin(turn) ? "" : turn }));
-  };
+  // the app's test page opens on the website, which cannot read the app's choices
+  if (ANDROID_APP) $("netTest").onclick = (e) => { e.currentTarget.href = `${SITE_URL}connection.html?lang=${LANG}#` + testHash(); };
   if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
 }
 {

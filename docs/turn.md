@@ -55,7 +55,7 @@ What counts now stands beside the heading *Connection*, also while it is closed.
 - **Costs:** at the time of writing (December 2026) the first 1,000 GB a month is free, then $0.05 per GB
   ([pricing](https://developers.cloudflare.com/realtime/sfu/pricing)). Racing sends little, and only pairs of players
   that cannot connect directly use it. Check the usage in the dashboard now and then.
-- **Abuse:** the Worker answers only the game's own addresses (`ORIGINS` in `worker.mjs`) and at most 20 times a minute
+- **Abuse:** the Worker answers only the game's own addresses (`ORIGINS` in `worker.mjs`) and at most 60 times a minute
   per IP address. A program outside a browser can pretend to be the game. If the usage looks odd, delete the TURN key in
   the dashboard: the game goes on without TURN.
 - **A new address for the game** (another domain) must be added to `ORIGINS`, then deploy again.
