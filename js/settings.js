@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 74;
+const GAME_VERSION = 75;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -16,7 +16,8 @@ const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: "auto", autoQuality: true, smooth: true,
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
-  fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false
+  fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false,
+  difficulty: "normal", rivalCount: 3 // DIFFICULTY, and how many opponents (rivals.js)
 };
 // What each picture quality means: ratio the most pixels per CSS pixel, over drawing more pixels than the screen has
 // (smoother edges), shadow the shadow map, sharp how finely textures are read at a slant, grass and lupins. How far
@@ -61,6 +62,28 @@ const CAMS = {
   low: { D: 6.5, H: 2.4, ahead: 12, up: 1.6, port: [8.5, 3.2] }
 };
 if (!CAMS[SETTINGS.camera]) SETTINGS.camera = SETTINGS_DEFAULT.camera;
+// The difficulty, one choice for two things. How well the opponents drive (rivals.js): bend, the share of the grip they
+// dare to use, pull, of the engine, and slip, mistakes a minute. And how much your own car suffers (collide.js,
+// stepCar()): hurt, how fast it bends, and slow, how much of its pull that costs. In a room everyone drives on normal, so
+// nobody has the softer car.
+const DIFFICULTY = {
+  easy: { bend: 0.42, pull: 0.68, slip: 1.2, hurt: 0.4, slow: 0.4 },
+  normal: { bend: 0.63, pull: 0.83, slip: 0.6, hurt: 1, slow: 1 },
+  hard: { bend: 0.95, pull: 1, slip: 0.15, hurt: 1.5, slow: 1.2 }
+};
+const RIVAL_COUNTS = [0, 1, 3, 5, 7];
+if (!Object.prototype.hasOwnProperty.call(DIFFICULTY, SETTINGS.difficulty)) SETTINGS.difficulty = "normal";
+if (!RIVAL_COUNTS.includes(SETTINGS.rivalCount)) SETTINGS.rivalCount = 3;
+function hardness() { return DIFFICULTY[netOn() ? "normal" : SETTINGS.difficulty]; }
+// the button under Start: each press is the next difficulty
+function difficultyInfo() {
+  const b = $("diffBtn"), n = SETTINGS.rivalCount;
+  b.textContent = t("diffBtn", { how: t("diff_" + SETTINGS.difficulty), who: t(n === 0 ? "rivals0" : n === 1 ? "rivals1" : "rivalsN", { n }) });
+}
+function nextDifficulty() {
+  const all = Object.keys(DIFFICULTY);
+  SETTINGS.difficulty = all[(all.indexOf(SETTINGS.difficulty) + 1) % all.length]; saveSettings(); difficultyInfo();
+}
 // the damage bar in the race: "hit" for a few seconds after new damage, "always" while the car is damaged, or "off"
 const DAMAGE_SHOW = ["hit", "always", "off"];
 if (!DAMAGE_SHOW.includes(SETTINGS.damage)) SETTINGS.damage = "hit";
@@ -76,6 +99,7 @@ function buildSettings() {
   const auto = SETTINGS.autoQuality, q = ["auto", ...Object.keys(QUALITY)].map((k) => `<button data-q="${k}" class="${(auto ? "auto" : SETTINGS.quality) === k ? "on" : ""}">${t("q_" + k)}${auto && k === "auto" ? " · " + t("q_" + SETTINGS.quality) : ""}</button>`).join("");
   const cam = Object.keys(CAMS).map((k) => `<button data-cam="${k}" class="${SETTINGS.camera === k ? "on" : ""}">${t("cam_" + k)}</button>`).join("");
   const dmg = DAMAGE_SHOW.map((k) => `<button data-dmg="${k}" class="${SETTINGS.damage === k ? "on" : ""}">${t("dmg_" + k)}</button>`).join("");
+  const seg = (data, keys, now, say) => keys.map((k) => `<button data-${data}="${k}" class="${now === k ? "on" : ""}">${say(k)}</button>`).join("");
   const langs = Object.keys(LANGS).map((l) => `<button data-setlang="${l}" lang="${l}" class="${LANG === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("");
   $("settingsBody").innerHTML =
     `<h2>${t("sound")}</h2>` +
@@ -83,6 +107,11 @@ function buildSettings() {
     `<div class="setrow"><label for="setVolume">${t("volume")}</label><input type="range" id="setVolume" min="0" max="100" step="5" value="${SETTINGS.volume}"></div>` +
     sw("setEngine", "engine", "engineSound") +
     sw("setEffects", "effects", "effectsSound") +
+    `<h2>${t("racing")}</h2>` +
+    `<div class="setrow stack"><span>${t("difficulty")}</span><div class="seg3" id="setDiff">${seg("diff", Object.keys(DIFFICULTY), SETTINGS.difficulty, (k) => t("diff_" + k))}</div></div>` +
+    `<p class="help">${t("diffHelp")}</p>` +
+    `<div class="setrow stack"><span>${t("rivals")}</span><div class="seg3" id="setRivalCount">${seg("rn", RIVAL_COUNTS, SETTINGS.rivalCount, String)}</div></div>` +
+    `<p class="help">${t("rivalsHelp")}</p>` +
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +
@@ -124,6 +153,8 @@ function buildSettings() {
   }));
   document.querySelectorAll("#setCamera button").forEach((b) => (b.onclick = () => { SETTINGS.camera = b.dataset.cam; saveSettings(); refreshSettings("c:" + b.dataset.cam); }));
   document.querySelectorAll("#setDamage button").forEach((b) => (b.onclick = () => { SETTINGS.damage = b.dataset.dmg; saveSettings(); refreshSettings("d:" + b.dataset.dmg); }));
+  document.querySelectorAll("#setDiff button").forEach((b) => (b.onclick = () => { SETTINGS.difficulty = b.dataset.diff; saveSettings(); RIVALS.forEach(rivalSkill); difficultyInfo(); refreshSettings("df:" + b.dataset.diff); }));
+  document.querySelectorAll("#setRivalCount button").forEach((b) => (b.onclick = () => { SETTINGS.rivalCount = +b.dataset.rn; saveSettings(); difficultyInfo(); refreshSettings("rn:" + b.dataset.rn); }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;
   if (CAN_UPDATE) { $("checkUpdate").onclick = () => (updateReady ? location.reload() : checkUpdate()); showUpdate(); }
@@ -135,6 +166,8 @@ function refreshSettings(focusId) {
   const el = focusId && (focusId.startsWith("q:") ? document.querySelector(`#setQuality [data-q="${focusId.slice(2)}"]`)
     : focusId.startsWith("c:") ? document.querySelector(`#setCamera [data-cam="${focusId.slice(2)}"]`)
     : focusId.startsWith("d:") ? document.querySelector(`#setDamage [data-dmg="${focusId.slice(2)}"]`)
+    : focusId.startsWith("df:") ? document.querySelector(`#setDiff [data-diff="${focusId.slice(3)}"]`)
+    : focusId.startsWith("rn:") ? document.querySelector(`#setRivalCount [data-rn="${focusId.slice(3)}"]`)
     : focusId.startsWith("l:") ? document.querySelector(`#setLangs [data-setlang="${focusId.slice(2)}"]`) : $(focusId));
   if (el) el.focus();
 }

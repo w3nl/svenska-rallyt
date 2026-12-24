@@ -204,6 +204,18 @@ function collideStep(dt) {
       p.kick = { vx: k.vx - ct.nx * j / ob.m, vz: k.vz - ct.nz * j / ob.m, ox: k.ox || 0, oz: k.oz || 0, t: performance.now() };
     }
   }
+  // the opponents (rivals.js) in the same way, but these are here: they take their half of it at once
+  for (const r of RIVALS) {
+    const ob = carBody(r.def), dx = r.x - st.x, dz = r.z - st.z, rr = body.a + ob.a + 0.5;
+    if (dx * dx + dz * dz > rr * rr || Math.abs(r.y - st.y) > 1.6) continue; // (one may fly over the other on a jump)
+    const ct = contactBox(st.x, st.z, st.h, body.a, body.b, r.x, r.z, r.h, ob.a, ob.b);
+    if (!ct) continue;
+    const half = ct.depth / 2, v = rivalSpeed(r), j = impulse(ct, body, MATERIAL.car, ob.m, v.x, v.z);
+    st.x += ct.nx * half; st.z += ct.nz * half;
+    const ax = ct.px - r.x, az = ct.pz - r.z; // a blow off its middle turns it
+    bumpRival(r, -ct.nx * j / ob.m, -ct.nz * j / ob.m, -ct.nx * half, -ct.nz * half, -(az * ct.nx - ax * ct.nz) * j / ob.I);
+    if (j > 0) note(j, "metal", ct, MATERIAL.car);
+  }
   stepKicks(dt);
   stepShoves(dt);
   stepFlight(dt);
@@ -256,6 +268,7 @@ function fleeCars() {
     const p = NET.peers[id], g = p.mesh && p.mesh.group;
     if (g && g.visible && p.cur && Math.abs(p.cur.v || 0) > 2) cars.push([g.position.x, g.position.z, Math.abs(p.cur.v)]);
   }
+  for (const r of RIVALS) if (r.v > 2) cars.push([r.x, r.z, r.v]);
   return cars;
 }
 function stepFlight(dt) {
@@ -311,7 +324,7 @@ const DMG_SOFT = 3, DMG_SCALE = 30, DMG_HIT = 0.6, DMG_POWER = 0.45;
 const GLASS_CRACK = 0.25, GLASS_BREAK = 0.6, TYRE_FLAT = 0.3;
 function damage(dv, hard, ct, body) {
   if (!st.dmg || dv <= DMG_SOFT || !hard) return 0;
-  const d = Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard);
+  const d = Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard) * hardness().hurt; // (the difficulty: settings.js)
   // where on the car: front, rear, left or right, by the point of contact in the car's own frame
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   const dx = ct.px - st.x, dz = ct.pz - st.z, lz = dx * fx + dz * fz, lx = dx * rx + dz * rz;
