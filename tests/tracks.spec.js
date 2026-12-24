@@ -381,10 +381,10 @@ test("Falun: a night lap down a spiral into the copper mine and up another", asy
     const onRoad = obstacles.filter((o) => !["wall", "elk", "pole"].includes(o.kind) && inPit(o.x, o.z) && roadDist(o.x, o.z) < W / 2 + 3).map((o) => o.kind);
     const people = life.people.list.filter((p) => inPit(p.x, p.z)).length, trees = obstacles.filter((o) => o.kind === "tree" && Math.hypot(o.x - P.x, o.z - P.z) < P.r).length;
     const pools = P.pools.map(([x, z]) => waterAt(P.x + x, P.z + z));
-    return { len: T.len, lamps: T.lamps, deep: ys[low], u: low / M, steep, beside, onRoad, people, trees, pools, rim: groundY(P.yard.x, P.yard.z), wheel: !!life.wheel, smoke: life.smoke.length,
+    return { len: T.len, lamps: T.lamps, deep: ys[low], u: low / M, steep, beside, onRoad, people, trees, pools, rim: groundY(P.yard.x, P.yard.z), wheel: life.wheel.children.length, smoke: life.smoke.length,
       names: ["headframe", "mineHall", "wheelFrame", "oreWagons", "mineLamps", "roastHeap"].filter((n) => !world.getObjectByName(n)) };
   });
-  expect(r).toMatchObject({ lamps: 1, beside: true, onRoad: [], people: 0, trees: 0, wheel: true, names: [] });
+  expect(r).toMatchObject({ lamps: 1, beside: true, onRoad: [], people: 0, trees: 0, wheel: 1, names: [] });
   expect(r.len).toBeGreaterThan(6000);
   expect(r.deep).toBeLessThan(-50);
   expect(r.steep).toBeLessThan(0.14);

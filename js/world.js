@@ -846,7 +846,7 @@ function* worldSteps(key) {
     placeCity({ river, riverAt, free, keep, sm, wet, cityK, yard, bankW: quay ? QUAY_WIDE + 2 : 10 }, add);
   }
 
-  if (T.pit) placeMine(keep, sm, add); // the copper mine (js/mine.js)
+  if (T.pit) yield* placeMine(keep, sm, add); // the copper mine (js/mine.js)
 
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {

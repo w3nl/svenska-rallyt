@@ -27,17 +27,18 @@ function pitColour(c, x, z, y, n) {
 // What stands in and round the mine: lamps down both spirals of the road, white guard stones along the drop, and on the
 // yard at the rim the tall red headframe with its lit windows, the water wheel, the halls, ore wagons and roasting
 // heaps that glow and smoke
-function placeMine(keep, sm, add) {
+function* placeMine(keep, sm, add) {
   const P = T.pit, r = ownRnd(T.seed + 5), lamps = [], stones = [], boulders = [];
   life.smoke = [];
   const box = (g, w, h, l, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); g.add(o); return o; };
   for (let i = 0; i < M; i++) {
+    if (i % 200 === 0) yield;
     const s = S[i], dx = P.x - s.x, dz = P.z - s.z, d = Math.hypot(dx, dz);
     if (d > P.r + 40) continue;
     const k = s.nx * dx + s.nz * dz > 0 ? 1 : -1; // the side of the drop
     if (i % sm(34) === 0) {
       const o = (W / 2 + 4.2) * -k, x = s.x + s.nx * o, z = s.z + s.nz * o;
-      if (roadDist(x, z) > W / 2 + 3.6) { lamps.push([x, groundY(x, z), z, Math.atan2(s.nx * k, s.nz * k)]); obstacles.push({ x, z, r: 0.14, kind: "post" }); }
+      if (roadDist(x, z) > W / 2 + 3.6) { lamps.push([x, groundY(x, z), z, Math.atan2(s.nx * k, s.nz * k), i]); obstacles.push({ x, z, r: 0.14, kind: "post" }); }
     }
     if (d > P.floor + 4 && d < P.r + 14 && i % sm(8) === 0) {
       const o = (W / 2 + 4.4) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
@@ -48,15 +49,16 @@ function placeMine(keep, sm, add) {
   for (const [x, z, a] of [[-104, -62, 0], [-64, -58, 0], [-26, -62, 0], [14, -58, 0], [54, -62, 0], [94, -58, 0], [-34, -4, 1.6], [34, -6, 2.6], [-80, 34, 3], [84, 30, 3]]) {
     const px = P.yard.x + x, pz = P.yard.z + z; lamps.push([px, groundY(px, pz), pz, a]); obstacles.push({ x: px, z: pz, r: 0.14, kind: "post" });
   }
-  streetLamps(add, lamps, false);
+  streetLamps(add, lamps.map((l) => l.slice(0, 4)), false);
   // the light of the lamps: a wide pool on the road and a halo you see from the other side of the pit
   {
     const N = 10, pos = [], uv = [], idx = []; // each pool follows the ground, or half of it would lie in a sloping road
-    for (const [x, , z, a] of lamps) {
+    for (const [x, , z, a, near] of lamps) { // near: the road sample beside it, none on the yard
+      yield;
       const sn = Math.sin(a), cs = Math.cos(a), b = pos.length / 3;
       for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
         const u = (i / N - 0.5) * 26, v = (j / N - 0.5) * 22 + 6, px = x + cs * u + sn * v, pz = z - sn * u + cs * v;
-        pos.push(px, heightAt(px, pz, 0, M) + 0.2, pz); uv.push(i / N, j / N);
+        pos.push(px, (near === undefined ? groundY(px, pz) : heightAt(px, pz, near)) + 0.2, pz); uv.push(i / N, j / N);
         if (i < N && j < N) { const q = b + i * (N + 1) + j; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); }
       }
     }
@@ -79,6 +81,7 @@ function placeMine(keep, sm, add) {
   boulders.forEach(([x, z, s], i) => { dummy.position.set(x, groundY(x, z) + s * 0.25, z); dummy.rotation.set(i, i * 2, i * 3); dummy.scale.set(s, s * 0.75, s); dummy.updateMatrix(); bm.setMatrixAt(i, dummy.matrix); });
   bm.castShadow = bm.receiveShadow = true;
 
+  yield;
   // the yard: everything at [x, z] metres from its middle, turned `rot`
   const Y = P.yard, red = mat(0x9b2a22, { tex: "boards" }), white = mat(0xf0ede5, { tex: "wood", tn: 0.5 }), roof = mat(0x3c3634, { tex: "tiles" }), stone = mat(0x8d877e, { tex: "rock", tm: 2.4, round: true });
   const pane = mat(0x2a2018, { roughness: 0.1, emissive: 0xffb85c, emissiveIntensity: 1 }), wood = mat(0x6a5040, { tex: "wood", along: true });
@@ -102,6 +105,7 @@ function placeMine(keep, sm, add) {
     stand(g, x, z, rot, w / 2 + 0.2, l / 2 + 0.2);
   };
   hall(-62, 8, 0.25, 13, 34, 6.5); hall(66, 2, -0.3, 12, 40, 6); hall(100, -34, 1.35, 10, 24, 5);
+  yield;
   // the headframe over the shaft: a red tower on a broad foot, a gallery with lamps under its tall roof
   {
     const g = new THREE.Group(), H = 25;
@@ -120,6 +124,7 @@ function placeMine(keep, sm, add) {
     stand(g, 4, 12, 0, 6.2, 6.2, "headframe");
     addFlag(g, 0, H + 13, 0, 3, 1.9, 0); box(g, 0.16, 4.4, 0.16, 0, H + 11.2, 0, white);
   }
+  yield;
   // the great water wheel that drove the pumps, turning slowly in its frame (life.wheel), and the rods to the tower
   {
     const g = new THREE.Group(), w = new THREE.Group(), R = 7, wx = -30, wz = 16;
@@ -131,10 +136,13 @@ function placeMine(keep, sm, add) {
     for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, b = box(w, 1, 0.1, 1.8, Math.cos(a) * R, Math.sin(a) * R, 0, wood); b.rotation.z = a; }
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 4.6, 12), wood); axle.rotation.x = Math.PI / 2; w.add(axle);
     stand(g, wx, wz, 0, 7.4, 2.4, "wheelFrame");
-    w.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    // the turning wheel as one mesh (fuse() leaves slanting parts alone)
+    const parts = w.children.slice().map((o) => { o.updateMatrix(); w.remove(o); return o.geometry.applyMatrix4(o.matrix); });
+    const all = new THREE.Mesh(mergeGeo(parts), wood); all.castShadow = true; w.add(all);
     w.position.y = 8; g.add(w); life.wheel = w;
     for (const y of [8.4, 9.3]) box(g, 26, 0.2, 0.2, 14.5, y, -2.2, wood);
   }
+  yield;
   // ore wagons on their rails between the halls
   {
     const g = new THREE.Group(), iron = mat(0x4a4744, { roughness: 0.6 }), ore = mat(0xa8683a, { tex: "rock", tm: 1.4, round: true });
@@ -146,6 +154,7 @@ function placeMine(keep, sm, add) {
     }
     stand(g, 20, -22, 0.12, 23, 0.9, "oreWagons");
   }
+  yield;
   // the roasting heaps: ore that smoulders for weeks, a red glow under the smoke
   const soft = softDot(), coal = mat(0x2c2320, { tex: "rock", tm: 1.6, round: true, emissive: 0xff4a10, emissiveIntensity: 0.22 });
   for (const [x, z, s] of [[-96, -20, 1], [-108, -4, 0.8], [38, 30, 0.9], [104, 6, 1]]) {

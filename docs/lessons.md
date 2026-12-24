@@ -238,5 +238,5 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   test pages ask for `js/%6Eet.js`, which no release's cache knows, and `connection.html` says when the game is old.
 - **A flat pool of light sinks into a sloping road.** The town's street lamps lie on level ground, so their light is one
   flat plane; on Falun's spiral half of each plane lay in the road, with a hard edge across it. The mine's pools follow
-  the ground point by point. `heightAt()` there needs a search along the whole road (`heightAt(x, z, 0, M)`): with its
-  usual hint it takes the height of a far piece of road.
+  the ground point by point. Give `heightAt()` the road sample beside the lamp as its hint: without one it takes the
+  height of a far piece of road, and a search along the whole road for every point is slow.
