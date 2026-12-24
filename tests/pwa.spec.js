@@ -1,6 +1,7 @@
 // The web app: the manifest, its icons, the offline list and the versions.
 const { test, expect } = require("@playwright/test");
-const { inMenu } = require("./helpers");
+const http = require("http");
+const { inMenu, noErrors, seed } = require("./helpers");
 
 test("the manifest and its icons load", async ({ request }) => {
   const m = await (await request.get("/manifest.webmanifest")).json();
@@ -70,4 +71,57 @@ test("a new version: in the menu the game reloads into it; in a room it offers a
   // on your own in the menu: it reloads straight away
   await Promise.all([page.waitForEvent("load"), page.evaluate(() => { NET.room = null; newVersionReady(); })]);
   expect(await page.evaluate(() => window.stay)).toBeUndefined();
+});
+
+test("the settings check for a new version: the newest, no connection, and a new release", async ({ page, baseURL }) => {
+  // a site of its own in front of the test server, where a new release can come out
+  let release = "now", version = 0;
+  const site = http.createServer(async (req, res) => {
+    if (release === "down" && req.url.startsWith("/sw.js")) { res.writeHead(503); res.end(); return; }
+    try {
+      const r = await fetch(baseURL + req.url);
+      let body = Buffer.from(await r.arrayBuffer());
+      if (release === "next") {
+        if (req.url.startsWith("/sw.js")) body = body.toString().replace(`"rallyt-v${version}"`, `"rallyt-v${version + 1}"`);
+        if (req.url.startsWith("/js/settings.js")) body = body.toString().replace(`GAME_VERSION = ${version};`, `GAME_VERSION = ${version + 1};`);
+      }
+      res.writeHead(r.status, { "Content-Type": r.headers.get("content-type") || "application/octet-stream", "Cache-Control": "no-store" });
+      res.end(body);
+    } catch (_) { res.writeHead(502); res.end(); }
+  });
+  await new Promise((ok) => site.listen(0, "127.0.0.1", ok));
+  try {
+    await page.goto(`http://127.0.0.1:${site.address().port}/?lang=en`);
+    await inMenu(page);
+    version = await page.evaluate(() => GAME_VERSION);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 60_000 }).toBe(true); // this first visit installed it
+    await page.evaluate(() => { window.stay = 1; openSettings("choose"); });
+    const btn = page.locator("#checkUpdate"), info = page.locator("#checkInfo");
+    await expect(btn).toHaveText("🔄 Check for updates");
+    await expect(info).toBeHidden();
+    await btn.click();
+    await expect(info).toHaveText(`✓ You have the newest version (${version}).`);
+    release = "down";
+    await btn.click();
+    await expect(info).toContainText("Could not check");
+    release = "next";
+    await btn.click();
+    await expect(btn).toHaveText("🔄 Reload now", { timeout: 60_000 });
+    await expect(info).toHaveText("A new version of the game is ready.");
+    expect(await page.evaluate(() => window.stay)).toBe(1); // nothing reloads under your hands in the settings
+    await Promise.all([page.waitForEvent("load"), btn.click()]);
+    await inMenu(page);
+    expect(await page.evaluate(() => GAME_VERSION)).toBe(version + 1);
+  } finally { await page.close(); site.closeAllConnections(); site.close(); }
+});
+
+test("the update check speaks the player's language", async ({ page }) => {
+  await seed(page, { lang: "nl" });
+  await page.evaluate(() => { openSettings("choose"); updateState = "latest"; showUpdate(); });
+  await expect(page.locator("#checkUpdate")).toHaveText("🔄 Controleren op updates");
+  await expect(page.locator("#checkInfo")).toContainText("Je hebt de nieuwste versie");
+  await page.click('[data-setlang="sv"]');
+  await expect(page.locator("#checkUpdate")).toHaveText("🔄 Sök efter uppdateringar");
+  await expect(page.locator("#checkInfo")).toContainText("Du har den senaste versionen");
+  noErrors(page);
 });
