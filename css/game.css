@@ -159,7 +159,8 @@ input[type="range"] { width: min(160px, 40vw); min-height: 32px; accent-color: v
 .seg3 { display: flex; gap: 4px; flex-wrap: wrap; }
 .seg3 button { border: 0; border-radius: 8px; background: #ffffff1c; color: #fff; font-weight: 800; font-size: 14px; min-height: 40px; padding: 0 12px; }
 .seg3 button.on { background: var(--yellow); color: #0b1d33; }
-#installInfo { background: #ffffff14; border-radius: 10px; padding: 10px 12px; opacity: 1; }
+#checkUpdate { margin-top: 8px; }
+#installInfo, #checkInfo { background: #ffffff14; border-radius: 10px; padding: 10px 12px; opacity: 1; }
 #settings a, #help a { color: var(--yellow); }
 #tiltBox { margin-bottom: 6px; }
 #helpBody dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; }

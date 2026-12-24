@@ -102,6 +102,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **The service worker's fallback must not swallow other pages.** It answered every unknown navigation with the game,
   so `relays.html` could never open for someone who had played. It now falls back to the game only for the game's own
   address; a test opens another page after installing.
+- **The first install is no update, but the next one is.** Whether a service worker was in charge was read once, at the
+  start, so whoever opened the game for the first time never heard of a release that came in during that visit.
 - **An older release can meet newer files.** Globals that `render()` needs live in `main.js`, and new elements are
   looked up with `opt()`, so a page from before never crashes on a file from after.
 

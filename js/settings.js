@@ -100,6 +100,7 @@ function buildSettings() {
     `<h2>${t("app")}</h2>` +
     `<button id="installBtn" class="ghost wide">${STANDALONE ? t("installedAlready") : t("install")}</button>` +
     `<div id="installInfo" class="help" hidden></div>` +
+    (CAN_UPDATE ? `<button id="checkUpdate" class="ghost wide"></button><div id="checkInfo" class="help" role="status" hidden></div>` : "") +
     `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${ANDROID_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>`;
 
   const toggle = (id, key, after) => {
@@ -125,6 +126,7 @@ function buildSettings() {
   document.querySelectorAll("#setDamage button").forEach((b) => (b.onclick = () => { SETTINGS.damage = b.dataset.dmg; saveSettings(); refreshSettings("d:" + b.dataset.dmg); }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;
+  if (CAN_UPDATE) { $("checkUpdate").onclick = () => (updateReady ? location.reload() : checkUpdate()); showUpdate(); }
 }
 
 // rebuild the screen (texts change with the language) and keep the focus where it was
@@ -138,6 +140,7 @@ function refreshSettings(focusId) {
 }
 
 function openSettings(from) {
+  if (updateState === "latest" || updateState === "failed") updateState = ""; // the answer of an earlier visit
   settingsFrom = from; buildSettings(); showPanel("settings"); mode = "settings";
   const first = document.querySelector("#settings button, #settings input"); if (first) first.focus();
 }
@@ -226,30 +229,58 @@ function installHelp() {
 
 // the service worker: installable and playable offline (not in a frame or the Android app, and only over https or on this computer)
 // It serves one whole release from its cache (offline first); here the page asks for a newer release: when the
-// game opens (sw.js fetched past every HTTP cache), when it comes back to the front, and every half hour.
+// game opens (sw.js fetched past every HTTP cache), when it comes back to the front or online, every half hour, and
+// when the player asks for it in the settings (checkUpdate()).
 // A new release installs in the background and takes over: newVersionReady() then reloads, or offers to.
-if ("serviceWorker" in navigator && !EMBEDDED && !ANDROID_APP && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
-  const hadWorker = !!navigator.serviceWorker.controller; // the first install of all is no update
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) newVersionReady(); });
+const CAN_UPDATE = "serviceWorker" in navigator && !EMBEDDED && !ANDROID_APP && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost");
+const registerWorker = () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+if (CAN_UPDATE) {
+  let hadWorker = !!navigator.serviceWorker.controller; // the first install of all is no update, the next one is
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) newVersionReady(); hadWorker = true; });
   // the whole game is fetched for offline play once it runs (startGame() in main.js), not while it is still starting
   let asked = false;
   addEventListener("load", () => setTimeout(() => dispatchEvent(new Event("rallytready")), 12000)); // whatever happens: how else would a repair arrive
   addEventListener("rallytready", () => {
     if (asked) return; asked = true;
-    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+    registerWorker().then((reg) => {
       const check = () => reg.update().catch(() => {}); // offline: try again later
       check();
       setInterval(check, 30 * 60 * 1000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+      addEventListener("online", check);
     }).catch(() => {});
   });
 }
 // A new release is ready. In the menu and not in a room, the page simply reloads into it; otherwise (a race, a
 // room, a result) the menu shows a Reload button, and going back to the menu on your own reloads (toMenu()).
 let updateReady = false;
+let updateState = ""; // the player's own check in the settings: "", busy, latest, loading or failed
+const UPDATE_WAIT = 20000; // ms: longer without an answer counts as no connection
+async function checkUpdate() {
+  if (updateState === "busy" || updateState === "loading") return;
+  const say = (s) => { updateState = s; showUpdate(); };
+  say("busy");
+  try {
+    const late = new Promise((_, no) => setTimeout(() => no(new Error("no answer")), UPDATE_WAIT));
+    const reg = await Promise.race([registerWorker().then((r) => r.update().then(() => r)), late]);
+    const next = reg.installing || reg.waiting;
+    if (!next || !reg.active) { say("latest"); return; } // (nothing active yet: that is this release, being put away for offline)
+    say("loading"); // it takes over by itself when it is all there: newVersionReady()
+    next.addEventListener("statechange", () => { if (next.state === "redundant" && !updateReady) say("failed"); });
+  } catch (_) { say("failed"); }
+}
+// the button and its answer in the settings, if they are open
+function showUpdate() {
+  const btn = document.getElementById("checkUpdate"), info = document.getElementById("checkInfo");
+  if (!btn || !info) return;
+  btn.textContent = t(updateReady ? "reloadNow" : "checkUpdate");
+  const key = updateReady ? "updateReady" : { busy: "updateBusy", latest: "updateLatest", loading: "updateLoading", failed: "updateFailed" }[updateState];
+  info.textContent = key ? t(key, { v: GAME_VERSION }) : ""; info.hidden = !key;
+}
 function newVersionReady() {
   updateReady = true;
   if (typeof mode !== "undefined" && mode === "menu" && !(typeof netOn === "function" && netOn())) { location.reload(); return; }
   const box = document.getElementById("updateBox"); if (box) box.hidden = false;
+  showUpdate();
 }
 // @license-end

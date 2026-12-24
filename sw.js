@@ -3,7 +3,7 @@
 // Offline first, one whole release at a time: every file of the game comes from the cache of this release (CACHE),
 // filled at install and never patched file by file, so a page never mixes files of two releases. Checking for a new
 // release is the browser's job and the page's (settings.js): it fetches sw.js past every HTTP cache when the game
-// opens, when it comes back to the front and every half hour. A changed sw.js (a new CACHE) installs the whole new
+// opens, when it comes back to the front or online, every half hour and when the player asks for it in the settings. A changed sw.js (a new CACHE) installs the whole new
 // release beside the old one, then takes over; the page reloads into it, or offers to (see newVersionReady()).
 // Raise CACHE together with GAME_VERSION in js/settings.js on every change to the game, and put new files in CORE
 // (tools/check.js checks both): without a new CACHE nobody gets the change.
