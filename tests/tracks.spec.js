@@ -491,6 +491,16 @@ test("Öland: a stage over the long, high bridge to the island of windmills and 
   expect(d.ran).toBeGreaterThan(2);
 });
 
+test("the land beside a jump comes up with the road, on every level with jumps", async ({ page }) => {
+  test.setTimeout(120000);
+  const gaps = await page.evaluate(() => Object.keys(LEVELS).filter((k) => LEVELS[k].jumps).flatMap((k) => {
+    setLevel(k, true);
+    return T.jumps.map((u) => Math.round(u * M)).filter((i) => !bridgeK[i]).map((i) => { const s = S[i], d = W / 2 + 3.6; return [k, Math.max(...[-d, d].map((o) => Math.abs(s.y - groundY(s.x + s.nx * o, s.z + s.nz * o))))]; });
+  }));
+  expect(gaps.length).toBeGreaterThan(4);
+  for (const [k, gap] of gaps) expect(gap, k).toBeLessThan(0.3);
+});
+
 test("Kiruna: a winter stage in full sun beside the ore train, over the railway and past the iron mountain", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Kiruna");

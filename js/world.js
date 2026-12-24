@@ -185,6 +185,7 @@ function* worldSteps(key) {
     for (let i = c - sm(JUMP_UP); i <= c + sm(JUMP_DOWN); i++) {
       const d = (i - c) * step, j = (i + M) % M;
       S[j].y += d <= 0 ? JUMP_H * Math.max(0, 1 + d / JUMP_UP) ** 1.6 : JUMP_H * (1 - smooth01(d / JUMP_DOWN));
+      if (!over || j < over[0] || j > over[1]) landY[j] = S[j].y; // the land beside a jump comes up with it
     }
   }
   // how far the land reaches: the track's box plus a margin, and the terrain round it (HALF metres each way, so that
