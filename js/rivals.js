@@ -49,6 +49,15 @@ function clearRivals() {
   for (const r of RIVALS) { scene.remove(r.mesh.group); disposeTree(r.mesh.group); }
   RIVALS = [];
 }
+// How well one drives, by the difficulty: on the grid, and again when you change it in a paused race, so that it always
+// goes for them and for your own damage alike.
+function rivalSkill(r) {
+  const skill = hardness(), own = carEngine(r.def), yours = carEngine(C), pull = (c) => (c.awd ? T.max[0] + (1 - T.max[0]) * AWD_PULL : T.max[0]);
+  r.bend = skill.bend * r.edge * r.edge; r.pull = skill.pull * r.edge; r.slip = skill.slip;
+  // halfway between their own car and yours, so a race in the slowest car is as open as one in the fastest
+  r.eng = { a: (own.a * pull(r.def) + yours.a * pull(C)) / 2 * r.pull, b: (own.b + yours.b) / 2 }; r.grip = (r.def.grip + C.grip) / 2;
+  rivalPace(r);
+}
 // The opponents of a new race, on the grid in front of you: cars that go about as well as yours, each another one,
 // the drivers' names picked at random. You start at the back, so there is something to overtake.
 function placeRivals() {
@@ -57,19 +66,16 @@ function placeRivals() {
   const like = (c) => Math.abs(c.kmh - C.kmh) / 25 + Math.abs(c.t100 - C.t100) / 2 + Math.random() * 0.6;
   const cars = CARS.filter((c) => c !== C).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
   const names = RIVAL_NAMES.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  const R = rivalRoad(), skill = hardness();
+  const R = rivalRoad();
   for (let k = 0; k < Math.min(n, cars.length); k++) {
     const slot = gridSlot(k, n + 1), def = cars[k], edge = 1.04 - 0.08 * Math.random(); // no two drive quite as well
     const r = {
       id: "rival" + k, name: names[k], car: CARS.indexOf(def), def, mesh: makeCar(def, names[k]),
-      bend: skill.bend * edge * edge, pull: skill.pull * edge, slip: skill.slip,
+      edge,
       s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
-      lap: 1, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35, skid: 0, skidTo: 0, vy: 0, y: null
+      lap: 1, back: 0, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35, skid: 0, skidTo: 0, vy: 0, y: null
     };
-    // halfway between their own car and yours, so a race in the slowest car is as open as one in the fastest
-    const own = carEngine(def), yours = carEngine(C), pull = (c) => (c.awd ? T.max[0] + (1 - T.max[0]) * AWD_PULL : T.max[0]);
-    r.eng = { a: (own.a * pull(def) + yours.a * pull(C)) / 2 * r.pull, b: (own.b + yours.b) / 2 }; r.grip = (def.grip + C.grip) / 2;
-    rivalPace(r); rivalAt(r); r.px = r.x; r.py = r.y; r.pz = r.z; r.ph = r.h;
+    rivalSkill(r); rivalAt(r); r.px = r.x; r.py = r.y; r.pz = r.z; r.ph = r.h;
     r.mesh.group.position.set(r.x, r.y, r.z); r.mesh.group.rotation.y = r.h;
     scene.add(r.mesh.group); RIVALS.push(r);
   }
@@ -187,15 +193,21 @@ function driveRival(r, users, R, lap, dt) {
   r.spin += ((drift - r.yaw) * 14 - r.spin * 6) * dt; r.yaw = Math.max(-1.2, Math.min(1.2, r.yaw + r.spin * dt));
 
   const s0 = r.s; r.s += r.v * dt; r.d += r.vd * dt;
+  rivalCross(r, s0);
+}
+// It moved from s0 to r.s, by driving or by a push: over the finish, or a lap further. Call it before rivalAt(), which
+// brings s back within the lap. Whoever goes back over the line has to pass it once more before a lap counts (r.back).
+function rivalCross(r, s0) {
   if (r.done) return;
+  const R = rivalRoad(), end = T.stage ? R.len[T.fin] : R.lap;
+  if (!T.stage && r.s < 0) { r.back++; return; }
+  if (s0 >= end || r.s < end) return;
+  if (r.back) { r.back--; return; }
   const t0 = raceSec();
-  if (T.stage ? s0 < R.len[T.fin] && r.s >= R.len[T.fin] : r.s >= lap) {
-    r.laps.push(t0 - r.lapAt); r.lapAt = t0;
-    if (r.lap >= raceLaps()) {
-      r.done = true; r.total = t0; r.place = RIVALS.filter((o) => o.done).length - 1;
-      doneToast(r.name, r.total);
-    } else r.lap++;
-  }
+  r.laps.push(t0 - r.lapAt); r.lapAt = t0;
+  if (r.lap < raceLaps()) { r.lap++; return; }
+  r.done = true; r.total = t0; r.place = RIVALS.filter((o) => o.done).length - 1;
+  doneToast(r.name, r.total, (row) => row.id === r.id);
 }
 // it rides on the road, and flies over a jump as your car does (stepCar())
 function rivalHeight(r, dt) {
@@ -208,12 +220,12 @@ function rivalHeight(r, dt) {
 // A bump with your car (collideStep()): dvx and dvz, how much it changes this car's velocity, and mx and mz, how far it
 // is moved out of yours, both in the world; turn is what the blow does to its nose.
 function bumpRival(r, dvx, dvz, mx, mz, turn) {
-  const s = S[r.i];
+  const s = S[r.i], s0 = r.s;
   r.v += dvx * s.tx + dvz * s.tz; r.vd += dvx * s.nx + dvz * s.nz;
   r.s += mx * s.tx + mz * s.tz; r.d += mx * s.nx + mz * s.nz;
   r.spin += Math.max(-4, Math.min(4, turn));
   const [, wall] = rivalRoom(r.i); r.d = Math.max(-wall, Math.min(wall, r.d));
-  rivalAt(r);
+  rivalCross(r, s0); rivalAt(r);
 }
 // its velocity in the world
 function rivalSpeed(r) { const s = S[r.i]; return { x: s.tx * r.v + s.nx * r.vd, z: s.tz * r.v + s.nz * r.vd }; }

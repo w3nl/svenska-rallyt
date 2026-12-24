@@ -153,7 +153,7 @@ function buildSettings() {
   }));
   document.querySelectorAll("#setCamera button").forEach((b) => (b.onclick = () => { SETTINGS.camera = b.dataset.cam; saveSettings(); refreshSettings("c:" + b.dataset.cam); }));
   document.querySelectorAll("#setDamage button").forEach((b) => (b.onclick = () => { SETTINGS.damage = b.dataset.dmg; saveSettings(); refreshSettings("d:" + b.dataset.dmg); }));
-  document.querySelectorAll("#setDiff button").forEach((b) => (b.onclick = () => { SETTINGS.difficulty = b.dataset.diff; saveSettings(); difficultyInfo(); refreshSettings("df:" + b.dataset.diff); }));
+  document.querySelectorAll("#setDiff button").forEach((b) => (b.onclick = () => { SETTINGS.difficulty = b.dataset.diff; saveSettings(); RIVALS.forEach(rivalSkill); difficultyInfo(); refreshSettings("df:" + b.dataset.diff); }));
   document.querySelectorAll("#setRivalCount button").forEach((b) => (b.onclick = () => { SETTINGS.rivalCount = +b.dataset.rn; saveSettings(); difficultyInfo(); refreshSettings("rn:" + b.dataset.rn); }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;

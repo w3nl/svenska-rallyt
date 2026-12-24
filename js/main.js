@@ -608,12 +608,12 @@ function finish() {
 let toastTimer = 0;
 function onPeerDone(id) {
   const r = NET.results[id];
-  if (r) doneToast(r.name || t("player"), r.total);
+  if (r) doneToast(r.name || t("player"), r.total, (row) => row === r);
 }
-function doneToast(name, total) {
+function doneToast(name, total, mine) { // mine(row): their own row, for two who finish in the same moment
   const el = document.getElementById("toast");
   if (!el || !(racingNow() || mode === "watch")) return;
-  const n = resultRows().findIndex((r) => r.total === total) + 1;
+  const n = resultRows().findIndex(mine) + 1;
   el.innerHTML = esc(t("doneToast", { name, n, time: fmt(total) })).replace(/^(🏁 )(.*?)(:)/, "$1<b>$2</b>$3");
   el.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 4000);

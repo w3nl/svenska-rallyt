@@ -264,3 +264,5 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   `d`, and still bumps with real masses. Judge it by driving every level with an autopilot and looking at times, standstills and overlaps.
 - **Follow by braking distance, not by a share of the gap.** Opponents drove at `gap × 0.9` behind something slow, which asks for
   more braking the faster they come, so they ran into a parked car. `sqrt(2 · braking · gap)` always stops in time.
+- **Count the finish where something moves, not where it drives.** An opponent pushed over the line by a bump was never counted, as only
+  its driving looked for the crossing. `rivalCross()` now runs after every move, and a push back over the line gives no lap for free.

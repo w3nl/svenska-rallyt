@@ -180,3 +180,40 @@ test("they are drawn, with their names and on the map", async ({ page }) => {
   for (const x of r) { expect(x.d).toBeLessThan(0.01); expect(x.seen).toBe(true); expect(x.turns).toBe(true); }
   expect(await page.evaluate(() => mapView.dots.split(",").length / 4)).toBe(4);
 });
+
+test("a push over the line counts as driving over it: the finish of a stage, a lap, and back again", async ({ page }) => {
+  await seed(page, { settings: on() });
+  const r = await page.evaluate(() => {
+    const push = (r, m) => { const s = S[r.i]; bumpRival(r, 0, 0, s.tx * m, s.tz * m, 0); };
+    startRace(true); run(5 * 60);
+    const L = rivalRoad().lap, [a, b] = RIVALS;
+    a.s = L - 0.5; rivalAt(a); push(a, 1); const lap = [a.lap, a.laps.length, a.s < 5];
+    b.s = 0.5; rivalAt(b); push(b, -1); const back = b.lap; push(b, 1); const again = b.lap; // back over the line and on: no lap for free
+    b.s = L - 0.5; rivalAt(b); push(b, 1); const real = b.lap;
+    setLevel("bohuslan", true); startRace(true); run(5 * 60);
+    const c = RIVALS[0]; c.s = rivalRoad().len[T.fin] - 0.5; rivalAt(c); push(c, 1);
+    return { lap, back, again, real, done: c.done, total: c.total > 0, rows: rivalRows().length };
+  });
+  expect(r).toEqual({ lap: [2, 1, true], back: 1, again: 1, real: 2, done: true, total: true, rows: 1 });
+});
+
+test("two who finish in the same moment each get their own place in the message", async ({ page }) => {
+  await seed(page, { settings: on() });
+  const r = await page.evaluate(() => {
+    setLang("en"); setLevel("bohuslan", true); startRace(true); run(5 * 60);
+    const end = rivalRoad().len[T.fin], said = [];
+    for (const r of RIVALS.slice(0, 2)) { r.s = end + 0.1; rivalCross(r, end - 0.1); said.push($("toast").textContent); }
+    return { said, rows: resultRows().map((x) => x.name), same: RIVALS[0].total === RIVALS[1].total, want: RIVALS.slice(0, 2).map((x) => t("doneToast", { name: x.name, n: resultRows().findIndex((q) => q.id === x.id) + 1, time: fmt(x.total) })) };
+  });
+  expect(r.same).toBe(true); expect(r.said).toEqual(r.want); expect(r.said[0]).not.toBe(r.said[1]);
+});
+
+test("another difficulty in a paused race goes for the opponents and for your own damage at once", async ({ page }) => {
+  await seed(page, { settings: on("hard") });
+  const r = await page.evaluate(() => {
+    startRace(true); run(5 * 60); pause(); openSettings("pauseCard");
+    const look = () => ({ pull: RIVALS[0].pull / RIVALS[0].edge, slip: RIVALS[0].slip, top: Math.max(...RIVALS[0].vb), hurt: hardness().hurt });
+    const hard = look(); document.querySelector('#setDiff [data-diff="easy"]').click(); return { hard, easy: look(), D: DIFFICULTY };
+  });
+  for (const k of ["hard", "easy"]) { expect(r[k].pull).toBeCloseTo(r.D[k].pull, 5); expect(r[k].slip).toBe(r.D[k].slip); expect(r[k].hurt).toBe(r.D[k].hurt); }
+});
