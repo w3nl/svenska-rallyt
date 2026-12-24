@@ -20,6 +20,7 @@ const SHOTS = {
   osterlen: { at: 0.0075, cam: "chase", cars: ["Svala", "Tjäder", "Räv"], when: 0.4 },
   tannforsen: { at: 0.192, cam: "chase", cars: ["Falk", "Hjort", "Gulsparv"], when: 0.6 },
   dalsland: { at: 0.234, cam: "chase", cars: ["Svan", "Räv", "Tjäder"], when: 0.6 },
+  falun: { at: 0.551, cam: "chase", cars: ["Uggla", "Järv", "Mård"], when: 0.6 },
   roslagen: { at: 0.355, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], when: 0.7 },
   arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
 };

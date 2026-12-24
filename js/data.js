@@ -117,6 +117,9 @@ function routePath(route, n, open) {
 }
 // 0 below 0, 1 above 1, and an S-curve between (for rise(u): a climb that starts and ends gently)
 function smooth01(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
+// an open pit (pit { x, z, r, floor, deep, yard }): how far below the rim the road lies at a point, from 0 at r metres from
+// the middle down to -deep at floor metres (the land and what stands there: js/mine.js)
+function pitDrop(P, x, z) { return -P.deep * Math.max(0, Math.min(1, (P.r - Math.hypot(x - P.x, z - P.z)) / (P.r - P.floor))); }
 const LEVELS = {
   smaland: {
     name: "Småland", season: "sommar", seed: 11,
@@ -380,6 +383,24 @@ LEVELS.dalsland = {
   hills: 24, pines: 0.55, lake: { from: 0.212, to: 0.312, w: 270, col: 0x2a4a66, isles: [[0.12, 1], [0.34, -1], [0.6, 1], [0.85, -1]] },
   jumps: [0.15, 0.595, 0.911], party: [0.341, 1], crossing: 1.4,
   river: { a: 0, off: 920, w: 8, col: 0x3a5f78, bridge: "wood", bend: 0.6 }, locks: { bridge: 0, up: 60 }, forest: 1.1, wind: [200, 2.5]
+};
+// Falun on an autumn night: a lap round and down into the great copper mine. From the yard with its red headframe through
+// the dark forest and a tunnel to the rim, down a spiral of lamps to the floor between a green and a red pool, up a second
+// spiral that lies between the turns of the first, and out through the forest again.
+LEVELS.falun = {
+  name: "Falun", season: "host", time: "nacht", seed: 283, samples: 2100,
+  desc: { nl: "In een spiraal van lampen de kopermijn in", en: "Down a spiral of lamps into the copper mine", sv: "Ner i koppargruvan längs en spiral av lampor" },
+  gravel: true, road: 0x8a6a55, mark: 0x5e4436, berm: 0x8f6a4c, dust: 0xa87a5a, fog: [130, 720], hemi: [0x6b80b4, 0x2a2220, 0.42], clouds: 0.3,
+  // the start, the forest in the east, the two legs in the north; the first spiral (from the rim in the north, once
+  // round by the west and the south to the floor in the east); between the pools; the second spiral, the first one's mirror
+  // image (from the west by the north and the east to the rim in the south); the forest in the west
+  route: [[420, -480, 60], [-230, -480, 60], [-400, -420, 50], [-520, -250, 50], [-400, -90, 45], [-530, 80, 50], [-450, 260, 50], [-560, 430, 60], [-440, 610, 60],
+    [-200, 640, 70], [110, 600, 36], [125, 505, 36], [-140, 470, 50], [-300, 500, 40], [-320, 390, 40], [0, 372, 160], [175, 265, 170], [214, 90, 160], [127, -37, 130], [0, -58, 110], [-80, 10, 80],
+    [-80, 158, 30], [-8, 158, 30], [8, 22, 30], [80, 22, 30],
+    [80, 170, 80], [0, 238, 110], [-127, 217, 130], [-214, 90, 160], [-175, -85, 170], [0, -192, 160], [290, -205, 50], [390, -40, 45], [560, -20, 50], [620, -270, 60], [520, -400, 50]],
+  rise: (u) => (8 + 6 * Math.sin(u * 27)) * smooth01((u - 0.03) / 0.06) * (1 - smooth01((u - 0.37) / 0.06)) + (6 + 4 * Math.sin(u * 42)) * smooth01((u - 0.81) / 0.04) * (1 - smooth01((u - 0.92) / 0.05)),
+  pit: { x: 0, z: 90, r: 272, floor: 100, deep: 52, pools: [[-44, 0, 21, 0x259a72], [44, 0, 21, 0x8f4426]], yard: { x: 20, z: -358, r: 90 } },
+  hills: 26, pines: 0.7, tunnels: [[0.285, 0.305]], forest: 1, crossing: 0.6, wind: [310, 4]
 };
 // Arjeplog in Lapland in the blue hour of a winter afternoon: a point-to-point stage of some 10 km. From the village
 // through snow-laden spruce forest and over the first jump, down onto the frozen lake and across it on a ploughed

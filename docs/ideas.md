@@ -19,6 +19,9 @@ Last checked against the code: 23 December 2026.
 ### Tracks
 
 - **A Värmland rally stage in winter**, over a frozen lake (`icelake` is there to use).
+- **Öland on a spring morning** (a point-to-point stage): from Kalmar over the long, high bridge across the sound, wind pulling at the car, then flat out over the bare limestone heath between rows of windmills, orchids and grazing sheep, to the tall white lighthouse on the southern tip. Needs a long bridge over open sea; the sea, mills, stone walls and lighthouse are there to use.
+- **Kiruna in the winter sun** (a point-to-point stage): bright March snow and hard blue shadows, the iron mountain with its terraces, a long ore train that races you beside the road, a jump over the railway and the red wooden church. There is hardly any winter in full daylight yet. Needs the train.
+- **Bohuslän in an autumn storm** (a point-to-point stage at night): bare pink granite and fishing villages, rain sideways in the headlights, waves that break over the road along the shore, a drawbridge and the beam of the lighthouse over it all. There is no stage at night yet. Needs the breaking waves; skerries, boathouses, rain and lighthouse are there to use.
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
 - **Puddles** that splash and pull at the wheel in the rain.
@@ -62,6 +65,7 @@ Last checked against the code: 23 December 2026.
 - **The far south in May**: Österlen (`js/country.js`), with rape fields to drive through.
 - **Mountains and the north**: Jämtland, Abisko, the Stekenjokk pass, Arjeplog's ice road over a frozen lake, and Tännforsen, where the whole river falls over a cliff (`falls.great`).
 - **The forests and lakes inland of Göteborg**: Dalsland on midsummer night, with a causeway right across a great lake (`lake`), mist and a midsummer party.
+- **Falun's copper mine** on an autumn night: down a spiral of lamps to the floor of the open pit and up a second one, past the headframe and the water wheel (`pit`, `js/mine.js`).
 - **Tunnels** with an echo: `tunnels`, `tunnelEcho()`. **Waterfalls**, also a frozen one: `falls`.
 - **Rain and a misty, overcast dusk**: `rain`, `overcast`.
 - **Real Swedish forest and wildlife**: deep woods, moose and reindeer that cross behind a warning sign and run from a car: `forest`, `crosser()`, `stepFlight()`.

@@ -203,13 +203,14 @@ function placeYule(env, add) {
   }
 }
 // lamp posts at [x, y, z, turn], their arm along the turn (+z)
-function streetLamps(add, list) {
+function streetLamps(add, list, pools = true) { // pools: a flat pool of light under each (the mine lays its own on the slope)
   if (!list.length) return;
   const post = new THREE.CylinderGeometry(0.07, 0.11, 7.2, 8); post.translate(0, 3.6, 0);
   const arm = new THREE.BoxGeometry(0.08, 0.08, 2.2); arm.translate(0, 7.15, 1.05);
   const head = new THREE.BoxGeometry(0.34, 0.14, 0.8); head.translate(0, 7.05, 2.1);
   crowdOf(add, mergeGeo([post, arm]), mat(0x3c4644, { roughness: 0.6 }), list);
   crowdOf(add, head, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), list, false).name = "streetLamps";
+  if (!pools) return;
   const pool = new THREE.PlaneGeometry(13, 13); pool.rotateX(-Math.PI / 2);
   const m = new THREE.MeshBasicMaterial({ map: softSpot(), color: 0xffa850, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
   const im = crowdOf(add, pool, m, list.map(([x, y, z, r]) => [x + Math.sin(r) * 4, y + 0.52, z + Math.cos(r) * 4, r]), false);

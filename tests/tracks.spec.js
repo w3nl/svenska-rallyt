@@ -360,6 +360,63 @@ test("Tännforsen: the whole river falls over a cliff in front of the road, with
   }
 });
 
+test("Falun: a night lap down a spiral into the copper mine and up another", async ({ page }) => {
+  test.setTimeout(120000);
+  await backTo(page, "Falun");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "In een spiraal van lampen de kopermijn in"],
+    ["sv", "Ner i koppargruvan längs en spiral av lampor"],
+    ["en", "Down a spiral of lamps into the copper mine"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const step = T.len / M, P = T.pit, ys = S.map((s) => s.y), low = ys.indexOf(Math.min(...ys));
+    let steep = 0; for (let i = 0; i < M; i++) steep = Math.max(steep, Math.abs(S[(i + 1) % M].y - S[i].y) / step);
+    // the land beside the road is the road's height, further out the terraces go down to the floor
+    const beside = S.every((s, i) => tunnelK[i] || shelterK[i] || [-1, 1].every((k) => Math.abs(groundY(s.x + s.nx * 9 * k, s.z + s.nz * 9 * k) - s.y) < 2.5));
+    const onRoad = obstacles.filter((o) => !["wall", "elk", "pole"].includes(o.kind) && inPit(o.x, o.z) && roadDist(o.x, o.z) < W / 2 + 3).map((o) => o.kind);
+    const people = life.people.list.filter((p) => inPit(p.x, p.z)).length, trees = obstacles.filter((o) => o.kind === "tree" && Math.hypot(o.x - P.x, o.z - P.z) < P.r).length;
+    const pools = P.pools.map(([x, z]) => waterAt(P.x + x, P.z + z));
+    return { len: T.len, lamps: T.lamps, deep: ys[low], u: low / M, steep, beside, onRoad, people, trees, pools, rim: groundY(P.yard.x, P.yard.z), wheel: life.wheel.children.length, smoke: life.smoke.length,
+      names: ["headframe", "mineHall", "wheelFrame", "oreWagons", "mineLamps", "roastHeap"].filter((n) => !world.getObjectByName(n)) };
+  });
+  expect(r).toMatchObject({ lamps: 1, beside: true, onRoad: [], people: 0, trees: 0, wheel: 1, names: [] });
+  expect(r.len).toBeGreaterThan(6000);
+  expect(r.deep).toBeLessThan(-50);
+  expect(r.steep).toBeLessThan(0.14);
+  expect(Math.abs(r.rim)).toBeLessThan(0.5);
+  for (const y of r.pools) expect(y).toBeCloseTo(-52 + 0.08, 1);
+  expect(r.smoke).toBeGreaterThan(5);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60); windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const P = T.pit, out = {}, a = Math.round(0.47 * M), b = Math.round(0.78 * M);
+    // down the first spiral, over the floor and up the second, on the road all the way
+    place(a); let low = 0, off = 0, steps = 0;
+    while (st.idx < b && steps < 9000) run(30, () => {
+      const q = S[(st.idx + 7) % M], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; steps++;
+      input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); input.gas = Math.hypot(st.vx, st.vz) < 14 ? 1 : 0;
+      low = Math.min(low, heightAt(st.x, st.z, st.idx)); off = Math.max(off, roadDist(st.x, st.z));
+    });
+    input.gas = input.steer = 0; out.through = st.idx >= b; out.low = low; out.off = off;
+    // over the edge: down the terraces, still in one piece and drivable
+    const c = Math.round(0.53 * M), s = S[c], k = s.nx * (P.x - s.x) + s.nz * (P.z - s.z) > 0 ? 1 : -1, y0 = s.y;
+    place(c); st.x += s.nx * k * 9 + s.tx * 3; st.z += s.nz * k * 9 + s.tz * 3; st.h = Math.atan2(s.nx * k, s.nz * k); st.vx = s.nx * k * 14; st.vz = s.nz * k * 14;
+    run(240, () => { input.gas = 0.6; }); input.gas = 0; out.fell = y0 - heightAt(st.x, st.z, st.idx); out.sane = [st.x, st.z, st.vx, st.vz].every(Number.isFinite);
+    // into a pool: the car sinks and comes back on the road
+    place(Math.round(0.6 * M)); st.x = P.x + P.pools[0][0]; st.z = P.z + P.pools[0][1]; let sunk = false; run(30, () => { if (st.sunk) sunk = true; });
+    run(Math.ceil(SUNK_TIME * 60) + 60); out.pool = sunk && !st.sunk && roadDist(st.x, st.z) < 5;
+    return out;
+  });
+  expect(d).toMatchObject({ through: true, sane: true, pool: true });
+  expect(d.low).toBeLessThan(-50);
+  expect(d.off).toBeLessThan(8.5);
+  expect(d.fell).toBeGreaterThan(4);
+});
+
 test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Dalsland");
