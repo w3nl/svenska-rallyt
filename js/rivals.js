@@ -112,7 +112,9 @@ function rivalRoom(i) {
 }
 
 // what stands or drives on the road, in metres along and across it: you, and a moose that is crossing
+let rivalsClear = false; // nothing in their way: a championship works out how the stage ends (cupRest() in cup.js)
 function roadUsers() {
+  if (rivalsClear) return [];
   const R = rivalRoad(), list = [], m = S[st.idx], dh = st.h - R.ang[st.idx], off = (st.x - m.x) * m.nx + (st.z - m.z) * m.nz;
   if (!st.sunk && Math.abs(off) < W) {
     const side = Math.abs(Math.sin(dh)) * C.len / 2 + Math.abs(Math.cos(dh)) * C.wid / 2;

@@ -58,7 +58,11 @@ function garage() {
   let o = null; try { o = JSON.parse(store.get("garage", "null")); } catch (_) { /* broken: start again */ }
   const g = { points: wholeNum(o && o.points, 1e9), cars: {} };
   for (const c of CARS) if (o && o.cars && Object.prototype.hasOwnProperty.call(o.cars, c.name)) g.cars[c.name] = cleanParts(c, o.cars[c.name]);
-  g.cup = typeof cupClean === "function" ? cupClean(o && o.cup) : o && o.cup; // the championship (cup.js), in the same record: a repair and its price are stored together
+  // the championship (cup.js), in the same record: a repair and its price are stored together. A tab with a release from
+  // before it writes the record without it: then the copy beside it counts (saveGarage())
+  let cup = o && o.cup;
+  if (cup === undefined) try { cup = JSON.parse(store.get("cup", "null")); } catch (_) { cup = null; }
+  g.cup = typeof cupClean === "function" ? cupClean(cup) : cup;
   for (const f of garageTodo) f(g);
   return g;
 }
@@ -66,7 +70,12 @@ function changeGarage(f) {
   garageTodo.push(f); saveGarage();
 }
 // tried again now and then, and when the page is left: the points are kept as soon as the storage works, without another race
-function saveGarage() { if (garageTodo.length && store.set("garage", JSON.stringify(garage()))) garageTodo = []; }
+function saveGarage() {
+  if (!garageTodo.length) return;
+  const g = garage(); if (!store.set("garage", JSON.stringify(g))) return;
+  garageTodo = [];
+  if (!store.set("cup", JSON.stringify(g.cup))) try { localStorage.removeItem("rallyt-cup"); } catch (_) { /* no storage */ } // rather no copy than an old one
+}
 setInterval(saveGarage, 5000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveGarage(); });
 function partsOf(def) { return garage().cars[def.name] || cleanParts(def, null); }

@@ -95,10 +95,17 @@ function cupFinish() {
   st.cupGot = { k: k + 1, pts: CUP_PTS[order.indexOf("me")] };
   cupChange(st.cup.id, (run) => { if (run.done.length !== k) return; run.dmg = cupCopy(dmg); run.dents = cupCopy(dents); run.done.push(order.slice()); });
 }
-// everyone's result, with the opponents still on the way driven on to the finish; on the screen they go on from where they were
+// Everyone's result, with the opponents still on the way driven on to the finish; on the screen they go on from where
+// they were. The road is clear for them meanwhile (rivalsClear): you and a crossing moose stand still in that moment
+// and would block it. Whoever has not finished after CUP_REST all the same comes in then, the furthest first.
 function cupRest() {
   const keep = RIVALS.map((r) => ({ ...r, laps: r.laps.slice() })), at = now;
+  rivalsClear = true;
   for (let i = 0; i < CUP_REST / STEP && !RIVALS.every((r) => r.done); i++) { now += STEP; stepRivals(STEP); }
+  rivalsClear = false;
+  RIVALS.filter((r) => !r.done).sort((a, b) => progress(b.lap, b.i, false) - progress(a.lap, a.i, false)).forEach((r, i) => {
+    r.done = true; r.total = raceSec() + i + 1; r.laps.push(r.total - r.lapAt);
+  });
   const rows = standings();
   now = at; RIVALS.forEach((r, i) => Object.assign(r, keep[i]));
   return rows;
@@ -124,7 +131,9 @@ function cupPrize(run, place) { return Math.round((CUP_PRIZE[place - 1] || 0) * 
 function cupCost(run, what) { const F = CUP_FIX[what], bad = F.bad(run.dmg); return bad < 0.005 ? 0 : Math.max(5, Math.round(F.price * bad / 5) * 5); }
 function cupRepair(what) {
   const run = cupRead().run, list = what === "all" ? Object.keys(CUP_FIX) : [what]; if (!run) return;
+  const k = run.done.length; // this service stop: a repair stored late never buys one for a later stage
   cupChange(run.id, (r, g) => {
+    if (r.done.length !== k) return;
     const cost = list.reduce((a, w) => a + cupCost(r, w), 0);
     if (cupOver(r) || !cost || g.points < cost) return;
     g.points -= cost;

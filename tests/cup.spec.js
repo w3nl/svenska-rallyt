@@ -158,6 +158,14 @@ test("another tab that finished the stage first keeps its result; the prize and 
     Storage.prototype.setItem = () => { throw new Error("full"); };
     cupRepair("front"); out.seen = [garage().points, cupRead().run.dmg.f]; out.old = [kept().points, kept().cup.run.dmg.f];
     Storage.prototype.setItem = set; saveGarage(); out.now = [kept().points, kept().cup.run.dmg.f];
+    // a repair that waits to be stored does not repair the damage of a stage that another tab drove meanwhile
+    cupChange(id, (x) => { x.dmg.f = 0.5; });
+    Storage.prototype.setItem = () => { throw new Error("full"); }; cupRepair("front"); Storage.prototype.setItem = set;
+    const other = kept(); other.cup.run.done.push(first); other.cup.run.dmg.f = 0.2; localStorage["rallyt-garage"] = JSON.stringify(other); saveGarage();
+    out.late = [kept().points, kept().cup.run.dmg.f];
+    // a tab of the release before writes the record without the championship
+    const { points, cars } = kept(); localStorage["rallyt-garage"] = JSON.stringify({ points, cars });
+    out.back = [cupRead().run.id === id, cupRead().run.done.length];
     // the same for the prize
     cupChange(id, (x) => { while (x.done.length < 3) x.done.push(first.slice()); });
     Storage.prototype.setItem = () => { throw new Error("full"); };
@@ -165,7 +173,7 @@ test("another tab that finished the stage first keeps its result; the prize and 
     out.paid = [kept().points, kept().cup.run.paid, kept().cup.best.winter];
     return out;
   });
-  expect(r).toEqual({ kept: true, line: false, seen: [250, 0], old: [400, 0.5], now: [250, 0], unpaid: [250, false], paid: [1750, true, 1] });
+  expect(r).toEqual({ kept: true, line: false, seen: [250, 0], old: [400, 0.5], now: [250, 0], late: [250, 0.2], back: [true, 2], unpaid: [250, false], paid: [1750, true, 1] });
 });
 
 test("the intro before the very first race still leads into the stage, and a page from before the championship still works", async ({ page }) => {
@@ -179,4 +187,22 @@ test("the intro before the very first race still leads into the stage, and a pag
   await page.waitForFunction(() => mode === "race", null, { timeout: 90000 });
   expect(await page.evaluate(() => [st.cup && st.cup.key, level, RIVALS.length])).toEqual(["winter", "torsby", 5]);
   expect(await page.evaluate(() => { toMenu(); closeCup(); $("cupPanel").remove(); showPanel("settings"); showPanel("choose"); return $("choose").hidden; })).toBe(false);
+});
+
+test("everyone gets a finish: a moose on the road does not hold up the end of a stage, nor does an opponent who never comes", async ({ page }) => {
+  await seed(page);
+  await page.locator("#cupBtn").click(); await page.locator('[data-cup="winter"]').click();
+  await open(page);
+  const r = await page.evaluate(() => {
+    const out = {}, fin = finish, animals = life.animals, look = () => [st.cupRows.length, st.cupRows.every((x) => !x.driving && x.total >= 100), new Set(cupRead().run.done.at(-1)).size];
+    finish = () => { // a herd right across the road, further on
+      const i = 400, s = S[i]; life.animals = [-4, -2, 0, 2, 4].map((d) => ({ cross: true, roadS: S, roadI: i, o: { x: s.x + s.nx * d, z: s.z + s.nz * d } }));
+      fin(); life.animals = animals; out.time = Math.max(...st.cupRows.map((x) => x.total));
+    };
+    stage(0); out.herd = look(); toMenu();
+    const drive = stepRivals; finish = () => { stepRivals = () => {}; fin(); stepRivals = drive; };
+    stage(0); out.stuck = look(); finish = fin; return out;
+  });
+  expect(r).toMatchObject({ herd: [6, true, 6], stuck: [6, true, 6] });
+  expect(r.time).toBeLessThan(800);
 });
