@@ -76,6 +76,10 @@ const TIMES = {
 // rail { from, to, off, start } (a railway beside the road between two lap fractions, with an ore train that races you, and
 // the road's bridge over it further on: js/rail.js), ore { x, z, r, h } (the terraced iron mountain), chapel [u, side, metres]
 // (the red wooden church), fair (a winter level without falling snow),
+// storm (no stars or moon, howling wind, the lighthouse's beam far out, no boats), surf [[from, to, side, off], …] (waves that
+// break over the road between two lap fractions, from that side (1 left, −1 right), and shove the car; with `off` on the shore
+// `off` metres from the road's middle, only to see), bascule (a drawbridge at that lap fraction, over a jump), village [[from,
+// to, side], …] (rows of wooden fishermen's houses along the road): js/coast.js,
 // sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
@@ -438,6 +442,21 @@ LEVELS.oland = {
 // ice road between snowbanks marked with little spruces, past the ice fishers; then up a ladder of hairpins, over
 // the river beside its frozen waterfall, past a Sami camp with its reindeer, over the big jump where the crowd
 // stands, twice more over the river and over a last jump to the finish. Snow falls lightly from a pink and blue sky.
+LEVELS.bohuslan = {
+  name: "Bohuslän", season: "host", time: "nacht", seed: 349, stage: true, samples: 3600,
+  desc: { nl: "Herfststorm: golven slaan over de dam naar de ophaalbrug", en: "Autumn storm: waves break over the causeway to the drawbridge", sv: "Höststorm: vågor slår över vägbanken mot klaffbron" },
+  storm: true, rain: true, clouds: 1, sky: 0x0d1420, fog: [90, 560], hemi: [0x6478a0, 0x1c2028, 0.42], sun: [0x9fb2dc, 0.3], sunAt: [60, 50, -30], road: 0x46474e,
+  route: [[620,-1650,0], [660,-1430,70], [430,-1330,50], [600,-1170,50], [380,-1060,45], [120,-1180,50], [-150,-1100,50], [-330,-1250,50], [-560,-1120,60], [-500,-880,60], [-300,-720,50], [-480,-560,50], [-640,-350,60], [650,-350,60], [650,-90,60], [430,0,45], [620,140,45], [400,250,24], [410,308,24], [640,350,50], [660,590,60], [420,660,50], [180,560,50], [-60,680,50], [-300,590,50], [-480,740,60], [-380,960,55], [-120,900,45], [80,1030,40], [-90,1190,40], [140,1290,50], [380,1180,50], [600,1270,60], [660,1480,60], [640,1700,0]],
+  // over the bare hills behind the village, down to the fjord and flat across it (the causeway, the drawbridge), up the
+  // hairpins and down to the next village; the hills inland with the tunnel, and along the open sea to the lighthouse
+  rise: (u) => 5 + 19 * smooth01((u - 0.05) / 0.12) - 22 * smooth01((u - 0.215) / 0.1) + 22 * smooth01((u - 0.488) / 0.075) - 21 * smooth01((u - 0.568) / 0.05) +
+    19 * smooth01((u - 0.645) / 0.07) - 20 * smooth01((u - 0.84) / 0.09) + 1.2 * Math.sin(u * Math.PI * 36) * (1 - smooth01((u - 0.28) / 0.03) + smooth01((u - 0.48) / 0.03)),
+  hills: 26, pines: 0.8, sea: "west", shore: true, seaview: true, seaCol: 0x2c4356, coast: 38, skerries: true, boathouses: true, lighthouse: true,
+  lake: { from: 0.342, to: 0.452, w: 250, col: 0x22384a, isles: [[0.12, -1], [0.9, -1]] }, jumps: [0.408], bascule: 0.408,
+  surf: [[0.348, 0.398, 1], [0.416, 0.446, 1], [0.004, 0.034, -1, 34], [0.478, 0.496, -1, 36], [0.598, 0.62, -1, 36], [0.945, 0.985, -1, 36]],
+  village: [[0.006, 0.036, 1], [0.474, 0.494, 1], [0.592, 0.622, 1], [0.95, 0.983, 1]],
+  tunnels: [[0.713, 0.731]], forest: 0.25, crossing: 0, wind: [300, 21]
+};
 LEVELS.kiruna = {
   name: "Kiruna", season: "vinter", seed: 337, stage: true, samples: 3900,
   desc: { nl: "Race de ertstrein in de winterzon", en: "Race the ore train in the winter sun", sv: "Kör ikapp malmtåget i vintersolen" },

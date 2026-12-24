@@ -525,6 +525,71 @@ test("the land beside a jump comes up with the road, on every level with jumps",
   for (const [k, gap] of gaps) expect(gap, k).toBeLessThan(0.3);
 });
 
+test("Bohuslän: a stage in an autumn storm, waves over the causeway, the drawbridge and the fishing villages", async ({ page }) => {
+  test.setTimeout(120000);
+  await backTo(page, "Bohuslän");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Herfststorm: golven slaan over de dam"],
+    ["sv", "Höststorm: vågor slår över vägbanken"],
+    ["en", "Autumn storm: waves break over the causeway"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    const step = T.len / T.fin, i0 = Math.round(0.35 * M), i1 = Math.round(0.445 * M), wet = []; let steep = 0;
+    for (let i = i0; i < i1; i += 5) for (const k of [-1, 1]) wet.push(waterAt(S[i].x + S[i].nx * 25 * k, S[i].z + S[i].nz * 25 * k) != null);
+    for (let i = 1; i < M; i++) steep = Math.max(steep, Math.abs(S[i].y - S[i - 1].y) / step);
+    const J = S[Math.round(T.bascule * M)], houses = obstacles.filter((o) => o.kind === "house"), towers = houses.filter((o) => Math.hypot(o.x - J.x, o.z - J.z) < 9);
+    return { len: T.len, wet: wet.filter(Boolean).length / wet.length, steep, towers: towers.map((o) => roadDist(o.x, o.z) - o.hx), gap: Math.min(...houses.filter((o) => !towers.includes(o)).map((o) => roadDist(o.x, o.z) - Math.hypot(o.hx || o.r, o.hz || 0))),
+      homes: world.getObjectByName("villageWalls").count, dry: houses.filter((o) => !towers.includes(o) && o.kind === "house" && waterAt(o.x, o.z) != null).length, boats: life.boats.length,
+      crowd: obstacles.filter((o) => o.kind === "straw" && Math.hypot(o.x - J.x, o.z - J.z) < 60).length, both: [surfSpots.filter((w) => w.off).length, surfSpots.filter((w) => !w.off).length],
+      names: ["bascule", "basculeDeck", "villageWindows", "surf", "lighthouse", "causeway"].filter((n) => !world.getObjectByName(n)) };
+  });
+  expect(r).toMatchObject({ names: [], boats: 0, crowd: 0, dry: 0 });
+  expect(r.len).toBeGreaterThan(8000);
+  expect(r.wet).toBeGreaterThan(0.95);
+  expect(r.steep).toBeLessThan(0.25);
+  expect(r.towers.length).toBe(2);
+  for (const g of r.towers) expect(g).toBeGreaterThan(6); // clear of the road's 5 m
+  expect(r.gap).toBeGreaterThan(8);
+  expect(r.homes).toBeGreaterThan(40);
+  expect(Math.min(...r.both)).toBeGreaterThan(15);
+  const d = await page.evaluate(() => {
+    const out = {}, wave = (w, ms) => { // drive straight on at `ms` m/s, so as to be at wave spot w when it lies over the road; how far the car is pushed
+      startRace(true); run(300); const s0 = S[w.i], lead = 0.8, i = w.i - Math.round(ms * lead / (T.len / T.fin)), s = S[i];
+      place(i); st.h = Math.atan2(s.tx, s.tz); st.vx = s.tx * ms; st.vz = s.tz * ms;
+      let t0 = (SURF_IN + SURF_OUT) / 2 - lead - w.ph; surfTime = () => t0; input.gas = 0.7;
+      const lat = () => { const q = S[st.idx]; return ((st.x - q.x) * q.nx + (st.z - q.z) * q.nz) * w.side; };
+      let far = 0, k = 0; run(150, () => { t0 += STEP; far = Math.min(far, lat()); const v = surfAt(st.x, st.z, st.idx); if (v) k = Math.max(k, v.k); }); input.gas = 0;
+      return { far, k, sunk: !!st.sunk, s0: s0.y };
+    };
+    const real = surfTime, wind = T.wind; T.wind = [300, 0];
+    startRace(true); run(60 * 10); out.clock = real(); mode = "menu"; out.day = real(); mode = "race";
+    const over = surfSpots.filter((w) => !w.off), shore = surfSpots.filter((w) => w.off), all = surfSpots;
+    surfSpots = [over[8]]; out.slow = wave(over[8], 14); out.fast = wave(over[8], 45);
+    surfSpots = [shore[12]]; out.shore = wave(shore[12], 25).k;
+    // the whole causeway in the storm, steering along the road: the jump over the drawbridge, and still on it at the far shore
+    surfSpots = all; surfTime = real; T.wind = wind; startRace(true); run(300); place(Math.round(0.33 * M)); let air = 0, hits = 0, was = false, off = 0, n = 0;
+    while (st.idx < 0.46 * M && n++ < 60 * 60) {
+      const q = S[Math.min(M - 1, st.idx + 9)], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; input.gas = 1; input.steer = Math.max(-1, Math.min(1, 3 * Math.atan2(Math.sin(e), Math.cos(e)))); run(1);
+      const hit = st.waveT === 1; if (hit && !was) hits++; was = hit; if (st.air) air++;
+      const c = S[st.idx]; off = Math.max(off, Math.abs((st.x - c.x) * c.nx + (st.z - c.z) * c.nz));
+    }
+    input.gas = input.steer = 0;
+    return Object.assign(out, { across: st.idx >= 0.46 * M, air, hits, off, secs: n / 60, sunk: !!st.sunk });
+  });
+  expect(d.clock).toBeGreaterThan(5); expect(d.clock).toBeLessThan(11); // the race clock, and in the menu the time of day
+  expect(d.slow.k).toBeGreaterThan(0.8); expect(d.fast.k).toBeGreaterThan(0.8);
+  for (const w of [d.slow, d.fast]) { expect(w.far).toBeLessThan(-0.3); expect(w.far).toBeGreaterThan(-4.5); expect(w.sunk).toBe(false); } // shoved away from the sea, not off the causeway
+  expect(d.shore).toBe(0);
+  expect(d).toMatchObject({ across: true, sunk: false });
+  expect(d.air).toBeGreaterThan(20);
+  expect(d.hits).toBeGreaterThan(0);
+  expect(d.off).toBeLessThan(6.5);
+});
+
 test("Kiruna: a winter stage in full sun beside the ore train, over the railway and past the iron mountain", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Kiruna");

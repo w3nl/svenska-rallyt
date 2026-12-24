@@ -21,6 +21,7 @@ const SHOTS = {
   tannforsen: { at: 0.192, cam: "chase", cars: ["Falk", "Hjort", "Gulsparv"], when: 0.6 },
   dalsland: { at: 0.234, cam: "chase", cars: ["Svan", "Räv", "Tjäder"], when: 0.6 },
   falun: { at: 0.551, cam: "chase", cars: ["Uggla", "Järv", "Mård"], when: 0.6 },
+  bohuslan: { at: 0.384, cam: "side", camAt: 0.4, camOff: -7, camUp: 3, cars: ["Älg", "Lo"], when: 0.6, wave: 1 },
   kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"], when: 0.6 },
   oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Svala", "Falk", "Gulsparv"], when: 0.72 },
   roslagen: { at: 0.355, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], when: 0.7 },
@@ -43,6 +44,7 @@ const SHOTS = {
       for (let key; (key = keys.shift());) {
         const url = await page.evaluate(async ([key, shot]) => {
           openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
+          if (shot.wave) { const u = (shot.at + 0.012) * M, w = surfSpots.reduce((b, w) => (Math.abs(w.i - u) < Math.abs(b.i - u) ? w : b)); surfTime = () => shot.wave - w.ph; } // a wave ahead, so many seconds old
           const draw = renderer.render; renderer.render = () => {};
           for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
           renderer.render = draw; render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame
