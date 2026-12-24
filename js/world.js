@@ -600,6 +600,8 @@ function* worldSteps(key) {
   // mesh: the terrain's own mesh, with a flat trench along a tunnel's road that the rock faces and the tunnel hide;
   // otherwise the height to stand on, where the rock beside a tunnel's road is solid
   // A river runs in a valley: the hills and mountains fall away towards it (vy) over a couple of hundred metres.
+  const wide = T.seaview === "wide", slope = wide ? Math.max(40, Math.min(66, (T.coast ?? 120) - 14)) : 40; // low hills only between the road and the sea, and the land slopes down to it from further back
+  const clump = (x, z) => Math.sin(x * 0.045 + T.seed) + Math.sin(z * 0.052 - T.seed * 0.6) + 0.6 * Math.sin((x + z) * 0.021 + T.seed * 1.7) > 0.7; // there the trees stand in groups, with a view between them
   const terrainY = (x, z, mesh) => {
     const d = trackDist(x, z), f = smooth(W / 2 + 22, W / 2 + 95, d), c = tunnels ? corr[ni] : 0;
     const vy = river ? 0.12 + 0.88 * smooth(river.w + 10, river.w + 260, riverAt(x, z)) : 1;
@@ -607,7 +609,7 @@ function* worldSteps(key) {
     const m = tunnels ? Math.max(smooth(20, 28, d) * c * TH * (1 - smooth(45, 70, d)), smooth(20, 60, d) * ridgeY(x, z)) : 0;
     let h = lastBase = nb;
     if (f > 0 || m > 0) {
-      let kl = 1;
+      let kl = wide ? 1 - 0.75 * smooth(-210, -90, offshore(x, z)) : 1;
       for (const l of lakes) kl = Math.min(kl, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
       h += Math.min(f, kl) * hill(x, z) * (T.hills || 20) * vy + m * kl;
       if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl * vy;
@@ -628,7 +630,7 @@ function* worldSteps(key) {
     if (RAIL) h = railLand(x, z, h, mesh);
     if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
     else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
-    if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, offshore(x, z));
+    if (T.sea) h += (seaY - 7 - h) * smooth(-slope, 40, offshore(x, z));
     // the frozen big lake: the land falls to a bed under its ice, from a low bank round it (not beside the road); to
     // stand on (not the mesh), the ice itself
     if (open) {
@@ -1054,6 +1056,7 @@ function* worldSteps(key) {
   for (let n = 0, c = 0; n < 1200 * fill && c < 560 * fill; n++) {
     const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
+    if (wide && c % 6 && offshore(x, z) > -160 && E * (S[ni].x - x) > 0 && !clump(x, z)) { c++; continue; } // towards the sea groups of trees, and a lone one here and there
     if (cityK[ni] && (d < W / 2 + 12 || c % 4)) { c++; continue; } // few trees in a town, none in its streets
     if ((T.country || T.alvar) && !inGrove(ni) && c % 6) { c++; continue; } // a tree here and there in the open land
     if (treeAt(x, z, false)) c++;
@@ -1066,7 +1069,7 @@ function* worldSteps(key) {
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
-        if (trackDist(x, z) < W / 2 + 6 || (T.fires && glade(ni) && trackDist(x, z) < W / 2 + 24) || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0)) continue; // (seaview: open land between the road and the sea)
+        if (trackDist(x, z) < W / 2 + 6 || (T.fires && glade(ni) && trackDist(x, z) < W / 2 + 24) || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0 && !(wide && clump(x, z)))) continue; // (seaview: open land between the road and the sea)
         treeAt(x, z, true);
       }
     }
@@ -1546,6 +1549,7 @@ function* worldSteps(key) {
   if (T.sound) placeSails(offshore, seaY, bx, bz, add);
   if (T.sheep) yield* placeSheep(clear, keep);
   if (T.alvar) yield* placeAlvar((x, z, i) => !inGrove(i) && free(x, z, 0.5), add);
+  if (wide) yield* placeAlvar((x, z, i) => offshore(x, z) > -150 && offshore(x, z) < -8 && E * (S[i].x - x) > 0 && free(x, z, 0.5), add, 0xa08c89, 1500, 420);
   if (T.sea && T.lighthouse && T.lighthouse !== "tall") placeLighthouse(coastX, seaY, keep, add);
   if (crop) yield* placeFields(crop, keep, add); // last: round everything that stands
 
@@ -1935,6 +1939,14 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
     const z = (rnd() - 0.5) * 2 * bz, x = coastX(z) - E * (160 + rnd() * 380);
     if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + 25)) continue;
     sailBoat(x, seaY, z, rnd() * 6, 30 + rnd() * 50, add);
+  }
+  // on an open coast (seaview "wide") more of them, each with room to sail its round (ownRnd(): nothing else moves)
+  const r = ownRnd(T.seed + 91), many = T.seaview === "wide" ? Math.round(6 + 2 * fill) : 0;
+  for (let n = 0; n < 400 && life.boats.length < many; n++) {
+    const z = (r() - 0.5) * 2 * bz, x = coastX(z) - E * (120 + r() * 300), R = 25 + r() * 25;
+    if (rocks.some((q) => Math.hypot(q[0] - x, q[2] - z) < q[3] + R + 6) || life.boats.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + R + 12)) continue;
+    if ([0, 1, 2, 3, 4, 5].some((k) => E * (coastX(z + R * Math.sin(k)) - (x + R * Math.cos(k))) < 30)) continue;
+    sailBoat(x, seaY, z, r() * 6, R, add);
   }
 }
 // a sailing boat that sails slow rounds of radius r about (x, z), by the clock (stepLife())
