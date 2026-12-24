@@ -18,7 +18,7 @@ Last checked against the code: 23 December 2026.
 
 - **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk* and *Grönfink* after photos. Left to try some day:
   - *Falk* and *Grönfink*: the hollow round the rear number plate in the bumper.
-  - *Hermelin*, *Säl* and *Järv*: from high up a thin strip of paint shows under the rear window.
+  - *Hermelin* and *Järv*: from high up a thin strip of paint shows under the rear window.
   - Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
 
 ### Tracks

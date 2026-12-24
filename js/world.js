@@ -2799,6 +2799,9 @@ function lampPicture(kind) {
     x.fillStyle = "#dfe5e9"; x.beginPath(); x.moveTo(164, 0); x.lineTo(256, 0); x.lineTo(256, 70); x.lineTo(186, 78); x.fill();
     x.strokeStyle = "#a3abb2"; x.lineWidth = 1.5; for (let u = 172; u < 256; u += 8) { x.beginPath(); x.moveTo(u, 0); x.lineTo(u + 14, 78); x.stroke(); }
     x.strokeStyle = "#c5ccd2"; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 116); x.lineTo(150, 118); x.lineTo(216, 90); x.stroke();
+  } else if (kind === "clear") { // the clear upper part of an estate's tail light: bright glass, stepped
+    g.addColorStop(0, "#f2f6f8"); g.addColorStop(0.6, "#c3ccd3"); g.addColorStop(1, "#8f99a1"); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+    for (let v = 10; v < 128; v += 13) { x.fillStyle = "#7c868e"; x.fillRect(0, v, 256, 2); x.fillStyle = "#ffffff"; x.fillRect(0, v + 2, 256, 2); }
   } else if (kind === "bars") { // a grille of thin upright chrome bars
     x.fillStyle = "#141518"; x.fillRect(0, 0, 256, 128); for (let u = 4; u < 256; u += 9) { x.fillStyle = "#6d7379"; x.fillRect(u, 0, 4, 128); x.fillStyle = "#d9dee2"; x.fillRect(u, 0, 2, 128); }
   } else {
@@ -3452,7 +3455,7 @@ function makeCar(def, label, extraljus = false) {
   for (const k of [-1, 1]) {
     if (sides) { // the edges where the panel meets the windscreen and the roof, and the black posts between the windows
       for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; if (kit === "lynx" || kit === "wedge" ? z2 < -0.5 : now && !P.old && z1 < 0 && y2 < roofY - 0.16) break; /* the tail lights, or the painted edge of a tailgate */ beam(roofM, k * (gx(y1) - 0.012), y1, z1, k * (gx(y2) - 0.012), y2, z2, 0.04); }
-      if (P.win) { const lo = Math.min(...P.win.map((q) => q[1])) - 0.01; for (const [bz, w, lean] of P.posts) { const y = profileTop(P.win.slice().sort((a, b) => b[0] - a[0]).filter((q) => q[1] > lo + 0.1), bz) + 0.01; beam(dark ? black : roofM, k * (gx(lo) - 0.004), lo, bz, k * (gx(y) - 0.004), y, bz + (lean || 0), w); } }
+      if (P.win) { const lo = Math.min(...P.win.map((q) => q[1])) - 0.01; for (const [bz, w, lean] of P.posts) { const in2 = now && !P.old, e = in2 ? w / 2 : 0, y = profileTop(P.win.slice().sort((a, b) => b[0] - a[0]).filter((q) => q[1] > lo + 0.1), bz + (in2 ? lean || 0 : 0)) + 0.01 - e, d = in2 ? w / 2 - 0.016 : 0.004; beam(dark ? black : roofM, k * (gx(lo) - d), lo + e, bz, k * (gx(y) - d), y, bz + (lean || 0), w); } /* on a car of today flat in the frame of the windows */ }
       continue;
     }
     if (!(open && kit)) for (let i = 0; i < (open ? 1 : cab.length - 1); i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; beam(pillarM, k * gx(y1), y1, z1, k * gx(y2), y2, z2, 0.07); }
@@ -3605,7 +3608,7 @@ function makeCar(def, label, extraljus = false) {
     if (P.clad !== 2 && !kit) { // (else the sturdy bumper below has its own) a wide low intake, and a fog lamp in a bright bracket at each corner
       part("intake", 0, mirrored(N([[0.4, 0.45], [0.47, 0.43], [0.4, 0.31], [0.36, 0.3]])), slats, { neat: 1, lift: 0.008, round: 0.1 });
       const F = N([[0.53, 0.345], [0.58, 0.42], [0.8, 0.45], [0.82, 0.4], [0.76, 0.33]]);
-      part("fogF", 0.62, swell(F, 0.014), fr, { both: true, neat: 1, lift: 0.006, round: 0.08 }); part("fogB", 0.62, F, black, { both: true, neat: 1, lift: 0.012, round: 0.08 });
+      if (!P.skirt) part("fogF", 0.62, swell(F, 0.014), fr, { both: true, neat: 1, lift: 0.006, round: 0.08 }); part("fogB", 0.62, F, black, { both: true, neat: 1, lift: 0.012, round: 0.08 });
       part("fog0", 0.62, disc(0.68, 0.385, 0.036), fr, { both: true, neat: 1, lift: 0.017 }); part("fog", 0.62, disc(0.68, 0.385, 0.029), lampHouse("square"), { both: true, neat: 1, lift: 0.022 });
     }
   }
@@ -3704,10 +3707,27 @@ function makeCar(def, label, extraljus = false) {
     // an estate's lights: from the bumper up the rear pillars to the roof (ice: the top part clear, as on newer cars)
     if (now) {
       const L = [[0.6, -2.0, 1.375], [0.655, -2.0, 1.365], [0.775, -2.15, 1.12], [0.87, -2.1, 1.0], [0.88, -2.1, 0.73], [0.8, -2.2, 0.705], [0.62, -2.3, 0.7], [0.635, -2.28, 0.98], [0.655, -2.2, 1.13]];
+      if (P.ice === 2) { // all clear glass in a black house: a tall ribbed part up the pillar, a block that burns red at night, and a red foot with the reversing lamp
+        const o = { both: true, neat: 1, over: 0.04, round: 0.1 }, lit = part("tailLit", 2.6, [[0.65, -2.28, 0.81], [0.652, -2.28, 0.93], [0.838, -2.1, 0.935], [0.842, -2.1, 0.815]], tailM, { ...o, lift: 0.024 });
+        part("tail0", 2.6, swell(L, 0.014), black, { ...o, lift: 0.008, round: 0.12 });
+        part("tailTop", 2.6, [[0.61, -2.0, 1.362], [0.647, -2.0, 1.352], [0.752, -2.15, 1.12], [0.828, -2.1, 1.02], [0.838, -2.1, 0.95], [0.652, -2.28, 0.945], [0.655, -2.28, 1.0], [0.672, -2.2, 1.13]], lampHouse("clear"), { ...o, lift: 0.018 });
+        const day = part("tailLow", 2.6, [[0.65, -2.28, 0.81], [0.652, -2.28, 0.93], [0.838, -2.1, 0.935], [0.842, -2.1, 0.815]], lampHouse("square"), { ...o, lift: 0.018 });
+        for (const m of day) m.onBeforeRender = () => { const on = !!T.lamps || headLight.intensity > 0; for (const q of lit) q.visible = on; };
+        for (const q of lit) q.visible = false;
+        part("tailRed", 2.6, [[0.645, -2.28, 0.722], [0.648, -2.28, 0.795], [0.775, -2.2, 0.8], [0.775, -2.2, 0.73]], tailM, { ...o, lift: 0.018 }); part("tailRev", 2.6, [[0.785, -2.2, 0.732], [0.785, -2.2, 0.8], [0.842, -2.1, 0.8], [0.842, -2.1, 0.745]], lampHouse("square"), { ...o, lift: 0.018 });
+        // the black foot of the glass with its wiper, the lines of the tailgate and a black strip along the top of the bumper
+        part("glassEdge", Math.PI, mirrored([[0.57, -2.0, 1.4], [0.59, -2.1, 1.3], [0.63, -2.2, 1.1], [0.62, -2.28, 1.0]]), black, { lift: 0.009, round: 0.08, over: 0.05, neat: 1, hole: mirrored([[0.5, -2.0, 1.37], [0.52, -2.1, 1.3], [0.555, -2.2, 1.17], [0.545, -2.25, 1.15]]) });
+        part("wiper", Math.PI, [[-0.03, -2.25, 1.055], [-0.03, -2.25, 1.095], [0.03, -2.25, 1.1], [0.42, -2.2, 1.142], [0.42, -2.2, 1.128], [0.04, -2.25, 1.07]], mat(0x43464b, { roughness: 0.6 }), { neat: 1, over: 0.05, round: 0.08, lift: 0.024 });
+        part("gate", Math.PI, [[0.626, -2.3, 0.72], [0.618, -2.3, 0.72], [0.562, -2.3, 0.575], [0.57, -2.3, 0.575]], black, { both: true, neat: 1, round: 0.05, lift: 0.004 });
+        part("sillR", Math.PI, mirrored([[0.57, -2.3, 0.578], [0.55, -2.3, 0.535]]), rubber, { neat: 1, round: 0.12, lift: 0.01 });
+        part("valance", Math.PI, mirrored([[0.46, -2.3, 0.408], [0.46, -2.3, 0.4]]), black, { neat: 1, round: 0.05, lift: 0.004 });
+        part("wrap", Math.PI / 2, [[0.9, -2.08, 0.712], [0.9, -1.72, 0.675], [0.9, -1.72, 0.667], [0.9, -2.08, 0.704]], black, { both: true, neat: 1, round: 0.05, lift: 0.004 }); // where the bumper meets the wing
+      } else {
       part("tail0", 2.6, swell(L, 0.014), black, { both: true, neat: 1, over: 0.04, lift: 0.008, round: 0.12 }); part("tail", 2.6, L, P.ice ? lampHouse("ice") : tailM, { both: true, neat: 1, over: 0.04, lift: 0.016, round: 0.12 });
       part("tailRed", 2.6, [[0.65, -2.28, 0.75], [0.655, -2.28, 0.865], [0.855, -2.1, 0.87], [0.86, -2.1, 0.76]], tailM, { both: true, neat: 1, over: 0.04, lift: 0.022, round: 0.12 });
       part("glassEdge", Math.PI, mirrored([[0.57, -2.0, 1.4], [0.59, -2.1, 1.3], [0.63, -2.2, 1.1], [0.62, -2.25, 1.055]]), black, { lift: 0.009, round: 0.1, over: 0.05, neat: 1, hole: mirrored([[0.5, -2.0, 1.37], [0.52, -2.1, 1.3], [0.555, -2.2, 1.155], [0.545, -2.25, 1.133]]) });
       part("sillR", Math.PI, mirrored([[0.6, -2.3, 0.545], [0.6, -2.3, 0.525]]), black, { round: 0.05 });
+      }
       part("reflector", 2.8, [[0.5, -2.3, 0.415], [0.5, -2.3, 0.45], [0.74, -2.2, 0.465], [0.73, -2.2, 0.43]], tailM, { both: true, round: 0.12, lift: P.clad === 2 ? 0.024 : 0.012 });
     } else {
     const top = cab[cab.length - 2][1] - 0.06, clear = mat(0xe8eef2, { roughness: 0.2, emissive: 0x444444 });
@@ -3720,14 +3740,26 @@ function makeCar(def, label, extraljus = false) {
   else for (const k of [-1, 1]) box(0.46, 0.16, 0.06, tailM, k * Wd * 0.3, ty, tz(ty));
   for (const [z, dir] of [[fz(now ? 0.51 : 0.56) + (P.bumper === "black" && P.lamps === "popup" ? 0.09 : P.grille === "slot" ? -0.1 : 0), 1], [rz(P.tail === "saloon" ? ly + 0.085 : 0.62), -1]]) {
     if (kit) break; // its plates sit in its bumpers
-    const py = dir > 0 ? (now ? 0.51 : P.grille === "slot" ? 0.4 : P.lamps === "popup" ? 0.42 : P.grille === "nose" ? 0.33 : 0.56) : P.tail === "saloon" ? ly + 0.085 : 0.62;
+    const py = dir < 0 && P.ice === 2 ? 0.83 : dir > 0 ? (now ? 0.51 : P.grille === "slot" ? 0.4 : P.lamps === "popup" ? 0.42 : P.grille === "nose" ? 0.33 : 0.56) : P.tail === "saloon" ? ly + 0.085 : 0.62;
     if (now && dir < 0 && P.tail !== "saloon") { // flat on the slope of the tailgate, clear of it
       const a = rz(py - 0.065), b = rz(py + 0.065), lean = Math.atan2(b - a, 0.13), zm = Math.min((a + b) / 2, rz(py)); for (const [w, h, d, x, m] of [[0.54, 0.13, 0.014, 0, black], [0.52, 0.11, 0.02, 0, mat(0xf6f6f2, { roughness: 0.4 })], [0.045, 0.11, 0.022, -0.235, mat(0x1f4fa3)]]) box(w, h, d, m, x, py, zm - 0.02).rotation.x = lean;
       continue;
     }
     box(0.52, 0.12, 0.03, mat(0xf6f6f2), 0, py, z + dir * 0.03); box(0.06, 0.12, 0.035, mat(0x1f4fa3), -0.23, py, z + dir * 0.03);
   }
-  if (!kit) for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 18), chrome, k * Wd * 0.25, P.tail === "saloon" ? 0.245 : P.tail === "c30" ? 0.29 : 0.27, (P.tail === "c30" && !P.clad ? rz(0.5) : rz(0.32)) + (P.tail === "saloon" ? 0.07 : P.tail === "c30" ? 0.075 : now ? 0.13 : 0.06)); if (now && P.tail !== "saloon") { const h = add(new THREE.CircleGeometry(0.036, 18), black, 0, 0, 0); h.position.copy(ex.position).z -= 0.152; h.rotation.y = Math.PI; } ex.rotation.x = Math.PI / 2; }
+  if (def.extra.split(" ").includes("tow")) { // a tow bar (its exhaust ends out of sight under the bumper)
+    const z = rz(0.3), dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 }); beam(dk, 0, 0.235, z + 0.12, 0, 0.225, z - 0.05, 0.045); beam(dk, 0, 0.225, z - 0.05, 0, 0.3, z - 0.1, 0.04); beam(dk, 0, 0.3, z - 0.1, 0, 0.37, z - 0.1, 0.035);
+    add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, 0.405, z - 0.1);
+  } else if (!kit) for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 18), chrome, k * Wd * 0.25, P.tail === "saloon" ? 0.245 : P.tail === "c30" ? 0.29 : 0.27, (P.tail === "c30" && !P.clad ? rz(0.5) : rz(0.32)) + (P.tail === "saloon" ? 0.07 : P.tail === "c30" ? 0.075 : now ? 0.13 : 0.06)); if (now && P.tail !== "saloon") { const h = add(new THREE.CircleGeometry(0.036, 18), black, 0, 0, 0); h.position.copy(ex.position).z -= 0.152; h.rotation.y = Math.PI; } ex.rotation.x = Math.PI / 2; }
+  if (P.skirt) { // a lip under the nose and flared sills in the body colour, a lamp on each front wing and the round fuel flap
+    const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), coat = lacquer(def.col);
+    K.strip(K.nose, [[-0.012, 0.35], [0.002, 0.31], [0.014, 0.275], [0.012, 0.252], [-0.03, 0.245]], coat);
+    for (const k of [-1, 1]) K.strip(K.along(k, K.S0, K.S1, 0.35), [[-0.012, 0.4], [0.008, 0.36], [0.026, 0.3], [0.016, 0.255], [-0.04, 0.245]], coat);
+    const o = { neat: 1, round: 0.05 }, ring = (r) => Array.from({ length: 16 }, (_, i) => [-0.9, -1.42 + Math.cos(i * Math.PI / 8) * r, 0.845 + Math.sin(i * Math.PI / 8) * r]);
+    part("wrapF", Math.PI / 2, [[0.9, 2.02, 0.728], [0.9, 1.85, 0.69], [0.9, 1.85, 0.682], [0.9, 2.02, 0.72]], black, { ...o, both: true, lift: 0.004 });
+    part("repeat", Math.PI / 2, [[0.9, 0.98, 0.75], [0.9, 0.915, 0.75], [0.9, 0.915, 0.72], [0.9, 0.98, 0.72]], lampHouse("square"), { ...o, both: true, lift: 0.008, round: 0.3 });
+    part("flapR", -Math.PI / 2, ring(0.083), black, { ...o, lift: 0.003 }); part("flap", -Math.PI / 2, ring(0.077), coat, { ...o, lift: 0.006 });
+  }
   // stripe along the side, mirrors, the driver and co-driver
   const doorZ = (P.wf + P.wr) / 2 + 0.05;
   for (const k of [-1, 1]) {
