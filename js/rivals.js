@@ -252,7 +252,7 @@ function drawRivals(alpha, dt) {
 
 // for the HUD's place and the result: how many are ahead of you, and the rows of the result list
 function rivalsAhead(mine) { return RIVALS.filter((r) => progress(r.lap, r.i, r.done) > mine).length; }
-function rivalRows() { return RIVALS.filter((r) => r.done).map((r) => ({ name: r.name, car: r.def.name, total: r.total, best: Math.min(...r.laps) })); }
+function rivalRows() { return RIVALS.filter((r) => r.done).map((r) => ({ id: r.id, name: r.name, car: r.def.name, total: r.total, best: Math.min(...r.laps) })); }
 function rivalsDriving() { return RIVALS.filter((r) => !r.done).map((r) => ({ name: r.name, driving: true, lap: r.lap, i: r.i, prog: progress(r.lap, r.i, false) })); }
 // the times of who is still driving come in on the result screen
 setInterval(() => { if (mode === "result" && RIVALS.length && !RIVALS.shown) { showResult(); RIVALS.shown = RIVALS.every((r) => r.done); } }, 1000);
