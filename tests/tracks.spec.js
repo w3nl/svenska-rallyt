@@ -536,20 +536,21 @@ test("the land beside a jump comes up with the road, on every level with jumps",
 test("the sea shows from the road on Höga Kusten and Roslagen: between groups of trees, over granite and junipers", async ({ page }) => {
   const r = await page.evaluate(() => ["hogakusten", "roslagen"].map((k) => {
     setLevel(k, true); let near = 0, seen = 0;
+    const sea = waterAt(Math.min(...S.map((p) => p.x)) - 300, 0); // its level: a lake or the river lies at another
     const trees = obstacles.filter((o) => o.kind === "tree");
     for (let i = 0; i < M; i += 10) {
       const s = S[i]; if (tunnelK[i] || s.x > Math.min(...S.map((p) => p.x)) + 60) continue; // beside the coast
       near++;
       for (let a = -6; a <= 6; a++) { // looking east
         const c = -Math.cos(a / 10), q = Math.sin(a / 10); let top = -9, hit = 0;
-        for (let d = 14; d < 330 && !hit; d += 6) { const x = s.x + c * d, z = s.z + q * d, e = (Math.max(groundY(x, z), waterAt(x, z) ?? -99) - s.y - 2) / d; if (waterAt(x, z) != null && e >= top) hit = d; top = Math.max(top, e); }
+        for (let d = 14; d < 330 && !hit; d += 6) { const x = s.x + c * d, z = s.z + q * d, e = (Math.max(groundY(x, z), waterAt(x, z) ?? -99) - s.y - 2) / d; if (waterAt(x, z) === sea && e >= top) hit = d; top = Math.max(top, e); }
         if (hit && !trees.some((o) => { const x = o.x - s.x, z = o.z - s.z, f = x * c + z * q; return f > 4 && f < hit && Math.abs(x * q - z * c) < 2; })) { seen++; break; }
       }
     }
     const groups = trees.filter((o) => o.x < Math.min(...S.map((p) => p.x)) + 20 && roadDist(o.x, o.z) > 8).length;
-    return [k, near, seen / near, groups, world.getObjectByName("junipers").count, obstacles.filter((o) => o.kind === "tree").length];
+    return [k, near, seen / near, groups, world.getObjectByName("junipers").count, life.boats.length, life.boats.every((b) => waterAt(b.g.position.x, b.g.position.z) != null)];
   }));
-  for (const [k, near, seen, groups, junipers] of r) { expect(near, k).toBeGreaterThan(8); expect(seen, k).toBeGreaterThan(0.45); expect(groups, k).toBeGreaterThan(40); expect(junipers, k).toBeGreaterThan(60); }
+  for (const [k, near, seen, groups, junipers, boats, afloat] of r) { expect(near, k).toBeGreaterThan(8); expect(seen, k).toBeGreaterThan(0.45); expect(groups, k).toBeGreaterThan(40); expect(junipers, k).toBeGreaterThan(60); expect(boats, k).toBeGreaterThan(5); expect(afloat, k).toBe(true); }
 });
 
 test("Torsby: a night stage between snowbanks, past bonfires and torches, over the ice and three jumps", async ({ page }) => {

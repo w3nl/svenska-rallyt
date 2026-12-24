@@ -1940,6 +1940,14 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
     if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + 25)) continue;
     sailBoat(x, seaY, z, rnd() * 6, 30 + rnd() * 50, add);
   }
+  // on an open coast (seaview "wide") more of them, each with room to sail its round (ownRnd(): nothing else moves)
+  const r = ownRnd(T.seed + 91), many = T.seaview === "wide" ? Math.round(6 + 2 * fill) : 0;
+  for (let n = 0; n < 400 && life.boats.length < many; n++) {
+    const z = (r() - 0.5) * 2 * bz, x = coastX(z) - E * (120 + r() * 300), R = 25 + r() * 25;
+    if (rocks.some((q) => Math.hypot(q[0] - x, q[2] - z) < q[3] + R + 6) || life.boats.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + R + 12)) continue;
+    if ([0, 1, 2, 3, 4, 5].some((k) => E * (coastX(z + R * Math.sin(k)) - (x + R * Math.cos(k))) < 30)) continue;
+    sailBoat(x, seaY, z, r() * 6, R, add);
+  }
 }
 // a sailing boat that sails slow rounds of radius r about (x, z), by the clock (stepLife())
 function sailBoat(x, seaY, z, ph, r, add) {
