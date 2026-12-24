@@ -417,6 +417,80 @@ test("Falun: a night lap down a spiral into the copper mine and up another", asy
   expect(d.fell).toBeGreaterThan(4);
 });
 
+test("Öland: a stage over the long, high bridge to the island of windmills and its tall lighthouse", async ({ page }) => {
+  test.setTimeout(120000);
+  await backTo(page, "Öland");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Over de hoge brug naar het eiland van de molens"],
+    ["sv", "Över den höga bron till väderkvarnarnas ö"],
+    ["en", "Over the high bridge to the island of windmills"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const step = T.len / T.fin, on = S.map((s, i) => i).filter((i) => bridgeK[i]), a = on[0], b = on[on.length - 1], hx = (o) => o.hx || o.r, hz = (o) => o.hz || o.r;
+    const over = on.filter((i) => i > a + 120 / step && i < b - 120 / step), sea = waterAt(S[over[0]].x, S[over[0]].z);
+    let steep = 0; for (let i = 1; i < M; i++) steep = Math.max(steep, Math.abs(S[i].y - S[i - 1].y) / step);
+    // water on both sides, all along the bridge, and as far as you can see to the north
+    const wet = over.every((i) => [-300, -20, 0, 20].every((o) => waterAt(S[i].x + S[i].nx * o, S[i].z + S[i].nz * o) === sea));
+    const ends = [a, b].map((i) => S[i].y - groundY(S[i].x, S[i].z)); // the bridge begins and ends on the land
+    // what stands on the island: clear of the road, on dry land
+    const rim = (o) => Math.min(...[-1, 0, 1].flatMap((p) => [-1, 0, 1].map((q) => { const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0); return roadDist(o.x + p * hx(o) * c + q * hz(o) * s, o.z - p * hx(o) * s + q * hz(o) * c); })));
+    const houses = obstacles.filter((o) => o.kind === "house"), light = world.getObjectByName("tallLight"), e = S[M - 1];
+    const onBridge = obstacles.filter((o) => !["post", "pole"].includes(o.kind) && on.some((i) => Math.hypot(S[i].x - o.x, S[i].z - o.z) < 10)).length;
+    return { one: b - a + 1 === on.length, len: T.len, bridge: on.length * step, high: Math.max(...over.map((i) => S[i].y - sea)), low: Math.min(...over.map((i) => S[i].y - sea)), steep, wet, ends, onBridge,
+      gust: over.every((i) => shelterK[i] < 0) && S.every((s, i) => bridgeK[i] || !shelterK[i]), gap: Math.min(...houses.map(rim)), dry: houses.every((o) => waterAt(o.x, o.z) == null),
+      mills: life.mills.length, sheep: life.animals.filter((q) => q.g.name === "sheep").length, boats: life.boats.length, afloat: life.boats.every((q) => waterAt(q.x, q.z) != null),
+      ahead: ((light.position.x - e.x) * e.tx + (light.position.z - e.z) * e.tz) / Math.hypot(light.position.x - e.x, light.position.z - e.z), beyond: waterAt(e.x + e.tx * 260, e.z + e.tz * 260) != null,
+      names: ["soundGirder", "soundPiers", "ruin", "limestone", "junipers", "lantern"].filter((n) => !world.getObjectByName(n)) };
+  });
+  expect(r).toMatchObject({ one: true, wet: true, onBridge: 0, gust: true, dry: true, afloat: true, beyond: true, names: [] });
+  expect(r.len).toBeGreaterThan(9000);
+  expect(r.bridge).toBeGreaterThan(1000);
+  expect(r.high).toBeGreaterThan(20);
+  expect(r.low).toBeGreaterThan(3.5);
+  expect(r.steep).toBeLessThan(0.1);
+  for (const y of r.ends) expect(Math.abs(y)).toBeLessThan(1.5);
+  expect(r.gap).toBeGreaterThan(9);
+  expect(r.mills).toBeGreaterThan(18);
+  expect(r.sheep).toBeGreaterThan(45);
+  expect(r.boats).toBeGreaterThan(8);
+  expect(r.ahead).toBeGreaterThan(0.99);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60);
+    const a = bridgeK.indexOf(1), b = bridgeK.lastIndexOf(1), out = {}, still = windNow;
+    // over the bridge, up and down, in its wind: on the deck all the way, high over the water
+    place(a - 20); let off = 0, float = 0, steps = 0;
+    while (st.idx < b + 10 && steps < 9000) run(30, () => {
+      const q = S[st.idx + 7], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; steps++;
+      input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); input.gas = Math.hypot(st.vx, st.vz) < 30 ? 1 : 0;
+      off = Math.max(off, roadDist(st.x, st.z)); float = Math.max(float, Math.abs(st.y - heightAt(st.x, st.z, st.idx)));
+    });
+    input.gas = input.steer = 0; Object.assign(out, { across: st.idx >= b, off, float });
+    // the wind up there: harder than over the land, across the road
+    const m = (a + b) >> 1; out.harder = windNow(m).ms / windNow(b + 200).ms; { const w = windNow(m), s = S[m]; out.side = Math.abs(w.x * s.nx + w.z * s.nz) / w.ms; }
+    // hard into the railing: the car stays up on the bridge
+    windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const s = S[m]; place(m); st.vx = s.nx * 22 + s.tx * 10; st.vz = s.nz * 22 + s.tz * 10; run(120); out.rail = Math.abs((st.x - S[st.idx].x) * S[st.idx].nx + (st.z - S[st.idx].z) * S[st.idx].nz); out.dry = !st.sunk;
+    // sheep run from a car that comes at them
+    const f = life.animals.find((q) => q.g.name === "sheep"), o = f.o; render(1, 1 / 60);
+    const i = nearest(o.x, o.z, 0, M), p = S[i], l = Math.hypot(o.x - p.x, o.z - p.z), ux = (o.x - p.x) / l, uz = (o.z - p.z) / l;
+    place(i); st.x = o.x - ux * 12; st.z = o.z - uz * 12; st.h = Math.atan2(ux, uz); st.vx = ux * 6; st.vz = uz * 6;
+    run(60, () => { input.gas = 0.5; }); input.gas = 0; out.ran = Math.hypot(o.fx || 0, o.fz || 0); windNow = still;
+    return out;
+  });
+  expect(d).toMatchObject({ across: true, dry: true });
+  expect(d.off).toBeLessThan(7);
+  expect(d.float).toBeLessThan(1);
+  expect(d.harder).toBeGreaterThan(1.4);
+  expect(d.side).toBeGreaterThan(0.9);
+  expect(d.rail).toBeLessThan(8.5);
+  expect(d.ran).toBeGreaterThan(2);
+});
+
 test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Dalsland");
@@ -616,15 +690,15 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, points: n, valley: n ? (far - near) / n : 0 };
   }));
   for (const x of r) {
-    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(2); // every level crosses a river or goes through a mountain
-    for (const b of x.bridges) {
+    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(x.k === "oland" ? 1 : 2); // every level crosses a river or goes through a mountain (Öland's one bridge crosses a whole sound: it has a test of its own)
+    if (x.k !== "oland") for (const b of x.bridges) {
       expect(b.len, x.k).toBeLessThan(["goteborg", "stockholm"].includes(x.k) ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);
       expect(b.fromStart, x.k).toBeGreaterThan(300);
     }
     expect(x.dry, x.k).toBe(true);
     expect(x.down, x.k).toBe(true);
-    if (x.bridges.length) {
+    if (x.bridges.length && x.k !== "oland") { // (no river there)
       expect(x.points, x.k).toBeGreaterThan(0); // somewhere to measure the valley
       expect(x.valley, x.k).toBeGreaterThan(3);
     }

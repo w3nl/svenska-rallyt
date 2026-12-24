@@ -240,3 +240,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   flat plane; on Falun's spiral half of each plane lay in the road, with a hard edge across it. The mine's pools follow
   the ground point by point. Give `heightAt()` the road sample beside the lamp as its hint: without one it takes the
   height of a far piece of road, and a search along the whole road for every point is slow.
+- **The land takes its height from the road, also from a high bridge.** `groundY()` carries the road's height outwards, so a
+  road 25 m over the sea would lift both shores to a plateau. Under Öland's bridge the land reads `landY` instead: a straight
+  line from the road's height on one shore to that on the other.

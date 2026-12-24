@@ -160,6 +160,14 @@ function* worldSteps(key) {
     S.forEach((s, i) => { let sum = 0; for (let k = -n; k <= n; k++) sum += y[(i + k + M) % M]; s.y += sum / (2 * n + 1); });
   }
   const hilly = !!T.rise || !!T.jumps;
+  // the road over the sound (sound, js/island.js) lies on a bridge from i0 to i1; landY is the height the land takes from the
+  // road: the road's own, but under that bridge a straight line from one shore to the other
+  let over = null, landY = S.map((s) => s.y);
+  if (T.sound) {
+    const on = S.map((s) => [-1, 0, 1].some((k) => inSound(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) > -32));
+    over = [on.indexOf(true), on.lastIndexOf(true)];
+    for (let i = over[0]; i <= over[1]; i++) landY[i] = S[over[0]].y + (S[over[1]].y - S[over[0]].y) * (i - over[0]) / (over[1] - over[0]);
+  }
   // the lap's length, the metres between two samples, and n metres as a number of samples (a stage: its road from
   // the first sample to the last, nothing joins its ends)
   const lapLen = S.reduce((sum, s, i) => sum + (T.stage && i === M - 1 ? 0 : Math.hypot(S[(i + 1) % M].x - s.x, S[(i + 1) % M].z - s.z)), 0);
@@ -195,7 +203,7 @@ function* worldSteps(key) {
   S.forEach((s, i) => cells[Math.floor((s.z - gz0) / G) * GW + Math.floor((s.x - gx0) / G)].push(i));
   const farY = (x, z) => { // the far base height straight from every twelfth sample
     let sw = 0, sy = 0;
-    for (let i = 0; i < M; i += 12) { const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2, w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * s.y; }
+    for (let i = 0; i < M; i += 12) { const s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2, w = 1 / ((d + 16) * (d + 16)); sw += w; sy += w * landY[i]; }
     return sy / sw;
   };
   // on the far grid also the distance to the road and the nearest sample, for points far from it (every sixth sample,
@@ -249,12 +257,12 @@ function* worldSteps(key) {
         for (const n of cells[j * GW + i]) {
           const s = S[n], d = (s.x - x) ** 2 + (s.z - z) ** 2;
           if (d >= R * R) continue;
-          const w = (1 - smooth01((Math.sqrt(d) - R + 20) / 20)) / ((d + 4) * (d + 4)); fw += w; fy += w * s.y;
+          const w = (1 - smooth01((Math.sqrt(d) - R + 20) / 20)) / ((d + 4) * (d + 4)); fw += w; fy += w * landY[n];
         }
       }
       if (fw > 0) nb += (fy / fw - nb) * (1 - smooth01((dist - NEAR + 30) / 30));
       // and right beside the road exactly its height (inside a bend the samples round it would pull it off)
-      nb += (S[ni].y - nb) * (1 - smooth01((dist - W / 2 - 2) / 10));
+      nb += (landY[ni] - nb) * (1 - smooth01((dist - W / 2 - 2) / 10));
     }
     return dist;
   };
@@ -309,7 +317,7 @@ function* worldSteps(key) {
   }
   const coastE = shoreX ? (z) => shoreX(z) - T.coast + 12 * Math.sin(z * 0.009 + 1) + 6 * Math.sin(z * 0.031)
     : (z) => minX - (T.coast || 120) + 30 * Math.sin(z * 0.009 + 1) + 12 * Math.sin(z * 0.031);
-  const coastX = (z) => E * coastE(z), offshore = (x, z) => coastE(z) - E * x; // metres out to sea from the coast (below 0: inland)
+  const coastX = (z) => E * coastE(z), offshore = T.sound ? (x, z) => Math.max(coastE(z) - x, inSound(x, z)) : (x, z) => coastE(z) - E * x; // metres out to sea from the coast (below 0: inland); the sound is part of the sea
 
   // the frozen big lake (icelake { from, to, w }): it lies round the road over the ice, less some way at both ends,
   // so its shore crosses the road near `from` and `to`, and it reaches some w metres out each way, its shore
@@ -428,6 +436,7 @@ function* worldSteps(key) {
     const w0 = wet.slice();
     for (let i = 0; i < M; i++) if (w0[i]) for (let k = -2; k <= 2; k++) wet[(i + k + M) % M] = 1;
   }
+  if (over) for (let i = over[0]; i <= over[1]; i++) { wet[i] = 1; shelterK[i] = -SOUND_GUST; } // high over the water it blows harder
 
   // a great waterfall (falls.great): the river itself drops over a cliff that runs across its valley
   let cliff = null;
@@ -469,7 +478,7 @@ function* worldSteps(key) {
       look: { uTrack: { value: loose ? new THREE.Color(T.mark) : c1.clone().multiplyScalar(0.7) }, uGroundC: { value: landCol }, uWet: { value: wetK }, uGrassT: { value: surface(T.winter ? "snow" : "grass") }, uHalf: { value: W / 2 }, uLoose: { value: loose ? 1 : 0 } } })));
     m.receiveShadow = true; m.renderOrder = kind === "line" ? 1 : road ? 1.2 : 1.4; // from the top down, so that little is drawn twice
   };
-  ribbon("berm", -W / 2 - 3.5, W / 2 + 3.5, VERGE_UP, T.berm, VERGE_UP, river ? (T.river.bridge !== "wood" ? 0xa29d94 : 0x8a6a4c) : undefined);
+  ribbon("berm", -W / 2 - 3.5, W / 2 + 3.5, VERGE_UP, T.berm, VERGE_UP, over ? 0xb4b1a8 : river ? (T.river.bridge !== "wood" ? 0xa29d94 : 0x8a6a4c) : undefined);
   ribbon("road", -W / 2, W / 2, ROAD_UP, loose ? T.road : new THREE.Color(T.road).multiplyScalar(0.78));
   yield;
   if (!loose) {
@@ -477,7 +486,7 @@ function* worldSteps(key) {
     ribbon("line", -0.08, 0.08, 0.1, T.mark, 0.1, undefined, [sm(3), sm(12)]); // the dashed centre line: 3 m of line, 9 m gap
   }
   // on a road that goes up and down, a skirt from the verge down into the land hides any gap
-  if (hilly) for (const k of [-1, 1]) ribbon("berm", k * (W / 2 + 3.5), k * (W / 2 + 5.5), 0.06, landCol, -1, river ? (T.river.bridge !== "wood" ? 0x8f8b84 : 0x6b5038) : undefined);
+  if (hilly) for (const k of [-1, 1]) ribbon("berm", k * (W / 2 + 3.5), k * (W / 2 + 5.5), over ? -0.1 : 0.06, landCol, -1, over ? 0xb4b1a8 : river ? (T.river.bridge !== "wood" ? 0x8f8b84 : 0x6b5038) : undefined);
 
   // the start and finish line with an arch over the road: one on a lap; on a stage the start at sample 0 (a plain
   // white line) and the finish at T.fin (chequered), each with its own arch
@@ -632,7 +641,7 @@ function* worldSteps(key) {
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], base = landCol.clone(), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
-    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), sand = new THREE.Color(0xf0e4c4), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334), paving = new THREE.Color(0x7c7a74);
+    const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), sand = new THREE.Color(0xf0e4c4), limestone = new THREE.Color(0xb3ad9b), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334), paving = new THREE.Color(0x7c7a74);
     for (let i = 0; i < p.count; i++) {
       if (i % 200 === 0) yield 0.1 + 0.3 * i / p.count;
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true), roadGap = T.forest ? trackDist(x, z) : 0;
@@ -653,6 +662,7 @@ function* worldSteps(key) {
         if (T.pit) { pitColour(c, x, z, y, n); c.lerp(PIT_VERGE, 0.75 * (1 - smooth(T.pit.yard.r - 20, T.pit.yard.r + 20, Math.hypot(x - T.pit.yard.x, z - T.pit.yard.z)))); }
         if (yard) c.lerp(paving, 1 - smooth(0, 6, yard.out(x, z)));
         if (T.city && cityK[ni]) c.lerp(paving, 0.5 * (1 - smooth(60, 130, trackDist(x, z))));
+        if (T.alvar && !inGrove(ni)) c.lerp(limestone, alvarK(x, z) * 0.8 * smooth(4, 30, -offshore(x, z)) * smooth(W / 2 + 7, W / 2 + 18, trackDist(x, z))); // bare limestone (js/island.js)
         if (T.beach) c.lerp(sand, smooth(-42, -24, offshore(x, z) + n * 4)); // a white beach
         // the archipelago's bare pink granite: smooth slabs along the shore and on the tops of the hills
         if (T.skerries) c.lerp(granite, Math.max(1 - smooth(4, 45, -offshore(x, z)), smooth(7, 14, above + n * 4)) * (0.75 + 0.2 * n));
@@ -749,17 +759,23 @@ function* worldSteps(key) {
   if (T.sea) {
     let x1 = minX - 60; // as far east as the water reaches (into the bays on a shore level)
     if (shoreX) for (let z = -HALF; z <= HALF; z += 10) x1 = Math.max(x1, coastE(z) + 50);
+    if (T.sound) x1 = HALF; // one sheet for the sea and the sound, under the land between them
     const wsea = x1 + HALF;
     const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, HALF * 2), waterMat(new THREE.Color(T.seaCol || 0x356a8e).multiplyScalar(0.6), { side: THREE.FrontSide })));
     sea.rotation.x = -Math.PI / 2; sea.position.set(E * (x1 - wsea / 2), seaY, 0); sea.receiveShadow = true;
     if (shoreX) {
       // the shallows: a band of lighter, greener water along the shore, fading out to sea
       const pos = [], col = [], idx = [], deep = new THREE.Color(T.seaCol || 0x356a8e), lite = new THREE.Color(0x6fb3b8);
-      for (let z = -HALF, k = 0; z <= HALF; z += 10, k++) {
-        const c = coastE(z);
-        [[c + 30, 1], [c - 6, 1], [c - 40, 0]].forEach(([x, f]) => { pos.push(E * x, seaY + 0.03, z); const m = deep.clone().lerp(lite, f * 0.75); col.push(m.r, m.g, m.b); });
-        if (k) for (const j of [0, 1]) { const a = (k - 1) * 3 + j, b = k * 3 + j; idx.push(a, a + 1, b, a + 1, b + 1, b); }
-      }
+      const band = (shoreAt, out) => { // out: which way the water lies (-1 or 1, along E·x)
+        const n0 = pos.length / 3;
+        for (let z = -HALF, k = 0; z <= HALF; z += 10, k++) {
+          const c = shoreAt(z);
+          [[c - 30 * out, 1], [c + 6 * out, 1], [c + 40 * out, 0]].forEach(([x, f]) => { pos.push(E * x, seaY + 0.03, z); const m = deep.clone().lerp(lite, f * 0.75); col.push(m.r, m.g, m.b); });
+          if (k) for (const j of [0, 1]) { const a = n0 + (k - 1) * 3 + j, b = n0 + k * 3 + j; if (out < 0) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); }
+        }
+      };
+      band(coastE, -1);
+      if (T.sound) { band((z) => soundShore(1, z), 1); band((z) => soundShore(2, z), -1); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
       const sh = add(new THREE.Mesh(g, waterMat(0xa8a8a8, { vertexColors: true })));
       sh.receiveShadow = true;
@@ -767,12 +783,14 @@ function* worldSteps(key) {
     const crest = [];
     for (let n = 0; n < 600 * fill && crest.length < 160 * fill; n++) {
       const x = -HALF + rnd() * (x1 + HALF), z = (rnd() - 0.5) * (HALF * 2 - 100);
-      if (x < coastE(z) - 25) crest.push([E * x, z, 2 + rnd() * 5]);
+      if (T.sound ? offshore(x, z) > 25 : x < coastE(z) - 25) crest.push([E * x, z, 2 + rnd() * 5]);
     }
     const cm = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 10), mat(0xf4f8fb, { transparent: true, opacity: 0.55 }), crest.length));
     const a = T.wind ? T.wind[0] * Math.PI / 180 : 0; // the crests lie across the wind
     crest.forEach(([x, z, l], i) => { dummy.position.set(x, seaY + 0.05, z); dummy.rotation.set(0, -a, 0); dummy.scale.set(l, 1, 0.5); dummy.updateMatrix(); cm.setMatrixAt(i, dummy.matrix); });
   }
+
+  if (over) { iceMap = soundMap(); bridges(wet, true, groundY, -2); soundBridge(over[0], over[1], groundY, seaY, add); }
 
   // tunnels: the tube (walls and a vaulted roof with lamps), the mountain's rock over it, the rock faces of the
   // cuttings before and after, a portal at each end, and walls the car bumps into
@@ -859,9 +877,9 @@ function* worldSteps(key) {
   });
 
   let party = null;
-  // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn (none in the south in May)
+  // a midsummer pole in summer, a snowman in winter, a moose-hunting tower in autumn (none on the southern levels, where it is May)
   if (T.party) party = placeParty(T.party, keep, add);
-  else if (!T.country) {
+  else if (!T.country && !T.alvar) {
     const s = S[sm(38)], x = s.x + s.nx * (W / 2 + 9), z = s.z + s.nz * (W / 2 + 9), g = new THREE.Group();
     if (T.autumn) {
       const wood = mat(0x7a6048, { tex: "wood" });
@@ -899,15 +917,18 @@ function* worldSteps(key) {
   }
   cropAt = crop ? crop.at : () => null;
 
+  if (T.ruin) placeRuin(keep, add);
+  if (T.lighthouse === "tall") placeTallLight(keep, add);
+
   // gärdsgård: the diagonal wooden fence. Every piece of it (one per road sample) is a box the car cannot slip
   // through: a stone wall stands firm, a wooden piece breaks out of the fence (kind "fence") and falls, like a road
   // post: its rails leave the instances (lift(true)) for a little mesh of their own, and a new race puts them back
   {
     const sticks = [];
-    [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]].forEach(([a, b, side]) => {
+    (T.walls || [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]]).forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i] && !inPit(x, z)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i])) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -1011,7 +1032,7 @@ function* worldSteps(key) {
     const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
     if (cityK[ni] && (d < W / 2 + 12 || c % 4)) { c++; continue; } // few trees in a town, none in its streets
-    if (T.country && !inGrove(ni) && c % 6) { c++; continue; } // a tree here and there in the open land
+    if ((T.country || T.alvar) && !inGrove(ni) && c % 6) { c++; continue; } // a tree here and there in the open land
     if (treeAt(x, z, false)) c++;
   }
   yield;
@@ -1052,6 +1073,7 @@ function* worldSteps(key) {
   for (let n = 0, c = 0; n < 300 * fill && c < Math.round(6 * fill); n++) {
     const [x, z] = spot(), d = trackDist(x, z);
     if (d < W / 2 + 9 || d > 40 || !free(x, z, 3) || cityK[ni]) continue;
+    if (T.alvar && !inGrove(ni)) { c++; continue; } // the heath is the sheep's
     yield 0.75;
     walker(elk(x, z, rnd() * 6, groundY(x, z)), 14, W / 2 + 9, 1.1); c++; keep.push({ x, z, r: 3 });
   }
@@ -1194,14 +1216,14 @@ function* worldSteps(key) {
   if (!T.winter && Q().lupins) {
     const gy = (x, z) => (hilly ? groundY(x, z) : 0);
     const lup = [], grass = [], grassMax = Math.round(1500 * Q().grass * fill);
-    const lupCols = [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6];
+    const lupCols = T.alvar ? [0x9a3fb0, 0xb04aa8, 0xf0e070, 0x7d3aa6, 0xe8d860] : [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6];
     for (let n = 0; n < 70 * fill; n++) {
       if (n % 30 === 0) yield;
       const i = Math.floor(rnd() * M), k = rnd() < 0.5 ? -1 : 1, col = lupCols[Math.floor(rnd() * lupCols.length)];
       for (let j = 0; j < 14; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
         const x = si.x + si.nx * o + (rnd() - 0.5), z = si.z + si.nz * o + (rnd() - 0.5);
-        if (free(x, z, 0) && !T.autumn && !cityK[i]) lup.push([x, z, col, 0.7 + rnd() * 0.6, gy(x, z)]);
+        if (free(x, z, 0) && !T.autumn && !cityK[i]) lup.push([x, z, col, (0.7 + rnd() * 0.6) * (T.alvar ? 0.5 : 1), gy(x, z)]); // (on the alvar small orchids and cowslips)
       }
     }
     for (let n = 0; n < 2600 * fill && grass.length < grassMax; n++) {
@@ -1218,7 +1240,7 @@ function* worldSteps(key) {
       dummy.position.y = y - 0.03; dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
     yield 0.88;
-    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) : free, hilly);
+    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) : T.alvar ? (x, z, pad) => alvarK(x, z) < 0.45 && free(x, z, pad) : free, hilly);
   }
   seed = seedBefore;
 
@@ -1447,8 +1469,11 @@ function* worldSteps(key) {
   yield;
   if (T.mills) {
     const a = (T.wind || [0, 0])[0] * Math.PI / 180, yaw = Math.atan2(-Math.sin(a), Math.cos(a)); // facing where the wind comes from
-    [0.14, 0.36, 0.62, 0.86].forEach((u, n) => {
-      const s = S[Math.round(u * M)], side = n % 2 ? -1 : 1;
+    // mills: true puts four round the level; a list [[lap fraction, side, how many], …] rows of them along the road
+    const rows = T.mills === true ? [0.14, 0.36, 0.62, 0.86].map((u, n) => [Math.round(u * M), n % 2 ? -1 : 1])
+      : T.mills.flatMap(([u, side, many]) => Array.from({ length: many }, (_, k) => [Math.round(u * M) + sm(24) * k, side]));
+    rows.forEach(([at, side], n) => {
+      const s = S[at];
       for (const off of [W / 2 + 24, W / 2 + 34, W / 2 + 46]) {
         const x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
         if (!clear(x, z, 6) || waterAt(x, z) != null) continue;
@@ -1464,13 +1489,14 @@ function* worldSteps(key) {
         const tail = box(0.22, 0.22, 7.5, 0, 3.4, -4.6, dark); tail.rotation.x = -0.62;
         box(0.9, 1.6, 0.08, 0, 4.4, -1.92, dark); // the door at the back
         // the sails: four arms with a lattice, on the shaft at the front
-        const sails = new THREE.Group(); sails.position.set(0, 6.6, 2.3); g.add(sails);
+        const sails = new THREE.Group(), cloth = mat(0xe9e2d2); sails.position.set(0, 6.6, 2.3); g.add(sails);
         box(0.35, 0.35, 0.9, 0, 0, -0.3, dark, sails);
         for (let k = 0; k < 4; k++) {
           const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; sails.add(arm);
           box(0.2, 7.2, 0.14, 0, 3.7, 0, wood, arm);
-          box(1.3, 5.6, 0.05, 0.75, 4.3, 0.02, mat(0xe9e2d2), arm);
+          box(1.3, 5.6, 0.05, 0.75, 4.3, 0.02, cloth, arm);
         }
+        if (T.mills !== true) { g.remove(sails); fuse(g); fuse(sails); g.add(sails); } // many mills: each in a few pieces
         sails.rotation.z = n * 0.7;
         g.traverse((o) => { o.castShadow = true; });
         g.position.set(x, y, z); g.rotation.y = yaw; add(g);
@@ -1485,7 +1511,10 @@ function* worldSteps(key) {
   if (T.sea && T.skerries) placeSkerries(coastX, seaY, fill, bz, add);
   if (T.sami) placeSamiCamp(free, keep, add);
   if (T.sea && T.boathouses) placeBoathouses(coastX, seaY, free, keep, bz, add);
-  if (T.sea && T.lighthouse) placeLighthouse(coastX, seaY, keep, add);
+  if (T.sound) placeSails(offshore, seaY, bx, bz, add);
+  if (T.sheep) yield* placeSheep(clear, keep);
+  if (T.alvar) yield* placeAlvar((x, z, i) => !inGrove(i) && free(x, z, 0.5), add);
+  if (T.sea && T.lighthouse && T.lighthouse !== "tall") placeLighthouse(coastX, seaY, keep, add);
   if (crop) yield* placeFields(crop, keep, add); // last: round everything that stands
 
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
@@ -1873,18 +1902,22 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
   for (let n = 0; n < 7; n++) {
     const z = (rnd() - 0.5) * 2 * bz, x = coastX(z) - E * (160 + rnd() * 380);
     if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + 25)) continue;
-    const g = new THREE.Group(), heel = new THREE.Group(), sail = new THREE.Group();
-    g.add(heel);
-    const hull = new THREE.Mesh(hullGeo(2.3, 1.1, 10.5), mat(0xf4f4f0, { roughness: 0.4, shine: true, side: THREE.DoubleSide })); hull.position.y = 0.3; heel.add(hull);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 6), mat(0x9a7a56, { tex: "wood", along: true })); deck.position.y = 0.82; heel.add(deck);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 11, 5), mat(0xd8d8d4)); mast.position.set(0, 6, 1.2); heel.add(mast);
-    sail.position.set(0, 1.5, 1.2); heel.add(sail);
-    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, 9.5); sh.lineTo(-4.2, 0); sh.lineTo(0, 0);
-    const main = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat(0xfbfaf4, { side: THREE.DoubleSide })); main.rotation.y = Math.PI / 2; sail.add(main);
-    g.traverse((o) => { o.castShadow = true; });
-    g.position.set(x, seaY, z); add(g);
-    life.boats.push({ g, heel, sail, x, z, y: seaY, ph: rnd() * 6, r: 30 + rnd() * 50 });
+    sailBoat(x, seaY, z, rnd() * 6, 30 + rnd() * 50, add);
   }
+}
+// a sailing boat that sails slow rounds of radius r about (x, z), by the clock (stepLife())
+function sailBoat(x, seaY, z, ph, r, add) {
+  const g = new THREE.Group(), heel = new THREE.Group(), sail = new THREE.Group();
+  g.add(heel);
+  const hull = new THREE.Mesh(hullGeo(2.3, 1.1, 10.5), mat(0xf4f4f0, { roughness: 0.4, shine: true, side: THREE.DoubleSide })); hull.position.y = 0.3; heel.add(hull);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 6), mat(0x9a7a56, { tex: "wood", along: true })); deck.position.y = 0.82; heel.add(deck);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 11, 5), mat(0xd8d8d4)); mast.position.set(0, 6, 1.2); heel.add(mast);
+  sail.position.set(0, 1.5, 1.2); heel.add(sail);
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, 9.5); sh.lineTo(-4.2, 0); sh.lineTo(0, 0);
+  const main = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat(0xfbfaf4, { side: THREE.DoubleSide })); main.rotation.y = Math.PI / 2; sail.add(main);
+  g.traverse((o) => { o.castShadow = true; });
+  g.position.set(x, seaY, z); add(g);
+  life.boats.push({ g, heel, sail, x, z, y: seaY, ph, r });
 }
 
 // red boathouses (sjöbodar) on the shore, each with a short pier out into the water, their doors to the sea
@@ -2573,7 +2606,7 @@ function fallsNear(cx, cz) {
 
 // A deck and railings over the water, pillars in the river bed and, in the arch style, steel arches with hangers.
 // cable: the number of the bridge along the road (from 0) that hangs from pylons instead (cableBridge() in city.js).
-function bridges(wet, arch, gy, cable = -1, riverAt = null) {
+function bridges(wet, arch, gy, cable = -1, riverAt = null) { // cable -2: only the decks and railings (soundBridge() in js/island.js does the rest)
   const span = new Map(); // per sample: its bridge's number and length
   for (let i = 0, k = 0; i < M; i++) if (wet[i] && !wet[(i + M - 1) % M]) { let n = 0; while (wet[(i + n) % M] && n < M) n++; for (let j = 0; j < n; j++) span.set((i + j) % M, { k, n, j }); k++; }
   const parts = {}, box = new THREE.BoxGeometry(1, 1, 1);
@@ -2610,13 +2643,13 @@ function bridges(wet, arch, gy, cable = -1, riverAt = null) {
     // pillars where the land is well below the deck
     const [cx, , cz] = side(s, 0), low = gy(cx, cz);
     const sp = span.get(i), every = sp.n > 36 ? 7 : 3; // a long bridge stands on fewer
-    if ((sp.n > 36 ? sp.j : i) % every === 0 && low < s.y - 1.5 && !(sp.k === cable && riverAt(cx, cz) < riverLine.w + 8)) for (const o of arch ? [-1, 1] : [-W / 2 - 2.5, -2.5, 2.5, W / 2 + 2.5]) {
+    if ((sp.n > 36 ? sp.j : i) % every === 0 && cable !== -2 && low < s.y - 1.5 && !(sp.k === cable && riverAt(cx, cz) < riverLine.w + 8)) for (const o of arch ? [-1, 1] : [-W / 2 - 2.5, -2.5, 2.5, W / 2 + 2.5]) {
       const [x, y, z] = side(s, arch ? o * (W / 2 + 1) : o);
       pole("pillar", x, z, Math.min(low, gy(x, z)) - 0.6, y - 0.8, arch ? 1.4 : 0.4);
     }
   }
   // the arches, one pair over every bridge
-  if (arch) for (let i = 0; i < M; i++) {
+  if (arch && cable !== -2) for (let i = 0; i < M; i++) {
     if (!wet[i] || wet[(i - 1 + M) % M]) continue;
     const { n, k: num } = span.get(i);
     if (num === cable) { cableBridge(i, n, riverAt, riverLine.w, gy); continue; }
@@ -2628,7 +2661,7 @@ function bridges(wet, arch, gy, cable = -1, riverAt = null) {
     }
     for (let j = 2; j < n - 2; j += 3) if (hgt(j) > top * 0.8) beam("arch", ...side(at(j), -R - 0.25, hgt(j)), ...side(at(j), R + 0.25, hgt(j)), 0.3, 0.3);
   }
-  const mats = arch ? { deck: 0x8f8b84, rail: 0x55705f, pillar: 0x8a857d, arch: 0x55705f } : { deck: 0x6b5038, rail: 0x7a5a3c, pillar: 0x4d3a28 };
+  const mats = cable === -2 ? { deck: 0xb4b1a8, rail: 0xc3ccd2 } : arch ? { deck: 0x8f8b84, rail: 0x55705f, pillar: 0x8a857d, arch: 0x55705f } : { deck: 0x6b5038, rail: 0x7a5a3c, pillar: 0x4d3a28 };
   for (const k in parts) {
     const im = new THREE.InstancedMesh(k === "rail" || (k === "arch") ? roundBox(1, 1, 1, 0.12) : box, mat(mats[k], arch ? { tex: k === "arch" || k === "rail" ? undefined : "asphalt", tm: 3, roughness: k === "arch" || k === "rail" ? 0.55 : 1 } : { tex: "wood", along: true }), parts[k].length);
     parts[k].forEach((m, i) => im.setMatrixAt(i, m));
@@ -3766,6 +3799,7 @@ function crosser(a, ax, az, bx, bz, speed, lag) {
 function stepAnimals(time) {
   const still = !wildCrossing || (typeof mode !== "undefined" && mode === "intro");
   for (const a of life.animals) {
+    if (a.small) a.g.visible = Math.hypot(a.o.x - camera.position.x, a.o.z - camera.position.z) < a.small;
     const g = a.g, u = a.cross && still ? 0 : (((time + a.off) % a.cycle) + a.cycle) % a.cycle;
     let l = a.plan[0];
     for (const k of a.plan) if (k.at <= u) l = k;

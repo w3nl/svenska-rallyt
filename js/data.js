@@ -68,6 +68,11 @@ const TIMES = {
 // country { … } (the open farmland of the south, js/country.js: fields of rape and wheat, farms, a castle and a church,
 // avenues, orchards and a stone ship), groves [[from, to], …] (forest only along these stretches), beech (beeches
 // instead of spruces and pines), beach (white sand along the sea),
+// sound [[z, island's shore x, mainland's shore x], …] (a sound that runs north and south between two shores, part of the
+// sea; the road crosses it on a long, high bridge, as high as rise(u) says: js/island.js), alvar (bare limestone heath with
+// orchids and junipers), sheep [[u, side, how many], …] (grazing flocks), ruin [x, z, turn] (a castle's ruin), walls [[from, to,
+// side], …] (where the fences or stone walls stand), mills also as [[u, side, how many], …] (rows of mills), lighthouse: "tall"
+// (a white tower of 42 m straight behind a stage's finish),
 // sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
@@ -401,6 +406,29 @@ LEVELS.falun = {
   rise: (u) => (8 + 6 * Math.sin(u * 27)) * smooth01((u - 0.03) / 0.06) * (1 - smooth01((u - 0.37) / 0.06)) + (6 + 4 * Math.sin(u * 42)) * smooth01((u - 0.81) / 0.04) * (1 - smooth01((u - 0.92) / 0.05)),
   pit: { x: 0, z: 90, r: 272, floor: 100, deep: 52, pools: [[-44, 0, 21, 0x259a72], [44, 0, 21, 0x8f4426]], yard: { x: 20, z: -358, r: 90 } },
   hills: 26, pines: 0.7, tunnels: [[0.285, 0.305]], forest: 1, crossing: 0.6, wind: [310, 4]
+};
+// Öland on a morning in spring: a point-to-point stage. From the mainland by Kalmar through light woods and up onto the long,
+// high bridge over the sound, where the wind pulls at the car; past the ruin of the great castle and out over the bare
+// limestone heath between stone walls, rows of windmills, orchids and flocks of sheep, to the tall white lighthouse on
+// the island's southern tip.
+LEVELS.oland = {
+  name: "Öland", season: "sommar", seed: 311, stage: true, samples: 3900,
+  desc: { nl: "Over de hoge brug naar het eiland van de molens", en: "Over the high bridge to the island of windmills", sv: "Över den höga bron till väderkvarnarnas ö" },
+  sky: 0xb9d9f2, fog: [280, 1250], hemi: [0xf4f6ff, 0x9a9a72, 0.5], sun: [0xffe2b0, 0.8], sunAt: [-88, 34, -28], clouds: 0.35, dome: [0x4b90d2, 0xf6e4c6],
+  ground: 0x8fb254, berm: 0xcfc7b0, road: 0x6c6c70, dust: 0xe2dac4,
+  route: [[1300, 780, 0], [1230, 1040, 70], [960, 1020, 60], [900, 1410, 90], [280, 1450, 900], [-420, 1370, 80],
+    [-490, 1100, 70], [-800, 1170, 60], [-1060, 1020, 70], [-930, 780, 55], [-640, 840, 50], [-450, 640, 60], [-600, 430, 55], [-900, 510, 60],
+    [-1140, 370, 70], [-1080, 120, 60], [-800, 180, 55], [-540, 50, 60], [-620, -210, 60], [-900, -140, 55], [-1130, -290, 60], [-1010, -540, 60],
+    [-700, -450, 55], [-490, -640, 60], [-640, -860, 55], [-920, -790, 55], [-1140, -950, 60], [-1020, -1200, 60], [-720, -1110, 55], [-560, -1310, 60], [-760, -1480, 60], [-790, -1790, 0]],
+  // up onto the bridge's high part and down to its long low one, over the ridge by the castle and out over the flat heath
+  rise: (u) => 6 + 19 * smooth01((u - 0.118) / 0.042) - 17 * smooth01((u - 0.176) / 0.048) + 8 * smooth01((u - 0.268) / 0.04) - 5 * smooth01((u - 0.36) / 0.06) + 4 * smooth01((u - 0.5) / 0.05) - 9 * smooth01((u - 0.86) / 0.1) +
+    1.1 * Math.sin(u * Math.PI * 38) * smooth01((u - 0.27) / 0.03) * (1 - smooth01((u - 0.95) / 0.03)),
+  hills: 7, sea: true, shore: true, seaCol: 0x2f86b8, coast: 95, beach: true, lighthouse: "tall", stonewall: true, alvar: true, beech: true, forest: 1.1, groves: [[0, 0.1], [0.4, 0.45]], crossing: 0.5, wind: [350, 9],
+  sound: [[1600, -320, 770], [1300, -335, 770], [1080, -390, 850], [780, -350, 1090], [560, -350, 1140], [300, -480, 1140], [50, -430, 1100], [-250, -510, 1100], [-640, -380, 1100], [-900, -510, 1100], [-1310, -450, 1100], [-1620, -640, 1100], [-1880, -700, 1100], [-1930, -3000, 1100]],
+  ruin: [-598, 1275, 0.35],
+  mills: [[0.305, 1, 3], [0.475, 1, 5], [0.588, -1, 4], [0.675, 1, 5], [0.77, -1, 4], [0.865, 1, 3]],
+  sheep: [[0.35, -1, 7], [0.515, 1, 9], [0.56, 1, 6], [0.64, -1, 9], [0.73, 1, 8], [0.825, -1, 7], [0.91, 1, 8]],
+  walls: [[0.29, 0.335, -1], [0.46, 0.51, -1], [0.525, 0.55, 1], [0.6, 0.635, 1], [0.66, 0.71, -1], [0.745, 0.79, 1], [0.84, 0.88, -1], [0.92, 0.95, 1]]
 };
 // Arjeplog in Lapland in the blue hour of a winter afternoon: a point-to-point stage of some 10 km. From the village
 // through snow-laden spruce forest and over the first jump, down onto the frozen lake and across it on a ploughed
