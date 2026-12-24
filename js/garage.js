@@ -72,10 +72,14 @@ function changeGarage(f) {
 // tried again now and then, and when the page is left: the points are kept as soon as the storage works, without another race
 function saveGarage() {
   if (!garageTodo.length) return;
-  const g = garage(); if (!store.set("garage", JSON.stringify(g))) return;
+  // The old copy of the championship goes first: should the browser stop halfway, there is no copy rather than one that
+  // no longer fits the points (a prize paid twice)
+  const g = garage(), copy = store.get("cup", null); dropCupCopy();
+  if (!store.set("garage", JSON.stringify(g))) { if (copy !== null) store.set("cup", copy); return; }
   garageTodo = [];
-  if (!store.set("cup", JSON.stringify(g.cup))) try { localStorage.removeItem("rallyt-cup"); } catch (_) { /* no storage */ } // rather no copy than an old one
+  store.set("cup", JSON.stringify(g.cup));
 }
+function dropCupCopy() { try { localStorage.removeItem("rallyt-cup"); } catch (_) { /* no storage */ } }
 setInterval(saveGarage, 5000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveGarage(); });
 function partsOf(def) { return garage().cars[def.name] || cleanParts(def, null); }

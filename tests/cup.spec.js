@@ -166,6 +166,10 @@ test("another tab that finished the stage first keeps its result; the prize and 
     // a tab of the release before writes the record without the championship
     const { points, cars } = kept(); localStorage["rallyt-garage"] = JSON.stringify({ points, cars });
     out.back = [cupRead().run.id === id, cupRead().run.done.length];
+    // no older copy stands beside newer points at any moment, and it comes back when the points could not be stored
+    const copy = localStorage["rallyt-cup"]; let during;
+    Storage.prototype.setItem = function (k, v) { if (k === "rallyt-garage") { during = localStorage.getItem("rallyt-cup"); throw new Error("full"); } set.call(this, k, v); };
+    earnPoints({ got: 0 }); changeGarage(() => {}); Storage.prototype.setItem = set; out.copy = [during, !!copy && localStorage["rallyt-cup"] === copy]; saveGarage();
     // the same for the prize
     cupChange(id, (x) => { while (x.done.length < 3) x.done.push(first.slice()); });
     Storage.prototype.setItem = () => { throw new Error("full"); };
@@ -173,7 +177,7 @@ test("another tab that finished the stage first keeps its result; the prize and 
     out.paid = [kept().points, kept().cup.run.paid, kept().cup.best.winter];
     return out;
   });
-  expect(r).toEqual({ kept: true, line: false, seen: [250, 0], old: [400, 0.5], now: [250, 0], late: [250, 0.2], back: [true, 2], unpaid: [250, false], paid: [1750, true, 1] });
+  expect(r).toEqual({ kept: true, line: false, seen: [250, 0], old: [400, 0.5], now: [250, 0], late: [250, 0.2], back: [true, 2], copy: [null, true], unpaid: [250, false], paid: [1750, true, 1] });
 });
 
 test("the intro before the very first race still leads into the stage, and a page from before the championship still works", async ({ page }) => {
