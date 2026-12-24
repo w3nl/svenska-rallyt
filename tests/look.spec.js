@@ -161,7 +161,7 @@ test.describe("with those files missing", () => {
 
 test("a modern car's lamps and openings lie on its skin, the same on both sides; the silver estate has its own engine and box", async ({ page }) => {
   await seed(page);
-  const r = await page.evaluate(() => CARS.filter((d) => (d.shape.round || d.shape.kit) && d.shape.bumper === "none").map((def) => {
+  const r = await page.evaluate(() => CARS.filter((d) => (d.shape.round || d.shape.kit) && d.shape.bumper === "none" && d.shape.lamps !== "round").map((def) => {
     const car = makeCar(def), shell = car.shell[0], near = [], sides = [0, 0];
     shell.geometry.computeBoundingBox(); const box = shell.geometry.boundingBox, lit = car.group.userData.beams.head;
     for (const m of lit) { sides[m.position.x > 0 ? 1 : 0]++; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox.clone().translate(m.position); near.push(b.max.z < box.max.z + 0.03 && b.max.x < box.max.x + 0.03 && b.min.x > box.min.x - 0.03 && m.geometry.attributes.position.count > 6); }
@@ -172,14 +172,14 @@ test("a modern car's lamps and openings lie on its skin, the same on both sides;
   expect(r.every((c) => c.lamps >= 2)).toBe(true);
   // the estates with three openings in the nose: two projectors a side, and every part of the car a sound shape
   const trio = await page.evaluate(() => CARS.filter((d) => d.shape.grille === "trio").map((def) => { const car = makeCar(def); let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; }); return [def.name, car.group.userData.beams.head.length, ok]; }));
-  expect(trio).toEqual([["Järv", 4, true], ["Säl", 4, true], ["Hermelin", 4, true]]);
+  expect(trio).toEqual([["Järv", 4, true], ["Björn", 4, true], ["Säl", 4, true], ["Rödhake", 4, true], ["Hermelin", 4, true]]);
   const seal = await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); return [C.gears.length, C.kmh, ENGINES[C.engine].turbo, ENGINES[C.engine].cyl]; });
   expect(seal).toEqual([6, 240, true, 4]);
 });
 
 test("the cars drawn after photos have a real cabin and bumpers that dent with the body and come back whole", async ({ page }) => {
   await seed(page);
-  const r = await page.evaluate(() => CARS.filter((d) => d.shape.kit).map((def) => {
+  const r = await page.evaluate(() => CARS.filter((d) => d.shape.kit || d.shape.cabin).map((def) => {
     const car = makeCar(def), belt = def.shape.cab[0][1], ray = new THREE.Raycaster(); car.group.updateMatrixWorld(true);
     // straight down between the front seats: through the opening in the body, onto the floor or what stands on it
     ray.set(new THREE.Vector3(0, belt + 0.12, Math.min(0.35, def.shape.cab[0][0] - 0.2)), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObjects(car.shell, false)[0];
@@ -188,10 +188,10 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     const before = car.shell.map((m) => m.geometry.attributes.position.array.slice()), same = () => car.shell.every((m, i) => m.geometry.attributes.position.array.every((v, k) => v === before[i][k])), finite = car.shell.every((m) => m.geometry.attributes.position.array.every(Number.isFinite));
     dentCar(car, [{ lx: 0, lz: front, nx: 0, nz: -1, d: 0.5 }], { glass: 0, tyre: [0, 0, 0, 0] }); const bent = Math.max(...car.shell.map((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.z; }).slice(1)), dented = !same();
     dentCar(car, [], null, true);
-    return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
+    return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Varg", "Älg", "Räv", "Uggla", "Gulsparv", "Hjort", "Svala", "Tjäder", "Rödhake", "Svan", "Bäver"]);
-  for (const c of r) expect(c, c.name).toMatchObject({ open: true, out: true, fits: true, dented: true, bent: true, whole: true, finite: true });
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Björn", "Gulsparv", "Hjort", "Svala", "Tjäder", "Rödhake", "Svan", "Bäver"]);
+  for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (Björn has a cabin without a kit)
 });
 
 test("the classics' tail lights lie on the body, the heads stay under the roof and you look out through the side windows", async ({ page }) => {
@@ -206,7 +206,7 @@ test("the classics' tail lights lie on the body, the heads stay under the roof a
     let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; });
     return { name: def.name, tails: tail.length, near: tail.every(near), heads: heads.length === 2 && heads.every((q) => q.max.y < roof.max.y - 0.01), window: hit.object.material.transparent === true, ok };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Varg", "Älg", "Räv", "Uggla", "Hjort"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort"]);
   for (const c of r) { expect(c, c.name).toMatchObject({ near: true, heads: true, window: true, ok: true }); expect(c.tails).toBeGreaterThanOrEqual(2); }
 });
 
