@@ -56,7 +56,7 @@ function surfTex() {
   c.fillStyle = e; c.fillRect(0, 0, 256, 128);
   return new THREE.CanvasTexture(cv);
 }
-// surf [[from, to, side, off], …]: waves break along these lap fractions on that side (1 left, −1 right), over the road,
+// surf [[from, to, side, off], …]: waves break along these lap fractions on that side (1 right, −1 left), over the road,
 // or, with off, on the shore some `off` metres from the road's middle
 function placeSurf(list, step, add) {
   const r = ownRnd(T.seed + 71);
@@ -131,7 +131,7 @@ function placeBascule(i, step, keep, add) {
   const deck = add(new THREE.Mesh(dg, mat(0x4a5258, { tex: "boards", tm: 1.2, roughness: 0.55, side: THREE.DoubleSide }))); deck.name = "basculeDeck"; deck.receiveShadow = true;
 }
 
-// Fishing villages (village [[from, to, side], …]: 1 left, −1 right): white, red and yellow wooden houses close together on
+// Fishing villages (village [[from, to, side], …]: 1 right, −1 left): white, red and yellow wooden houses close together on
 // granite footings along the road and a second row higher up, their windows lit
 function placeVillages(list, step, free, keep, add) {
   const r = ownRnd(T.seed + 73), all = [], cols = [0xf0ede4, 0xf0ede4, 0xa8322a, 0xe3c777, 0xf0ede4, 0xcfd8d6];

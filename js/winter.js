@@ -4,12 +4,13 @@
 // road (torches) and stacks of timber (timber). Nothing here uses rnd() (ownRnd() from the seed), and no obstacle depends on a setting.
 
 // The snowbanks: on both sides wherever `open[i]` is not set (a bridge, a crowd, a village, the ice road with banks of its own).
-function placeBanks(open, step, add) {
+function* placeBanks(open, step, add) {
   const prof = [[W / 2 + 2.9, -0.2], [W / 2 + 3.6, 0.8], [W / 2 + 4.6, 1.4], [W / 2 + 5.8, 1.3], [W / 2 + 7.2, 0.45], [W / 2 + 8.4, -0.5]], n = prof.length, r = ownRnd(T.seed + 81);
   const m = mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, tex: "snow", tm: 3, tn: 1.6, round: true });
   for (const k of [-1, 1]) {
     const pos = [], col = [], idx = []; let row = 0;
     for (let i = 1; i < M - 1; i++) {
+      if (i % 300 === 0) yield; // (a piece at a time, so the menu keeps moving)
       if (open[i]) { row = 0; continue; }
       const s = S[i], ends = Math.min(1, [1, 2, 3, 4, 5].findIndex((d) => open[i - d] || open[i + d] || i - d < 1 || i + d > M - 2) / 5), h = ends < 0 ? 1 : ends; // it runs down at both ends
       const wob = 0.16 * Math.sin(i * 0.31 + k * 2) + 0.1 * Math.sin(i * 0.83 + k);
@@ -22,6 +23,7 @@ function placeBanks(open, step, add) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const b = add(new THREE.Mesh(g, m)); b.name = "banks"; b.castShadow = b.receiveShadow = true;
+    yield;
   }
 }
 

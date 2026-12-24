@@ -61,8 +61,8 @@ const TIMES = {
 // the ditch, with clearings; left out, only the trees scattered over the land), crossing (how many places along the
 // lap where moose, or reindeer where the level has them, cross the road now and then, each with a warning sign before
 // it; 1 by default, 0 none),
-// city [[from, to, side], …] (lap fractions lined with town houses, blocks behind and street lamps; side 1 left, -1
-// right, 0 both), factory [u, side] (the car factory with its yard of new cars beside the road), harbour { … } (ships,
+// city [[from, to, side], …] (lap fractions lined with town houses, blocks behind and street lamps; side 1 right, -1
+// left, 0 both), factory [u, side] (the car factory with its yard of new cars beside the road), harbour { … } (ships,
 // cranes, containers and a ferry on the river: js/city.js), with river.quay (a harbour at sea level between stone
 // quays), river.bend (how much it meanders, 1 by default) and river.cable (the bridge that is a suspension bridge),
 // country { … } (the open farmland of the south, js/country.js: fields of rape and wheat, farms, a castle and a church,
@@ -77,7 +77,7 @@ const TIMES = {
 // the road's bridge over it further on: js/rail.js), ore { x, z, r, h } (the terraced iron mountain), chapel [u, side, metres]
 // (the red wooden church), fair (a winter level without falling snow),
 // storm (no stars or moon, howling wind, the lighthouse's beam far out, no boats), surf [[from, to, side, off], …] (waves that
-// break over the road between two lap fractions, from that side (1 left, −1 right), and shove the car; with `off` on the shore
+// break over the road between two lap fractions, from that side (1 right, −1 left), and shove the car; with `off` on the shore
 // `off` metres from the road's middle, only to see), bascule (a drawbridge at that lap fraction, over a jump), village [[from,
 // to, side], …] (rows of wooden houses along the road): js/coast.js,
 // banks (high ploughed snowbanks along the whole road that a car can lean on), fires (a bonfire behind every crowd), torches
@@ -483,7 +483,7 @@ LEVELS.torsby = {
   rise: (u) => 10 + 20 * smooth01((u - 0.06) / 0.14) - 26 * smooth01((u - 0.275) / 0.085) + 26 * smooth01((u - 0.51) / 0.11) - 12 * smooth01((u - 0.63) / 0.07) +
     14 * smooth01((u - 0.825) / 0.06) - 20 * smooth01((u - 0.9) / 0.09) + 1.5 * Math.sin(u * Math.PI * 38) * (1 - smooth01((u - 0.33) / 0.03) + smooth01((u - 0.51) / 0.03)),
   hills: 30, pines: 0.6, icelake: { from: 0.375, to: 0.49, w: 230 }, jumps: [0.156, 0.782, 0.92],
-  river: { a: 0, off: 985, w: 7, col: 0x2f4a60, bridge: "wood", bend: 0.4 }, village: [[0.007, 0.036, 1], [0.007, 0.036, -1]],
+  river: { a: 0, off: 1015, w: 7, col: 0x2f4a60, bridge: "wood", bend: 0.4 }, village: [[0.007, 0.036, 1], [0.007, 0.036, -1]],
   banks: true, walls: [], fires: true, torches: [[0.385, 0.48]], timber: [[0.215, 1], [0.345, -1], [0.62, 1], [0.857, -1]],
   forest: 1.1, crossing: 0.7, wind: [20, 3]
 };

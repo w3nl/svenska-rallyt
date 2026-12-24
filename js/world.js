@@ -1364,7 +1364,7 @@ function* worldSteps(key) {
     if (T.banks) {
       const open = Uint8Array.from(S, (_, i) => wet[i] || corr[i] || iceK[i] || cityK[i] ? 1 : 0);
       for (const [at] of spots) for (let j = -4; j <= span + 4; j++) if (S[at + j]) open[at + j] = 1;
-      placeBanks(open, step, add);
+      yield* placeBanks(open, step, add);
     }
     if (T.fires) placeFires(spots.flatMap(([at, side]) => (side ? [[at, side]] : [[at, 1], [at, -1]])), PEN1 + 4, span, add);
     if (T.torches) placeTorches(T.torches, step, add);
