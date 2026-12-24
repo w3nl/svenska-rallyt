@@ -262,7 +262,7 @@ test("four-wheel drive pulls and holds better on loose ground, and changes nothi
     heightAt = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 }); waterAt = () => null; collideStep = () => null;
     // a second and a half flat out from 10 m/s, sliding sideways: the speed won, and the slide that is left
     const go = (awd, off, gas) => {
-      C = Object.assign({}, CARS.find((c) => c.name === "Bäver"), { awd }); startRace(true); run(200);
+      startRace(true); C = Object.assign({}, CARS.find((c) => c.name === "Bäver"), { awd }); run(200); // after the start, which takes your own car from the garage
       const s = S[30], h = Math.atan2(s.tx, s.tz); Object.assign(st, { vx: s.tx * 10 + s.nx * 4, vz: s.tz * 10 + s.nz * 4, air: 0, steer: 0, w: 0, running: true });
       for (let i = 0; i < 90; i++) { Object.assign(st, { x: s.x + s.nx * off, z: s.z + s.nz * off, h, idx: 30 }); input.gas = gas; input.steer = input.brake = 0; stepCar(1 / 60); }
       return { on: st.vx * s.tx + st.vz * s.tz, side: Math.abs(st.vx * s.nx + st.vz * s.nz) };

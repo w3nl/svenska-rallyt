@@ -215,6 +215,9 @@ test("Race together is a menu of its own: host with a track, or join; in the roo
 
 test("big spotlights on the bumper are a prize for finishing a race, then switched on and off for every car", async ({ page }) => {
   const lamps = () => page.evaluate(() => { let n = 0; me.group.traverse((o) => { if (o.name === "extraljus") n++; }); return n; });
+  const looks = async () => { await page.locator("#garageBtn").click(); await page.locator('[data-tab="look"]').click(); };
+  await expect(page.locator("#lampsBtn")).toBeHidden(); // the menu keeps to the race; the lamps are in the garage
+  await looks();
   await expect(page.locator("#lampsBtn")).toHaveText("🔒 Spotlights on the bumper: finish a race to win them");
   await page.locator("#lampsBtn").click(); // locked: nothing happens
   expect(await lamps()).toBe(0);
@@ -222,7 +225,7 @@ test("big spotlights on the bumper are a prize for finishing a race, then switch
   await expect(page.locator("#result .prize")).toContainText("Prize");
   expect(await lamps()).toBe(1);
   expect(await page.evaluate(() => myHello().xl)).toBe(true); // the others in a room see them too
-  await page.evaluate(() => toMenu());
+  await page.evaluate(() => toMenu()); await looks();
   await expect(page.locator("#lampsBtn")).toHaveText("💡 Spotlights on the bumper: on");
   await page.locator("#lampsBtn").click();
   await expect(page.locator("#lampsBtn")).toHaveText("💡 Spotlights on the bumper: off");

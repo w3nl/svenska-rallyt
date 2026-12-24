@@ -90,7 +90,8 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; margin: 10px 0 4px; }
 #stats i { display: block; height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }
 #stats i::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--yellow); }
-#lampsBtn, #diffBtn { width: 100%; min-height: 36px; padding: 6px 10px; font-size: 13px; margin: 8px 0 0; }
+#lampsBtn, #raceRow button { width: 100%; min-height: 44px; padding: 6px 10px; font-size: 13px; margin: 8px 0 0; }
+#raceRow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 #lampsBtn[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
 #lampsBtn.locked { opacity: .65; }
 #result .prize { color: var(--yellow); font-weight: 700; }
@@ -107,7 +108,7 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #togetherBtn { margin-top: 10px; }
 #choose[data-view="solo"] #mp, #choose[data-view="room"] #togetherBtn, #choose[data-view="room"] #mpBack { display: none; }
 #choose[data-view="room"] #diffBtn { display: none; } /* there the others are people */
-#choose[data-view="together"] :is(#carPick, #spec, #stats, #lampsBtn, #diffBtn, #go, #setRow, #togetherBtn) { display: none; }
+#choose[data-view="together"] :is(#carPick, #spec, #raceRow, #go, #setRow, #togetherBtn) { display: none; }
 #choose[data-view="together"] #mp { border-top: 0; margin-top: 0; padding-top: 0; }
 #choose[data-view="room"] :is(#lPrev, #lNext) { visibility: hidden; }
 #hostLevel .pick { margin: 6px 0 10px; }
@@ -220,6 +221,26 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 .stattable :is(td, th) { padding: 5px 8px 5px 0; border-bottom: 1px solid #ffffff1c; }
 .stattable td:nth-child(2) { font-weight: 800; font-variant-numeric: tabular-nums; }
 .stattable .none { opacity: .55; }
+/* the garage (js/garage.js) */
+#garageBtn { font-weight: 700; }
+#garagePanel .pick small { min-height: 0; }
+#garagePanel { align-self: stretch; } /* the tabs stay in the same place, however long a tab is */
+#garageTabs { margin-top: 10px; }
+#garageTabs button { flex: 1; }
+#wallet { margin: 10px 0 0; font-weight: 800; color: var(--yellow); }
+.part { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #ffffff1c; }
+.part small { display: block; font-size: 13px; opacity: .85; line-height: 1.3; }
+.part .steps { font-style: normal; color: var(--yellow); letter-spacing: 2px; }
+.part button { flex: none; min-height: 40px; min-width: 104px; padding: 0 10px; border: 0; border-radius: 20px; font-weight: 800; }
+.part button[data-buy] { background: var(--yellow); color: #0b1d33; }
+.part button[data-buy]:disabled { background: #ffffff22; color: #fff; opacity: .75; }
+.part .done { flex: none; min-width: 104px; text-align: center; color: var(--yellow); font-weight: 800; font-size: 20px; }
+#paints { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#paints button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #ffffff66; background: var(--c); font-size: 15px; padding: 0; }
+#paints button[aria-pressed="true"] { border: 4px solid var(--yellow); }
+#paints button:disabled { opacity: .5; }
+#result .points b { display: block; color: var(--yellow); font-size: 22px; }
+#result .points small { display: block; opacity: .85; line-height: 1.45; }
 #choose[data-view="room"] #introBtn { display: none; }
 body.inintro #menu, body.inintro #fps { display: none !important; }
 #intro { position: fixed; inset: 0; z-index: 20; pointer-events: none; }

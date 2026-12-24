@@ -12,7 +12,7 @@ test("they stand in front of you on the grid, wait for the start and drive off",
     const grid = RIVALS.map((r) => ({ v: r.v, ahead: r.i >= st.idx, road: Math.abs(r.d) < W / 2 }));
     const near = Math.min(...RIVALS.map((r) => Math.hypot(r.x - st.x, r.z - st.z)));
     run(8 * 60);
-    return { grid, near, cars: new Set(RIVALS.map((r) => r.def.name)).size, own: RIVALS.some((r) => r.def === C), speeds: RIVALS.map((r) => r.v) };
+    return { grid, near, cars: new Set(RIVALS.map((r) => r.def.name)).size, own: RIVALS.some((r) => r.def === CARS[carI]), speeds: RIVALS.map((r) => r.v) };
   });
   expect(r.grid.length).toBe(5);
   for (const g of r.grid) expect(g).toEqual({ v: 0, ahead: true, road: true });
@@ -216,4 +216,14 @@ test("another difficulty in a paused race goes for the opponents and for your ow
     const hard = look(); document.querySelector('#setDiff [data-diff="easy"]').click(); return { hard, easy: look(), D: DIFFICULTY };
   });
   for (const k of ["hard", "easy"]) { expect(r[k].pull).toBeCloseTo(r.D[k].pull, 5); expect(r[k].slip).toBe(r.D[k].slip); expect(r[k].hurt).toBe(r.D[k].hurt); }
+});
+
+test("what you bought in the garage is your advantage: the opponents do not get faster with you", async ({ page }) => {
+  await seed(page, { settings: on() });
+  const r = await page.evaluate(() => {
+    startRace(true); const look = () => RIVALS.map((r) => { r.edge = 1; rivalSkill(r); return [r.eng.a, r.eng.b, r.grip]; });
+    const before = look(), mine = C, own = RIVALS.some((r) => r.def === CARS[carI]);
+    C = { ...C, kmh: C.kmh + 60, t100: C.t100 / 2, grip: C.grip * 2 }; const after = look(); C = mine; return { before, after, own };
+  });
+  expect(r.after).toEqual(r.before); expect(r.own).toBe(false);
 });

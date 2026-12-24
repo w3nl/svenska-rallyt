@@ -259,6 +259,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A lamp laid over a step in the body needs a smoothed skin.** The tail lights beside a rear window ran from the body onto
   the narrower glasshouse; following that step point by point gave ragged edges and glittering facets. `smoothSkin()` in
   `look.js` bridges and evens out the step first and gives the normals from that curve, so thin triangles do not show.
+- **Read what a race left on the car before anything rebuilds it.** Winning the spotlights builds the car again, whole and
+  clean, so `finish()` works out the penalty points for damage first. The test for it finishes a first race, which wins them.
+- **Change a copy of the car, never `CARS`.** Bought parts make a copy (`tunedCar()`), so the opponents, the film, the others in a room
+  and the next race on another track all start from the car as it comes. Everything about your own car reads `C`, not `CARS[carI]`.
 - **Opponents need no steering wheel.** Seven more cars with the whole physics of `stepCar()` would each need an autopilot that
   can crash, get stuck and cost time per step. A point that slides along the road (`s`, `d`) cannot leave it, overtakes by picking another
   `d`, and still bumps with real masses. Judge it by driving every level with an autopilot and looking at times, standstills and overlaps.

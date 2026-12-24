@@ -48,12 +48,13 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
 
 ## Being worked on
 
-- **Points per race, and upgrades to buy with them** (tyres, engine, spoiler, paint …; every car stays free): pull request #40.
+- **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a nickname on the number plate, a colour for the wheels of your choice, stickers and number roundels.
 
 ## Built
 
 ### Driving
 
+- **Points per race, and a garage to spend them in**: tyres, engine, brakes, spoiler, paint and more for every car, and every car stays free: `js/garage.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
 - **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.
 

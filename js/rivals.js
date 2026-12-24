@@ -52,10 +52,10 @@ function clearRivals() {
 // How well one drives, by the difficulty: on the grid, and again when you change it in a paused race, so that it always
 // goes for them and for your own damage alike.
 function rivalSkill(r) {
-  const skill = hardness(), own = carEngine(r.def), yours = carEngine(C), pull = (c) => (c.awd ? T.max[0] + (1 - T.max[0]) * AWD_PULL : T.max[0]);
+  const mine = CARS[carI], skill = hardness(), own = carEngine(r.def), yours = carEngine(mine), pull = (c) => (c.awd ? T.max[0] + (1 - T.max[0]) * AWD_PULL : T.max[0]);
   r.bend = skill.bend * r.edge * r.edge; r.pull = skill.pull * r.edge; r.slip = skill.slip;
-  // halfway between their own car and yours, so a race in the slowest car is as open as one in the fastest
-  r.eng = { a: (own.a * pull(r.def) + yours.a * pull(C)) / 2 * r.pull, b: (own.b + yours.b) / 2 }; r.grip = (r.def.grip + C.grip) / 2;
+  // halfway between their own car and yours (without its bought parts, or they would tune along with you), so a race in the slowest car is as open as one in the fastest
+  r.eng = { a: (own.a * pull(r.def) + yours.a * pull(mine)) / 2 * r.pull, b: (own.b + yours.b) / 2 }; r.grip = (r.def.grip + mine.grip) / 2;
   rivalPace(r);
 }
 // The opponents of a new race, on the grid in front of you: cars that go about as well as yours, each another one,
@@ -63,8 +63,9 @@ function rivalSkill(r) {
 function placeRivals() {
   clearRivals();
   const n = rivalTotal(); if (!n) return;
-  const like = (c) => Math.abs(c.kmh - C.kmh) / 25 + Math.abs(c.t100 - C.t100) / 2 + Math.random() * 0.6;
-  const cars = CARS.filter((c) => c !== C).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
+  const own = CARS[carI]; // as it comes: what you bought for it (garage.js) is your advantage
+  const like = (c) => Math.abs(c.kmh - own.kmh) / 25 + Math.abs(c.t100 - own.t100) / 2 + Math.random() * 0.6;
+  const cars = CARS.filter((c) => c !== own).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
   const names = RIVAL_NAMES.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const R = rivalRoad();
   for (let k = 0; k < Math.min(n, cars.length); k++) {
