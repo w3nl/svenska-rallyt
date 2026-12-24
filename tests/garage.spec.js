@@ -66,7 +66,7 @@ test("a tuned car really is quicker, brakes and holds better, and breaks less", 
   await open(page);
   const r = await page.evaluate(() => {
     const run1 = (parts) => {
-      garageNow = null; localStorage["rallyt-garage"] = JSON.stringify({ points: 0, cars: { [CARS[carI].name]: parts } });
+      localStorage["rallyt-garage"] = JSON.stringify({ points: 0, cars: { [CARS[carI].name]: parts } });
       beginRace(level, ["me"], ""); countdown = 0; st.running = true;
       input.gas = 1; input.brake = 0; input.steer = 0; const v0 = pollInput; pollInput = () => {};
       run(150); const v = st.vf; input.gas = 0; input.brake = 1; const t0 = now; let n = 0; while (st.vf > 1 && n++ < 600) run(1);
@@ -113,9 +113,12 @@ test("looks: every part and colour can be drawn on every car, and CARS itself ne
 test("paint and a spoiler: bought once, then switched for nothing", async ({ page }) => {
   await open(page, rich(2000));
   await page.locator("#garageBtn").click();
+  await page.locator('[data-tab="paint"]').click(); await expect(page.locator('[data-tab="paint"]')).toBeFocused();
+  await expect(page.locator("[data-buy]")).toHaveCount(0); // one thing at a time
   await page.locator('[data-paint="3"]').click();
   expect(await page.evaluate(() => [garage().points, C.col === PAINTS[3]])).toEqual([1700, true]);
   await page.locator('[data-paint="0"]').click(); await page.locator('[data-paint="3"]').click();
+  await page.locator('[data-tab="look"]').click();
   await page.locator('[data-buy="spoiler"]').click();
   const sw = page.locator('[data-toggle="spoiler"]');
   await expect(sw).toHaveAttribute("aria-checked", "true"); await expect(sw).toBeFocused();
@@ -129,7 +132,7 @@ test("paint and a spoiler: bought once, then switched for nothing", async ({ pag
 test("in a room the car drives as it comes; the others see only its looks, checked", async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => {
-    garageNow = null; localStorage["rallyt-garage"] = JSON.stringify({ points: 0, cars: { [CARS[carI].name]: { engine: 3, armour: 2, spoiler: 1, paints: [2], paint: 2 } } });
+    localStorage["rallyt-garage"] = JSON.stringify({ points: 0, cars: { [CARS[carI].name]: { engine: 3, armour: 2, spoiler: 1, paints: [2], paint: 2 } } });
     buildMyCar(); const solo = C.kmh; const wasRoom = NET.room; NET.room = {};
     const on = netOn(); carInfo(); const out = { on, solo, room: C.kmh, std: CARS[carI].kmh, soft: C.soft, wing: C.wing, col: C.col === PAINTS[2], up: myHello().up };
     NET.room = wasRoom;
@@ -167,4 +170,25 @@ test("the garage in three languages, with the arrows through the cars", async ({
     expect(await page.evaluate(() => carI)).not.toBe(car);
     await page.locator("#garageBack").click();
   }
+});
+
+test("what one tab could not save goes on top of what another tab saved, and is paid once", async ({ page }) => {
+  await open(page, rich(1000));
+  const r = await page.evaluate(() => {
+    const set = store.set, name = CARS[carI].name;
+    store.set = () => false; earnPoints({ got: 700 }); buyPart("tyres"); buyPart("brakes"); store.set = set; // 1000 + 700 - 800 - 600
+    // meanwhile another tab earned 500 and bought the same tyres
+    localStorage["rallyt-garage"] = JSON.stringify({ points: 700, cars: { [name]: { tyres: 1 }, [CARS[1].name]: { engine: 1 } } });
+    earnPoints({ got: 10 });
+    const g = JSON.parse(localStorage["rallyt-garage"]);
+    return { points: g.points, tyres: g.cars[name].tyres, brakes: g.cars[name].brakes, other: g.cars[CARS[1].name].engine, left: garageTodo.length };
+  });
+  expect(r).toEqual({ points: 700 + 700 - 600 + 10, tyres: 1, brakes: 1, other: 1, left: 0 });
+});
+
+test("odd values in the storage or from another player count as nothing and never throw", async ({ page }) => {
+  const odd = '{"toString":null,"valueOf":null}';
+  await open(page, { garage: `{"points":${odd},"cars":{"Lodjur":{"engine":${odd},"tyres":2,"paint":${odd},"paints":[${odd}],"off":[${odd}]}}}` });
+  expect(await page.evaluate(() => garage())).toEqual({ points: 0, cars: { Lodjur: { off: [], paints: [], paint: 0, tyres: 2 } } });
+  expect(await page.evaluate((o) => cleanParts(CARS[0], { spoiler: JSON.parse(o), rims: 1 }), odd)).toEqual({ off: [], paints: [], paint: 0, rims: 1 });
 });

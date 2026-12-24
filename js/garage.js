@@ -33,32 +33,37 @@ const PAINT_PRICE = 300;
 const PAINTS = [null, 0xc8102e, 0xf2b705, 0x1f5fae, 0x7fb8d8, 0x2f7a43, 0xf07a1a, 0xf2f0ea, 0x17181b, 0x8d939b, 0x6d3fa0, 0xe58fb0]; // 0: its own colour
 
 // ---------- what you have ----------
-let garageNow = null, garageKept = true; // garageKept: the storage holds what we have here (else this copy counts)
-const wholePoints = (v) => (Number.isFinite(+v) && +v > 0 ? Math.min(1e9, Math.floor(+v)) : 0);
+// What could not be saved (storage full or blocked): changes that are made again on whatever is stored, so another
+// tab's points and parts are never wiped out by an old copy
+let garageTodo = [];
+// only real numbers: anything else, from the storage or another player, counts as nothing (+v on an odd object throws)
+const wholeNum = (v, max) => (typeof v === "number" && v > 0 ? Math.min(max, Math.floor(v)) : 0);
 const pts = (n) => n.toLocaleString({ nl: "nl-NL", en: "en-GB", sv: "sv-SE" }[LANG]);
 // one car's record, with only what exists and fits: from the storage, or from another player
 function cleanParts(def, o) {
   const p = { off: [], paints: [], paint: 0 };
   if (!o || typeof o !== "object") return p;
   for (const id in UPGRADES) {
-    const U = UPGRADES[id], n = Object.prototype.hasOwnProperty.call(o, id) ? Math.floor(+o[id]) : 0;
-    if (n > 0 && (!U.fits || U.fits(def))) p[id] = Math.min(U.price.length, n);
+    const U = UPGRADES[id], n = Object.prototype.hasOwnProperty.call(o, id) ? wholeNum(o[id], U.price.length) : 0;
+    if (n && (!U.fits || U.fits(def))) p[id] = n;
   }
   if (Array.isArray(o.off)) p.off = Object.keys(UPGRADES).filter((id) => UPGRADES[id].look && o.off.includes(id));
   if (Array.isArray(o.paints)) p.paints = PAINTS.map((_, i) => i).filter((i) => i && o.paints.includes(i));
   if (p.paints.includes(o.paint)) p.paint = o.paint;
   return p;
 }
-// Read afresh every time, so two tabs of the game never undo each other's points; without storage it is kept here
+// Read afresh every time (another tab may have earned or spent), with what could not be saved yet on top
 function garage() {
-  if (garageNow && !garageKept) return garageNow;
   let o = null; try { o = JSON.parse(store.get("garage", "null")); } catch (_) { /* broken: start again */ }
-  if (garageNow && !o) return garageNow;
-  garageNow = { points: wholePoints(o && o.points), cars: {} };
-  for (const c of CARS) if (o && o.cars && Object.prototype.hasOwnProperty.call(o.cars, c.name)) garageNow.cars[c.name] = cleanParts(c, o.cars[c.name]);
-  return garageNow;
+  const g = { points: wholeNum(o && o.points, 1e9), cars: {} };
+  for (const c of CARS) if (o && o.cars && Object.prototype.hasOwnProperty.call(o.cars, c.name)) g.cars[c.name] = cleanParts(c, o.cars[c.name]);
+  for (const f of garageTodo) f(g);
+  return g;
 }
-function saveGarage() { garageKept = store.set("garage", JSON.stringify(garageNow)); }
+function changeGarage(f) {
+  garageTodo.push(f);
+  if (store.set("garage", JSON.stringify(garage()))) garageTodo = [];
+}
 function partsOf(def) { return garage().cars[def.name] || cleanParts(def, null); }
 
 // A car as it leaves the garage: a copy of its entry in CARS with everything on it. `fast` false: only what you see.
@@ -88,7 +93,7 @@ function racePoints(km, secs, health) {
   const speed = Math.round(km * avg * POINTS_SPEED), dmg = Math.round((1 - health) * 100);
   return { km, avg, speed, dmg, penalty: dmg * POINTS_DAMAGE, got: Math.max(0, speed - dmg * POINTS_DAMAGE) };
 }
-function earnPoints(p) { garage().points += p.got; saveGarage(); walletInfo(); }
+function earnPoints(p) { changeGarage((g) => { g.points += p.got; }); walletInfo(); }
 // the result screen's lines about them
 function pointsLines(p) {
   return `<p class="points"><b>${t("ptsWon", { n: pts(p.got) })}</b><small>${t("ptsSpeed", { n: pts(p.speed), km: num(p.km, 1), avg: Math.round(p.avg) })}</small>` +
@@ -96,64 +101,74 @@ function pointsLines(p) {
 }
 
 // ---------- buying ----------
-function priceOf(def, id) { return UPGRADES[id].price[partsOf(def)[id] || 0]; } // undefined: it has them all
-// change this car's record and show it; cost: what it takes from your points. False when there are not enough.
+// Change this car's record and show it; cost: what it takes from your points. False when there are not enough.
+// change(p) returns false when it was done already (another tab bought the same meanwhile): then it costs nothing.
 function workOn(cost, change, looks) {
-  const g = garage(), def = CARS[carI];
-  if (!(cost <= g.points)) return false;
-  g.points -= cost; change(g.cars[def.name] = cleanParts(def, g.cars[def.name]));
-  saveGarage();
-  if (looks) { buildMyCar(); netSend("hello", myHello()); } else { C = myTunedCar(); carInfo(); }
-  if (cost) sfx("lap"); else sfx("tick");
+  const def = CARS[carI];
+  if (!(cost <= garage().points)) return false;
+  changeGarage((g) => {
+    const p = g.cars[def.name] = g.cars[def.name] || cleanParts(def, null);
+    if (change(p) !== false) g.points = Math.max(0, g.points - cost);
+  });
+  if (looks) { buildMyCar(); netSend("hello", myHello()); } else carInfo();
+  sfx(cost ? "lap" : "tick");
   return true;
 }
 function buyPart(id) {
   const U = UPGRADES[id], def = CARS[carI];
   if (!U || (U.fits && !U.fits(def))) return false;
-  return workOn(priceOf(def, id), (p) => { p[id] = (p[id] || 0) + 1; p.off = p.off.filter((x) => x !== id); }, U.look);
+  const to = (partsOf(def)[id] || 0) + 1;
+  return workOn(U.price[to - 1], (p) => { if (p[id] >= to) return false; p[id] = to; p.off = p.off.filter((x) => x !== id); }, U.look);
 }
-function togglePart(id) { return workOn(0, (p) => { p.off = p.off.includes(id) ? p.off.filter((x) => x !== id) : [...p.off, id]; }, true); }
+function togglePart(id) {
+  const off = !partsOf(CARS[carI]).off.includes(id);
+  return workOn(0, (p) => { p.off = p.off.filter((x) => x !== id); if (off) p.off.push(id); }, true);
+}
 function paintCar(i) {
   const have = !i || partsOf(CARS[carI]).paints.includes(i);
-  return workOn(have ? 0 : PAINT_PRICE, (p) => { if (!have) p.paints.push(i); p.paint = i; }, true);
+  return workOn(have ? 0 : PAINT_PRICE, (p) => { p.paint = i; if (!i || p.paints.includes(i)) return false; p.paints.push(i); }, true);
 }
 
 // ---------- the screen ----------
 function walletInfo() { opt("garageBtn", (b) => { b.textContent = t("garageBtn", { n: pts(garage().points) }); }); }
+// One thing at a time: a tab for what makes the car faster, one for its looks and one for its paint
+const GARAGE_TABS = ["fast", "look", "paint"];
+let garageTab = "fast";
 function buildGarage() {
   const def = CARS[carI], p = partsOf(def), have = garage().points;
-  const price = (cost) => (cost > have ? `🔒 ${pts(cost)} ⭐` : `🛒 ${pts(cost)} ⭐`);
+  $("garageHead").innerHTML =
+    `<div class="pick"><button id="gPrev" aria-label="${esc(t("prevCar"))}">◀</button><div><b>${esc(def.name)}</b><small>${$("spec").textContent}</small></div><button id="gNext" aria-label="${esc(t("nextCar"))}">▶</button></div>` +
+    `<p id="wallet">⭐ ${t("wallet", { n: pts(have) })}</p>` +
+    `<div class="seg3" id="garageTabs" role="group" aria-label="${esc(t("garageTitle"))}">${GARAGE_TABS.map((g) => `<button data-tab="${g}" aria-pressed="${g === garageTab}"${g === garageTab ? ' class="on"' : ""}>${t("garage_" + g)}</button>`).join("")}</div>`;
+  $("stats").hidden = garageTab !== "fast"; $("lampsBtn").hidden = garageTab !== "look";
   const row = (id) => {
     const U = UPGRADES[id], n = p[id] || 0, max = U.price.length, cost = U.price[n], on = !p.off.includes(id);
     const dots = max > 1 ? ` <i class="steps" aria-label="${n} / ${max}">${"●".repeat(n)}${"○".repeat(max - n)}</i>` : "";
-    const btn = cost !== undefined ? `<button data-buy="${id}" ${cost > have ? "disabled" : ""} aria-label="${esc(t("up_" + id))}: ${pts(cost)}">${price(cost)}</button>`
+    const btn = cost !== undefined ? `<button data-buy="${id}" ${cost > have ? "disabled" : ""} aria-label="${esc(t("up_" + id))}: ${pts(cost)}">${cost > have ? "🔒" : "🛒"} ${pts(cost)} ⭐</button>`
       : U.look ? `<button data-toggle="${id}" role="switch" aria-checked="${on}" class="toggle" aria-label="${esc(t("up_" + id))}">${t(on ? "on" : "off")}</button>` : `<span class="done">✓</span>`;
     return `<div class="part"><div><b>${t("up_" + id)}</b>${dots}<small>${t("up_" + id + "_d")}</small></div>${btn}</div>`;
   };
-  const ids = Object.keys(UPGRADES).filter((id) => !UPGRADES[id].fits || UPGRADES[id].fits(def));
   const hex = (c) => "#" + c.toString(16).padStart(6, "0");
-  $("garageBody").innerHTML =
-    `<div class="pick"><button id="gPrev" aria-label="${esc(t("prevCar"))}">◀</button><div><b>${esc(def.name)}</b><small>${$("spec").textContent}</small></div><button id="gNext" aria-label="${esc(t("nextCar"))}">▶</button></div>` +
-    `<p id="wallet">⭐ ${t("wallet", { n: pts(have) })}</p>` +
-    (netOn() ? `<p class="help">${t("garageRoom")}</p>` : "") +
-    `<h2>${t("garageFast")}</h2>` + ids.filter((id) => UPGRADES[id].fast).map(row).join("") +
-    `<h2>${t("garageLook")}</h2>` + ids.filter((id) => UPGRADES[id].look).map(row).join("") +
-    `<h2>${t("garagePaint", { n: pts(PAINT_PRICE) })}</h2><div id="paints">` + PAINTS.map((c, i) => {
+  $("garageBody").innerHTML = garageTab === "paint"
+    ? `<p class="help">${t("paintHelp", { n: pts(PAINT_PRICE) })}</p><div id="paints">` + PAINTS.map((c, i) => {
       const own = !i || p.paints.includes(i);
-      return `<button data-paint="${i}" style="--c:${hex(i ? c : def.col)}" aria-pressed="${p.paint === i}" ${!own && have < PAINT_PRICE ? "disabled" : ""} aria-label="${esc(t(i ? "paintN" : "paintOwn", { n: i }))}">${own ? "" : have < PAINT_PRICE ? "🔒" : ""}</button>`;
-    }).join("") + `</div><p class="help">${t("garageNote")}</p>`;
-  const wire = (data, fn) => $("garageBody").querySelectorAll(`[data-${data}]`).forEach((b) => (b.onclick = () => { fn(b.dataset[data]); refreshGarage(data, b.dataset[data]); }));
-  wire("buy", buyPart); wire("toggle", togglePart); wire("paint", (i) => paintCar(+i));
+      return `<button data-paint="${i}" style="--c:${hex(i ? c : def.col)}" aria-pressed="${p.paint === i}" ${!own && have < PAINT_PRICE ? "disabled" : ""} aria-label="${esc(t(i ? "paintN" : "paintOwn", { n: i }))}">${!own && have < PAINT_PRICE ? "🔒" : ""}</button>`;
+    }).join("") + "</div>"
+    : (garageTab === "fast" ? `<p class="help">${t("garageRoom")}</p>` : "") +
+      Object.keys(UPGRADES).filter((id) => !!UPGRADES[id].fast === (garageTab === "fast") && (!UPGRADES[id].fits || UPGRADES[id].fits(def))).map(row).join("");
+  const wire = (data, fn) => $("garagePanel").querySelectorAll(`[data-${data}]`).forEach((b) => (b.onclick = () => { fn(b.dataset[data]); refreshGarage(data, b.dataset[data]); }));
+  wire("tab", (g) => { garageTab = g; }); wire("buy", buyPart); wire("toggle", togglePart); wire("paint", (i) => paintCar(+i));
   $("gPrev").onclick = () => { setCar(carI - 1); refreshGarage("", "gPrev"); };
   $("gNext").onclick = () => { setCar(carI + 1); refreshGarage("", "gNext"); };
 }
 // draw it again and keep the focus on the same thing: after the last step a part's Buy may be a switch, or gone
 function refreshGarage(data, v) {
   const top = $("garagePanel").scrollTop; buildGarage(); $("garagePanel").scrollTop = top;
-  const el = !data ? $(v) : ["buy", "toggle", "paint"].map((d) => (d === data || (data !== "paint" && d !== "paint") ? document.querySelector(`#garageBody [data-${d}="${v}"]:not(:disabled)`) : null)).find(Boolean);
+  const same = data === "buy" || data === "toggle" ? ["buy", "toggle"] : [data];
+  const el = data ? same.map((d) => document.querySelector(`#garagePanel [data-${d}="${v}"]:not(:disabled)`)).find(Boolean) : $(v);
   (el || $("garageBack")).focus({ preventScroll: true });
 }
-function openGarage() { mode = "garage"; showPanel("garagePanel"); buildGarage(); $("garagePanel").scrollTop = 0; $("garageBack").focus({ preventScroll: true }); }
+function openGarage() { garageTab = "fast"; mode = "garage"; showPanel("garagePanel"); buildGarage(); $("garagePanel").scrollTop = 0; $("garageBack").focus({ preventScroll: true }); }
 function closeGarage() { mode = "menu"; showPanel("choose"); onNetChange(); $("garageBtn").focus({ preventScroll: true }); }
 // bought or earned in another tab of the game
 addEventListener("storage", (e) => {
