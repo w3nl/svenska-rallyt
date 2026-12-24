@@ -1,0 +1,247 @@
+// @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
+// Svenska Rallyt: the opponents you race against on your own (not in a room, where the others are people).
+//
+// An opponent does not steer a wheel: it is a point on the road, s metres along it and d metres to the right of its
+// middle, with a speed along the road (v) and across it (vd). It drives at the speed its car's engine and the bends
+// allow (the road's curvature, the season's grip, braking in time), takes the inside of a bend, moves over for whoever
+// is slower and stays behind where there is no room. Only your own car has the full physics of stepCar(); a bump
+// between you and an opponent shares the momentum by both masses all the same (collideStep() in collide.js).
+// Everything happens in the fixed step (stepRivals()); drawRivals() only draws between two steps.
+
+const RIVAL_NAMES = ["Astrid", "Nils", "Elsa", "Gustav", "Maja", "Olle", "Saga", "Viggo", "Tuva", "Arvid", "Ebba", "Sixten"];
+const RIVAL_LONG = 5.2, RIVAL_SIDE = 2.15; // nose to nose behind each other, and middle to middle beside each other
+let RIVALS = [], rivalWay = null;
+
+// how many there are: SETTINGS.rivalCount, and none in a room; how well they drive is the difficulty (settings.js)
+function rivalTotal() { return netOn() ? 0 : SETTINGS.rivalCount; }
+
+// The road as they read it: filmRoad() (intro.js) gives its length and curvature; grip2 is the square of the speed a
+// bend of one metre allows. Worked out again when the world was built again (S is new then).
+function rivalRoad() {
+  if (rivalWay && rivalWay.S === S) return rivalWay;
+  const R = filmRoad(), n = R.n, grip2 = new Float64Array(n);
+  if (T.stage) for (let i = 0; i < 12; i++) R.kap[i] = R.kap[n - 1 - i] = 0; // nothing joins a stage's two ends
+  for (let i = 0; i < n; i++) grip2[i] = (iceK[i] === 1 ? T.grip[3] * ICE_ROAD_GRIP : T.grip[0]) * (T.winter ? 2.2 : 1.45);
+  rivalWay = Object.assign(R, { S, grip2 });
+  for (const r of RIVALS) rivalPace(r);
+  return rivalWay;
+}
+// how fast this opponent takes every piece of the road: the bend's speed, then braking in time before it
+function rivalPace(r) {
+  const R = rivalWay, n = R.n, vb = r.vb = new Float64Array(n), dec = T.winter ? 4.5 : 7;
+  for (let i = 0; i < n; i++) vb[i] = Math.min(75, Math.sqrt(R.grip2[i] * r.grip * r.bend / Math.max(1e-4, Math.abs(R.kap[i]))));
+  for (let q = T.stage ? 1 : 0; q < 2; q++) for (let i = n - (T.stage ? 2 : 1); i >= 0; i--) {
+    const j = (i + 1) % n; vb[i] = Math.min(vb[i], Math.sqrt(vb[j] * vb[j] + 2 * dec * (R.len[i + 1] - R.len[i])));
+  }
+}
+// the road sample s metres along
+function roadIndex(R, s) {
+  s = T.stage ? Math.max(0, s) : ((s % R.lap) + R.lap) % R.lap;
+  let lo = 0, hi = R.n - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (R.len[m] <= s) lo = m; else hi = m - 1; }
+  return lo;
+}
+function rivalLap(R) { return T.stage ? Infinity : R.lap; }
+// metres from a to b along the road, the short way round on a lap
+function roadGap(a, b, lap) { let g = b - a; if (lap !== Infinity) { if (g > lap / 2) g -= lap; else if (g < -lap / 2) g += lap; } return g; }
+
+function clearRivals() {
+  for (const r of RIVALS) { scene.remove(r.mesh.group); disposeTree(r.mesh.group); }
+  RIVALS = [];
+}
+// The opponents of a new race, on the grid in front of you: cars that go about as well as yours, each another one,
+// the drivers' names picked at random. You start at the back, so there is something to overtake.
+function placeRivals() {
+  clearRivals();
+  const n = rivalTotal(); if (!n) return;
+  const like = (c) => Math.abs(c.kmh - C.kmh) / 25 + Math.abs(c.t100 - C.t100) / 2 + Math.random() * 0.6;
+  const cars = CARS.filter((c) => c !== C).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
+  const names = RIVAL_NAMES.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const R = rivalRoad(), skill = hardness();
+  for (let k = 0; k < Math.min(n, cars.length); k++) {
+    const slot = gridSlot(k, n + 1), def = cars[k], edge = 1.04 - 0.08 * Math.random(); // no two drive quite as well
+    const r = {
+      id: "rival" + k, name: names[k], car: CARS.indexOf(def), def, mesh: makeCar(def, names[k]),
+      bend: skill.bend * edge * edge, pull: skill.pull * edge, slip: skill.slip,
+      s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
+      lap: 1, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35, skid: 0, skidTo: 0, vy: 0, y: null
+    };
+    // halfway between their own car and yours, so a race in the slowest car is as open as one in the fastest
+    const own = carEngine(def), yours = carEngine(C), pull = (c) => (c.awd ? T.max[0] + (1 - T.max[0]) * AWD_PULL : T.max[0]);
+    r.eng = { a: (own.a * pull(def) + yours.a * pull(C)) / 2 * r.pull, b: (own.b + yours.b) / 2 }; r.grip = (def.grip + C.grip) / 2;
+    rivalPace(r); rivalAt(r); r.px = r.x; r.py = r.y; r.pz = r.z; r.ph = r.h;
+    r.mesh.group.position.set(r.x, r.y, r.z); r.mesh.group.rotation.y = r.h;
+    scene.add(r.mesh.group); RIVALS.push(r);
+  }
+}
+// your own place on the grid: behind them all
+function rivalGrid() { return gridSlot(RIVALS.length, RIVALS.length + 1); }
+
+// where s and d are in the world, and which way it points there
+function rivalAt(r) {
+  const R = rivalRoad(), n = R.n;
+  const L = R.lap; if (!T.stage) r.s = ((r.s % L) + L) % L; else r.s = Math.max(0, Math.min(R.len[n - 1] - 1, r.s));
+  while (r.i < n - 1 && R.len[r.i + 1] <= r.s) r.i++;
+  while (r.i > 0 && R.len[r.i] > r.s) r.i--;
+  const i = r.i, j = T.stage ? Math.min(n - 1, i + 1) : (i + 1) % n, a = S[i], b = S[j];
+  const f = Math.max(0, Math.min(1, (r.s - R.len[i]) / Math.max(0.01, R.len[i + 1] - R.len[i])));
+  const nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f;
+  r.x = a.x + (b.x - a.x) * f + nx * r.d; r.z = a.z + (b.z - a.z) * f + nz * r.d;
+  const turn = R.ang[j] - R.ang[i];
+  r.way = R.ang[i] + Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
+  // d grows to the right and a heading to the left, so moving to the right turns the nose the other way
+  r.h = r.way - Math.atan2(r.vd, Math.max(6, r.v)) + r.yaw;
+  if (r.y == null) r.y = heightAt(r.x, r.z, i);
+}
+// how far from the middle there is road to drive on, and how far a push may shove them: nothing gives beside a bridge,
+// in a tunnel, between snowbanks or on a causeway
+function rivalRoom(i) {
+  const shut = bridgeK[i] > 0 || tunnelK[i] || iceK[i] || darkK[i] > 0 || T.banks || T.surf || cityK[i];
+  return shut ? [W / 2 - 1.3, W / 2 - 1.1] : [W / 2 - 1, W / 2 + 1.5];
+}
+
+// what stands or drives on the road, in metres along and across it: you, and a moose that is crossing
+function roadUsers() {
+  const R = rivalRoad(), list = [], m = S[st.idx], dh = st.h - R.ang[st.idx], off = (st.x - m.x) * m.nx + (st.z - m.z) * m.nz;
+  if (!st.sunk && Math.abs(off) < W) {
+    const side = Math.abs(Math.sin(dh)) * C.len / 2 + Math.abs(Math.cos(dh)) * C.wid / 2;
+    list.push({ s: R.len[st.idx] + (st.x - m.x) * m.tx + (st.z - m.z) * m.tz, d: off, v: st.vx * m.tx + st.vz * m.tz, side: side + 1.25 });
+  }
+  for (const a of life.animals) {
+    if (!a.cross) continue;
+    if (a.roadS !== S) { const p = a.plan[1]; a.roadS = S; a.roadI = nearest(p.x0, p.z0, 0, Math.ceil(M / 2)); }
+    const k = S[a.roadI], d = (a.o.x - k.x) * k.nx + (a.o.z - k.z) * k.nz;
+    if (Math.abs(d) < W / 2 + 1.5) list.push({ s: R.len[a.roadI] + (a.o.x - k.x) * k.tx + (a.o.z - k.z) * k.tz, d, v: 0, side: 2.4 });
+  }
+  return list;
+}
+
+function stepRivals(dt) {
+  if (!RIVALS.length || !(mode === "race" || mode === "result" || mode === "pause" || mode === "settings" || mode === "help")) return;
+  const R = rivalRoad(), lap = rivalLap(R), users = roadUsers(), go = st.running || st.finished;
+  for (const r of RIVALS) {
+    r.px = r.x; r.py = r.y; r.pz = r.z; r.ph = r.h;
+    if (go && r.wait > 0) r.wait -= dt;
+    if (go && r.wait <= 0) driveRival(r, users, R, lap, dt);
+  }
+  // two of them never end up in each other: they slide apart, and the one behind lifts off
+  for (let a = 0; a < RIVALS.length; a++) for (let b = a + 1; b < RIVALS.length; b++) {
+    const p = RIVALS[a], q = RIVALS[b], g = roadGap(p.s, q.s, lap), dd = q.d - p.d, over = 1.95 - Math.abs(dd);
+    if (Math.abs(g) > 4.7 || over <= 0) continue;
+    const k = (dd < 0 ? -1 : 1) * Math.min(over / 2, 2 * dt); p.d -= k; q.d += k;
+    const back = g > 0 ? p : q, front = g > 0 ? q : p;
+    if (back.v > front.v) back.v = Math.max(front.v, back.v - 12 * dt);
+  }
+  for (const r of RIVALS) { const [, wall] = rivalRoom(r.i); r.d = Math.max(-wall, Math.min(wall, r.d)); rivalAt(r); rivalHeight(r, dt); }
+}
+
+function driveRival(r, users, R, lap, dt) {
+  const n = R.n, i = r.i, [road] = rivalRoom(i);
+  const near = roadIndex(R, r.s + Math.max(6, r.v * 0.7));
+  let want = Math.min(r.vb[i], r.vb[near]);
+  // the inside of the bend it is coming to, else its own line; a skid carries it wide for a moment
+  let lane = r.lane * (1 - Math.min(1, Math.abs(R.kap[near]) * 90)) - Math.max(-2.2, Math.min(2.2, R.kap[near] * 130));
+  if (r.done) {
+    if (T.stage) { // to the side in the run-out behind the finish, one behind the other
+      const stop = R.len[n - 1] - 14 - 7 * Math.floor(r.place / 2);
+      want = Math.min(want, Math.sqrt(Math.max(0, 9 * (stop - r.s)))); lane = r.place % 2 ? 3.4 : -3.4;
+    } else want *= 0.7; // a lap of honour, out of nobody's way
+  }
+  // whoever is ahead and slower: past them on the side with room, else behind them
+  const all = [], slows = T.winter ? 4.5 : 7; // how hard it brakes with something in the way
+  for (const o of users) all.push([roadGap(r.s, o.s, lap), o.d, o.v, o.side]);
+  for (const o of RIVALS) if (o !== r) all.push([roadGap(r.s, o.s, lap), o.d, o.v, RIVAL_SIDE]);
+  const block = all.filter(([g, , v]) => g > -RIVAL_LONG && g < 11 + Math.max(0, r.v - v) * 2.4);
+  if (block.length) {
+    const free = (d) => Math.abs(d) <= road + 0.01 && block.every(([, od, , side]) => Math.abs(d - od) >= side - 0.01);
+    lane = Math.max(-road, Math.min(road, lane));
+    if (!free(lane)) {
+      const ways = block.flatMap(([, od, , side]) => [od - side, od + side]).filter(free);
+      // the shortest way over, but never through a car that is right beside it
+      const open = ways.filter((d) => !all.some(([g, od]) => Math.abs(g) < RIVAL_LONG && (od - r.d) * (od - d) < 0));
+      if (open.length) lane = open.reduce((a, b) => (Math.abs(b - r.d) < Math.abs(a - r.d) ? b : a));
+      else lane = r.d;
+    }
+    for (const [g, od, v, side] of block) { // not past yet: no faster than leaves room
+      if (g > 0 && Math.abs(od - r.d) < side - 0.35) { const room = g - RIVAL_LONG - 0.8; want = Math.min(want, Math.max(0, v + (room > 0 ? Math.sqrt(2 * slows * room) : room))); }
+    }
+  }
+  // now and then a mistake: a slide that costs some speed
+  if (r.skid > 0) { r.skid -= dt; want = Math.min(want, r.v * 0.99); r.v -= r.v * 0.22 * dt; }
+  else { r.skidTo = 0; if (!r.done && r.v > 14 && Math.abs(R.kap[i]) > 0.004 && Math.random() < r.slip / 60 * dt * 4) { r.skid = 0.8 + Math.random() * 0.7; r.skidTo = Math.sign(R.kap[i]) * (0.3 + Math.random() * 0.25); } }
+
+  const down = r.air ? 0 : 9.8 * Math.sin(Math.atan((S[Math.min(n - 1, i + 1)].y - S[i].y) / Math.max(0.5, R.len[i + 1] - R.len[i])));
+  r.gas = r.v < want ? 1 : 0;
+  if (r.air) { /* the wheels have nothing to push on */ }
+  else if (r.gas) r.v = Math.min(Math.max(want, r.v), r.v + (r.eng.a - r.eng.b * r.v - down) * dt);
+  else r.v = Math.max(want, r.v - (T.winter ? 7 : 11) * dt);
+  if (Math.abs(r.d) > W / 2 + 0.3) r.v -= r.v * 0.25 * dt; // on the verge
+  const wave = T.surf ? surfAt(r.x, r.z, i) : null;
+  if (wave) { r.v -= r.v * 0.5 * wave.k * dt; r.vd += 9 * wave.k * (wave.nx * S[i].nx + wave.nz * S[i].nz) * dt; }
+  r.v = Math.max(-8, r.v);
+  // across the road: it steers over as fast as its speed lets it
+  const most = Math.min(3.4, Math.abs(r.v) * 0.22), over = Math.max(-most, Math.min(most, (lane - r.d) * 1.7));
+  r.vd += (over - r.vd) * Math.min(1, dt * (r.air ? 0.5 : T.winter ? 3 : 4.5));
+  // the nose turns into the bend, more on snow and gravel, and wobbles after a bump
+  const drift = Math.max(-0.35, Math.min(0.35, R.kap[i] * r.v * r.v * (T.winter || T.gravel ? 0.022 : 0.009))) + (r.skid > 0 ? r.skidTo : 0);
+  r.spin += ((drift - r.yaw) * 14 - r.spin * 6) * dt; r.yaw = Math.max(-1.2, Math.min(1.2, r.yaw + r.spin * dt));
+
+  const s0 = r.s; r.s += r.v * dt; r.d += r.vd * dt;
+  if (r.done) return;
+  const t0 = raceSec();
+  if (T.stage ? s0 < R.len[T.fin] && r.s >= R.len[T.fin] : r.s >= lap) {
+    r.laps.push(t0 - r.lapAt); r.lapAt = t0;
+    if (r.lap >= raceLaps()) {
+      r.done = true; r.total = t0; r.place = RIVALS.filter((o) => o.done).length - 1;
+      doneToast(r.name, r.total);
+    } else r.lap++;
+  }
+}
+// it rides on the road, and flies over a jump as your car does (stepCar())
+function rivalHeight(r, dt) {
+  const g = heightAt(r.x, r.z, r.i), vg = r.gy == null ? 0 : Math.max(-20, Math.min(20, (g - r.gy) / dt)); r.gy = g;
+  if (!T.jumps || !T.jumps.length) { r.y = g; r.air = false; return; }
+  r.vy -= JUMP_FALL * dt; r.y += r.vy * dt;
+  if (r.y <= g) { r.y = g; r.vy = vg; r.air = false; }
+  else { r.y = Math.min(r.y, g + JUMP_AIR); r.air = r.air || r.y > g + 0.2; }
+}
+// A bump with your car (collideStep()): dvx and dvz, how much it changes this car's velocity, and mx and mz, how far it
+// is moved out of yours, both in the world; turn is what the blow does to its nose.
+function bumpRival(r, dvx, dvz, mx, mz, turn) {
+  const s = S[r.i];
+  r.v += dvx * s.tx + dvz * s.tz; r.vd += dvx * s.nx + dvz * s.nz;
+  r.s += mx * s.tx + mz * s.tz; r.d += mx * s.nx + mz * s.nz;
+  r.spin += Math.max(-4, Math.min(4, turn));
+  const [, wall] = rivalRoom(r.i); r.d = Math.max(-wall, Math.min(wall, r.d));
+  rivalAt(r);
+}
+// its velocity in the world
+function rivalSpeed(r) { const s = S[r.i]; return { x: s.tx * r.v + s.nx * r.vd, z: s.tz * r.v + s.nz * r.vd }; }
+
+// draws them between the last two steps, with their wheels, lean, dust and, in the dark, their lamps
+function drawRivals(alpha, dt) {
+  const lamps = T.lamps || 0;
+  for (const r of RIVALS) {
+    const g = r.mesh.group, e = (a, b) => a + (b - a) * alpha, dh = Math.atan2(Math.sin(r.h - r.ph), Math.cos(r.h - r.ph));
+    g.position.set(e(r.px, r.x), e(r.py, r.y), e(r.pz, r.z)); g.rotation.y = r.ph + dh * alpha;
+    tiltCar(g, r.i, Math.min(1, dt * 14));
+    const k = rivalWay ? rivalWay.kap[r.i] || 0 : 0, lean = Math.max(-0.07, Math.min(0.07, k * r.v * r.v * 0.004)), ease = Math.min(1, dt * 6);
+    r.mesh.body.rotation.z += (lean - r.mesh.body.rotation.z) * ease;
+    r.mesh.body.rotation.x += ((r.air ? -Math.atan2(r.vy, Math.max(5, r.v)) * 0.7 : r.gas ? -0.02 : 0.02) - r.mesh.body.rotation.x) * ease;
+    r.mesh.wheels[0].rotation.y = r.mesh.wheels[1].rotation.y = Math.max(-0.45, Math.min(0.45, k * 5 - r.yaw));
+    r.mesh.wheels.forEach((w) => { w.children[0].rotation.x += r.v * dt / (r.def.shape.r || 0.42); });
+    if (r.mesh.lampM) r.mesh.lampM.emissiveIntensity = 0.12 + Math.max(lamps, darkK[r.i] || 0) * 2.4;
+    if (!frozen() && !r.air && r.v > 8 && (T.gravel || T.winter || r.skid > 0) && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 70) {
+      const sx = Math.sin(r.h), cz = Math.cos(r.h);
+      for (const side of [-1, 1]) if (Math.random() < 20 * dt) puff(r.x - sx * 1.7 + cz * side * 0.9, r.z - cz * 1.7 - sx * side * 0.9, 0.9, undefined, r.y);
+    }
+  }
+}
+
+// for the HUD's place and the result: how many are ahead of you, and the rows of the result list
+function rivalsAhead(mine) { return RIVALS.filter((r) => progress(r.lap, r.i, r.done) > mine).length; }
+function rivalRows() { return RIVALS.filter((r) => r.done).map((r) => ({ name: r.name, car: r.def.name, total: r.total, best: Math.min(...r.laps) })); }
+function rivalsDriving() { return RIVALS.filter((r) => !r.done).map((r) => ({ name: r.name, driving: true, lap: r.lap, i: r.i, prog: progress(r.lap, r.i, false) })); }
+// the times of who is still driving come in on the result screen
+setInterval(() => { if (mode === "result" && RIVALS.length && !RIVALS.shown) { showResult(); RIVALS.shown = RIVALS.every((r) => r.done); } }, 1000);
+// @license-end

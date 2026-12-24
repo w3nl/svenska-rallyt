@@ -63,7 +63,7 @@ function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
   $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "") + (C.awd ? " · " + t("awd") : "");
-  lampsInfo();
+  lampsInfo(); difficultyInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
@@ -292,6 +292,7 @@ async function goRace() {
 }
 $("go").onclick = goRace;
 opt("lampsBtn", (b) => (b.onclick = toggleLamps));
+$("diffBtn").onclick = nextDifficulty;
 opt("introBtn", (b) => (b.onclick = () => { if (typeof openIntro === "function") openIntro(null); }));
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
@@ -558,7 +559,8 @@ function watchInfo() {
 function beginRace(lv, order, id, ago = 0) {
   NET.race = NET.began = id || ""; NET.startAt = performance.now() - ago * 1000; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true); else ensureWorld();
-  const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
+  placeRivals(); // on your own: the opponents (rivals.js), with you behind them on the grid
+  const slot = RIVALS.length ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
   resetDebris(); // snowmen and hay bales back where they stood
@@ -584,7 +586,7 @@ function toMenu() {
   statSave();
   if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
   const wasRacing = racingNow() || mode === "result";
-  mode = "menu"; st.running = false; countdown = 0; $("big").textContent = "";
+  mode = "menu"; st.running = false; countdown = 0; $("big").textContent = ""; clearRivals();
   document.body.classList.remove("watching"); NET.watch = "";
   NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
   if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
@@ -605,17 +607,21 @@ function finish() {
 // you drive on and finish the race yourself
 let toastTimer = 0;
 function onPeerDone(id) {
-  const el = document.getElementById("toast"), r = NET.results[id];
-  if (!el || !r || !(racingNow() || mode === "watch")) return;
-  const n = resultRows().indexOf(r) + 1;
-  el.innerHTML = esc(t("doneToast", { name: r.name || t("player"), n, time: fmt(r.total) })).replace(/^(🏁 )(.*?)(:)/, "$1<b>$2</b>$3");
+  const r = NET.results[id];
+  if (r) doneToast(r.name || t("player"), r.total);
+}
+function doneToast(name, total) {
+  const el = document.getElementById("toast");
+  if (!el || !(racingNow() || mode === "watch")) return;
+  const n = resultRows().findIndex((r) => r.total === total) + 1;
+  el.innerHTML = esc(t("doneToast", { name, n, time: fmt(total) })).replace(/^(🏁 )(.*?)(:)/, "$1<b>$2</b>$3");
   el.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 4000);
 }
 // The result of the last race you drove or watched: everyone who finished, fastest first (their position)
 function resultRows() {
   const rows = NET.mine ? [{ name: playerName() + " (" + t("you") + ")", total: NET.mine.total, best: NET.mine.best, me: true }] : [];
-  return rows.concat(Object.values(NET.results)).sort((a, b) => a.total - b.total);
+  return rows.concat(Object.values(NET.results), rivalRows()).sort((a, b) => a.total - b.total);
 }
 // The result screen: everyone who finished, then the racers of this race still on the track (in the room, no
 // result yet), furthest first, with their lap; it is drawn again whenever a result or a position comes in
@@ -623,18 +629,18 @@ function standings() {
   const driving = (NET.order || []).filter((id) => NET.peers[id] && !NET.results[id]).map((id) => {
     const p = NET.peers[id], c = p.cur && p.cur.r === NET.res ? p.cur : null;
     return { name: p.name || t("player"), driving: true, lap: c ? Math.min(c.l, LAPS) : 1, i: c ? c.i : 0, prog: c ? progress(c.l, c.i, false) : 0 };
-  }).sort((a, b) => b.prog - a.prog);
+  }).concat(rivalsDriving()).sort((a, b) => b.prog - a.prog);
   return resultRows().concat(driving);
 }
 function resultList(rows) {
   return `<ol class="standings">${rows.map((r, i) => r.driving
     ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${T.stage ? t("stillStage", { km: lapText(1, r.i) }) : t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
-    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
+    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc(r.car)}</small>` : ""} ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
 }
 function showResult() {
   showPanel("result");
-  const mine = !!NET.mine;
-  $("resultTitle").textContent = mine ? t("finish") : t("phase3");
+  const mine = !!NET.mine, place = mine && RIVALS.length ? resultRows().findIndex((r) => r.me) + 1 : 0;
+  $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` +
@@ -816,14 +822,14 @@ function stepCar(dt) {
   // damage (collide.js): a bent front costs power, a bent side grip, and pulls the steering towards it
   // a flat tyre (wheels 0 front right, 1 front left, 2 rear right, 3 rear left) drags, costs grip and pulls to its
   // side, the front ones most
-  const dm = st.dmg || { f: 0, r: 0, l: 0, rt: 0 }, power = 1 - DMG_POWER * dm.f - 0.1 * dm.r;
+  const dm = st.dmg || { f: 0, r: 0, l: 0, rt: 0 }, slow = hardness().slow, power = 1 - (DMG_POWER * dm.f + 0.1 * dm.r) * slow;
   const flat = (dm.tyre || [0, 0, 0, 0]).map((v) => v > TYRE_FLAT), flats = flat.filter(Boolean).length;
   const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 - 0.15 * Math.max(dm.l, dm.rt)) * (1 - 0.12 * flats) * (st.ice ? ICE_ROAD_GRIP : 1);
   const pullK = C.awd ? T.max[surf] + (1 - T.max[surf]) * AWD_PULL : T.max[surf];
   // in the air (over a jump) the wheels have nothing to push on, grip or steer with
   const air = !!st.air;
-  eng.a *= Math.max(0.5, power * (1 - 0.1 * flats)); // never below half: a Swedish car always gets home
-  eng.b *= 1 + 0.1 * flats; // a tyre on its rim drags
+  eng.a *= Math.max(0.5, power * (1 - 0.1 * flats * slow)); // never below half: a Swedish car always gets home
+  eng.b *= 1 + 0.1 * flats * slow; // a tyre on its rim drags
   const pull = 0.14 * (dm.l - dm.rt) + 0.16 * ((flat[1] ? 1 : 0) - (flat[0] ? 1 : 0)) + 0.07 * ((flat[3] ? 1 : 0) - (flat[2] ? 1 : 0));
 
   const target = ctl ? Math.max(-1, Math.min(1, input.steer + pull * Math.min(1, Math.abs(vf) / 10))) : 0;
@@ -1120,6 +1126,7 @@ function step() {
     return;
   }
   if (life.train && raceSec() != null) trainBoxes(trainTime()); // the train where it is at this very step, so it hits what it runs into
+  stepRivals(STEP);
   stepCar(STEP);
   driveTrain(STEP);
   const wn = windNow(-1);
@@ -1154,7 +1161,7 @@ function render(alpha, real) {
   me.group.visible = !film && !(spectator() && (mode === "menu" || mode === "watch")); // a spectator has no car on the track
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
-  stepGhosts(dt);
+  stepGhosts(dt); drawRivals(alpha, dt);
   if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, film ? film.x : cx, film ? film.z : cz); // flags, spectators, animals, birds, clouds, rain
 
   // camera
@@ -1278,11 +1285,11 @@ function render(alpha, real) {
   say("lap", lapText(st.lap, st.idx));
   say("time", fmt(st.running ? now - st.lapStart : 0));
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
-  $("posBox").hidden = !racers.length;
-  if (racers.length) {
+  $("posBox").hidden = !racers.length && !RIVALS.length;
+  if (racers.length || RIVALS.length) {
     const mine = progress(st.lap, st.idx, st.finished);
-    const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length;
-    $("pos").textContent = ahead + 1 + " / " + (racers.length + 1);
+    const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length + rivalsAhead(mine);
+    say("pos", ahead + 1 + " / " + (racers.length + RIVALS.length + 1));
   }
   drawMap(cx, cz, w);
   if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
@@ -1369,6 +1376,7 @@ function drawMap(cx, cz, w) {
     if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#fff"]; continue; }
     dot(m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#ccc", false);
   }
+  for (const r of RIVALS) dot(r.x, r.z, hex(r.def.col), false);
   if (mode === "race" || (mode === "menu" && !spectator())) mine = [cx, cz, hex(CARS[carI].col)]; // in the menu: your car on the grid
   if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another
   // what stands still is drawn once (mapBase()), and nothing at all while no dot has moved
