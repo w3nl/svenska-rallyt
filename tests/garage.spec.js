@@ -32,21 +32,24 @@ test("points: more for every opponent you beat, and most on hard", async ({ page
 
 test("the race pays for your place and for the easiest difficulty it was driven on, and says so", async ({ page }) => {
   await open(page);
-  const race = (diff, later) => page.evaluate(([diff, later]) => {
+  const race = (diff, later, early) => page.evaluate(([diff, later, early]) => {
     SETTINGS.difficulty = diff; SETTINGS.rivalCount = 3;
-    beginRace(level, ["me"], ""); countdown = 0; st.running = true; run(2);
+    beginRace(level, ["me"], ""); run(2);
+    if (early) { SETTINGS.difficulty = early; run(2); } // still in the countdown
+    countdown = 0; st.running = true; run(2);
     if (later) { SETTINGS.difficulty = later; run(2); }
     Object.assign(RIVALS[0], { done: true, total: 200, laps: [60, 70, 70] }); // one was faster, two still drive
     st.laps = [100, 100, 100]; st.best = 100; finish();
     const p = st.points, lines = document.querySelector("#result .points").textContent;
     toMenu(); return { ...p, lines };
-  }, [diff, later]);
+  }, [diff, later, early]);
   const hard = await race("hard");
   expect(hard).toMatchObject({ beaten: 2, diff: "hard", place: Math.round(hard.speed * 0.24), extra: Math.round(hard.speed * 0.25) });
   expect(hard.got).toBe(hard.speed + hard.place + hard.extra - hard.penalty);
   expect(hard.lines).toContain("2 opponents"); expect(hard.lines).toContain("on hard");
   expect(await race("easy", "hard")).toMatchObject({ diff: "easy", extra: 0 });
   expect(await race("hard", "easy")).toMatchObject({ diff: "easy", extra: 0 });
+  expect((await race("easy", "", "hard")).diff).toBe("hard"); // changed before Go: all of it was driven on hard
 });
 
 test("a finished race pays, with the damage read before the car is built again, and the result says so", async ({ page }) => {
