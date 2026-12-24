@@ -16,6 +16,18 @@ Last checked against the code: 23 December 2026.
 
 - **The big rear-wheel-drive saloon** of the eighties with the red-block turbo: long, square and upright, a tall flat grille, rectangular lamps, lots of torque from low revs, sliding wide on its rear wheels. Its estate sister from the early nineties is built (*Svan*). A Swedish animal's name and no badges, like every car (`AGENTS.md`).
 
+- **Cars still to redraw or polish** (all of them looked at from the front, the rear and the side, 24 December 2026). *Älg*, *Uggla*, *Varg*, *Hjort* and *Räv* are done (`oldKit()` in `js/world.js`). What is left, the most visible first:
+  - *Björn*: still has the old nose, with loose side grilles and small lamps too far out: give it `lamps: "trio"` and `grille: "trio"` like *Hermelin*. Its tail lights have a ragged black edge and an odd white bulb, and the rear is bare.
+  - *Rödhake*: small headlights, and the side grilles catch a patchy glare: its nose can go to the style of *Hermelin* too.
+  - *Lodjur*: the front is good; the round tail lights are loose discs beside the body, the lamp on the roof seems to float and the red mud flaps are very big.
+  - *Örn*: the rear lights mostly disappear behind the bumper, both bumpers are plain beams, the front is only a small slit and loose strips stand at the edges of the rear window.
+  - *Falk* and *Grönfink*: the outer edge of the red lights beside the rear window is jagged (probably where the outline runs past the edge of the body: `patchGeo()` drops those triangles), the headlights look milky and the dark band under the rear window is wavy.
+  - *Hermelin* and *Säl*: the rear number plate has partly sunk into the tailgate. *Järv*: its clear rear lights show speckled reflections.
+  - *Gulsparv*, *Svan*, *Bäver* and *Svala*: the rear bumper is a big empty surface: a seam, a step or reflectors.
+  - *Mård*: the scoop and the seams on its bonnet look like loose lines; otherwise good.
+  - **A real cabin for the closed cars without one**: *Lodjur*, *Mård*, *Falk*, *Grönfink*, *Örn*, *Järv*, *Björn*, *Säl* and *Hermelin* show only two helmets behind the glass. `kitCabin()` makes the seats, dashboard and people for the cars with a `kit`. Check that the game stays smooth on a phone.
+  - Photos of the real cars from the front, the rear and the side help most, as with *Hermelin*.
+
 ### Tracks
 
 - **A Värmland rally stage in winter**, over a frozen lake (`icelake` is there to use).
