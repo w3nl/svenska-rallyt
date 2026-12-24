@@ -491,6 +491,112 @@ test("Öland: a stage over the long, high bridge to the island of windmills and 
   expect(d.ran).toBeGreaterThan(2);
 });
 
+test("Kiruna's train keeps to the race clock on every screen, and hits a car also when a slow device catches up", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = {}; setLevel("kiruna", true); startRace(true); run(60 * 30);
+    // your own race, paused: the train stands still, also with the settings or the controls open from there
+    const t0 = trainTime(); pause(); out.pause = trainTime() - t0; run(60);
+    openSettings("pauseCard"); run(60); out.settings = trainTime() - t0; closeSettings();
+    openHelp("pauseCard"); run(60); out.help = trainTime() - t0; closeHelp(); resume();
+    run(60); out.on = trainTime() - t0;
+    // a car across the track, and a frame that takes a quarter of a second: every step sees the train at its own moment
+    const s = (trainTime() + 0.02) * 24 + 1.2, q = railPos(s);
+    st.x = q.x; st.z = q.z; st.h = Math.atan2(q.tx, q.tz) + Math.PI / 2; st.vx = st.vz = 0; st.y = heightAt(st.x, st.z, st.idx = nearest(st.x, st.z, 0, M / 2)); repairCar();
+    const x = [], real = trainBoxes; trainBoxes = (sec) => { x.push(sec); real(sec); };
+    acc = 0.25; clock(0.25); playSteps(); trainBoxes = real;
+    out.gaps = x.slice(1).map((v, i) => v - x[i]); out.speed = st.vx * q.tx + st.vz * q.tz; out.hurt = st.dmg.f + st.dmg.r + st.dmg.l + st.dmg.rt;
+    return out;
+  });
+  for (const k of ["pause", "settings", "help"]) expect(r[k], k).toBeCloseTo(0, 5);
+  expect(r.on).toBeCloseTo(1, 1);
+  expect(r.gaps.length).toBeGreaterThan(12);
+  for (const g of r.gaps) expect(g).toBeCloseTo(1 / 60, 4);
+  expect(r.speed).toBeGreaterThan(5); // shoved along with the train, not just pushed aside
+  expect(r.hurt).toBeGreaterThan(0);
+});
+
+test("the land beside a jump comes up with the road, on every level with jumps", async ({ page }) => {
+  test.setTimeout(120000);
+  const gaps = await page.evaluate(() => Object.keys(LEVELS).filter((k) => LEVELS[k].jumps).flatMap((k) => {
+    setLevel(k, true);
+    return T.jumps.map((u) => Math.round(u * M)).filter((i) => !bridgeK[i]).map((i) => { const s = S[i], d = W / 2 + 3.6; return [k, Math.max(...[-d, d].map((o) => Math.abs(s.y - groundY(s.x + s.nx * o, s.z + s.nz * o))))]; });
+  }));
+  expect(gaps.length).toBeGreaterThan(4);
+  for (const [k, gap] of gaps) expect(gap, k).toBeLessThan(0.3);
+});
+
+test("Kiruna: a winter stage in full sun beside the ore train, over the railway and past the iron mountain", async ({ page }) => {
+  test.setTimeout(120000);
+  await backTo(page, "Kiruna");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Race de ertstrein in de winterzon"],
+    ["sv", "Kör ikapp malmtåget i vintersolen"],
+    ["en", "Race the ore train in the winter sun"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    const on = S.map((s, i) => i).filter((i) => bridgeK[i]), X = RAIL.cross, step = T.len / T.fin, along = [];
+    for (let i = Math.round(0.13 * M); i < 0.26 * M; i++) along.push([railD(S[i].x, S[i].z), S[i].y - RAIL.y]);
+    const free = obstacles.filter((o) => !["train"].includes(o.kind) && !(o.kind === "post" && bridgeK[nearest(o.x, o.z, 0, M)]) && railD(o.x, o.z) < 1.8 && railS > 2 && railS < RAIL.len - 2);
+    let steep = 0; for (let i = 1; i < M; i++) steep = Math.max(steep, Math.abs(S[i].y - S[i - 1].y) / step);
+    // the iron mountain: nowhere a straight cut in its terraces
+    let cut = 0; for (let x = -150; x <= 150; x += 10) for (let z = -150; z < 150; z += 1) cut = Math.max(cut, Math.abs(groundY(T.ore.x + x, T.ore.z + z + 1) - groundY(T.ore.x + x, T.ore.z + z)));
+    const houses = obstacles.filter((o) => o.kind === "house"), O = T.ore, big = groundY(O.x, O.z) - S[0].y;
+    return { len: T.len, cut, one: on.length === on[on.length - 1] - on[0] + 1 && on.includes(X.i), room: S[X.i].y - RAIL.y, bridge: on.length * step, steep,
+      beside: [Math.min(...along.map((a) => a[0])), Math.max(...along.map((a) => a[0]))], level: Math.max(...along.map((a) => Math.abs(a[1]))),
+      bed: Math.max(...RAIL.pts.slice(1, -1).map((p) => Math.abs(groundY(p.x, p.z) + 0.6 - RAIL.y))), free: free.map((o) => o.kind),
+      gap: Math.min(...houses.map((o) => roadDist(o.x, o.z) - o.r)), big, snow: snow.visible,
+      names: ["railBed", "rails", "sleepers", "railMasts", "railPortals", "railPiers", "locos", "wagons", "oreWorks", "chapel"].filter((n) => !world.getObjectByName(n)) };
+  });
+  expect(r).toMatchObject({ one: true, free: [], snow: false, names: [] });
+  expect(r.len).toBeGreaterThan(9000);
+  expect(r.room).toBeGreaterThan(7.5); // the train and its wire pass under the deck
+  expect(r.bridge).toBeLessThan(90);
+  expect(r.steep).toBeLessThan(0.2);
+  expect(r.beside[0]).toBeGreaterThan(24); expect(r.beside[1]).toBeLessThan(28);
+  expect(r.level).toBeLessThan(0.7);
+  expect(r.bed).toBeLessThan(0.4);
+  expect(r.gap).toBeGreaterThan(9);
+  expect(r.big).toBeGreaterThan(100);
+  expect(r.cut).toBeLessThan(6);
+  const d = await page.evaluate(() => {
+    const cars = life.train.cars, seen = () => cars.filter((c) => c.o.x < 1e5), out = {};
+    startRace(true); run(4 * 60); out.start = trainTime() < 0; // not there yet: it follows the race clock
+    stepTrain(trainTime()); out.none = seen().length;
+    run(60 * 40); stepTrain(trainTime()); out.forty = trainTime(); out.all = seen().length;
+    // it moves at its own speed, on the track, and a car is pushed aside by it
+    const a = cars[0].o, x0 = a.x, z0 = a.z; run(60); stepTrain(trainTime()); out.ms = Math.hypot(a.x - x0, a.z - z0); out.on = Math.max(...seen().map((c) => railD(c.o.x, c.o.z)));
+    out.clear = Math.min(...seen().map((c) => roadDist(c.o.x, c.o.z)));
+    // a car standing across the track is hit and shoved along, and does not end up inside the train
+    place(nearest(a.x, a.z, 0, M)); const x1 = a.x + a.vx / 24 * 14, z1 = a.z + a.vz / 24 * 14; st.x = x1; st.z = z1; st.h = a.rot + Math.PI / 2; st.vx = st.vz = 0;
+    run(60, () => stepTrain(trainTime())); out.pushed = Math.hypot(st.x - x1, st.z - z1); out.hit = st.dmg.l + st.dmg.rt > 0;
+    out.inside = Math.max(...seen().map((c) => (contactBox(st.x, st.z, st.h, carBody(C).a, carBody(C).b, c.o.x, c.o.z, c.o.rot, c.o.hz, c.o.hx) || { depth: 0 }).depth));
+    // under the bridge its wagons are in nobody's way
+    stepTrain((RAIL.cross.s + 100) / 24); out.under = cars.filter((c) => Math.hypot(c.o.x - S[RAIL.cross.i].x, c.o.z - S[RAIL.cross.i].z) < W / 2 + 6).length;
+    // over the kicker and the railway: the car flies, lands on the road, and stays on it
+    startRace(true); run(4 * 60);
+    const c = Math.round(0.336 * M), sm = T.len / T.fin; place(c - Math.round(110 / sm)); st.vx = S[st.idx].tx * 34; st.vz = S[st.idx].tz * 34;
+    let air = 0, off = 0; for (let n = 0; n < 900 && st.idx < c + 150 / sm; n++) run(1, () => {
+      const s = S[st.idx + 8], e = Math.atan2(s.x - st.x, s.z - st.z) - st.h; input.gas = 1; input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3));
+      if (st.air) air++; off = Math.max(off, roadDist(st.x, st.z));
+    });
+    input.gas = input.steer = 0; Object.assign(out, { air, offRoad: off, over: st.idx >= c + 150 / sm });
+    return out;
+  });
+  expect(d).toMatchObject({ start: true, none: 0, all: 42, hit: true, under: 0, over: true });
+  expect(d.forty).toBeGreaterThan(30);
+  expect(d.ms).toBeGreaterThan(23); expect(d.ms).toBeLessThan(25);
+  expect(d.on).toBeLessThan(0.5);
+  expect(d.clear).toBeGreaterThan(20);
+  expect(d.pushed).toBeGreaterThan(3);
+  expect(d.inside).toBeLessThan(0.7);
+  expect(d.air).toBeGreaterThan(20);
+  expect(d.offRoad).toBeLessThan(7);
+});
+
 test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Dalsland");
@@ -690,7 +796,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, points: n, valley: n ? (far - near) / n : 0 };
   }));
   for (const x of r) {
-    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(x.k === "oland" ? 1 : 2); // every level crosses a river or goes through a mountain (Öland's one bridge crosses a whole sound: it has a test of its own)
+    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Öland's one bridge crosses a whole sound: it has a test of its own)
     if (x.k !== "oland") for (const b of x.bridges) {
       expect(b.len, x.k).toBeLessThan(["goteborg", "stockholm"].includes(x.k) ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);
@@ -698,7 +804,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     }
     expect(x.dry, x.k).toBe(true);
     expect(x.down, x.k).toBe(true);
-    if (x.bridges.length && x.k !== "oland") { // (no river there)
+    if (x.bridges.length && !["oland", "kiruna"].includes(x.k)) { // (no river there)
       expect(x.points, x.k).toBeGreaterThan(0); // somewhere to measure the valley
       expect(x.valley, x.k).toBeGreaterThan(3);
     }

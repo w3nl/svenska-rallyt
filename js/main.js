@@ -1090,6 +1090,16 @@ function clock(real) {
   }
 }
 
+// Seconds since the start of the race you are in, for what moves by the race clock (the train); null when you are in none.
+// It goes on after the finish, holds still while your own race is paused (now does) and runs on in a shared one, also with
+// the settings or the controls open from the pause card. During a step that catches up it is that step's own moment (behind).
+let raceT0 = 0, behind = 0;
+function raceSec() {
+  const from = mode === "settings" ? settingsFrom : mode === "help" ? helpFrom : "";
+  if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard") return null;
+  if (st.running && !st.laps.length) raceT0 = st.lapStart;
+  return st.running || st.laps.length ? now - raceT0 - behind : 0;
+}
 function step() {
   needWorld();
   if (frozen()) return;
@@ -1100,6 +1110,7 @@ function step() {
     if (!f && mode === "intro") mode = "menu";
     return;
   }
+  if (life.train && raceSec() != null) trainBoxes(trainTime()); // the train where it is at this very step, so it hits what it runs into
   stepCar(STEP);
   driveTrain(STEP);
   const wn = windNow(-1);
@@ -1275,6 +1286,10 @@ function render(alpha, real) {
   else engineSound(rpm, g, st.gas, mode === "race" && st.running);
   // a waterfall roars when the camera comes near (new in this release: guarded for an older cached file)
   if (typeof fallsVoice === "function" && typeof fallsNear === "function") fallsVoice(mode === "race" || mode === "watch" || film ? fallsNear(camera.position.x, camera.position.z) : 0);
+  if (typeof trainVoice === "function" && typeof life !== "undefined") {
+    const Z = life.train, on = Z && (mode === "race" || mode === "watch" || film);
+    trainVoice(on ? Z.near : 0); if (on && Z.blow) sfx("horn");
+  }
   countFps(real);
   if (typeof stepSight === "function") stepSight();
   renderer.render(scene, camera);
@@ -1318,7 +1333,10 @@ function mapFit(cv) {
   // a frozen big lake (icelake): pale ice, one little square per point of its grid
   const iceP = new Path2D();
   if (typeof iceMap !== "undefined" && iceMap) { const c = iceMap.cell * k * dpr; for (const [x, z] of iceMap.pts) { const [a, b] = mapView.f(x, z); iceP.rect(a - c / 2, b - c / 2, c + 0.5, c + 0.5); } }
-  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, iceP, ice: typeof iceMap !== "undefined" && iceMap ? (iceMap.open ? "open" : "ice") : "", w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+  // the railway: a thin dark line with its sleepers
+  const line = typeof railMap === "function" ? railMap() : null, rail = line ? new Path2D() : null;
+  if (rail) line.forEach(([x, z], i) => { const [a, b] = mapView.f(x, z); i ? rail.lineTo(a, b) : rail.moveTo(a, b); });
+  Object.assign(mapView, { rail, road, tun, water, lakeP, brid, riverW, iceP, ice: typeof iceMap !== "undefined" && iceMap ? (iceMap.open ? "open" : "ice") : "", w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
 }
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
@@ -1364,6 +1382,10 @@ function mapBase() {
     if (mapView.riverW) { g.lineWidth = mapView.riverW * d; g.stroke(mapView.water); }
     g.fill(mapView.lakeP);
   }
+  if (mapView.rail) {
+    g.strokeStyle = "rgba(30,30,34,0.85)"; g.lineWidth = 1.2 * d; g.stroke(mapView.rail);
+    g.lineCap = "butt"; g.lineWidth = 3.6 * d; g.setLineDash([1 * d, 3 * d]); g.stroke(mapView.rail); g.setLineDash([]); g.lineCap = "round";
+  }
   g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7 * d; g.stroke(mapView.road);
   g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);
   if (mapView.brid) { g.strokeStyle = "#b98a52"; g.lineWidth = 3 * d; g.lineCap = "butt"; g.stroke(mapView.brid); g.lineCap = "round"; } // bridges in wood brown
@@ -1390,6 +1412,10 @@ function menuFrame(cx, cy, cz, dt) {
 // than 80 uneven ones, and the phone stays cool, so it does not slow itself down after a few minutes. A screen of up
 // to 100 a second is left alone: half of that would be too few.
 const CAP_MS = 9.5;
+function playSteps() {
+  while (acc >= STEP) { behind = acc - STEP; step(); acc -= STEP; }
+  behind = 0;
+}
 function tick(ts) {
   if (SETTINGS.cap60 && ts - last >= 0 && ts - last < CAP_MS) { requestAnimationFrame(tick); return; }
   const real = Math.max(0, (ts - last) / 1000); last = ts;
@@ -1399,7 +1425,7 @@ function tick(ts) {
   // after a long pause, do not try to catch up more than a quarter second; while the race stands still (paused on
   // your own) the time between steps stands still too, or the car would be drawn sliding back and forth between them
   if (!frozen()) acc = Math.min(acc + real, 0.25);
-  while (acc >= STEP) { step(); acc -= STEP; }
+  playSteps();
   render(acc / STEP, real);
   paceFps(real);
   requestAnimationFrame(tick);
