@@ -190,8 +190,35 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Björn", "Gulsparv", "Hjort", "Svala", "Tjäder", "Rödhake", "Svan", "Bäver"]);
-  for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (Björn has a cabin without a kit)
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin"]);
+  for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
+});
+
+test("tail lights that climb beside the rear window lie in one smooth curve, whole to their edge, and a cut-out cabin keeps the dark foot's colour", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => CARS.filter((d) => ["c30", "pillar"].includes(d.shape.tail) || ["estate", "wagon", "cross"].includes(d.shape.kit)).map((def) => {
+    const car = makeCar(def); let rough = 0, seams = 0, area = [0, 0];
+    // the biggest red patch on each side: how it catches the light follows its surface, but for a few slivers, and both sides are equally big
+    for (const [i, k] of [[0, -1], [1, 1]]) {
+      const red = car.body.children.filter((m) => m.material === car.tailM && m.position.x * k > 0.3 && m.geometry.userData.smooth), size = (m) => m.geometry.attributes.position.count, m = red.sort((a, b) => size(b) - size(a))[0], p = m.geometry.attributes.position, n = m.geometry.attributes.normal, v = (q, j) => new THREE.Vector3().fromBufferAttribute(q, j);
+      for (let j = 0; j < p.count; j += 3) { const a = v(p, j), f = v(p, j + 1).sub(a).cross(v(p, j + 2).sub(a)); area[i] += f.length() / 2; const l = f.length(); if (l > 1e-9 && f.normalize().dot(v(n, j).add(v(n, j + 1)).add(v(n, j + 2)).normalize()) < 0.5) rough += l / 4; }
+      // triangles that meet in a point share its normal there: no facets
+      const at = {}; for (let j = 0; j < p.count; j++) { const k = v(p, j).toArray().map((q) => q.toFixed(5)).join(), q = v(n, j); if (at[k] && at[k].dot(q) < 0.99) seams++; at[k] = at[k] || q; }
+    }
+    const c = car.shell[0].geometry.attributes.color, p = car.shell[0].geometry.attributes.position;
+    return { name: def.name, rough: rough / area[0], seams, area, even: Math.abs(area[0] - area[1]) < 1e-3, clad: def.shape.clad !== 2 || (!!c && c.count === p.count && new Set(Array.from(c.array, (q) => q.toFixed(1))).size > 1) };
+  }));
+  expect(r.map((c) => c.name)).toEqual(["Falk", "Grönfink", "Järv", "Gulsparv", "Säl", "Svan", "Bäver", "Hermelin"]);
+  for (const c of r) { expect(c, c.name).toMatchObject({ even: true, clad: true, seams: 0 }); expect(c.rough, c.name).toBeLessThan(0.01); expect(c.area[0], c.name).toBeGreaterThan(0.02); }
+});
+
+test("clear tail lights burn red only with the lights on", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const car = makeCar(CARS.find((d) => d.shape.ice === 2)), was = T.lamps, red = () => { car.body.children.forEach((m) => m.onBeforeRender()); return car.body.children.filter((m) => m.material === car.tailM && m.visible).length; };
+    T.lamps = 0; headLight.intensity = 0; const day = red(); T.lamps = 1; const night = red(); T.lamps = was; return { day, more: night - day };
+  });
+  expect(r.day).toBeGreaterThan(2); expect(r.more).toBe(2);
 });
 
 test("the classics' tail lights lie on the body, the heads stay under the roof and you look out through the side windows", async ({ page }) => {

@@ -16,13 +16,10 @@ Last checked against the code: 23 December 2026.
 
 - **The big rear-wheel-drive saloon** of the eighties with the red-block turbo: long, square and upright, a tall flat grille, rectangular lamps, lots of torque from low revs, sliding wide on its rear wheels. Its estate sister from the early nineties is built (*Svan*). A Swedish animal's name and no badges, like every car (`AGENTS.md`).
 
-- **Cars still to redraw or polish** (all of them looked at from the front, the rear and the side, 24 December 2026). *Älg*, *Uggla*, *Varg*, *Hjort*, *Räv*, *Lodjur* and *Örn* (`oldKit()` in `js/world.js`), *Björn* and *Rödhake* are done. What is left, the most visible first:
-  - *Falk* and *Grönfink*: the outer edge of the red lights beside the rear window is jagged (probably where the outline runs past the edge of the body: `patchGeo()` drops those triangles), the headlights look milky and the dark band under the rear window is wavy.
-  - *Hermelin* and *Säl*: the rear number plate has partly sunk into the tailgate. *Järv*: its clear rear lights show speckled reflections.
-  - *Gulsparv*, *Svan*, *Bäver* and *Svala*: the rear bumper is a big empty surface: a seam, a step or reflectors.
-  - *Mård*: the scoop and the seams on its bonnet look like loose lines; otherwise good.
-  - **A real cabin for the closed cars without one**: *Mård*, *Falk*, *Grönfink*, *Järv*, *Säl* and *Hermelin* show only two helmets behind the glass. `cabin: 1` in the shape gives a car without a `kit` the seats, dashboard and people of `kitCabin()`, as *Björn* has. Check that the game stays smooth on a phone.
-  - Photos of the real cars from the front, the rear and the side help most, as with *Hermelin*.
+- **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk* and *Grönfink* after photos. Left to try some day:
+  - *Falk* and *Grönfink*: the hollow round the rear number plate in the bumper.
+  - *Hermelin* and *Järv*: from high up a thin strip of paint shows under the rear window.
+  - Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
 
 ### Tracks
 
