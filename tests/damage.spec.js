@@ -297,10 +297,10 @@ test("the ice fishers of Arjeplog sit behind a snow wall: a car on the ice never
   expect(r.touched).toBe(0);
 });
 
-test("on a classic the turn signals break too, and the keel on Uggla's bonnet dents with it and comes back whole", async ({ page }) => {
+test("on the redrawn cars the turn signals break too, and the keel on Uggla's bonnet dents with it and comes back whole", async ({ page }) => {
   const r = await page.evaluate(() => {
     const res = {};
-    for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv"]) {
+    for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv", "Lodjur", "Örn", "Björn"]) {
       const c = makeCar(CARS.find((d) => d.name === name), ""), orange = c.lamps[3], own = c.body.children.filter((m) => m.material === orange);
       const all = own.length, moved = (m) => { const p = m.geometry.attributes.position.array, o = m.userData.orig; let d = 0; for (let i = 0; i < p.length; i++) d = Math.max(d, Math.abs(p[i] - o[i])); return d; };
       const other = makeCar(CARS.find((d) => d.name === name), ""), dents = [];
@@ -317,7 +317,7 @@ test("on a classic the turn signals break too, and the keel on Uggla's bonnet de
     }
     return res;
   });
-  for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv"]) { expect(r[name].all, name).toBeGreaterThan(0); expect(r[name].broken, name).toBeGreaterThan(0); }
+  for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv", "Lodjur", "Örn", "Björn"]) { expect(r[name].all, name).toBeGreaterThan(0); expect(r[name].broken, name).toBeGreaterThan(0); }
   expect(r.keel.bent).toBeGreaterThan(0.05);
   expect(r.keel).toMatchObject({ shared: false, back: 0 });
   expect(r.lampsBack).toBe(true);
