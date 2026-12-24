@@ -942,30 +942,44 @@ function roundCorners(pts, k = 0.2, times = 2) {
   for (; times-- > 0; k = 0.25) pts = pts.flatMap((a, i) => { const b = pts[(i + 1) % pts.length]; return [a.map((v, j) => v + (b[j] - v) * k), a.map((v, j) => b[j] + (v - b[j]) * k)]; });
   return pts;
 }
+/** The skin with every step in it bridged over `over` metres and then evened out, so that a lamp that runs from the body
+ * onto the glasshouse lies in one smooth curve; a little past the body's edge it goes on as at that edge. */
+function smoothSkin(skin, over) {
+  const ring = (r, n) => Array.from({ length: n }, (_, i) => [Math.cos(i * 2 * Math.PI / n) * r, Math.sin(i * 2 * Math.PI / n) * r]), wide = ring(over, 12).concat(ring(over / 2, 6)), near = ring(over * 0.9, 10).concat(ring(over * 0.45, 6)), done = new Map();
+  const bridge = (u, y) => {
+    const key = Math.round(u * 250) + "," + Math.round(y * 250); if (done.has(key)) return done.get(key);
+    let d = skin(u, y); const all = wide.map(([a, b]) => skin(u + a, y + b)).filter((e) => e != null);
+    if (d == null && all.length) d = Math.min(...all);
+    if (d != null) { const d0 = d; for (const e of all) if (e > d && e < d0 + 0.2) d = e; }
+    done.set(key, d); return d;
+  };
+  return (u, y) => { const d = bridge(u, y); if (d == null) return null; let s = d * 2, w = 2; for (const [a, b] of near) { const e = bridge(u + a, y + b); if (e != null && Math.abs(e - d) < 0.25) { s += e; w++; } } return s / w; };
+}
 /** The patch: outline and hole in [u, y], `lift` metres above the skin (less at its edge, so that it looks set in);
  * `rim`: the share of that lift at its edge; `fine` metres: how closely it follows the body;
  * `over` metres: it bridges a step in the body that wide instead of folding into it. */
 function patchGeo(skin0, yaw, outline, hole, lift, over = 0, fine = over ? 0.045 : 0.07, rim = 0.6) {
-  const skin = !over ? skin0 : (u, y) => { let d = skin0(u, y); if (d != null) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) { const e = skin0(u + a * over, y + b * over); if (e != null && e > d && e < d + 0.2) d = e; } return d; };
+  const skin = !over ? skin0 : smoothSkin(skin0, over);
   const cs = Math.cos(yaw), sn = Math.sin(yaw), path = (P, s) => { P.forEach(([u, y], i) => (i ? s.lineTo(u, y) : s.moveTo(u, y))); return s; };
   const sh = path(outline, new THREE.Shape()); if (hole) sh.holes.push(path(hole, new THREE.Path()));
-  const flat = fineGeo(new THREE.ShapeGeometry(sh), fine).attributes.position.array, out = [], uv = [], us = outline.map((q) => q[0]), ys = outline.map((q) => q[1]);
+  const flat = fineGeo(new THREE.ShapeGeometry(sh), fine).attributes.position.array, out = [], uv = [], nor = [], us = outline.map((q) => q[0]), ys = outline.map((q) => q[1]);
   const a = Math.min(...us), w = Math.max(...us) - a, b = Math.min(...ys), h = Math.max(...ys) - b, key = (u, y) => Math.round(u * 5e3) + "," + Math.round(y * 5e3), edge = new Set(outline.concat(hole || []).map((q) => key(q[0], q[1])));
   for (let i = 0; i < flat.length; i += 9) {
     const V = [0, 3, 6].map((k) => { const u = flat[i + k], y = flat[i + k + 1], d = skin(u, y); return d == null ? null : [u, y, d + (edge.has(key(u, y)) ? lift * rim : lift)]; });
     if (V.includes(null)) continue; // past the edge of the body
-    for (const [u, y, d] of V) { out.push(u * cs + d * sn, y, -u * sn + d * cs); uv.push((u - a) / w, (y - b) / h); }
+    for (const [u, y, d] of V) { out.push(u * cs + d * sn, y, -u * sn + d * cs); uv.push((u - a) / w, (y - b) / h); if (over) { const e = 0.012, at = (p, q) => { const r = skin(p, q); return r == null ? d - lift : r; }, gu = (at(u - e, y) - at(u + e, y)) / (2 * e), gy = (at(u, y - e) - at(u, y + e)) / (2 * e), l = Math.hypot(gu, gy, 1); nor.push((gu * cs + sn) / l, gy / l, (cs - gu * sn) / l); } }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  return creaseNormals(g, 50);
+  if (!over) return creaseNormals(g, 50);
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.userData.smooth = true; return g; // over a smoothed skin: straight from its slope, so thin triangles do not glitter
 }
 /** Cuts an opening straight down into what faces up above yMin: a cabin in a car's body. poly: its outline seen from
  * above, [x, z] points in order round a shape without dents. */
 function holeGeo(g, poly, yMin) {
-  const p = g.attributes.position.array, out = [], area = poly.reduce((s, a, i) => { const b = poly[(i + 1) % poly.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0), way = Math.sign(area);
+  const p = g.attributes.position.array, tint = g.attributes.color && g.attributes.color.array, out = [], area = poly.reduce((s, a, i) => { const b = poly[(i + 1) % poly.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0), way = Math.sign(area);
   const fan = (P) => { for (let i = 1; i < P.length - 1; i++) out.push(...P[0], ...P[i], ...P[i + 1]); };
   for (let i = 0; i < p.length; i += 9) {
-    const T = [0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2]]), [a, b, c] = T;
+    const T = [0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2], ...(tint ? tint.slice(i + k, i + k + 3) : [])]), [a, b, c] = T;
     const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if (Math.max(a[1], b[1], c[1]) < yMin || ny < 0.3 * Math.hypot(nx, ny, nz)) { fan(T); continue; }
     let rest = T; const keep = [];
@@ -979,7 +993,9 @@ function holeGeo(g, poly, yMin) {
     }
     if (rest.length > 2) keep.forEach(fan); else fan(T); // nothing of it lies in the opening: whole, as it was
   }
-  const r = new THREE.BufferGeometry(); r.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); return creaseNormals(r, 38);
+  const r = new THREE.BufferGeometry(), n = tint ? 6 : 3; r.setAttribute("position", new THREE.Float32BufferAttribute(tint ? out.filter((_, i) => i % n < 3) : out, 3));
+  if (tint) r.setAttribute("color", new THREE.Float32BufferAttribute(out.filter((_, i) => i % n > 2), 3)); // the dark foot of a clad body keeps its colour
+  return creaseNormals(r, 38);
 }
 /** A strip with the cross-section sec ([out, y] points, from top to bottom) drawn along a path of [x, z, nx, nz] points
  * (nx, nz points outwards): a bumper round a car's nose, a rubbing strip, a sill. Closed at both ends. */
@@ -996,7 +1012,9 @@ function mirrorGeo(g) {
   const m = g.clone(), p = m.attributes.position.array, u = m.attributes.uv.array;
   for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { p[i + k * 3] *= -1; }
   for (let i = 0; i < p.length; i += 9) { for (let k = 0; k < 3; k++) { const q = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = q; } const j = i / 9 * 6; for (let k = 0; k < 2; k++) { const q = u[j + 2 + k]; u[j + 2 + k] = u[j + 4 + k]; u[j + 4 + k] = q; } }
-  return creaseNormals(m, 50);
+  if (!g.userData.smooth) return creaseNormals(m, 50);
+  const n = m.attributes.normal.array; for (let i = 0; i < n.length; i += 9) for (const [a, b] of [[0, 0], [3, 6]]) for (let k = 0; k < 3; k++) { const f = k ? 1 : -1, q = n[i + a + k]; n[i + a + k] = f * n[i + b + k]; if (a !== b) n[i + b + k] = f * q; }
+  return m;
 }
 
 function tyreGeo(R, w, low) { // low: a low-profile tyre, for a bigger rim (rimGeo() with fill 0.75)

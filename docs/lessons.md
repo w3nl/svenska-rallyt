@@ -256,3 +256,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   and low hills, and put something in the open land (granite, junipers).
 - **A small tile shows as a pattern far away.** The rock's 6 m tile made squares on Stekenjokk's peaks. `LK_GROUND` in `look.js`
   mixes in two much bigger, turned tiles from 60 m on.
+- **A lamp laid over a step in the body needs a smoothed skin.** The tail lights beside a rear window ran from the body onto
+  the narrower glasshouse; following that step point by point gave ragged edges and glittering facets. `smoothSkin()` in
+  `look.js` bridges and evens out the step first and gives the normals from that curve, so thin triangles do not show.
