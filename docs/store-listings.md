@@ -63,7 +63,7 @@ RACE TOGETHER
 Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one.
 
 EARN POINTS, BUILD YOUR CAR
-Every race you finish pays points: the faster, the more, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
+Every race you finish pays points: more the faster you drive, for every computer opponent you beat and on hard, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
 
 THREE LAPS AGAINST THE CLOCK
 Race alone against your best lap on each track, without internet.
@@ -116,7 +116,7 @@ SAMEN RACEN
 Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee.
 
 VERDIEN PUNTEN, BOUW JE AUTO
-Elke race die je uitrijdt levert punten op: hoe sneller, hoe meer, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
+Elke race die je uitrijdt levert punten op: meer als je sneller rijdt, voor elke computertegenstander die je voorblijft en op moeilijk, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
 
 DRIE RONDES TEGEN DE KLOK
 Race alleen tegen je beste ronde op elke baan, zonder internet.
@@ -169,7 +169,7 @@ KÖR TILLSAMMANS
 Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa.
 
 TJÄNA POÄNG, BYGG DIN BIL
-Varje lopp du kör klart ger poäng: ju snabbare, desto fler, och skador kostar några. Köp däck, motortrimning, en vinge eller lack i garaget. Alla bilar är gratis, och poäng får du bara genom att köra, aldrig för pengar.
+Varje lopp du kör klart ger poäng: fler ju snabbare du kör, för varje datorstyrd motståndare du slår och på svår, och skador kostar några. Köp däck, motortrimning, en vinge eller lack i garaget. Alla bilar är gratis, och poäng får du bara genom att köra, aldrig för pengar.
 
 TRE VARV MOT KLOCKAN
 Kör ensam mot ditt bästa varv på varje bana, utan internet.

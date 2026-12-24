@@ -565,7 +565,7 @@ function beginRace(lv, order, id, ago = 0) {
   placeRivals(); // on your own: the opponents (rivals.js), with you behind them on the grid
   const slot = RIVALS.length ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
-  Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
+  Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false, diff: "" });
   C = myTunedCar(); // on your own with what you bought for it, in a room as it comes
   resetDebris(); // snowmen and hay bales back where they stood
   repairCar();
@@ -605,7 +605,8 @@ function finish() {
   sfx("finish"); statRace();
   st.total = total; NET.mine = { total, best };
   // before winLamps(), which builds the car again, whole and clean
-  st.points = racePoints(T.len * raceLaps() / 1000, total, carHealth()); earnPoints(st.points);
+  const beaten = RIVALS.length ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
+  st.points = racePoints(T.len * raceLaps() / 1000, total, carHealth(), beaten, netOn() ? "normal" : st.diff || SETTINGS.difficulty); earnPoints(st.points);
   st.prize = winLamps();
   mode = "result"; document.body.classList.add("inmenu"); showResult();
 }
@@ -815,6 +816,7 @@ function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
   st.wt = (st.wt || 0) + dt; // the wind's clock (its gusts)
   const ctl = st.running && mode === "race" && !st.sunk;
+  if (st.running && st.diff !== SETTINGS.difficulty) st.diff = st.diff ? easier(st.diff, SETTINGS.difficulty) : SETTINGS.difficulty; // the easiest you drove on, from Go
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
 

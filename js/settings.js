@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 76;
+const GAME_VERSION = 77;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -65,15 +65,18 @@ if (!CAMS[SETTINGS.camera]) SETTINGS.camera = SETTINGS_DEFAULT.camera;
 // The difficulty, one choice for two things. How well the opponents drive (rivals.js): bend, the share of the grip they
 // dare to use, pull, of the engine, and slip, mistakes a minute. And how much your own car suffers (collide.js,
 // stepCar()): hurt, how fast it bends, and slow, how much of its pull that costs. In a room everyone drives on normal, so
-// nobody has the softer car.
+// nobody has the softer car. And what a race pays (racePoints() in garage.js), as a share of the points for your speed:
+// beat, for every opponent you stay ahead of, and extra, on top whatever your place.
 const DIFFICULTY = {
-  easy: { bend: 0.42, pull: 0.68, slip: 1.2, hurt: 0.4, slow: 0.4 },
-  normal: { bend: 0.63, pull: 0.83, slip: 0.6, hurt: 1, slow: 1 },
-  hard: { bend: 0.95, pull: 1, slip: 0.15, hurt: 1.5, slow: 1.2 }
+  easy: { bend: 0.42, pull: 0.68, slip: 1.2, hurt: 0.4, slow: 0.4, beat: 0.04, extra: 0 },
+  normal: { bend: 0.63, pull: 0.83, slip: 0.6, hurt: 1, slow: 1, beat: 0.08, extra: 0 },
+  hard: { bend: 0.95, pull: 1, slip: 0.15, hurt: 1.5, slow: 1.2, beat: 0.12, extra: 0.25 }
 };
 const RIVAL_COUNTS = [0, 1, 3, 5, 7];
 if (!Object.prototype.hasOwnProperty.call(DIFFICULTY, SETTINGS.difficulty)) SETTINGS.difficulty = "normal";
 if (!RIVAL_COUNTS.includes(SETTINGS.rivalCount)) SETTINGS.rivalCount = 3;
+// the easier of two: a race pays for the easiest it was driven on, so switching to hard before the finish gains nothing
+function easier(a, b) { const all = Object.keys(DIFFICULTY); return all[Math.min(all.indexOf(a), all.indexOf(b))]; }
 function hardness() { return DIFFICULTY[netOn() ? "normal" : SETTINGS.difficulty]; }
 // the button under Start: each press is the next difficulty
 function difficultyInfo() {
