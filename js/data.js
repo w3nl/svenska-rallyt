@@ -82,7 +82,7 @@ const TIMES = {
 // to, side], …] (rows of wooden houses along the road): js/coast.js,
 // banks (high ploughed snowbanks along the whole road that a car can lean on), fires (a bonfire behind every crowd), torches
 // [[from, to], …] (little flames on both sides, along the ice road), timber [[u, side], …] (stacks of logs): js/winter.js,
-// sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea).
+// sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea; "wide": groups of trees with a view between them, low hills, granite and junipers).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -134,6 +134,8 @@ function smooth01(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * 
 // an open pit (pit { x, z, r, floor, deep, yard }): how far below the rim the road lies at a point, from 0 at r metres from
 // the middle down to -deep at floor metres (the land and what stands there: js/mine.js)
 function pitDrop(P, x, z) { return -P.deep * Math.max(0, Math.min(1, (P.r - Math.hypot(x - P.x, z - P.z)) / (P.r - P.floor))); }
+// a lap's hills that leave the stretch round the start flat
+const lapHills = (u) => smooth01((u - 0.08) / 0.08) * smooth01((0.93 - u) / 0.08);
 const LEVELS = {
   smaland: {
     name: "Småland", season: "sommar", seed: 11,
@@ -141,7 +143,8 @@ const LEVELS = {
     route: [[300, -270, 70], [-220, -275, 90], [-420, -170, 70], [-360, -40, 40], [-430, 70, 45], [-310, 170, 40], [-380, 300, 45], [-130, 290, 60],
       [-75, 110, 19], [-25, 110, 19], [20, 300, 55], [260, 290, 60], [230, 150, 40], [380, 60, 50], [420, -130, 70]],
     river: { a: 0.05, off: -30, w: 5, col: 0x3f7fa6, bridge: "wood" },
-    forest: 1, wind: [225, 3.5]
+    rise: (u) => lapHills(u) * (7 * Math.sin((u - 0.1) * Math.PI * 7) + 3 * Math.sin(u * Math.PI * 17)), hills: 24,
+    village: [[0.604, 0.642, 1], [0.604, 0.642, -1]], forest: 1, wind: [225, 3.5]
   },
   varmland: {
     name: "Värmland", season: "vinter", seed: 29,
@@ -149,7 +152,8 @@ const LEVELS = {
     route: [[360, -240, 100], [-260, -270, 130], [-430, -120, 90], [-380, 120, 110], [-420, 250, 22], [-370, 290, 22], [-250, 140, 60],
       [-100, 200, 80], [20, 300, 60], [200, 260, 70], [240, 170, 22], [290, 195, 22], [420, 300, 25], [430, -60, 80]],
     river: { a: 0.05, off: 50, w: 7, col: 0x35586c, bridge: "wood" },
-    forest: 1, wind: [20, 5]
+    rise: (u) => lapHills(u) * (8 * Math.sin((u - 0.1) * Math.PI * 6) + 3 * Math.sin(u * Math.PI * 15)), hills: 26,
+    banks: true, walls: [], timber: [[0.252, 1], [0.56, -1], [0.848, 1]], forest: 1, wind: [20, 5]
   },
   // the fells in late summer: a gravel road that climbs up a ladder of hairpins, through a tunnel in the ridge and
 // down again, over a mountain river on two wooden bridges
@@ -195,7 +199,7 @@ LEVELS.hogakusten = {
   route: [[360, -240, 70], [-180, -280, 80], [-380, -180, 60], [-430, 20, 80], [-330, 160, 45], [-400, 280, 60], [-150, 300, 60],
     [-80, 150, 30], [40, 220, 40], [200, 310, 60], [420, 200, 60], [330, 40, 40], [420, -80, 50]],
   rise: (u) => 10 * Math.sin(u * Math.PI * 4 + 1.4) + 5 * Math.sin(u * Math.PI * 10 + 0.3),
-  hills: 34, peaks: 70, pines: 0.7, sea: true,
+  hills: 34, peaks: 70, pines: 0.7, sea: true, seaview: "wide", coast: 80, skerries: true, boathouses: true,
   tunnels: [[0.4, 0.46], [0.6, 0.66]], river: { a: 0.4, off: -20, w: 9, col: 0x3d6f8e, bridge: "arch" },
   clouds: 0.8, forest: 0.9, wind: [95, 14]
 };
@@ -327,7 +331,7 @@ LEVELS.roslagen = {
   rise: (u) => 2 + 9 * smooth01((u - 0.045) / 0.12) + 17 * smooth01((u - 0.18) / 0.08) - 26 * smooth01((u - 0.27) / 0.09) +
     12 * smooth01((u - 0.425) / 0.07) - 12 * smooth01((u - 0.6) / 0.1) + 9 * smooth01((u - 0.73) / 0.06) -
     9 * smooth01((u - 0.88) / 0.08) + 1.5 * Math.sin(u * Math.PI * 30),
-  hills: 18, pines: 0.85, sea: true, shore: true, seaCol: 0x3f86ad, coast: 70, skerries: true, boathouses: true, lighthouse: true,
+  hills: 18, pines: 0.85, sea: true, shore: true, seaview: "wide", seaCol: 0x3f86ad, coast: 48, skerries: true, boathouses: true, lighthouse: true,
   tunnels: [[0.503, 0.515]], river: { a: 0, off: -150, w: 6, col: 0x3a6a88, bridge: "wood" }, forest: 0.8, wind: [95, 8]
 };
 // Österlen in Skåne in May, the far south: a point-to-point stage of some 11 km between the castle and the Baltic. Big

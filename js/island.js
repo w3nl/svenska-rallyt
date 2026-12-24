@@ -62,16 +62,17 @@ function soundMap() {
 const alvarK = (x, z) => smooth01((Math.sin(x * 0.021 + T.seed) * Math.sin(z * 0.017 + 1) + 0.6 * Math.sin((x + z) * 0.043) * Math.sin((x - z) * 0.031) - 0.05) * 2.2);
 
 // the heath: slabs of pale limestone in the bare patches and low creeping junipers (flat things: a car drives over them)
-function* placeAlvar(ok, add) {
+// (also the granite and junipers on an open coast, seaview "wide": their own colour, and fewer)
+function* placeAlvar(ok, add, stone = 0xa9a393, most = 5200, shrubs = 900) {
   const r = ownRnd(500 + T.seed), slabs = [], bushes = [];
-  for (let n = 0; n < 90000 && (slabs.length < 5200 || bushes.length < 900); n++) {
+  for (let n = 0; n < 90000 && (slabs.length < most || bushes.length < shrubs); n++) {
     if (n % 300 === 0) yield;
     const j = Math.floor(r() * M), s = S[j], u = r(), o = (W / 2 + 5 + u * u * 95) * (r() < 0.5 ? -1 : 1), x = s.x + s.nx * o, z = s.z + s.nz * o, k = alvarK(x, z), bush = r() < 0.3;
-    if (bush ? k > 0.4 || bushes.length >= 900 : k < 0.35 || slabs.length >= 5200) continue;
+    if (bush ? k > 0.4 || bushes.length >= shrubs : k < 0.35 || slabs.length >= most) continue;
     if (!ok(x, z, j) || roadDist(x, z) < W / 2 + 4.6) continue;
     (bush ? bushes : slabs).push([x, groundY(x, z), z, (bush ? 0.6 : 0.8) + r() * 1.5, r() * 6]);
   }
-  const slab = add(new THREE.InstancedMesh(boulderGeo(2, 6, 0.35), mat(0xa9a393, { tex: "rock", tm: 1.8, tn: 1.6, round: true }), slabs.length)); slab.name = "limestone"; slab.receiveShadow = true;
+  const slab = add(new THREE.InstancedMesh(boulderGeo(2, 6, 0.35), mat(stone, { tex: "rock", tm: 1.8, tn: 1.6, round: true }), slabs.length)); slab.name = "limestone"; slab.receiveShadow = true;
   slabs.forEach(([x, y, z, q, a], i) => { dummy.position.set(x, y + 0.01, z); dummy.rotation.set(0, a, 0); dummy.scale.set(q * 1.4, 0.13 + (i % 5) * 0.03, q * 0.9); dummy.updateMatrix(); slab.setMatrixAt(i, dummy.matrix); });
   yield;
   const bush = add(new THREE.InstancedMesh(crownGeo([[0, 0.12, 0, 0.75, 0.34, 9, 1.1], [0.5, 0.1, 0.3, 0.5, 0.25, 5, 0.9]], 14), leafMat("pine", 0xffffff, { sway: 0.02 }), bushes.length)); bush.name = "junipers"; bush.castShadow = bush.receiveShadow = true;
