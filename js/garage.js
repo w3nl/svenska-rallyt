@@ -61,9 +61,12 @@ function garage() {
   return g;
 }
 function changeGarage(f) {
-  garageTodo.push(f);
-  if (store.set("garage", JSON.stringify(garage()))) garageTodo = [];
+  garageTodo.push(f); saveGarage();
 }
+// tried again now and then, and when the page is left: the points are kept as soon as the storage works, without another race
+function saveGarage() { if (garageTodo.length && store.set("garage", JSON.stringify(garage()))) garageTodo = []; }
+setInterval(saveGarage, 5000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveGarage(); });
 function partsOf(def) { return garage().cars[def.name] || cleanParts(def, null); }
 
 // A car as it leaves the garage: a copy of its entry in CARS with everything on it. `fast` false: only what you see.

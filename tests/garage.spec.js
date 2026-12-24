@@ -192,3 +192,14 @@ test("odd values in the storage or from another player count as nothing and neve
   expect(await page.evaluate(() => garage())).toEqual({ points: 0, cars: { Lodjur: { off: [], paints: [], paint: 0, tyres: 2 } } });
   expect(await page.evaluate((o) => cleanParts(CARS[0], { spoiler: JSON.parse(o), rims: 1 }), odd)).toEqual({ off: [], paints: [], paint: 0, rims: 1 });
 });
+
+test("points that could not be saved are stored by themselves once the storage works again", async ({ page }) => {
+  await open(page, { garage: '{"points":1000,"cars":{}}' });
+  const before = await page.evaluate(() => {
+    window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error("full"); };
+    earnPoints({ got: 700 }); return { shown: garage().points, stored: JSON.parse(localStorage["rallyt-garage"]).points };
+  });
+  expect(before).toEqual({ shown: 1700, stored: 1000 });
+  await page.evaluate(() => { Storage.prototype.setItem = window.realSet; }); // nothing earned or bought after this
+  await expect.poll(() => page.evaluate(() => [JSON.parse(localStorage["rallyt-garage"]).points, garageTodo.length]), { timeout: 15000 }).toEqual([1700, 0]);
+});
