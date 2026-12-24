@@ -269,7 +269,7 @@ $("next").onclick = () => setCar(carI + 1);
 let starting = false;
 async function goRace() {
   if (starting) return;
-  if (typeof wantIntro === "function" && wantIntro() && canStart()) { clearTimeout(pickT); pickT = covered = 0; openIntro(goRace); return; }
+  if (typeof wantIntro === "function" && wantIntro() && canStart()) { clearTimeout(pickT); pickT = covered = 0; const cup = cupNext; openIntro(() => { cupNext = cup; goRace(); }); return; } // (the intro ends in the menu, which clears cupNext)
   if (canStart() && (!worldReady(level) || warmLeft())) { // something is still to be done: a picture of the track meanwhile
     starting = true;
     const from = performance.now();
@@ -461,7 +461,8 @@ function peerList(L) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel", "garagePanel", "cupPanel"];
-function showPanel(id) { PANELS.forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
+let cupNext = null; // the championship whose next stage starts now (cup.js)
+function showPanel(id) { PANELS.forEach((p) => opt(p, (el) => (el.hidden = p !== id))); $("menu").hidden = !id; }
 
 // Which race the room is in. Every race has a key "epoch:starter": an epoch (a counter) and the id of the player
 // who started it. A new start takes an epoch one higher than any this player has seen (in start, hello or pos), so
@@ -564,7 +565,7 @@ function watchInfo() {
 function beginRace(lv, order, id, ago = 0) {
   NET.race = NET.began = id || ""; NET.startAt = performance.now() - ago * 1000; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true); else ensureWorld();
-  st.cup = netOn() ? null : cupNext; cupNext = null; st.cupDents = []; // a stage of the championship (cup.js)
+  st.cup = netOn() ? null : cupNext; cupNext = null; st.cupDents = []; st.cupRows = st.cupGot = null; // a stage of the championship (cup.js)
   placeRivals(); // on your own: the opponents (rivals.js), with you behind them on the grid
   const slot = RIVALS.length ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
@@ -594,7 +595,7 @@ function toMenu() {
   statSave(); saveGarage();
   if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
   const wasRacing = racingNow() || mode === "result", cup = st.cup;
-  st.cup = cupNext = null;
+  st.cup = cupNext = st.cupRows = null;
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = ""; clearRivals();
   document.body.classList.remove("watching"); NET.watch = "";
   NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
@@ -640,6 +641,7 @@ function resultRows() {
 // The result screen: everyone who finished, then the racers of this race still on the track (in the room, no
 // result yet), furthest first, with their lap; it is drawn again whenever a result or a position comes in
 function standings() {
+  if (st.cupRows) return st.cupRows; // a stage of the championship: everyone's result is known (cupRest() in cup.js)
   const driving = (NET.order || []).filter((id) => NET.peers[id] && !NET.results[id]).map((id) => {
     const p = NET.peers[id], c = p.cur && p.cur.r === NET.res ? p.cur : null;
     return { name: p.name || t("player"), driving: true, lap: c ? Math.min(c.l, LAPS) : 1, i: c ? c.i : 0, prog: c ? progress(c.l, c.i, false) : 0 };

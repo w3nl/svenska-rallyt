@@ -58,6 +58,7 @@ function garage() {
   let o = null; try { o = JSON.parse(store.get("garage", "null")); } catch (_) { /* broken: start again */ }
   const g = { points: wholeNum(o && o.points, 1e9), cars: {} };
   for (const c of CARS) if (o && o.cars && Object.prototype.hasOwnProperty.call(o.cars, c.name)) g.cars[c.name] = cleanParts(c, o.cars[c.name]);
+  g.cup = typeof cupClean === "function" ? cupClean(o && o.cup) : o && o.cup; // the championship (cup.js), in the same record: a repair and its price are stored together
   for (const f of garageTodo) f(g);
   return g;
 }
@@ -180,7 +181,7 @@ function openGarage() { garageTab = "fast"; mode = "garage"; showPanel("garagePa
 function closeGarage() { mode = "menu"; showPanel("choose"); onNetChange(); $("garageBtn").focus({ preventScroll: true }); }
 // bought or earned in another tab of the game
 addEventListener("storage", (e) => {
-  if (e.key !== "rallyt-garage" || (mode !== "menu" && mode !== "garage")) return;
-  buildMyCar(); if (mode === "garage") buildGarage();
+  if (e.key !== "rallyt-garage" || (mode !== "menu" && mode !== "garage" && mode !== "cup")) return;
+  buildMyCar(); if (mode === "garage") buildGarage(); if (mode === "cup") refreshCup();
 });
 // @license-end

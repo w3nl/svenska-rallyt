@@ -101,16 +101,17 @@ test("broken storage starts without a run, full storage still lets you drive one
     const out = {};
     cupBegin("winter"); const good = cupRead().run;
     const bad = [null, 5, { ...good, key: "constructor" }, { ...good, foes: [] }, { ...good, car: "x" }, { ...good, done: [["me"]] }, { ...good, diff: "toString" }];
-    out.bad = bad.map((run) => { localStorage.setItem("rallyt-cup", JSON.stringify({ run, best: { winter: -1 } })); const o = cupRead(); return [o.run, Object.keys(o.best).length]; });
-    localStorage.setItem("rallyt-cup", "{oops"); out.oops = cupRead().run;
+    out.bad = bad.map((run) => { localStorage.setItem("rallyt-garage", JSON.stringify({ points: 5, cars: {}, cup: { run, best: { winter: -1 } } })); const o = cupRead(); return [o.run, Object.keys(o.best).length]; });
+    localStorage.setItem("rallyt-garage", "{oops"); out.oops = cupRead().run;
     const set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error("full"); };
     cupBegin("mountain"); out.full = cupRead().run.key; Storage.prototype.setItem = set;
+    saveGarage(); out.later = garageTodo.length === 0 && JSON.parse(localStorage["rallyt-garage"]).cup.run.key; // stored as soon as it can be
     out.stages = Object.values(CUPS).flatMap((c) => c.stages).filter((s) => !Object.prototype.hasOwnProperty.call(LEVELS, s));
     out.pts = CUP_PTS.length === CUP_FOES + 1;
     return out;
   });
   expect(r.bad.every((x) => x[0] === null && x[1] === 0)).toBe(true);
-  expect(r).toMatchObject({ oops: null, full: "mountain", stages: [], pts: true });
+  expect(r).toMatchObject({ oops: null, full: "mountain", later: "mountain", stages: [], pts: true });
 });
 
 test("the championship fits on a phone and speaks three languages", async ({ page }) => {
@@ -123,4 +124,59 @@ test("the championship fits on a phone and speaks three languages", async ({ pag
     expect(await page.evaluate(() => $("cupPanel").scrollWidth <= $("cupPanel").clientWidth)).toBe(true);
     await expect(page.locator("#cupBack")).toBeAttached();
   }
+});
+
+test("the order of a stage is final when you finish, however soon you leave, and they drive on in the picture", async ({ page }) => {
+  await seed(page);
+  await page.locator("#cupBtn").click(); await page.locator('[data-cup="winter"]').click();
+  await open(page);
+  const r = await page.evaluate(() => {
+    const at = performance.now(); stage(1); const ms = performance.now() - at;
+    const rows = st.cupRows, order = cupRead().run.done[0].join(), driving = RIVALS.filter((x) => !x.done).length;
+    run(5 * 60); showResult(); const later = cupRead().run.done[0].join();
+    return { ms, all: rows.length === 6 && rows.every((x) => !x.driving && x.total > 0), sorted: rows.every((x, i) => !i || rows[i - 1].total <= x.total), me: rows.findIndex((x) => x.me),
+      ids: order === rows.map((x) => (x.me ? "me" : x.id)).join(), driving, same: later === order, shown: document.querySelectorAll("#result .standings li.driving").length };
+  });
+  console.log("the rest driven to the finish in", Math.round(r.ms), "ms (with the world)");
+  expect(r).toMatchObject({ all: true, sorted: true, me: 1, ids: true, driving: 4, same: true, shown: 0 });
+});
+
+test("another tab that finished the stage first keeps its result; the prize and a repair are stored with the points or not at all", async ({ page }) => {
+  await seed(page);
+  await page.locator("#cupBtn").click(); await page.locator('[data-cup="winter"]').click();
+  await open(page);
+  const r = await page.evaluate(() => {
+    const out = {}, set = Storage.prototype.setItem, kept = () => JSON.parse(localStorage["rallyt-garage"]), id = cupRead().run.id;
+    // the other tab wins this stage while you drive it
+    const first = ["me", "rival4", "rival3", "rival2", "rival1", "rival0"], fin = finish;
+    finish = () => { cupChange(id, (x) => { if (!x.done.length) x.done.push(first.slice()); }); fin(); };
+    stage(3); showResult(); finish = fin;
+    out.kept = cupRead().run.done.map((d) => d.join()).join("|") === first.join(); out.line = $("resultBody").textContent.includes("stage 1");
+    toMenu();
+    // full storage: neither the repair nor its price is stored; both are as soon as it can be
+    cupChange(id, (x, g) => { x.dmg.f = 0.5; g.points = 400; });
+    Storage.prototype.setItem = () => { throw new Error("full"); };
+    cupRepair("front"); out.seen = [garage().points, cupRead().run.dmg.f]; out.old = [kept().points, kept().cup.run.dmg.f];
+    Storage.prototype.setItem = set; saveGarage(); out.now = [kept().points, kept().cup.run.dmg.f];
+    // the same for the prize
+    cupChange(id, (x) => { while (x.done.length < 3) x.done.push(first.slice()); });
+    Storage.prototype.setItem = () => { throw new Error("full"); };
+    cupSettle(); out.unpaid = [kept().points, kept().cup.run.paid]; Storage.prototype.setItem = set; saveGarage(); cupSettle();
+    out.paid = [kept().points, kept().cup.run.paid, kept().cup.best.winter];
+    return out;
+  });
+  expect(r).toEqual({ kept: true, line: false, seen: [250, 0], old: [400, 0.5], now: [250, 0], unpaid: [250, false], paid: [1750, true, 1] });
+});
+
+test("the intro before the very first race still leads into the stage, and a page from before the championship still works", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => { localStorage.removeItem("rallyt-intro"); });
+  await page.locator("#cupBtn").click(); await page.locator('[data-cup="winter"]').click();
+  await page.locator("#cupGo").click();
+  await page.waitForFunction(() => mode === "intro", null, { timeout: 60000 });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => skipIntro());
+  await page.waitForFunction(() => mode === "race", null, { timeout: 90000 });
+  expect(await page.evaluate(() => [st.cup && st.cup.key, level, RIVALS.length])).toEqual(["winter", "torsby", 5]);
+  expect(await page.evaluate(() => { toMenu(); closeCup(); $("cupPanel").remove(); showPanel("settings"); showPanel("choose"); return $("choose").hidden; })).toBe(false);
 });

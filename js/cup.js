@@ -11,6 +11,7 @@ const CUPS = {
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];
 const CUP_PRIZE = [1500, 900, 500]; // garage points for the first three at the end, times how hard it was
 const CUP_DENTS = 60; // dents kept from stage to stage
+const CUP_REST = 900; // seconds that the others may still need after you
 // The service: what it can repair, how bad that is (0 … 1) and what all of it would cost
 const CUP_FIX = {
   front: { price: 300, bad: (d) => d.f, fix: (d) => { d.f = 0; }, zones: ["f"] },
@@ -20,15 +21,16 @@ const CUP_FIX = {
 };
 
 // ---------- what is kept ----------
-// { run, best }: the run going on (null: none) and the best place in each championship
-let cupKept = null; // what could not be stored (full, blocked): kept for as long as the page is open
-function cupRead() {
-  if (cupKept) return cupKept;
-  let o = null; try { o = JSON.parse(store.get("cup", "null")); } catch (_) { /* broken: start again */ }
+// { run, best }: the run going on (null: none) and the best place in each championship. It is kept in the garage's own
+// record (garage() in garage.js), so a repair and its price, or the prize and that it was paid, are always stored
+// together or not at all, and what could not be stored is tried again with the points.
+function cupRead() { return garage().cup; }
+function cupClean(o) {
   o = o && typeof o === "object" ? o : {};
   const best = {}; for (const k in CUPS) { const n = o.best && o.best[k]; if (Number.isInteger(n) && n > 0 && n <= CUP_FOES + 1) best[k] = n; }
   return { run: cupRun(o.run), best };
 }
+const cupCopy = (o) => JSON.parse(JSON.stringify(o));
 // a run as it was stored, or null when anything about it is wrong
 function cupRun(r) {
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), frac = (v) => (v > 0 && isFinite(v) ? +v : 0);
@@ -45,12 +47,10 @@ function cupRun(r) {
     dents: (Array.isArray(r.dents) ? r.dents : []).filter(dent).slice(-CUP_DENTS)
   };
 }
-function cupStore(o) { cupKept = store.set("cup", JSON.stringify(o)) ? null : o; }
-// change the run with this id; one that another tab ended or replaced meanwhile is left alone
-function cupChange(id, f) {
-  const o = cupRead(); if (!o.run || o.run.id !== id) return null;
-  f(o.run, o); cupStore(o); return o.run;
-}
+// Change the run with this id: f(run, g) with g the whole garage record. It is done again on top of what is stored until
+// that is saved (changeGarage()), so f checks for itself that it still applies, and never keeps or changes an object from
+// outside. A run that another tab ended or replaced meanwhile is left alone.
+function cupChange(id, f) { changeGarage((g) => { if (g.cup.run && g.cup.run.id === id) f(g.cup.run, g); }); walletInfo(); }
 function cupIds() { return ["me"].concat(Array.from({ length: CUP_FOES }, (_, i) => "rival" + i)); }
 function cupOver(run) { return run.done.length >= CUPS[run.key].stages.length; }
 // everyone with their points, best first; level on points: who did better on the last stage
@@ -64,15 +64,13 @@ function cupTable(run) {
 
 // ---------- the run ----------
 function cupBegin(key) {
-  const foes = pickRivals(CUP_FOES), o = cupRead();
-  o.run = cupRun({
+  const foes = pickRivals(CUP_FOES), run = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), key, car: CARS[carI].name, diff: SETTINGS.difficulty,
     foes: foes.map((f) => ({ name: f.name, car: f.def.name, edge: f.edge })), done: [], dmg: {}, dents: []
-  });
-  cupStore(o);
+  };
+  changeGarage((g) => { g.cup.run = cupRun(cupCopy(run)); });
 }
 // The next stage: beginRace() (main.js) takes cupNext, so that the loading screen, or the intro the very first time, can come before it
-let cupNext = null;
 function cupDrive() {
   const run = cupRead().run; if (!run || cupOver(run) || starting || netOn()) return;
   const car = CARS.findIndex((c) => c.name === run.car), key = CUPS[run.key].stages[run.done.length];
@@ -83,41 +81,55 @@ function cupDrive() {
 }
 // in beginRace(), once the car is whole again: this race is a stage of the championship, with the damage you brought along
 function cupDress(run) {
-  st.dmg = JSON.parse(JSON.stringify(run.dmg)); st.hpSeen = carHealth();
+  st.dmg = cupCopy(run.dmg); st.hpSeen = carHealth();
   dentCar(me, run.dents, st.dmg);
 }
-// in finish(), before the car can be built again: the damage goes along to the next stage
+// In finish(), before the car can be built again. The order of the stage is final from here on, whenever you leave the
+// result or close the game: whoever still drives is driven to the finish at once (cupRest()). The damage goes along to
+// the next stage. A stage that another tab finished first keeps that result.
 function cupFinish() {
-  const { id } = st.cup, k = st.cup.done.length, dmg = st.dmg, dents = st.cup.dents.concat(st.cupDents).slice(-CUP_DENTS);
-  st.cupK = k;
-  cupChange(id, (run) => { if (run.done.length !== k) return; run.dmg = dmg; run.dents = dents; run.done.push(cupOrder()); });
+  const k = st.cup.done.length, now0 = cupRead().run, mine = !!now0 && now0.id === st.cup.id && now0.done.length === k;
+  st.cupRows = cupRest(); st.cupGot = null;
+  if (!mine) return;
+  const order = st.cupRows.map((r) => (r.me ? "me" : r.id)), dmg = cupCopy(st.dmg), dents = cupCopy(st.cup.dents.concat(st.cupDents).slice(-CUP_DENTS));
+  st.cupGot = { k: k + 1, pts: CUP_PTS[order.indexOf("me")] };
+  cupChange(st.cup.id, (run) => { if (run.done.length !== k) return; run.dmg = cupCopy(dmg); run.dents = cupCopy(dents); run.done.push(order.slice()); });
 }
-// the order of this stage: who finished by their time, and who still drives by how far they are
-function cupOrder() { return standings().map((r) => (r.me ? "me" : r.id)); }
-// on the result screen, drawn again while the others come in: your points, and the order as it is now
+// everyone's result, with the opponents still on the way driven on to the finish; on the screen they go on from where they were
+function cupRest() {
+  const keep = RIVALS.map((r) => ({ ...r, laps: r.laps.slice() })), at = now;
+  for (let i = 0; i < CUP_REST / STEP && !RIVALS.every((r) => r.done); i++) { now += STEP; stepRivals(STEP); }
+  const rows = standings();
+  now = at; RIVALS.forEach((r, i) => Object.assign(r, keep[i]));
+  return rows;
+}
+// the line on the result screen: your points for this stage
 function cupLine() {
-  const order = cupOrder(), k = st.cupK, now = cupRead().run;
-  if (now && now.id === st.cup.id && now.done.length === k + 1 && now.done[k].join() !== order.join()) cupChange(now.id, (run) => { run.done[k] = order; });
-  const p = CUP_PTS[order.indexOf("me")];
-  return `<p class="prize">${CUPS[st.cup.key].icon} ${t("cup_" + st.cup.key)} · ${t("cupStage", { k: k + 1, n: CUPS[st.cup.key].stages.length })}: ${t("cupGot", { n: p })}</p>`;
+  if (!st.cupGot) return "";
+  const { key } = st.cup, { k, pts } = st.cupGot;
+  return `<p class="prize">${CUPS[key].icon} ${t("cup_" + key)} · ${t("cupStage", { k, n: CUPS[key].stages.length })}: ${t("cupGot", { n: pts })}</p>`;
 }
-// after the last stage, once its order is settled: the prize, paid once
+// after the last stage: the prize, paid once
 function cupSettle() {
-  const run = cupRead().run; if (!run || run.paid || !cupOver(run)) return;
-  const place = cupTable(run).findIndex((r) => r.me) + 1, got = cupPrize(run, place);
-  cupChange(run.id, (r, o) => { r.paid = true; o.best[r.key] = Math.min(place, o.best[r.key] || 99); });
-  if (got) earnPoints({ got });
+  const now0 = cupRead().run; if (!now0 || now0.paid || !cupOver(now0)) return;
+  cupChange(now0.id, (run, g) => {
+    if (run.paid || !cupOver(run)) return;
+    const place = cupTable(run).findIndex((r) => r.me) + 1;
+    run.paid = true; g.points += cupPrize(run, place); g.cup.best[run.key] = Math.min(place, g.cup.best[run.key] || 99);
+  });
 }
 function cupPrize(run, place) { return Math.round((CUP_PRIZE[place - 1] || 0) * DIFFICULTY[run.diff].beat / DIFFICULTY.normal.beat); }
 
 // ---------- the service ----------
 function cupCost(run, what) { const F = CUP_FIX[what], bad = F.bad(run.dmg); return bad < 0.005 ? 0 : Math.max(5, Math.round(F.price * bad / 5) * 5); }
 function cupRepair(what) {
-  const run = cupRead().run; if (!run || cupOver(run)) return;
-  const list = what === "all" ? Object.keys(CUP_FIX) : [what], cost = list.reduce((a, w) => a + cupCost(run, w), 0);
-  if (!cost || garage().points < cost) return;
-  changeGarage((g) => { g.points -= cost; }); walletInfo();
-  cupChange(run.id, (r) => list.forEach((w) => { CUP_FIX[w].fix(r.dmg); r.dents = r.dents.filter((d) => !CUP_FIX[w].zones.includes(d.zone)); }));
+  const run = cupRead().run, list = what === "all" ? Object.keys(CUP_FIX) : [what]; if (!run) return;
+  cupChange(run.id, (r, g) => {
+    const cost = list.reduce((a, w) => a + cupCost(r, w), 0);
+    if (cupOver(r) || !cost || g.points < cost) return;
+    g.points -= cost;
+    for (const w of list) { CUP_FIX[w].fix(r.dmg); r.dents = r.dents.filter((d) => !CUP_FIX[w].zones.includes(d.zone)); }
+  });
 }
 
 // ---------- the screen ----------
@@ -150,7 +162,7 @@ function buildCup() {
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
   body.querySelectorAll("[data-cup]").forEach((b) => (b.onclick = () => { cupBegin(b.dataset.cup); refreshCup("cupGo"); }));
   body.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => { cupRepair(b.dataset.fix); refreshCup("cupGo"); }));
-  const end = () => { const o = cupRead(); o.run = null; cupStore(o); refreshCup(); };
+  const end = () => { cupChange(run.id, (_, g) => { g.cup.run = null; }); refreshCup(); };
   on("cupGo", cupDrive); on("cupNew", end);
   on("cupStop", () => { if (cupQuitting) end(); else { cupQuitting = true; refreshCup("cupStop"); } });
 }
