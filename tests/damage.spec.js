@@ -126,11 +126,12 @@ test("driving the wrong way shows a warning, and it goes once you turn round", a
   await expect(page.locator("#wrongWay")).toHaveText(/Wrong way/);
 });
 
+// (In parts, each a test of its own: the time it takes grows with every new level.)
 // On every level, drive flat out from the road at every spectator, straight and at an angle from either end of the
 // pen: the straw bales and the rail fence keep every car away from every person.
-test("nobody in the crowd can be reached: every spectator stands in a pen of straw bales and a fence", async ({ page }) => {
+for (const part of [0, 1, 2, 3]) test(`nobody in the crowd can be reached: every spectator stands in a pen of straw bales and a fence (levels, part ${part + 1} of 4)`, async ({ page }) => {
   test.setTimeout(180_000);
-  const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
+  const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 4 === part).map((k) => {
     setLevel(k, true); T.wind = [0, 0];
     const people = obstacles.filter((o) => o.kind === "person"), b = carBody(C), out = { k, people: people.length, reached: 0, tries: 0, straw: obstacles.filter((o) => o.kind === "straw").length };
     for (let n = 0; n < people.length; n += 3) {
@@ -147,7 +148,8 @@ test("nobody in the crowd can be reached: every spectator stands in a pen of str
       }
     }
     return out;
-  }));
+  }), part);
+  expect(r.length).toBeGreaterThan(0);
   for (const l of r) {
     expect(l.people, l.k).toBeGreaterThan(20);
     expect(l.straw, l.k).toBeGreaterThan(50);
@@ -293,4 +295,30 @@ test("the ice fishers of Arjeplog sit behind a snow wall: a car on the ice never
   });
   expect(r.men).toBeGreaterThan(2);
   expect(r.touched).toBe(0);
+});
+
+test("on a classic the turn signals break too, and the keel on Uggla's bonnet dents with it and comes back whole", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const res = {};
+    for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv"]) {
+      const c = makeCar(CARS.find((d) => d.name === name), ""), orange = c.lamps[3], own = c.body.children.filter((m) => m.material === orange);
+      const all = own.length, moved = (m) => { const p = m.geometry.attributes.position.array, o = m.userData.orig; let d = 0; for (let i = 0; i < p.length; i++) d = Math.max(d, Math.abs(p[i] - o[i])); return d; };
+      const other = makeCar(CARS.find((d) => d.name === name), ""), dents = [];
+      for (const x of [-0.7, 0, 0.7]) for (const z of [2, -2]) dents.push({ lx: x, lz: z, nx: 0, nz: -Math.sign(z), d: 0.5 });
+      dentCar(c, dents, null);
+      res[name] = { all, broken: own.filter((m) => m.material === c.brokenM).length };
+      if (name === "Uggla") {
+        // the keel: the narrow piece of the shell on the bonnet
+        const find = (car) => car.shell.find((m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return b.max.x < 0.2 && b.min.z > 0.5; });
+        const mine = c.shell[other.shell.indexOf(find(other))];
+        res.keel = { bent: moved(mine), shared: mine.geometry === find(other).geometry };
+        dentCar(c, [], null, true); res.keel.back = moved(mine); res.lampsBack = own.every((m) => m.material === orange);
+      }
+    }
+    return res;
+  });
+  for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv"]) { expect(r[name].all, name).toBeGreaterThan(0); expect(r[name].broken, name).toBeGreaterThan(0); }
+  expect(r.keel.bent).toBeGreaterThan(0.05);
+  expect(r.keel).toMatchObject({ shared: false, back: 0 });
+  expect(r.lampsBack).toBe(true);
 });
