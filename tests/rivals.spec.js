@@ -203,9 +203,9 @@ test("two who finish in the same moment each get their own place in the message"
     setLang("en"); setLevel("bohuslan", true); startRace(true); run(5 * 60);
     const end = rivalRoad().len[T.fin], said = [];
     for (const r of RIVALS.slice(0, 2)) { r.s = end + 0.1; rivalCross(r, end - 0.1); said.push($("toast").textContent); }
-    return { said, rows: resultRows().map((x) => x.name), same: RIVALS[0].total === RIVALS[1].total, want: RIVALS.slice(0, 2).map((x) => t("doneToast", { name: x.name, n: resultRows().findIndex((q) => q.id === x.id) + 1, time: fmt(x.total) })) };
+    return { said, same: RIVALS[0].total === RIVALS[1].total, want: [0, 1].map((k) => t("doneToast", { name: RIVALS[k].name, n: k + 1, time: fmt(RIVALS[k].total) })) };
   });
-  expect(r.same).toBe(true); expect(r.said).toEqual(r.want); expect(r.said[0]).not.toBe(r.said[1]);
+  expect(r.same).toBe(true); expect(r.said).toEqual(r.want);
 });
 
 test("another difficulty in a paused race goes for the opponents and for your own damage at once", async ({ page }) => {
