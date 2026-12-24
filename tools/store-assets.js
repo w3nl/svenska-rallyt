@@ -20,25 +20,27 @@ const font = (w) => `@font-face{font-family:Rubik;font-weight:${w};src:url(data:
 const FONTS = font(500) + font(800);
 const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
 
-// the scenes: a level (a key of LEVELS), a car (by name), the camera (a key of CAMS, high by default), how many seconds to drive (0: stay in the menu) and what
-// to show. Google Play takes at most eight screenshots.
+// the scenes: a level (a key of LEVELS), a car (by name), the camera (a key of CAMS, high by default), how many seconds to drive (0: stay in the menu),
+// how many opponents, and what to show (the garage, the result). Google Play takes at most eight screenshots.
 const SCENES = [
   { name: "menu", level: "smaland", car: "Räv", drive: 0 },
-  { name: "smaland", level: "smaland", car: "Varg", drive: 9 },
-  { name: "varmland", level: "varmland", car: "Lodjur", drive: 13 },
+  { name: "opponents", level: "smaland", car: "Varg", drive: 7, camera: "chase", rivals: 5 },
+  { name: "garage", level: "varmland", car: "Lodjur", drive: 0, garage: true },
   { name: "dalarna", level: "dalarna", car: "Falk", drive: 20 },
   { name: "abisko", level: "abisko", car: "Järv", drive: 14, camera: "chase" },
   { name: "hogakusten", level: "hogakusten", car: "Svala", drive: 12 },
   { name: "gotland", level: "gotland", car: "Gulsparv", drive: 14, camera: "chase" },
-  { name: "result", level: "smaland", car: "Örn", drive: 4, result: true }
+  { name: "result", level: "smaland", car: "Örn", drive: 4, result: true, rivals: 3 }
 ];
 
 // In the page: start a race, play the countdown, drive `secs` seconds along the road, then let the camera settle.
-function play({ level, car, drive, result, camera = "high" }) {
+function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "high" }) {
+  SETTINGS.rivalCount = drive ? rivals : 3; difficultyInfo();
   SETTINGS.camera = camera;
   setLevel(level, true); setCar(Math.max(0, CARS.findIndex((c) => c.name === car)));
   // the camera settles in small pictures, which are quick without a graphics card; the last one is full size
   const settle = () => { const ratio = renderer.getPixelRatio(); renderer.setPixelRatio(0.1); for (let i = 0; i < 40; i++) render(1, 0.05); renderer.setPixelRatio(ratio); render(1, 0.05); };
+  if (shop) openGarage();
   if (!drive) { settle(); return; }
   startRace(true); run(4 * 60);
   run(Math.round(drive * 60), () => {
@@ -69,7 +71,8 @@ async function main() {
       page.on("pageerror", (e) => console.error(lang, e.message));
       await page.goto(BASE + "?lang=" + lang);
       await page.evaluate((lang) => {
-        localStorage.clear(); localStorage.setItem("rallyt-lang", lang);
+        localStorage.clear(); localStorage.setItem("rallyt-lang", lang); localStorage.setItem("rallyt-extraljus", "off"); // the prize was won before
+        localStorage.setItem("rallyt-garage", JSON.stringify({ points: 4200, cars: { Lodjur: { engine: 1, tyres: 2, spoiler: 1 } } }));
         localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "high", autoQuality: false, smooth: false, fps: false, rivalCount: 0 }));
       }, lang);
       await page.reload();

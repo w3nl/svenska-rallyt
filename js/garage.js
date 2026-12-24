@@ -4,8 +4,9 @@
 // stays on this device, in localStorage["rallyt-garage"]: { points, cars: { name: { id: level, off: [ids], paints: [..], paint } } }.
 //
 // A finished race gives points for the distance times your average speed (so faster is always more, and a long race
-// is worth more than a short one), less POINTS_DAMAGE for every percent of damage the car has at the finish, and
-// never less than 0.
+// is worth more than a short one), more for every opponent you beat and for driving on hard (DIFFICULTY in
+// settings.js; not in a room), less POINTS_DAMAGE for every percent of damage the car has at the finish, and never less
+// than 0.
 
 const POINTS_SPEED = 1;    // points per km, per km/h of average speed: 9 km at 80 km/h is 720
 const POINTS_DAMAGE = 5;   // penalty points per percent of damage
@@ -90,16 +91,20 @@ function myLooks() {
 }
 
 // ---------- earning ----------
-// the points for a race of `km` in `secs` seconds, finished with a car that is `health` (1 to 0, carHealth()) whole
-function racePoints(km, secs, health) {
+// the points for a race of `km` in `secs` seconds, finished with a car that is `health` (1 to 0, carHealth()) whole,
+// ahead of `beaten` opponents, on the difficulty `diff`
+function racePoints(km, secs, health, beaten = 0, diff = "normal") {
   const avg = Math.min(POINTS_TOP, secs > 0 ? km / (secs / 3600) : POINTS_TOP);
   const speed = Math.round(km * avg * POINTS_SPEED), dmg = Math.round((1 - health) * 100);
-  return { km, avg, speed, dmg, penalty: dmg * POINTS_DAMAGE, got: Math.max(0, speed - dmg * POINTS_DAMAGE) };
+  const d = DIFFICULTY[diff], place = Math.round(speed * d.beat * beaten), extra = Math.round(speed * d.extra);
+  return { km, avg, speed, beaten, place, diff, extra, dmg, penalty: dmg * POINTS_DAMAGE, got: Math.max(0, speed + place + extra - dmg * POINTS_DAMAGE) };
 }
 function earnPoints(p) { changeGarage((g) => { g.points += p.got; }); walletInfo(); }
 // the result screen's lines about them
 function pointsLines(p) {
   return `<p class="points"><b>${t("ptsWon", { n: pts(p.got) })}</b><small>${t("ptsSpeed", { n: pts(p.speed), km: num(p.km, 1), avg: Math.round(p.avg) })}</small>` +
+    (p.place ? `<small>${t(p.beaten === 1 ? "ptsBeat1" : "ptsBeat", { n: pts(p.place), of: p.beaten })}</small>` : "") +
+    (p.extra ? `<small>${t("ptsHard", { n: pts(p.extra), how: t("diff_" + p.diff).toLowerCase() })}</small>` : "") +
     `<small>${p.dmg ? t("ptsDamage", { n: pts(p.penalty), pct: p.dmg }) : t("ptsClean")}</small><small>${t("ptsTotal", { n: pts(garage().points) })}</small></p>`;
 }
 

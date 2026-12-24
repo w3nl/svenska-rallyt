@@ -24,6 +24,31 @@ test("points: distance times average speed, less for damage, never below zero", 
   expect(r.odd.got).toBe(1500);
 });
 
+test("points: more for every opponent you beat, and most on hard", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => [[0, "normal"], [3, "easy"], [3, "normal"], [3, "hard"], [0, "hard"]].map(([n, d]) => racePoints(9, 405, 1, n, d).got));
+  expect(r).toEqual([720, 806, 893, 1159, 900]);
+});
+
+test("the race pays for your place and for the easiest difficulty it was driven on, and says so", async ({ page }) => {
+  await open(page);
+  const race = (diff, later) => page.evaluate(([diff, later]) => {
+    SETTINGS.difficulty = diff; SETTINGS.rivalCount = 3;
+    beginRace(level, ["me"], ""); countdown = 0; st.running = true; run(2);
+    if (later) { SETTINGS.difficulty = later; run(2); }
+    Object.assign(RIVALS[0], { done: true, total: 200, laps: [60, 70, 70] }); // one was faster, two still drive
+    st.laps = [100, 100, 100]; st.best = 100; finish();
+    const p = st.points, lines = document.querySelector("#result .points").textContent;
+    toMenu(); return { ...p, lines };
+  }, [diff, later]);
+  const hard = await race("hard");
+  expect(hard).toMatchObject({ beaten: 2, diff: "hard", place: Math.round(hard.speed * 0.24), extra: Math.round(hard.speed * 0.25) });
+  expect(hard.got).toBe(hard.speed + hard.place + hard.extra - hard.penalty);
+  expect(hard.lines).toContain("2 opponents"); expect(hard.lines).toContain("on hard");
+  expect(await race("easy", "hard")).toMatchObject({ diff: "easy", extra: 0 });
+  expect(await race("hard", "easy")).toMatchObject({ diff: "easy", extra: 0 });
+});
+
 test("a finished race pays, with the damage read before the car is built again, and the result says so", async ({ page }) => {
   await open(page);
   await startAndGo(page);
