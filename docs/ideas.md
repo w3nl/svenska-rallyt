@@ -30,8 +30,6 @@ Last checked against the code: 23 December 2026.
 
 ### Tracks
 
-- **A Värmland rally stage in winter**, over a frozen lake (`icelake` is there to use).
-- **Bohuslän in an autumn storm** (a point-to-point stage at night): bare pink granite and fishing villages, rain sideways in the headlights, waves that break over the road along the shore, a drawbridge and the beam of the lighthouse over it all. There is no stage at night yet. Needs the breaking waves; skerries, boathouses, rain and lighthouse are there to use.
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
 - **Puddles** that splash and pull at the wheel in the rain.
@@ -76,6 +74,8 @@ Last checked against the code: 23 December 2026.
 - **Mountains and the north**: Jämtland, Abisko, the Stekenjokk pass, Arjeplog's ice road over a frozen lake, and Tännforsen, where the whole river falls over a cliff (`falls.great`).
 - **The forests and lakes inland of Göteborg**: Dalsland on midsummer night, with a causeway right across a great lake (`lake`), mist and a midsummer party.
 - **Falun's copper mine** on an autumn night: down a spiral of lamps to the floor of the open pit and up a second one, past the headframe and the water wheel (`pit`, `js/mine.js`).
+- **Torsby, a Värmland night stage in winter**, a point-to-point stage: ploughed snowbanks along the road to lean on (`banks`), bonfires behind the crowds (`fires`), torches along the ice road (`torches`), stacks of timber (`timber`) and three jumps (`js/winter.js`).
+- **Bohuslän in an autumn storm**, a point-to-point stage at night: waves that break over the causeway by the race clock and shove the car (`surf`), a jump over a drawbridge (`bascule`), fishing villages (`village`), rain sideways and the lighthouse's beam (`js/coast.js`).
 - **Kiruna in the winter sun**, a point-to-point stage: bright March snow, a long ore train that races you beside the road by the race clock (`rail`), a jump over the railway, the terraced iron mountain (`ore`) and the red wooden church (`chapel`).
 - **Öland on a spring morning**, a point-to-point stage: from Kalmar over the long, high bridge across the sound (`sound`), wind pulling at the car, past the castle's ruin and over the bare limestone heath (`alvar`) between rows of windmills, orchids and flocks of `sheep`, to the tall white lighthouse on the southern tip (`js/island.js`).
 - **Tunnels** with an echo: `tunnels`, `tunnelEcho()`. **Waterfalls**, also a frozen one: `falls`.

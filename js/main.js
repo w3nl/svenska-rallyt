@@ -796,6 +796,7 @@ const OFF_DRAG = [0, 0.03, 0.07, 0];
 // four-wheel drive (awd in CARS): the share it wins back of the drive a loose surface costs, and how much better it holds
 // its line under full gas where there is hardly any grip (nothing extra on dry tarmac, whose grip is AWD_DRY)
 const AWD_PULL = 0.4, AWD_GRIP = 0.3, AWD_DRY = 7;
+const SURF_PUSH = 26; // how hard a breaking wave pushes, m/s²
 function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
   st.wt = (st.wt || 0) + dt; // the wind's clock (its gusts)
@@ -845,6 +846,14 @@ function stepCar(dt) {
     vf += eng.b * 0.5 * (wn.x * fx + wn.z * fz) * roll * dt;
     vl += 0.3 * (wn.x * rx + wn.z * rz) * roll * Math.min(1.4, Math.max(0.7, 1100 / (C.kg || 1100))) * dt;
   }
+
+  // a wave that breaks over the road (surf, js/coast.js) shoves the car away from the sea and slows it
+  const wave = T.surf && !air && !st.sunk && typeof surfAt === "function" ? surfAt(st.x, st.z, st.idx) : null;
+  if (wave) {
+    vf -= vf * 0.9 * wave.k * dt; vl += SURF_PUSH * wave.k * (wave.nx * rx + wave.nz * rz) * roll * dt;
+    if (!(st.waveT > 0) && roll > 0.5) { hitSound("splash", 0.9); rumble(0.5, 220); }
+    st.waveT = 1; st.dirt = Math.max(0, (st.dirt || 0) - dt * 0.8); // (it washes the car)
+  } else st.waveT = Math.max(0, (st.waveT || 0) - dt);
 
   // Steering turns the car, not its momentum: the velocity stays where it was in the world, so after a turn
   // part of it points sideways (slip). The tyres' grip then wears that sideways part down; on tarmac most of it
@@ -1290,6 +1299,7 @@ function render(alpha, real) {
     const Z = life.train, on = Z && (mode === "race" || mode === "watch" || film);
     trainVoice(on ? Z.near : 0); if (on && Z.blow) sfx("horn");
   }
+  if (typeof stormVoice === "function" && typeof life !== "undefined") stormVoice(T.storm && (mode === "race" || mode === "watch" || film) ? 1 : 0, life.surfNear || 0);
   countFps(real);
   if (typeof stepSight === "function") stepSight();
   renderer.render(scene, camera);
