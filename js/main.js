@@ -1090,6 +1090,16 @@ function clock(real) {
   }
 }
 
+// Seconds since the start of the race you are in, for what moves by the race clock (the train); null when you are in none.
+// It goes on after the finish, holds still while your own race is paused (now does) and runs on in a shared one, also with
+// the settings or the controls open from the pause card. During a step that catches up it is that step's own moment (behind).
+let raceT0 = 0, behind = 0;
+function raceSec() {
+  const from = mode === "settings" ? settingsFrom : mode === "help" ? helpFrom : "";
+  if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard") return null;
+  if (st.running && !st.laps.length) raceT0 = st.lapStart;
+  return st.running || st.laps.length ? now - raceT0 - behind : 0;
+}
 function step() {
   needWorld();
   if (frozen()) return;
@@ -1100,6 +1110,7 @@ function step() {
     if (!f && mode === "intro") mode = "menu";
     return;
   }
+  if (life.train && raceSec() != null) trainBoxes(trainTime()); // the train where it is at this very step, so it hits what it runs into
   stepCar(STEP);
   driveTrain(STEP);
   const wn = windNow(-1);
@@ -1401,6 +1412,10 @@ function menuFrame(cx, cy, cz, dt) {
 // than 80 uneven ones, and the phone stays cool, so it does not slow itself down after a few minutes. A screen of up
 // to 100 a second is left alone: half of that would be too few.
 const CAP_MS = 9.5;
+function playSteps() {
+  while (acc >= STEP) { behind = acc - STEP; step(); acc -= STEP; }
+  behind = 0;
+}
 function tick(ts) {
   if (SETTINGS.cap60 && ts - last >= 0 && ts - last < CAP_MS) { requestAnimationFrame(tick); return; }
   const real = Math.max(0, (ts - last) / 1000); last = ts;
@@ -1410,7 +1425,7 @@ function tick(ts) {
   // after a long pause, do not try to catch up more than a quarter second; while the race stands still (paused on
   // your own) the time between steps stands still too, or the car would be drawn sliding back and forth between them
   if (!frozen()) acc = Math.min(acc + real, 0.25);
-  while (acc >= STEP) { step(); acc -= STEP; }
+  playSteps();
   render(acc / STEP, real);
   paceFps(real);
   requestAnimationFrame(tick);

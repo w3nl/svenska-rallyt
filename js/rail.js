@@ -173,28 +173,36 @@ function* placeRail(add) {
   stepTrain(0);
 }
 // which second of its timetable the train is at: the race clock in a race, else the time of day; below 0: not there yet
-let trainLast = 0;
 // in a film (the intro, the loading picture) its locomotives keep up with the car at (x, z)
 function trainTime(x, z) {
   if (typeof mode === "string" && mode === "intro" && RAIL && railD(x, z) < 60) return (railS + 26) / TRAIN_MS;
-  const race = typeof mode === "string" && (mode === "race" || mode === "pause" || mode === "result");
-  if (race) { if (mode === "race") trainLast = st.running ? now - st.lapStart : 0; const v = trainLast - (T.rail.start || 0); return v < 0 ? v : v % TRAIN_PERIOD; }
+  const race = typeof raceSec === "function" ? raceSec() : null;
+  if (race != null) { const v = race - (T.rail.start || 0); return v < 0 ? v : v % TRAIN_PERIOD; }
   return (Date.now() / 1000) % TRAIN_PERIOD;
 }
 // puts the train where it is at that second, and its obstacles with it (not under the road's bridge: a car up there is
 // not in its way)
 const trainM = new THREE.Matrix4();
+// the train's obstacles at that moment: in a race step() puts them there before every fixed step
+function trainBoxes(sec) {
+  for (const c of life.train.cars) {
+    const s = sec * TRAIN_MS - c.back, o = c.o;
+    if (s < -12 || s > RAIL.len + 12) { o.x = o.z = 1e6; o.vx = o.vz = 0; continue; }
+    const q = railPos(s), rot = Math.atan2(q.tx, q.tz);
+    const under = RAIL.cross && Math.abs(s - RAIL.cross.s) < W / 2 + 6 + c.half;
+    o.x = under ? 1e6 : q.x; o.z = under ? 1e6 : q.z; o.rot = rot; o.vx = q.tx * TRAIN_MS; o.vz = q.tz * TRAIN_MS;
+  }
+}
 function stepTrain(sec) {
   const Z = life.train; if (!Z || !RAIL) return;
+  trainBoxes(sec);
   const head = sec * TRAIN_MS, cx = camera.position.x, cz = camera.position.z;
   let near = 1e9;
   for (const c of Z.cars) {
-    const s = head - c.back, o = c.o;
-    if (s < -12 || s > RAIL.len + 12) { trainM.makeScale(0, 0, 0); c.im.setMatrixAt(c.i, trainM); o.x = o.z = 1e6; o.vx = o.vz = 0; continue; }
+    const s = head - c.back;
+    if (s < -12 || s > RAIL.len + 12) { trainM.makeScale(0, 0, 0); c.im.setMatrixAt(c.i, trainM); continue; }
     const q = railPos(s), rot = Math.atan2(q.tx, q.tz);
     trainM.makeRotationY(rot + c.turn); trainM.setPosition(q.x, RAIL.y + 0.1, q.z); c.im.setMatrixAt(c.i, trainM);
-    const under = RAIL.cross && Math.abs(s - RAIL.cross.s) < W / 2 + 6 + c.half;
-    o.x = under ? 1e6 : q.x; o.z = under ? 1e6 : q.z; o.rot = rot; o.vx = q.tx * TRAIN_MS; o.vz = q.tz * TRAIN_MS;
     near = Math.min(near, Math.hypot(q.x - cx, q.z - cz));
   }
   for (const c of Z.cars) if (!c.i) c.im.instanceMatrix.needsUpdate = true;

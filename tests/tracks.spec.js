@@ -491,6 +491,30 @@ test("Öland: a stage over the long, high bridge to the island of windmills and 
   expect(d.ran).toBeGreaterThan(2);
 });
 
+test("Kiruna's train keeps to the race clock on every screen, and hits a car also when a slow device catches up", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = {}; setLevel("kiruna", true); startRace(true); run(60 * 30);
+    // your own race, paused: the train stands still, also with the settings or the controls open from there
+    const t0 = trainTime(); pause(); out.pause = trainTime() - t0; run(60);
+    openSettings("pauseCard"); run(60); out.settings = trainTime() - t0; closeSettings();
+    openHelp("pauseCard"); run(60); out.help = trainTime() - t0; closeHelp(); resume();
+    run(60); out.on = trainTime() - t0;
+    // a car across the track, and a frame that takes a quarter of a second: every step sees the train at its own moment
+    const s = (trainTime() + 0.02) * 24 + 1.2, q = railPos(s);
+    st.x = q.x; st.z = q.z; st.h = Math.atan2(q.tx, q.tz) + Math.PI / 2; st.vx = st.vz = 0; st.y = heightAt(st.x, st.z, st.idx = nearest(st.x, st.z, 0, M / 2)); repairCar();
+    const x = [], real = trainBoxes; trainBoxes = (sec) => { x.push(sec); real(sec); };
+    acc = 0.25; clock(0.25); playSteps(); trainBoxes = real;
+    out.gaps = x.slice(1).map((v, i) => v - x[i]); out.speed = st.vx * q.tx + st.vz * q.tz; out.hurt = st.dmg.f + st.dmg.r + st.dmg.l + st.dmg.rt;
+    return out;
+  });
+  for (const k of ["pause", "settings", "help"]) expect(r[k], k).toBeCloseTo(0, 5);
+  expect(r.on).toBeCloseTo(1, 1);
+  expect(r.gaps.length).toBeGreaterThan(12);
+  for (const g of r.gaps) expect(g).toBeCloseTo(1 / 60, 4);
+  expect(r.speed).toBeGreaterThan(5); // shoved along with the train, not just pushed aside
+  expect(r.hurt).toBeGreaterThan(0);
+});
+
 test("the land beside a jump comes up with the road, on every level with jumps", async ({ page }) => {
   test.setTimeout(120000);
   const gaps = await page.evaluate(() => Object.keys(LEVELS).filter((k) => LEVELS[k].jumps).flatMap((k) => {
