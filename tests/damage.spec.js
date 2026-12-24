@@ -112,12 +112,12 @@ test("a moose is heavy but gives: the car is wrecked, the moose staggers aside a
 test("driving the wrong way shows a warning, and it goes once you turn round", async ({ page }) => {
   await startAndGo(page);
   const r = await page.evaluate(() => {
-    place(200); st.running = true; st.h += Math.PI; // turned round on the road
+    place(20); st.running = true; st.h += Math.PI; // turned round on the road, on the flat by the start (uphill it takes a little longer)
     const shown = () => { render(1, 1 / 60); return !$("wrongWay").hidden; };
     const early = (run(20, () => { input.gas = 1; }), shown());
     run(100, () => { input.gas = 1; input.steer = 0; });
     const wrong = shown();
-    place(200); st.running = true; run(60, () => { input.gas = 1; });
+    place(20); st.running = true; run(60, () => { input.gas = 1; });
     const right = shown();
     input.gas = 0;
     return { early, wrong, right };

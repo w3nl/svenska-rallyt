@@ -73,17 +73,25 @@ test("the old season keys still choose the track; best laps from the shorter roa
   expect(await page.evaluate(() => [level, st.best, localStorage.getItem("rallyt-best-jamtland"), localStorage.getItem("rallyt-best-fjall")])).toEqual(["jamtland", null, null, null]);
 });
 
-test("Småland and Värmland stay flat; the Jämtland and Dalarna roads go up and down", async ({ page }) => {
+test("the roads of Småland, Värmland, Jämtland and Dalarna go up and down, flat round Småland's and Värmland's start; a village, snowbanks and timber", async ({ page }) => {
   const r = await page.evaluate(() => ["smaland", "varmland", "jamtland", "dalarna"].map((k) => {
     setLevel(k, true);
     const ys = S.map((s) => s.y);
     return [k, Math.round(Math.max(...ys) - Math.min(...ys)), S.every((s, i) => Math.abs(heightAt(s.x, s.z, i) - s.y) < 1e-9)];
   }));
-  expect(r[0]).toEqual(["smaland", 0, true]);
-  expect(r[1]).toEqual(["varmland", 0, true]);
+  for (const x of [r[0], r[1]]) { expect(x[1], x[0]).toBeGreaterThan(12); expect(x[1], x[0]).toBeLessThan(26); }
   expect(r[2][1]).toBeGreaterThan(20);
   expect(r[3][1]).toBeGreaterThan(10);
   expect(r.every(([, , onRoad]) => onRoad)).toBe(true); // the car's height on the road is the road's own height
+  const d = await page.evaluate(() => ["smaland", "varmland"].map((k) => {
+    setLevel(k, true); const n = (kind, f = () => true) => obstacles.filter((o) => o.kind === kind && f(o)), off = (o) => roadDist(o.x, o.z) - Math.min(o.hx || o.r, o.hz || o.r);
+    return { flat: S.every((s, i) => (i > 0.08 * M && i < 0.93 * M) || s.y === 0), steep: Math.max(...S.map((s, i) => Math.abs(S[(i + 1) % M].y - s.y))) / (T.len / M),
+      village: n("house", (o) => cityK[nearest(o.x, o.z, 0, M)]).map(off), banks: n("snowbank", (o) => o.hx === 1.2).map(off), logs: n("house", (o) => o.hz === 5.6).map(off) };
+  }));
+  for (const x of d) { expect(x.flat).toBe(true); expect(x.steep).toBeLessThan(0.15); }
+  expect(d[0].village.length).toBeGreaterThan(12); for (const g of d[0].village) expect(g).toBeGreaterThan(8);
+  expect(d[1].banks.length).toBeGreaterThan(500); for (const g of d[1].banks) expect(g).toBeGreaterThan(7.5);
+  expect(d[1].logs.length).toBeGreaterThan(1); for (const g of d[1].logs) expect(g).toBeGreaterThan(13);
 });
 
 test("uphill costs speed, downhill gives it, and the car follows the road's height", async ({ page }) => {
@@ -523,6 +531,25 @@ test("the land beside a jump comes up with the road, on every level with jumps",
   }));
   expect(gaps.length).toBeGreaterThan(4);
   for (const [k, gap] of gaps) expect(gap, k).toBeLessThan(0.3);
+});
+
+test("the sea shows from the road on Höga Kusten and Roslagen: between groups of trees, over granite and junipers", async ({ page }) => {
+  const r = await page.evaluate(() => ["hogakusten", "roslagen"].map((k) => {
+    setLevel(k, true); let near = 0, seen = 0;
+    const trees = obstacles.filter((o) => o.kind === "tree");
+    for (let i = 0; i < M; i += 10) {
+      const s = S[i]; if (tunnelK[i] || s.x > Math.min(...S.map((p) => p.x)) + 60) continue; // beside the coast
+      near++;
+      for (let a = -6; a <= 6; a++) { // looking east
+        const c = -Math.cos(a / 10), q = Math.sin(a / 10); let top = -9, hit = 0;
+        for (let d = 14; d < 330 && !hit; d += 6) { const x = s.x + c * d, z = s.z + q * d, e = (Math.max(groundY(x, z), waterAt(x, z) ?? -99) - s.y - 2) / d; if (waterAt(x, z) != null && e >= top) hit = d; top = Math.max(top, e); }
+        if (hit && !trees.some((o) => { const x = o.x - s.x, z = o.z - s.z, f = x * c + z * q; return f > 4 && f < hit && Math.abs(x * q - z * c) < 2; })) { seen++; break; }
+      }
+    }
+    const groups = trees.filter((o) => o.x < Math.min(...S.map((p) => p.x)) + 20 && roadDist(o.x, o.z) > 8).length;
+    return [k, near, seen / near, groups, world.getObjectByName("junipers").count, obstacles.filter((o) => o.kind === "tree").length];
+  }));
+  for (const [k, near, seen, groups, junipers] of r) { expect(near, k).toBeGreaterThan(8); expect(seen, k).toBeGreaterThan(0.45); expect(groups, k).toBeGreaterThan(40); expect(junipers, k).toBeGreaterThan(60); }
 });
 
 test("Torsby: a night stage between snowbanks, past bonfires and torches, over the ice and three jumps", async ({ page }) => {

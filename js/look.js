@@ -303,6 +303,12 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
       float lkK = smoothstep( 0.8, 0.62, normalize( vLN ).y + ( lkM2.r - 0.5 ) * 0.25 );
       if ( lkK > 0.0 ) {
         vec4 lkQ = mix( texture2D( uRockT, vLP.zy / 6.0 ), texture2D( uRockT, vLP.xy / 6.0 ), step( lkO.x, lkO.z ) );
+        // far off a bigger tile, turned a little: the small one would show as a pattern of squares on a mountain
+        float lkF = smoothstep( 60.0, 260.0, distance( vWP, cameraPosition ) );
+        if ( lkF > 0.0 ) {
+          vec2 lkV = mix( vLP.zy, vLP.xy, step( lkO.x, lkO.z ) ); lkV = vec2( lkV.x * 0.92 + lkV.y * 0.39, lkV.y * 0.92 - lkV.x * 0.39 );
+          vec4 lkG = 0.5 * ( texture2D( uRockT, lkV / 47.0 ) + texture2D( uRockT, lkV.yx / 131.0 + 0.3 ) ); lkQ = mix( lkQ, lkG, lkF );
+        }
         diffuseColor.rgb = mix( diffuseColor.rgb, uRock * lkTint( lkQ ), lkK ); lkN = mix( lkN, ( lkQ.rg - 0.5 ) * 0.7, lkK );
       }
       lkD.ba = vec2( 0.5 );

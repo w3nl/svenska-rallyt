@@ -8,12 +8,12 @@ const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "icons", "scenes"
 const SHOTS = {
   smaland: { at: 0.31, cam: "front", cars: ["Falk", "Varg", "Gulsparv"], when: 0.45 },
   varmland: { at: "bridge", lead: 2.4, cam: "front", cars: ["Älg", "Mård"], when: 0.45 },
-  jamtland: { at: 0.3, cam: "drone", cars: ["Uggla", "Falk"], when: 0.75 },
+  jamtland: { at: 0.5, cam: "chase", cars: ["Uggla", "Falk"], when: 0.5 },
   dalarna: { at: "bridge", lead: 2.2, cam: "front", cars: ["Järv", "Björn"], when: 0.5 },
   abisko: { at: 0.1, cam: "front", cars: ["Örn", "Falk", "Järv"], when: 0.45 },
   hogakusten: { at: "tunnel", lead: 3, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], when: 0.45 },
-  gotland: { at: 0.27, cam: "drone", cars: ["Svala", "Gulsparv", "Räv"], when: 0.75 },
-  stekenjokk: { at: 0.72, cam: "drone", cars: ["Lodjur", "Hjort"], when: 0.45 },
+  gotland: { at: 0.218, cam: "chase", cars: ["Svala", "Gulsparv", "Räv"], when: 0.5 },
+  stekenjokk: { at: 0.774, cam: "chase", cars: ["Lodjur", "Hjort"], when: 0.5 },
   trollhattan: { at: 0.0, cam: "side", camAt: 0.5, camOff: 7, cars: ["Hjort", "Säl"], when: 0.5 },
   goteborg: { at: 0.696, cam: "front", cars: ["Älg", "Falk", "Gulsparv"], when: 0.5 },
   stockholm: { at: 0.004, cam: "chase", cars: ["Lodjur", "Svan", "Uggla"], when: 0.4 },
@@ -25,7 +25,7 @@ const SHOTS = {
   bohuslan: { at: 0.384, cam: "side", camAt: 0.4, camOff: -7, camUp: 3, cars: ["Älg", "Lo"], when: 0.6, wave: 1 },
   kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"], when: 0.6 },
   oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Svala", "Falk", "Gulsparv"], when: 0.72 },
-  roslagen: { at: 0.355, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], when: 0.7 },
+  roslagen: { at: 0.012, cam: "chase", cars: ["Gulsparv", "Älg", "Varg"], when: 0.5 },
   arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
 };
 

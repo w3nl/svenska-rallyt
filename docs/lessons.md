@@ -248,3 +248,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   (`npm run maps`) showed it at once, a drive past it did not.
 - **What moves beside a race goes by the race clock.** By the time of day (as the ferry and the moose) the ore train would mostly
   be gone when you come by. Everyone in a room starts together, so the race clock is the same for all who race.
+- **A coast you cannot see is not a coast.** Roslagen's road ran beside the sea and hardly showed it: the forest and the hills
+  stood in between. Count from how many places on the road the water is really in sight (the test "the sea shows from the
+  road") instead of trusting the map; `seaview: "wide"` opens the view. Do not clear it bare: leave trees in groups
+  and low hills, and put something in the open land (granite, junipers).
+- **A small tile shows as a pattern far away.** The rock's 6 m tile made squares on Stekenjokk's peaks. `LK_GROUND` in `look.js`
+  mixes in two much bigger, turned tiles from 60 m on.

@@ -8,8 +8,8 @@ This table is made from the game's own data by `npm run levels` (`tools/levels.j
 
 | No. | Level | Route | Length | Laps | Whole race | Season | Time of day | Road | Height difference | Wind (from) | On the way | What it is |
 | ---: | --- | --- | ---: | ---: | ---: | --- | --- | --- | ---: | --- | --- | --- |
-| 1 | [Småland](maps/smaland.webp) | Lap | 2.7 km | 3 | 8.2 km | Summer | Day | Tarmac | 0 m | 3.5 m/s, south-west | river | Forests, blue lakes and red cottages |
-| 2 | [Värmland](maps/varmland.webp) | Lap | 2.7 km | 3 | 8.2 km | Winter | Day | Snow | 0 m | 5 m/s, north | river | Snow, ice and frozen lakes |
+| 1 | [Småland](maps/smaland.webp) | Lap | 2.7 km | 3 | 8.2 km | Summer | Day | Tarmac | 20 m | 3.5 m/s, south-west | river, fishing villages | Forests, blue lakes and red cottages |
+| 2 | [Värmland](maps/varmland.webp) | Lap | 2.7 km | 3 | 8.2 km | Winter | Day | Snow | 21 m | 5 m/s, north | river, snowbanks | Snow, ice and frozen lakes |
 | 3 | [Jämtland](maps/jamtland.webp) | Lap | 3.3 km | 3 | 10.0 km | Summer | Day | Gravel | 64 m | 8 m/s, west | 1 tunnel, river, reindeer | Fells, a gravel road and reindeer |
 | 4 | [Dalarna](maps/dalarna.webp) | Lap | 3.0 km | 3 | 9.0 km | Autumn | Day | Tarmac | 20 m | 6 m/s, south | river, rain | A river valley with steel bridges |
 | 5 | [Abisko](maps/abisko.webp) | Lap | 2.6 km | 3 | 7.8 km | Winter | Night | Snow | 27 m | 9.5 m/s, north-west | 1 tunnel, river, reindeer, northern lights | Polar night under the northern lights |
