@@ -2973,11 +2973,11 @@ function kitCabin({ def, P, cab, belt, shell, shape, topAt, gx, seatZ }, own, op
 // "hatch" and "sport" (two turbos with a sloping tailgate, of the eighties and the seventies), "owl" (a round two-door of
 // the early sixties) and "fox" (a sports coupé of the sixties). Called by makeCar(), whose tools it gets.
 function oldKit(q) {
-  const { def, kit, P, Wd, R, cab, belt, cabW, body, shape, add, box, beam, part, N, disc, bend, mirrored, swell, lacquer, paint, black, chrome, amber, lampM, tailM, lampHouse, fz, rz, topAt, gx, halfAt, doorR, doorE } = q;
+  const { lamps, shell, def, kit, P, Wd, R, cab, belt, cabW, body, shape, add, box, beam, part, N, disc, bend, mirrored, swell, lacquer, paint, black, chrome, amber, lampM, tailM, lampHouse, fz, rz, topAt, gx, halfAt, doorR, doorE } = q;
   const { own, X, round, along, strip, nose, tail, F, B, S0, S1 } = kitTools(q); kitCabin(q, own, false);
   const brick = kit === "brick", hatch = kit === "hatch", sport = kit === "sport", owl = kit === "owl", early = owl || kit === "fox";
   const coat = lacquer(def.col), rib = mat(0x25272b, { roughness: 0.62, shine: true }), alu = mat(0xb9bec3, { roughness: 0.3, metalness: 0.75, shine: true }), bright = mat(0xd3d7db, { roughness: 0.16, metalness: 0.9, shine: true }), ribs = lampPicture("ribs");
-  const orange = mat(0xf07a10, { map: ribs, roughness: 0.12, shine: true }), clear = mat(0xeef2f4, { map: ribs, roughness: 0.12, shine: true }); tailM.map = ribs;
+  const orange = mat(0xf07a10, { map: ribs, roughness: 0.12, shine: true }), clear = mat(0xeef2f4, { map: ribs, roughness: 0.12, shine: true }); tailM.map = ribs; lamps.push(orange); // breaks like the other lamps
   // points on the tail as [x, y], as N() has them for the nose
   const T = (P0) => P0.map(([x, y]) => { const z = rz(y); x *= Wd / 1.8; return [x, z + bend(x, z), y]; }), o = { both: true, neat: 1 };
   const oval = (x, y, rx, ry, at) => Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8; return at([[x + Math.cos(a) * rx, y + Math.sin(a) * ry]])[0]; });
@@ -3017,7 +3017,7 @@ function oldKit(q) {
         for (let i = 0; i < up; i++) for (let j = 0; j < wide; j++) { const [p1, p2, p3, p4] = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]]; if (p1 && p2 && p3 && p4) for (const v of [p1, p2, p3, p1, p3, p4]) pos.push(v.x, v.y, v.z); }
         g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g = creaseNormals(g, 40); carParts.set(id, g);
       }
-      own(g, coat);
+      shell.push(own(g.clone(), coat)); // dents with the bonnet: a copy, as the kept one is shared
       gate(0.99, 1.325, 0.05, 1.3, bright); gate(0.99, 1.325, 0.05, 1.305, bright, true); // painted corners round the rear window and the windscreen
       for (const k of [-1, 1]) beam(bright, k * (gx(1.05) + 0.004), 1.05, 0.27, k * (gx(1.31) + 0.004), 1.31, 0.25, 0.016); // the little vent window's post
     } else { // one low, wide mouth with rounded ends
@@ -3454,7 +3454,8 @@ function makeCar(def, label, extraljus = false) {
   // the front: headlights, grille and bumper; the rear: lights, plate and bumper
   const fz = (y) => profileZ(P.body, y, true) + bev, rz = (y) => profileZ(P.body, y, false) - bev, ly = P.ly, topAt = (z) => profileTop(P.body, z) + bev;
   const zf = fz(ly);
-  if (kit) (P.old ? oldKit : carKit)({ N, disc, bend, def, P, Wd, R, kit, half, bev, cab, belt, cabW, top, body, shell, shape, add, box, beam, part, mirrored, swell, lacquer, paint, black, chrome, amber, glass, lampM, tailM, lampHouse, fz, rz, topAt, gx, halfAt, doorR, doorE, seatZ: top[0][0] - (open ? 0.42 : 0.5) });
+  const lamps = [lampM, tailM, amber]; // what a dent can break
+  if (kit) (P.old ? oldKit : carKit)({ lamps, N, disc, bend, def, P, Wd, R, kit, half, bev, cab, belt, cabW, top, body, shell, shape, add, box, beam, part, mirrored, swell, lacquer, paint, black, chrome, amber, glass, lampM, tailM, lampHouse, fz, rz, topAt, gx, halfAt, doorR, doorE, seatZ: top[0][0] - (open ? 0.42 : 0.5) });
   if (P.lamps === "round") for (const k of [-1, 1]) {
     const x = k * Wd * (P.wings ? 0.36 : round ? 0.33 : 0.35), lz = zf + (P.wings ? 0.05 : 0), lr = P.wings ? 0.82 : 1;
     const ring = add(new THREE.TorusGeometry(0.165 * lr, 0.028 * lr, 10, 32), chrome, x, ly, lz - 0.02); ring.position.z += 0.02;
@@ -3733,6 +3734,7 @@ function makeCar(def, label, extraljus = false) {
   const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
   // the rally lamps share one material (rallyM), so they glow at night and break one by one like the headlights
   const rallyM = mat(0xf6f3e4, { map: lensTex(), emissive: 0xffe9a0, emissiveIntensity: 0.12, roughness: 0.1, shine: true });
+  lamps.push(rallyM);
   if (ex2.includes("lights") && kit) { // on a bar over the bumper, low enough to leave the grille free
     const z = fz(0.5) + 0.12; for (const k of [-1, 1]) box(0.03, 0.09, 0.03, chrome, k * 0.39, 0.48, z);
     for (const x of [-0.39, 0.39]) { const l = add(new THREE.CylinderGeometry(0.078, 0.078, 0.02, 28), rallyM, x, 0.565, z + 0.03), c = add(new THREE.SphereGeometry(0.088, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), chrome, x, 0.565, z + 0.025); l.rotation.x = Math.PI / 2; c.rotation.x = -Math.PI / 2; }
@@ -3836,7 +3838,7 @@ function makeCar(def, label, extraljus = false) {
   group.userData.beams = { head: meshesOf(lampM), rally: meshesOf(rallyM) };
   // at night every car on the road drives with its lamps burning; your own are up to render() in main.js
   shell[0].onBeforeRender = () => { if (typeof me === "undefined" || !me || me.lampM !== lampM) lampM.emissiveIntensity = rallyM.emissiveIntensity = T.lamps ? 1 + 2.2 * T.lamps : 0.12; };
-  return { group, body, wheels, shell, lamps: [lampM, tailM, amber, rallyM], brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM, rallyM, grime };
+  return { group, body, wheels, shell, lamps, brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM, rallyM, grime };
 }
 
 // ---------- life: flags, spectators, animals, birds, clouds and rain ----------

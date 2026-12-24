@@ -294,3 +294,29 @@ test("the ice fishers of Arjeplog sit behind a snow wall: a car on the ice never
   expect(r.men).toBeGreaterThan(2);
   expect(r.touched).toBe(0);
 });
+
+test("on a classic the turn signals break too, and the keel on Uggla's bonnet dents with it and comes back whole", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const res = {};
+    for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv"]) {
+      const c = makeCar(CARS.find((d) => d.name === name), ""), orange = c.lamps[3], own = c.body.children.filter((m) => m.material === orange);
+      const all = own.length, moved = (m) => { const p = m.geometry.attributes.position.array, o = m.userData.orig; let d = 0; for (let i = 0; i < p.length; i++) d = Math.max(d, Math.abs(p[i] - o[i])); return d; };
+      const other = makeCar(CARS.find((d) => d.name === name), ""), dents = [];
+      for (const x of [-0.7, 0, 0.7]) for (const z of [2, -2]) dents.push({ lx: x, lz: z, nx: 0, nz: -Math.sign(z), d: 0.5 });
+      dentCar(c, dents, null);
+      res[name] = { all, broken: own.filter((m) => m.material === c.brokenM).length };
+      if (name === "Uggla") {
+        // the keel: the narrow piece of the shell on the bonnet
+        const find = (car) => car.shell.find((m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return b.max.x < 0.2 && b.min.z > 0.5; });
+        const mine = c.shell[other.shell.indexOf(find(other))];
+        res.keel = { bent: moved(mine), shared: mine.geometry === find(other).geometry };
+        dentCar(c, [], null, true); res.keel.back = moved(mine); res.lampsBack = own.every((m) => m.material === orange);
+      }
+    }
+    return res;
+  });
+  for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv"]) { expect(r[name].all, name).toBeGreaterThan(0); expect(r[name].broken, name).toBeGreaterThan(0); }
+  expect(r.keel.bent).toBeGreaterThan(0.05);
+  expect(r.keel).toMatchObject({ shared: false, back: 0 });
+  expect(r.lampsBack).toBe(true);
+});
