@@ -2,13 +2,15 @@
 
 What is still open, what is being worked on, and what is built. Keep it that way: when something is built, move its line from *Open* to *Built* in the same pull request. The lessons from building this game are in `docs/lessons.md`. *(from Timmy)* marks an idea or lesson that comes from `w3nl/timmy`.
 
-Last checked against the code: 23 December 2026.
+Last checked against the code: 24 December 2026. *(next)* marks what we would do first.
 
 ## Open
 
 ### Driving
 
-- **A ghost car of your best lap**: record the inputs per step (run-length coded) and play them back with the fixed time step; race against it, or share it in a room. *(from Timmy)*
+- **A ghost car of your best run** *(next)*: a see-through car that drives your best time on every track; later also share it with a friend. Record positions (some 10 a second), not the inputs: moose, the train and the waves go by a clock and opponents by chance, so the same inputs do not give the same race twice. *(from Timmy)*
+- **A co-driver with pace notes** *(next)*: calls "left 3, over the bridge, jump!" some seconds ahead, as an arrow in view and with a voice (the browser's own speech) in three languages, on or off in the settings. Bends (`filmRoad()`), tunnels, bridges, jumps, ice and crossings are all in the level's data already. It makes the game a real rally and helps most on the dark stages (Torsby, Bohuslän, Falun).
+- **More from the opponents**: hear the engine of the one beside you, dents where you hit them, a driver with a character of their own (one bold, one tidy), opponents that fill up a room with few players (the host drives them and sends their positions).
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 - **A setting for less shaking and flashing.** *(from Timmy)*
 
@@ -37,11 +39,12 @@ Last checked against the code: 23 December 2026.
 
 ### The game around it
 
-- **A championship**: several stages in a row, points per stage, a table at the end.
+- **A championship** *(next)*: several stages in a row against the same opponents, points per place, a table at the end. For instance a *Winter Rally* (Torsby, Kiruna, Arjeplog), a *Coast Rally* (Bohuslän, Göteborg, Öland, Roslagen) and a *Mountain Rally* (Jämtland, Stekenjokk, Tännforsen). The damage stays between the stages, with a short service stop where you choose what to repair.
+- **More points for a better place** against the opponents, once the points per race (#40) are in.
 - **More upgrades as prizes**: a roof rack, studded tyres, mud flaps, won by finishing stages or beating a time.
 - **Save codes**: copy your best times to another device.
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
-- **More places to play**: a Chrome and Firefox extension, a Linux snap, itch.io. *(from Timmy)*
+- **More places to play**: itch.io first (a zip of the built site, and people find games there), then a Chrome and Firefox extension and a Linux snap. *(from Timmy)*
 
 ## Being worked on
 
@@ -52,6 +55,9 @@ Last checked against the code: 23 December 2026.
 ### Driving
 
 - **Points per race, and a garage to spend them in**: tyres, engine, brakes, spoiler, paint and more for every car, and every car stays free: `js/garage.js`.
+- **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
+- **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.
+
 - **Natural collisions** with each thing's own weight, bounce and spin: `js/collide.js`.
 - **Damage that shows** (dents, broken lamps and glass, flat tyres), mud in summer and snow in winter: `dentCar()`, `grimeCar()` in `js/world.js`.
 - **Four-wheel drive** (`awd`) for Järv and the two tall estates, *Bäver* and *Hermelin*: more pull and hold on loose ground.

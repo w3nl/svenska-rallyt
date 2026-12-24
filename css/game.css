@@ -90,7 +90,8 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; margin: 10px 0 4px; }
 #stats i { display: block; height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }
 #stats i::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--yellow); }
-#lampsBtn, #garageBtn { width: 100%; min-height: 44px; padding: 6px 10px; font-size: 13px; margin: 8px 0 0; }
+#lampsBtn, #raceRow button { width: 100%; min-height: 44px; padding: 6px 10px; font-size: 13px; margin: 8px 0 0; }
+#raceRow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 #lampsBtn[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
 #lampsBtn.locked { opacity: .65; }
 #result .prize { color: var(--yellow); font-weight: 700; }
@@ -106,7 +107,8 @@ body.tilt #padL, body.tilt #gas { display: none; }
 .mphead h2 { margin: 0; font-size: 18px; }
 #togetherBtn { margin-top: 10px; }
 #choose[data-view="solo"] #mp, #choose[data-view="room"] #togetherBtn, #choose[data-view="room"] #mpBack { display: none; }
-#choose[data-view="together"] :is(#carPick, #spec, #garageBtn, #go, #setRow, #togetherBtn) { display: none; }
+#choose[data-view="room"] #diffBtn { display: none; } /* there the others are people */
+#choose[data-view="together"] :is(#carPick, #spec, #raceRow, #go, #setRow, #togetherBtn) { display: none; }
 #choose[data-view="together"] #mp { border-top: 0; margin-top: 0; padding-top: 0; }
 #choose[data-view="room"] :is(#lPrev, #lNext) { visibility: hidden; }
 #hostLevel .pick { margin: 6px 0 10px; }

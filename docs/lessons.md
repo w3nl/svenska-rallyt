@@ -263,3 +263,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   clean, so `finish()` works out the penalty points for damage first. The test for it finishes a first race, which wins them.
 - **Change a copy of the car, never `CARS`.** Bought parts make a copy (`tunedCar()`), so the opponents, the film, the others in a room
   and the next race on another track all start from the car as it comes. Everything about your own car reads `C`, not `CARS[carI]`.
+- **Opponents need no steering wheel.** Seven more cars with the whole physics of `stepCar()` would each need an autopilot that
+  can crash, get stuck and cost time per step. A point that slides along the road (`s`, `d`) cannot leave it, overtakes by picking another
+  `d`, and still bumps with real masses. Judge it by driving every level with an autopilot and looking at times, standstills and overlaps.
+- **Follow by braking distance, not by a share of the gap.** Opponents drove at `gap × 0.9` behind something slow, which asks for
+  more braking the faster they come, so they ran into a parked car. `sqrt(2 · braking · gap)` always stops in time.
+- **Count the finish where something moves, not where it drives.** An opponent pushed over the line by a bump was never counted, as only
+  its driving looked for the crossing. `rivalCross()` now runs after every move, and a push back over the line gives no lap for free.

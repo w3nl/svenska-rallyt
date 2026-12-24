@@ -1,6 +1,6 @@
 # Svenska Rallyt
 
-A 3D rally game in the browser, set in Sweden. Pick a track somewhere in Sweden and a car from a growing garage of classic Swedish-style rally cars, and drift round a winding forest road past falu-red cottages, birches, pines, lakes and moose. Race alone against the clock, or together with friends, peer to peer.
+A 3D rally game in the browser, set in Sweden. Pick a track somewhere in Sweden and a car from a growing garage of classic Swedish-style rally cars, and drift round a winding forest road past falu-red cottages, birches, pines, lakes and moose. Race on your own against up to seven opponents or just the clock, or together with friends, peer to peer.
 
 The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follows the browser's language, `?lang=nl|en|sv` or the NL / EN / SV buttons in the menu choose and remember it. This README and the other notes in the repository are in English (en-GB).
 
@@ -13,6 +13,7 @@ The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follow
 - **Spotlights as a prize**: finish your first race and you win two big round spotlights on the front bumper, for every car, as Swedish drivers fit them for the dark winter roads; switch them on or off in the menu.
 - **Natural collisions**: the car is a box with mass and spin. A tree or a bridge railing stops you hard and an off-centre hit spins you round; a house is a wall you scrape along; a snowbank or the water's edge swallows the speed; a road post, snow pole, piece of wooden fence, snowman or hay bale is knocked over (and in a room it falls the same way for everyone); a moose is heavy but gives and staggers aside; another car shares the momentum by both cars' masses. Each with its own sound, cloud and rumble.
 - **Points and a garage**: every finished race pays points, more the faster you drive and less for damage. Spend them on your cars: better tyres, a tuned engine, brakes, studded tyres for winter, a stronger body, a spoiler, wheels and paint. Every car is free, and in a room everyone drives the car as it comes.
+- **Opponents and difficulty**: on your own you start at the back of a field of cars about as fast as yours. Easy, normal or hard decides how well they drive and how fast your own car breaks; you can also race without them.
 - **Damage**: a hard hit dents the car where it landed. A bent front costs power and steams; a bent side pulls the steering and costs grip. Hits add up on the parts near them: lamps break one by one, the windows crack and then break, and a blow on a wheel gives a flat tyre that drags, pulls and throws sparks. The car always limps on, and a new race repairs it.
 - **Safe crowds**: every group of spectators stands in a pen of straw bales and a rail fence, so no car can reach them.
 - **Wrong way**: drive against the lap and a warning appears.
