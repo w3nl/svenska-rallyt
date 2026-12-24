@@ -61,7 +61,7 @@ function crowdOf(add, geo, m, list, shadow = true) {
   return im;
 }
 
-// The town along the road (city [[from, to, side], …]: lap fractions, side 1 left, −1 right, 0 both) and the harbour.
+// The town along the road (city [[from, to, side], …]: lap fractions, side 1 right, −1 left, 0 both) and the harbour.
 // env: what buildWorld() knows: river, riverAt(), free(), keep, sm(), wet, cityK, corr
 function placeCity(env, add) {
   const { river, riverAt, free, keep, sm, wet, cityK } = env, houses = [[], []], blocks = [[], []], roofs = [], done = [], lampsAt = [];

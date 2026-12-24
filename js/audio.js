@@ -172,6 +172,27 @@ function fallsVoice(level) {
 }
 // the ore train (js/rail.js): a deep rumble with the beat of the wheels over the joints; level 0…1 by its distance
 let NV = null;
+// a storm: the wind howling (a band of noise that wanders up and down) and the sea roaring with each wave that breaks
+// near (wave 0 … 1)
+let GV = null;
+function stormVoice(level, wave) {
+  if (!AC) return;
+  if (!GV) {
+    if (level <= 0) return;
+    const n = AC.sampleRate * 4, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+    const band = AC.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 420; band.Q.value = 5;
+    const lo = AC.createBiquadFilter(); lo.type = "lowpass"; lo.frequency.value = 800;
+    const g = AC.createGain(), w = AC.createGain(); g.gain.value = w.gain.value = 0;
+    src.connect(band).connect(g).connect(fxBus); src.connect(lo).connect(w).connect(fxBus); src.start();
+    GV = { g, w, band };
+  }
+  const s = AC.currentTime, gust = 0.5 + 0.3 * Math.sin(s * 0.7) + 0.2 * Math.sin(s * 1.9 + 1);
+  GV.band.frequency.setTargetAtTime(300 + 320 * gust, s, 0.4);
+  GV.g.gain.setTargetAtTime(level * (0.06 + 0.12 * gust), s, 0.4);
+  GV.w.gain.setTargetAtTime(level * Math.max(0, Math.min(1, wave)) * 0.16, s, 0.12);
+}
 function trainVoice(level) {
   if (!AC) return;
   if (!NV) {

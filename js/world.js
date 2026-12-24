@@ -140,7 +140,7 @@ function* worldSteps(key) {
   const snowWalls = []; // round the ice fishers
   clearSight();
   life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [], train: null };
-  RAIL = null;
+  RAIL = null; surfSpots = [];
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -410,11 +410,14 @@ function* worldSteps(key) {
     }
     return (rd = Math.sqrt(rd));
   };
+  // the night stage's clearings: no forest close to the crowds at the start, the jumps and the finish and at the timber
+  const glades = T.fires ? [[sm(3), sm(38)], [T.fin - sm(32), sm(38)], ...(T.jumps || []).map((u) => [Math.round(u * M) - sm(6), sm(38)]), ...(T.timber || []).map(([u]) => [Math.round(u * M) - sm(9), sm(18)])] : [];
+  const glade = (i) => glades.some(([a, n]) => i > a - sm(7) && i < a + n + sm(5));
   const quay = !!(river && T.river.quay), bankW = quay ? QUAY_WIDE + 1 : 5; // stone quays (js/city.js); how much of the bank stays free
   // a town along these stretches of the road (city): no forest, fences or cottages there
   cityK.fill(0);
   yield;
-  for (const [a, b] of T.city || []) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
+  for (const [a, b] of [...(T.city || []), ...(T.village || [])]) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
   // the car factory (factory [lap fraction, side], js/city.js): a level yard beside the road, at the road's height
   const yard = T.factory ? factoryYard(T.factory, sm) : null;
   yield;
@@ -880,6 +883,11 @@ function* worldSteps(key) {
   if (RAIL) { if (RAIL.cross) bridges(wet, true, groundY, -2); yield* placeRail(add); } // the railway and its ore train (js/rail.js)
   if (T.ore) placeOre(keep, add);
   if (T.chapel) placeChapel(keep, add);
+  // the storm on the coast (js/coast.js): the drawbridge, the villages and the breaking waves
+  if (T.bascule) placeBascule(Math.round(T.bascule * M), step, keep, add);
+  if (T.village) placeVillages(T.village, step, free, keep, add);
+  if (T.surf) placeSurf(T.surf, step, add);
+  if (T.timber) placeTimber(T.timber, free, keep, add); // (js/winter.js)
 
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
@@ -1058,7 +1066,7 @@ function* worldSteps(key) {
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
-        if (trackDist(x, z) < W / 2 + 6 || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0)) continue; // (seaview: open land between the road and the sea)
+        if (trackDist(x, z) < W / 2 + 6 || (T.fires && glade(ni) && trackDist(x, z) < W / 2 + 24) || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0)) continue; // (seaview: open land between the road and the sea)
         treeAt(x, z, true);
       }
     }
@@ -1283,7 +1291,7 @@ function* worldSteps(key) {
     const span = sm(38), bend = (i) => { const a = S[(i - sm(15) + M) % M], b = S[(i + sm(15)) % M]; return Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); };
     const spots = T.stage ? [[sm(3), 0], [T.fin - sm(32), 0]] : [[M - sm(35), 0]], taken = (i) => spots.some(([a]) => Math.min(Math.abs(a - i), M - Math.abs(a - i)) < M * 0.12);
     // a crowd on both sides of every jump, along where the cars fly past and land
-    for (const u of T.jumps || []) spots.push([Math.round(u * M) - sm(6), 0]);
+    for (const u of T.jumps || []) if (!dam[Math.round(u * M)]) spots.push([Math.round(u * M) - sm(6), 0]); // (nobody stands on a causeway)
     for (let n = 0; n < 3; n++) {
       let best = -1, bv = 0;
       for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
@@ -1351,6 +1359,15 @@ function* worldSteps(key) {
         dummy.position.set(x - Math.sin(h) * L / 2, y + 0.6, z - Math.cos(h) * L / 2); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pm.setMatrixAt(q, dummy.matrix);
       });
     }
+    // the night stage in the winter forest (js/winter.js): snowbanks along the road, but not where a crowd stands, a fire behind
+    // every crowd, and torches along the ice road
+    if (T.banks) {
+      const open = Uint8Array.from(S, (_, i) => wet[i] || corr[i] || iceK[i] || cityK[i] ? 1 : 0);
+      for (const [at] of spots) for (let j = -4; j <= span + 4; j++) if (S[at + j]) open[at + j] = 1;
+      yield* placeBanks(open, step, add);
+    }
+    if (T.fires) placeFires(spots.flatMap(([at, side]) => (side ? [[at, side]] : [[at, 1], [at, -1]])), PEN1 + 4, span, add);
+    if (T.torches) placeTorches(T.torches, step, add);
     const flags = people.filter((p) => p.flag);
     people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; });
     life.people = { list: people, grp: null };
@@ -1914,7 +1931,7 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
   });
   trunk.castShadow = crown.castShadow = true; crown.customDepthMaterial = leafShadow("pine");
   // the boats: a white hull, a mast and a sail, out where the water is open
-  for (let n = 0; n < 7; n++) {
+  for (let n = 0; n < (T.storm ? 0 : 7); n++) { // (in a storm they stay in the harbour)
     const z = (rnd() - 0.5) * 2 * bz, x = coastX(z) - E * (160 + rnd() * 380);
     if (rocks.some((r) => Math.hypot(r[0] - x, r[2] - z) < r[3] + 25)) continue;
     sailBoat(x, seaY, z, rnd() * 6, 30 + rnd() * 50, add);
@@ -1989,6 +2006,7 @@ function placeLighthouse(coastX, seaY, keep, add) {
   const beam = new THREE.Group(); beam.position.y = y + 17.1; g.add(beam);
   const bm = new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
   for (const k of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(4, 60, 12, 1, true), bm); c.rotation.z = k * Math.PI / 2; c.position.x = k * 30; beam.add(c); }
+  if (T.storm) beam.scale.set(4.5, 2.6, 2.6); // the beam reaches far through the rain
   g.position.set(x, 0, z); g.name = "lighthouse"; add(g);
   obstacles.push({ x, z, r: 3, kind: "house" });
   keep.push({ x, z, r: 10 });
@@ -2323,7 +2341,7 @@ function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   rocks.forEach(([x, y, z, q], i) => { dummy.position.set(x, y + q * 0.25, z); dummy.rotation.set(r(), r() * 6, r()); dummy.scale.set(q * 1.2, q * 0.8, q); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
   rm.receiveShadow = true;
   // reeds and lilies grow in beds: where a slow pattern of the place is high, in the shallows
-  for (let q = 0; q < (low ? 8000 : 24000); q++) {
+  for (let q = 0; q < (T.storm ? 0 : low ? 8000 : 24000); q++) { // (none on a stormy fjord)
     if (q % 500 === 0) yield;
     const i = on[Math.floor(r() * on.length)], s = S[i], o = (q % 3 ? w * (0.65 + r() * 0.5) : W / 2 + 9 + r() * 5) * (r() < 0.5 ? -1 : 1), x = s.x + s.nx * o + (r() - 0.5) * 3, z = s.z + s.nz * o + (r() - 0.5) * 3, bed = Math.sin(x * 0.041 + 1) + Math.sin(z * 0.037 - x * 0.013);
     if (Math.abs(bed) < 0.7 || !(lakeK(x, z) > 0)) continue;
@@ -2343,7 +2361,7 @@ function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   // canoes on slow rounds, two people paddling in each (life.boats: placed by the clock, the same for every player)
   yield;
   const wood = mat(0x9a7a56, { tex: "wood" }), coat = [0xd8322b, 0x1f4f8a, 0xe0b23c, 0x2f5a3a];
-  for (let q = 0, n = 0; q < 400 && n < 5; q++) {
+  for (let q = 0, n = 0; !T.storm && q < 400 && n < 5; q++) {
     const s = S[on[Math.floor((0.12 + 0.76 * r()) * on.length)]], R = 14 + r() * 14, o = (R + 20 + r() * w * 0.2) * (n % 2 ? 1 : -1), x = s.x + s.nx * o, z = s.z + s.nz * o;
     let ok = !life.boats.some((b) => Math.hypot(b.x - x, b.z - z) < 90);
     for (let a = 0; ok && a < 6.28; a += 0.5) if (lakeK(x + Math.cos(a) * (R + 5), z + Math.sin(a) * (R + 5)) < 0.75) ok = false;
@@ -3930,6 +3948,9 @@ function stepLife(dt, t, cx, cz) {
   }
   if (life.ferry) stepCity(now);
   if (life.train) stepTrain(trainTime(cx, cz));
+  if (life.surf) stepSurf(cx, cz);
+  if (life.fires) stepFires(t);
+  if (life.bridgeLamp) life.bridgeLamp.color.setHex(t % 1.6 < 0.8 ? 0xff3020 : 0x4a100c);
   if (life.mist && life.mist.length) stepMist(t, wn.x, wn.z);
   stepFalls(t);
   stepSmoke(t, wn.x, wn.z);
@@ -3954,7 +3975,7 @@ function puff(x, z, amt, colour, y = 0) {
 // It follows the camera (stepSky()), so it always stands far away; it uses no rnd(), so the decor stays the same.
 function buildSky() {
   const g = new THREE.Group(), hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-  if (T.stars) {
+  if (T.stars && !T.storm) { // (a storm hides them)
     const n = 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const a = hash(i) * Math.PI * 2, e = Math.asin(0.08 + hash(i + 999) * 0.92), r = 640;
