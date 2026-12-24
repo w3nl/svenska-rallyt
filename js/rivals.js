@@ -12,8 +12,8 @@ const RIVAL_NAMES = ["Astrid", "Nils", "Elsa", "Gustav", "Maja", "Olle", "Saga",
 const RIVAL_LONG = 5.2, RIVAL_SIDE = 2.15; // nose to nose behind each other, and middle to middle beside each other
 let RIVALS = [], rivalWay = null;
 
-// how many there are: SETTINGS.rivalCount, and none in a room; how well they drive is the difficulty (settings.js)
-function rivalTotal() { return netOn() ? 0 : SETTINGS.rivalCount; }
+// how many there are: SETTINGS.rivalCount, and none in a room, and in a championship its own; how well they drive is the difficulty (settings.js)
+function rivalTotal() { return netOn() ? 0 : st.cup ? st.cup.foes.length : SETTINGS.rivalCount; }
 
 // The road as they read it: filmRoad() (intro.js) gives its length and curvature; grip2 is the square of the speed a
 // bend of one metre allows. Worked out again when the world was built again (S is new then).
@@ -60,18 +60,22 @@ function rivalSkill(r) {
 }
 // The opponents of a new race, on the grid in front of you: cars that go about as well as yours, each another one,
 // the drivers' names picked at random. You start at the back, so there is something to overtake.
-function placeRivals() {
-  clearRivals();
-  const n = rivalTotal(); if (!n) return;
+function pickRivals(n) {
   const own = CARS[carI]; // as it comes: what you bought for it (garage.js) is your advantage
   const like = (c) => Math.abs(c.kmh - own.kmh) / 25 + Math.abs(c.t100 - own.t100) / 2 + Math.random() * 0.6;
   const cars = CARS.filter((c) => c !== own).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
   const names = RIVAL_NAMES.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  return cars.map((def, k) => ({ name: names[k], def, edge: 1.04 - 0.08 * Math.random() })); // no two drive quite as well
+}
+function placeRivals() {
+  clearRivals();
+  const n = rivalTotal(); if (!n) return;
+  const foes = st.cup ? st.cup.foes.map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge })) : pickRivals(n); // the same ones all championship long
   const R = rivalRoad();
-  for (let k = 0; k < Math.min(n, cars.length); k++) {
-    const slot = gridSlot(k, n + 1), def = cars[k], edge = 1.04 - 0.08 * Math.random(); // no two drive quite as well
+  for (let k = 0; k < foes.length; k++) {
+    const slot = gridSlot(k, n + 1), { name, def, edge } = foes[k];
     const r = {
-      id: "rival" + k, name: names[k], car: CARS.indexOf(def), def, mesh: makeCar(def, names[k]),
+      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: makeCar(def, name),
       edge,
       s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
       lap: 1, back: 0, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35, skid: 0, skidTo: 0, vy: 0, y: null
@@ -254,7 +258,7 @@ function drawRivals(alpha, dt) {
 // for the HUD's place and the result: how many are ahead of you, and the rows of the result list
 function rivalsAhead(mine) { return RIVALS.filter((r) => progress(r.lap, r.i, r.done) > mine).length; }
 function rivalRows() { return RIVALS.filter((r) => r.done).map((r) => ({ id: r.id, name: r.name, car: r.def.name, total: r.total, best: Math.min(...r.laps) })); }
-function rivalsDriving() { return RIVALS.filter((r) => !r.done).map((r) => ({ name: r.name, driving: true, lap: r.lap, i: r.i, prog: progress(r.lap, r.i, false) })); }
+function rivalsDriving() { return RIVALS.filter((r) => !r.done).map((r) => ({ id: r.id, name: r.name, driving: true, lap: r.lap, i: r.i, prog: progress(r.lap, r.i, false) })); }
 // the times of who is still driving come in on the result screen
 setInterval(() => { if (mode === "result" && RIVALS.length && !RIVALS.shown) { showResult(); RIVALS.shown = RIVALS.every((r) => r.done); } }, 1000);
 // @license-end

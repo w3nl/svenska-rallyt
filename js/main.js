@@ -355,6 +355,8 @@ $("settingsBack").onclick = () => closeSettings();
 $("helpBack").onclick = () => closeHelp();
 opt("garageBtn", (b) => (b.onclick = () => openGarage()));
 opt("garageBack", (b) => (b.onclick = () => closeGarage()));
+opt("cupBtn", (b) => (b.onclick = () => openCup()));
+opt("cupBack", (b) => (b.onclick = () => closeCup()));
 $("statsBtn").onclick = () => openStats();
 $("statsBack").onclick = () => closeStats();
 $("reset").onclick = () => resetCar();
@@ -458,7 +460,7 @@ function peerList(L) {
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel", "garagePanel"];
+const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel", "garagePanel", "cupPanel"];
 function showPanel(id) { PANELS.forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
 
 // Which race the room is in. Every race has a key "epoch:starter": an epoch (a counter) and the id of the player
@@ -562,13 +564,15 @@ function watchInfo() {
 function beginRace(lv, order, id, ago = 0) {
   NET.race = NET.began = id || ""; NET.startAt = performance.now() - ago * 1000; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true); else ensureWorld();
+  st.cup = netOn() ? null : cupNext; cupNext = null; st.cupDents = []; // a stage of the championship (cup.js)
   placeRivals(); // on your own: the opponents (rivals.js), with you behind them on the grid
   const slot = RIVALS.length ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false, diff: "" });
   C = myTunedCar(); // on your own with what you bought for it, in a room as it comes
   resetDebris(); // snowmen and hay bales back where they stood
-  repairCar();
+  repairCar(); if (st.cup) cupDress(st.cup);
+  st.hp0 = carHealth(); // the damage you started with costs no points again
   NET.results = {}; NET.res = id || ""; NET.mine = null;
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
   hideLoading();
@@ -580,7 +584,7 @@ function pause() {
   if (mode !== "race") return;
   mode = "pause"; showPanel("pauseCard");
   $("pauseNote").hidden = !netOn();
-  $("quit").textContent = t(netOn() ? "leave" : "toMenu");
+  $("quit").textContent = t(netOn() ? "leave" : st.cup ? "cupLeave" : "toMenu");
   $("resume").focus();
 }
 function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
@@ -589,7 +593,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && mod
 function toMenu() {
   statSave(); saveGarage();
   if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
-  const wasRacing = racingNow() || mode === "result";
+  const wasRacing = racingNow() || mode === "result", cup = st.cup;
+  st.cup = cupNext = null;
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = ""; clearRivals();
   document.body.classList.remove("watching"); NET.watch = "";
   NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
@@ -597,6 +602,7 @@ function toMenu() {
   repairCar();
   document.body.classList.add("inmenu"); showPanel("choose"); menuPlace(true); onNetChange();
   if (typeof paceMenu === "function") paceMenu();
+  if (cup) openCup(); // on to the table and the service
 }
 function finish() {
   st.running = false; st.finished = true;
@@ -606,7 +612,8 @@ function finish() {
   st.total = total; NET.mine = { total, best };
   // before winLamps(), which builds the car again, whole and clean
   const beaten = RIVALS.length ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
-  st.points = racePoints(T.len * raceLaps() / 1000, total, carHealth(), beaten, netOn() ? "normal" : st.diff || SETTINGS.difficulty); earnPoints(st.points);
+  st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
+  if (st.cup) cupFinish();
   st.prize = winLamps();
   mode = "result"; document.body.classList.add("inmenu"); showResult();
 }
@@ -649,7 +656,7 @@ function showResult() {
   const mine = !!NET.mine, place = mine && RIVALS.length ? resultRows().findIndex((r) => r.me) + 1 : 0;
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
-    `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
+    (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` +
       (st.points ? pointsLines(st.points) : "") + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
 }
@@ -717,6 +724,8 @@ function uiAction(a, from) {
     if (a === "back" || a === "pause") closeStats(); else panelAction(a, from);
   } else if (mode === "garage") {
     if (a === "back" || a === "pause") closeGarage(); else panelAction(a, from);
+  } else if (mode === "cup") {
+    if (a === "back" || a === "pause") closeCup(); else panelAction(a, from);
   } else if (mode === "pause") {
     if (a === "pause" || a === "back") resume(); else panelAction(a, from);
   } else if (mode === "result") {
@@ -816,7 +825,7 @@ function stepCar(dt) {
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; // for drawing between two steps
   st.wt = (st.wt || 0) + dt; // the wind's clock (its gusts)
   const ctl = st.running && mode === "race" && !st.sunk;
-  if (st.running && st.diff !== SETTINGS.difficulty) st.diff = st.diff ? easier(st.diff, SETTINGS.difficulty) : SETTINGS.difficulty; // the easiest you drove on, from Go
+  if (st.running && st.diff !== myDifficulty()) st.diff = st.diff ? easier(st.diff, myDifficulty()) : myDifficulty(); // the easiest you drove on, from Go
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
 
@@ -897,7 +906,7 @@ function stepCar(dt) {
   // bumping into trees, rocks, houses, moose, snowmen, hay bales and the other cars (collide.js)
   const hit = collideStep(dt);
   if (hit) hitEffects(hit, carBody(C).m);
-  if (st.dents && st.dents.length) { dentCar(me, st.dents, st.dmg); st.dents = []; }
+  if (st.dents && st.dents.length) { dentCar(me, st.dents, st.dmg); if (st.cup) st.cupDents.push(...st.dents); st.dents = []; }
   // a wheel on its rim throws sparks at speed
   if (flats && Math.abs(vf) > 12 && Math.random() < 0.25 * flats) {
     const w = flat.findIndex(Boolean), k = w % 2 ? 1 : -1, wz = w < 2 ? C.shape.wf : C.shape.wr, wx = k * (C.wid / 2 - 0.1);
@@ -1520,6 +1529,7 @@ function onLangChange() {
   if (mode === "help") buildHelp();
   if (mode === "stats") buildStats();
   if (mode === "garage") buildGarage();
+  if (mode === "cup") buildCup();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
 }
