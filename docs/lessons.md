@@ -200,6 +200,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   their lamps and grilles were boxes stuck on. Laid onto the body as outlines that follow its curves, and with the
   windows cut out of one side panel, the same bodies were recognisable at once. Work from photos: note where a part
   starts and ends along the body, then give those points.
+- **A test over every level grows with every new level.** Two of them fitted their time limit by a hair until two levels
+  came in together. Share such a test out over parts of the list (`i % 4 === part`), so that each part keeps room to grow.
 - **A test may never count on the machine's speed.** The same shard took 10 minutes one time and 39 the next, and tests
   failed on it that had nothing wrong. So: note a state at the moment it happens instead of looking for it afterwards,
   step frames without drawing (`installFrameStepper`), let tests draw at half sharpness (`seed()`), and record a trace

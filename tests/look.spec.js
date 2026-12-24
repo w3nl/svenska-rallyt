@@ -182,7 +182,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
   const r = await page.evaluate(() => CARS.filter((d) => d.shape.kit).map((def) => {
     const car = makeCar(def), belt = def.shape.cab[0][1], ray = new THREE.Raycaster(); car.group.updateMatrixWorld(true);
     // straight down between the front seats: through the opening in the body, onto the floor or what stands on it
-    ray.set(new THREE.Vector3(0, belt + 0.12, 0.35), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObjects(car.shell, false)[0];
+    ray.set(new THREE.Vector3(0, belt + 0.12, Math.min(0.35, def.shape.cab[0][0] - 0.2)), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObjects(car.shell, false)[0];
     // the bumpers reach further than the body, at both ends, and stay within the car's length by a hand
     const box = (m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox; }, b = box(car.shell[0]), all = car.shell.map(box), front = Math.max(...all.map((q) => q.max.z)), rear = Math.min(...all.map((q) => q.min.z));
     const before = car.shell.map((m) => m.geometry.attributes.position.array.slice()), same = () => car.shell.every((m, i) => m.geometry.attributes.position.array.every((v, k) => v === before[i][k])), finite = car.shell.every((m) => m.geometry.attributes.position.array.every(Number.isFinite));
@@ -190,8 +190,24 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Gulsparv", "Svala", "Tjäder", "Rödhake", "Svan", "Bäver"]);
+  expect(r.map((c) => c.name)).toEqual(["Varg", "Älg", "Räv", "Uggla", "Gulsparv", "Hjort", "Svala", "Tjäder", "Rödhake", "Svan", "Bäver"]);
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, out: true, fits: true, dented: true, bent: true, whole: true, finite: true });
+});
+
+test("the classics' tail lights lie on the body, the heads stay under the roof and you look out through the side windows", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => CARS.filter((d) => d.shape.old).map((def) => {
+    const car = makeCar(def); car.group.updateMatrixWorld(true);
+    const box = (m) => new THREE.Box3().setFromObject(m), b = box(car.shell[0]), off = def.shape.lift || 0, near = (q) => q.min.z > b.min.z - 0.04 && q.max.x < b.max.x + 0.03 && q.min.x > b.min.x - 0.03;
+    const tail = car.body.children.filter((m) => m.material === car.tailM).map(box), roof = box(car.shell[1]);
+    const heads = car.body.children.filter((m) => m.isMesh && m.geometry.type === "SphereGeometry" && Math.abs(m.geometry.parameters.radius - 0.165) < 1e-6 && Math.abs(m.position.x) === 0.34 && m.material !== car.lampM).map(box);
+    // a line across the car at the height of the windows meets nothing painted beside the driver
+    const y = def.shape.cab[0][1] + 0.12 + off, ray = new THREE.Raycaster(new THREE.Vector3(3, y, 0), new THREE.Vector3(-1, 0, 0)), hit = ray.intersectObjects(car.body.children, true)[0];
+    let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; });
+    return { name: def.name, tails: tail.length, near: tail.every(near), heads: heads.length === 2 && heads.every((q) => q.max.y < roof.max.y - 0.01), window: hit.object.material.transparent === true, ok };
+  }));
+  expect(r.map((c) => c.name)).toEqual(["Varg", "Älg", "Räv", "Uggla", "Hjort"]);
+  for (const c of r) { expect(c, c.name).toMatchObject({ near: true, heads: true, window: true, ok: true }); expect(c.tails).toBeGreaterThanOrEqual(2); }
 });
 
 test("pop-up headlights lie flush by day and stand up at night; a wedge's nose stays above its bumper", async ({ page }) => {

@@ -184,10 +184,11 @@ test("a moose or a reindeer runs away from a car that comes near, never onto the
   expect(r.reach.reindeer).toBeGreaterThan(0.3);
 });
 
-test("a forest level is real forest along the road, open land stays open, and no tree stands on a road", async ({ page }) => {
-  const r = await page.evaluate(() => {
-    const out = {};
-    for (const lv of Object.keys(LEVELS)) {
+// in parts, because the time it takes grows with every new level; Småland and Gotland are in the first, to compare them
+for (const part of [0, 1, 2]) test(`a forest level is real forest along the road, open land stays open, and no tree stands on a road (levels, part ${part + 1} of 3)`, async ({ page }) => {
+  const r = await page.evaluate((part) => {
+    const out = {}, both = ["smaland", "gotland"], keys = [...both, ...Object.keys(LEVELS).filter((k) => !both.includes(k))], size = Math.ceil(keys.length / 3);
+    for (const lv of keys.slice(part * size, (part + 1) * size)) {
       buildWorld(lv);
       const trees = obstacles.filter((o) => o.kind === "tree");
       // trees within 40 m of the road's edge, per km of road outside a town (cityK: houses stand there instead)
@@ -199,13 +200,14 @@ test("a forest level is real forest along the road, open land stays open, and no
       out[lv] = { forest: T.treeline ? 0 : T.forest || 0, near, open, onRoad: trees.filter((o) => roadDist(o.x, o.z) < W / 2 + 4).length, drawn: life.trees.reduce((n, k) => n + k.n, 0) };
     }
     return out;
-  });
+  }, part);
+  expect(Object.keys(r).length).toBeGreaterThan(0);
   for (const lv of Object.keys(r).filter((k) => r[k].forest != null)) {
     expect(r[lv].onRoad, lv).toBe(0);
     if (r[lv].forest >= 0.75) expect(r[lv].near, lv).toBeGreaterThan(800); // a wall of trees on both sides (not above a tree line)
     expect(r[lv].open, lv).toBeLessThan(r[lv].near / 4); // outside its groves the land stays open
   }
-  expect(r.smaland.near).toBeGreaterThan(r.gotland.near * 4); // Gotland's alvar stays open
+  if (part === 0) expect(r.smaland.near).toBeGreaterThan(r.gotland.near * 4); // Gotland's alvar stays open
 });
 
 test("moose and reindeer cross the road now and then, behind a warning sign, and keep going when a car comes", async ({ page }) => {
