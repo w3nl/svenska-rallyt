@@ -410,6 +410,9 @@ function* worldSteps(key) {
     }
     return (rd = Math.sqrt(rd));
   };
+  // the night stage's clearings: no forest close to the crowds at the start, the jumps and the finish and at the timber
+  const glades = T.fires ? [[sm(3), sm(38)], [T.fin - sm(32), sm(38)], ...(T.jumps || []).map((u) => [Math.round(u * M) - sm(6), sm(38)]), ...(T.timber || []).map(([u]) => [Math.round(u * M) - sm(9), sm(18)])] : [];
+  const glade = (i) => glades.some(([a, n]) => i > a - sm(7) && i < a + n + sm(5));
   const quay = !!(river && T.river.quay), bankW = quay ? QUAY_WIDE + 1 : 5; // stone quays (js/city.js); how much of the bank stays free
   // a town along these stretches of the road (city): no forest, fences or cottages there
   cityK.fill(0);
@@ -884,6 +887,7 @@ function* worldSteps(key) {
   if (T.bascule) placeBascule(Math.round(T.bascule * M), step, keep, add);
   if (T.village) placeVillages(T.village, step, free, keep, add);
   if (T.surf) placeSurf(T.surf, step, add);
+  if (T.timber) placeTimber(T.timber, free, keep, add); // (js/winter.js)
 
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
@@ -1062,7 +1066,7 @@ function* worldSteps(key) {
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
-        if (trackDist(x, z) < W / 2 + 6 || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0)) continue; // (seaview: open land between the road and the sea)
+        if (trackDist(x, z) < W / 2 + 6 || (T.fires && glade(ni) && trackDist(x, z) < W / 2 + 24) || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0)) continue; // (seaview: open land between the road and the sea)
         treeAt(x, z, true);
       }
     }
@@ -1355,6 +1359,15 @@ function* worldSteps(key) {
         dummy.position.set(x - Math.sin(h) * L / 2, y + 0.6, z - Math.cos(h) * L / 2); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pm.setMatrixAt(q, dummy.matrix);
       });
     }
+    // the night stage in the winter forest (js/winter.js): snowbanks along the road, but not where a crowd stands, a fire behind
+    // every crowd, and torches along the ice road
+    if (T.banks) {
+      const open = Uint8Array.from(S, (_, i) => wet[i] || corr[i] || iceK[i] || cityK[i] ? 1 : 0);
+      for (const [at] of spots) for (let j = -4; j <= span + 4; j++) if (S[at + j]) open[at + j] = 1;
+      placeBanks(open, step, add);
+    }
+    if (T.fires) placeFires(spots.flatMap(([at, side]) => (side ? [[at, side]] : [[at, 1], [at, -1]])), PEN1 + 4, span, add);
+    if (T.torches) placeTorches(T.torches, step, add);
     const flags = people.filter((p) => p.flag);
     people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; });
     life.people = { list: people, grp: null };
@@ -3936,6 +3949,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.ferry) stepCity(now);
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);
+  if (life.fires) stepFires(t);
   if (life.bridgeLamp) life.bridgeLamp.color.setHex(t % 1.6 < 0.8 ? 0xff3020 : 0x4a100c);
   if (life.mist && life.mist.length) stepMist(t, wn.x, wn.z);
   stepFalls(t);

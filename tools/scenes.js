@@ -21,6 +21,7 @@ const SHOTS = {
   tannforsen: { at: 0.192, cam: "chase", cars: ["Falk", "Hjort", "Gulsparv"], when: 0.6 },
   dalsland: { at: 0.234, cam: "chase", cars: ["Svan", "Räv", "Tjäder"], when: 0.6 },
   falun: { at: 0.551, cam: "chase", cars: ["Uggla", "Järv", "Mård"], when: 0.6 },
+  torsby: { at: 0.405, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Vit Älg", "Lo"], when: 0.6 },
   bohuslan: { at: 0.384, cam: "side", camAt: 0.4, camOff: -7, camUp: 3, cars: ["Älg", "Lo"], when: 0.6, wave: 1 },
   kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"], when: 0.6 },
   oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Svala", "Falk", "Gulsparv"], when: 0.72 },

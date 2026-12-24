@@ -79,7 +79,9 @@ const TIMES = {
 // storm (no stars or moon, howling wind, the lighthouse's beam far out, no boats), surf [[from, to, side, off], …] (waves that
 // break over the road between two lap fractions, from that side (1 left, −1 right), and shove the car; with `off` on the shore
 // `off` metres from the road's middle, only to see), bascule (a drawbridge at that lap fraction, over a jump), village [[from,
-// to, side], …] (rows of wooden fishermen's houses along the road): js/coast.js,
+// to, side], …] (rows of wooden houses along the road): js/coast.js,
+// banks (high ploughed snowbanks along the whole road that a car can lean on), fires (a bonfire behind every crowd), torches
+// [[from, to], …] (little flames on both sides, along the ice road), timber [[u, side], …] (stacks of logs): js/winter.js,
 // sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
@@ -454,7 +456,7 @@ LEVELS.bohuslan = {
   hills: 26, pines: 0.8, sea: "west", shore: true, seaview: true, seaCol: 0x2c4356, coast: 38, skerries: true, boathouses: true, lighthouse: true,
   lake: { from: 0.342, to: 0.452, w: 250, col: 0x22384a, isles: [[0.12, -1], [0.9, -1]] }, jumps: [0.408], bascule: 0.408,
   surf: [[0.348, 0.398, 1], [0.416, 0.446, 1], [0.004, 0.034, -1, 34], [0.478, 0.496, -1, 36], [0.598, 0.62, -1, 36], [0.945, 0.985, -1, 36]],
-  village: [[0.006, 0.036, 1], [0.474, 0.494, 1], [0.592, 0.622, 1], [0.95, 0.983, 1]],
+  village: [[0.006, 0.036, 1], [0.474, 0.494, 1], [0.592, 0.622, 1], [0.95, 0.977, 1]],
   tunnels: [[0.713, 0.731]], forest: 0.25, crossing: 0, wind: [300, 21]
 };
 LEVELS.kiruna = {
@@ -471,6 +473,19 @@ LEVELS.kiruna = {
     1.8 * Math.sin(u * Math.PI * 34) * smooth01((u - 0.365) / 0.03) * (1 - smooth01((u - 0.95) / 0.03)) + 2 * Math.sin(u * Math.PI / 0.05) ** 2 * (u < 0.1 ? 1 : 0),
   hills: 22, peaks: 150, pines: 0.35, reindeer: true, forest: 0.75, groves: [[0, 0.11], [0.375, 0.43], [0.6, 0.9]], wind: [230, 4],
   rail: { from: 0.125, to: 0.268, off: 26, start: 7 }, jumps: [0.336], ore: { x: 450, z: -400, r: 205, h: 128 }, chapel: [0.955, 1, 40]
+};
+LEVELS.torsby = {
+  name: "Torsby", season: "vinter", time: "nacht", seed: 367, stage: true, samples: 3900,
+  desc: { nl: "Nachtetappe: sneeuwwallen, kampvuren en fakkels op het ijs", en: "Night stage: snowbanks, bonfires and torches on the ice", sv: "Nattsträcka: snövallar, eldar och marschaller på isen" },
+  fog: [110, 560], hemi: [0x7388bc, 0x3a4462, 0.42], clouds: 0.5, road: 0xb4b2b8,
+  route: [[-760,-1500,0], [-740,-1280,70], [-480,-1220,60], [-280,-1360,50], [-40,-1260,50], [60,-1050,50], [300,-1010,50], [520,-1160,60], [760,-1040,70], [720,-780,60], [470,-720,45], [430,-560,40], [640,-440,50], [620,-220,60], [340,-160,160], [-60,-60,260], [-420,40,200], [-660,180,80], [-700,400,60], [-480,470,45], [-440,620,40], [-660,730,45], [-640,930,60], [-380,960,50], [-200,820,22], [-140,850,22], [-150,1080,22], [-90,1110,22], [60,900,50], [300,880,50], [420,1080,50], [680,1100,60], [760,1330,60], [520,1420,50], [280,1310,50], [40,1430,60], [-220,1380,0]],
+  // up through the forest, down to the lake and flat across its ice, over the high forest with the hairpins by the river, down to the finish
+  rise: (u) => 10 + 20 * smooth01((u - 0.06) / 0.14) - 26 * smooth01((u - 0.275) / 0.085) + 26 * smooth01((u - 0.51) / 0.11) - 12 * smooth01((u - 0.63) / 0.07) +
+    14 * smooth01((u - 0.825) / 0.06) - 20 * smooth01((u - 0.9) / 0.09) + 1.5 * Math.sin(u * Math.PI * 38) * (1 - smooth01((u - 0.33) / 0.03) + smooth01((u - 0.51) / 0.03)),
+  hills: 30, pines: 0.6, icelake: { from: 0.375, to: 0.49, w: 230 }, jumps: [0.156, 0.782, 0.92],
+  river: { a: 0, off: 985, w: 7, col: 0x2f4a60, bridge: "wood", bend: 0.4 }, village: [[0.007, 0.036, 1], [0.007, 0.036, -1]],
+  banks: true, walls: [], fires: true, torches: [[0.385, 0.48]], timber: [[0.215, 1], [0.345, -1], [0.62, 1], [0.857, -1]],
+  forest: 1.1, crossing: 0.7, wind: [20, 3]
 };
 LEVELS.arjeplog = {
   name: "Arjeplog", season: "vinter", time: "schemer", seed: 181, stage: true, samples: 3600,

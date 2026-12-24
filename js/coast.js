@@ -151,7 +151,7 @@ function placeVillages(list, step, free, keep, add) {
   const pane = [], frame = [];
   for (const y of [1.9, 4]) for (const x of [-1.9, y > 3 ? 0 : 1e3, 1.9]) if (x < 99) for (const z of [-1, 1]) { pane.push(box(0.85, 1.15, 0.06, x, y, z * 3.03)); frame.push(box(1.1, 0.13, 0.12, x, y + 0.62, z * 3.05), box(1.1, 0.13, 0.12, x, y - 0.62, z * 3.05), box(0.12, 1.2, 0.12, x - 0.48, y, z * 3.05), box(0.12, 1.2, 0.12, x + 0.48, y, z * 3.05), box(0.05, 1.2, 0.1, x, y, z * 3.05)); }
   for (const x of [-1, 1]) for (const y of [1.9, 4]) pane.push(box(0.06, 1.15, 0.85, x * 3.33, y, 0));
-  const w0 = 0xffffff, slope = Math.atan2(2.7, 3);
+  const w0 = 0xffffff, slope = Math.atan2(2.7, 3), snow = !!T.winter, roof = snow ? 0xf4f7fb : 0x9a4632;
   const make = (list, m, name) => {
     const im = add(new THREE.InstancedMesh(mergeGeo(list), m, all.length)); im.name = name; im.castShadow = im.receiveShadow = true;
     all.forEach(([x, y, z, rot, k], n) => { dummy.position.set(x, y, z); dummy.rotation.set(0, rot, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); im.setMatrixAt(n, dummy.matrix); });
@@ -161,7 +161,7 @@ function placeVillages(list, step, free, keep, add) {
   all.forEach((h, n) => walls.setColorAt(n, cc.setHex(h[5])));
   make([[box(6.9, 3.4, 6.3, 0, -1.4, 0), 0x9c8986], [box(1.6, 0.5, 1.2, 0, 0.35, 3.5), 0x9c8986]], mat(0xffffff, { vertexColors: true, tex: "rock", tm: 2.4, round: true }), "villageStone");
   make([...frame.map((g) => [g, 0xf6f4ee]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [box(0.24, 5, 0.24, x * 3.25, 2.5, z * 2.95), 0xf6f4ee])), [box(1, 2.1, 0.1, 0, 1.6, 3.04), 0x3f6a5a]], mat(0xffffff, { vertexColors: true }), "villageTrim");
-  make([[box(7.3, 0.2, 4.4, 0, 6.35, 1.6, slope), 0x9a4632], [box(7.3, 0.2, 4.4, 0, 6.35, -1.6, -slope), 0x9a4632], [box(0.7, 1.6, 0.7, 1.7, 7.6, -0.4), 0x7c5a4c]], mat(0xffffff, { vertexColors: true, tex: "tiles" }), "villageRoofs");
+  make([[box(7.3, snow ? 0.4 : 0.2, 4.4, 0, 6.35, 1.6, slope), roof], [box(7.3, snow ? 0.4 : 0.2, 4.4, 0, 6.35, -1.6, -slope), roof], [box(0.7, 1.6, 0.7, 1.7, 7.6, -0.4), 0x7c5a4c]], mat(0xffffff, { vertexColors: true, tex: snow ? "snow" : "tiles" }), "villageRoofs");
   make(pane.map((g) => [g, w0]), mat(0xffd89a, { vertexColors: true, emissive: T.lamps ? 0xffb050 : 0, emissiveIntensity: 0.85, roughness: 0.3 }), "villageWindows");
 }
 // @license-end
