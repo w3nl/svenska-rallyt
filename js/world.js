@@ -139,7 +139,8 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [] };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [], train: null };
+  RAIL = null;
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -184,6 +185,7 @@ function* worldSteps(key) {
     for (let i = c - sm(JUMP_UP); i <= c + sm(JUMP_DOWN); i++) {
       const d = (i - c) * step, j = (i + M) % M;
       S[j].y += d <= 0 ? JUMP_H * Math.max(0, 1 + d / JUMP_UP) ** 1.6 : JUMP_H * (1 - smooth01(d / JUMP_DOWN));
+      if (!over || j < over[0] || j > over[1]) landY[j] = S[j].y; // the land beside a jump comes up with it
     }
   }
   // how far the land reaches: the track's box plus a margin, and the terrain round it (HALF metres each way, so that
@@ -423,8 +425,11 @@ function* worldSteps(key) {
   if (T.pit) keep.push({ x: T.pit.x, z: T.pit.z, r: T.pit.r + 16 }, { x: T.pit.yard.x, z: T.pit.yard.z, r: T.pit.yard.r + 60 });
   let crop = null; // the fields (country, js/country.js), once what stands in the open land has its place
   const clear = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
-    (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02);
+    (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02) && !railNear(x, z, 9 + pad);
   const free = (x, z, pad) => clear(x, z, pad) && !(crop && crop.at(x, z));
+  if (T.rail) railLay(trackDist); // the railway (js/rail.js)
+  if (T.ore) keep.push({ x: T.ore.x, z: T.ore.z, r: T.ore.r + 8 });
+  if (T.chapel) keep.push(...chapelKeep());
   // groves [[from, to], …]: the forest only along these stretches of the road; inGrove(i) for road sample i
   const inGrove = (i) => !T.groves || T.groves.some(([a, b]) => i >= a * M && i <= b * M);
 
@@ -435,6 +440,9 @@ function* worldSteps(key) {
     for (let i = 0; i < M; i++) { const s = S[i]; for (const k of [-1, 0, 1]) if (riverAt(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < river.w + 8 || (quay && rd < river.w + 70 && S[i].y > quayBank(rd, river.w, ry) - 0.4)) wet[i] = 1; } // (from a quay the bridge goes on until the bank has come up to the road)
     const w0 = wet.slice();
     for (let i = 0; i < M; i++) if (w0[i]) for (let k = -2; k <= 2; k++) wet[(i + k + M) % M] = 1;
+  }
+  if (RAIL && RAIL.cross) for (let i = RAIL.cross.i - sm(60); i <= RAIL.cross.i + sm(60); i++) { // the road's bridge over the railway
+    const s = S[i]; if ([-1, 0, 1].some((k) => railD(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < RAIL_SPAN)) wet[i] = 1;
   }
   if (over) for (let i = over[0]; i <= over[1]; i++) { wet[i] = 1; shelterK[i] = -SOUND_GUST; } // high over the water it blows harder
 
@@ -470,6 +478,7 @@ function* worldSteps(key) {
     for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    if (T.fair && yb < y) { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, Math.sign(n.getY(i)), 0); } // in full sun the snow beside the verge would show its slope as a grey stripe
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("strip", new THREE.Float32BufferAttribute(st3, 3));
     const wetK = T.winter || T.gravel ? 0 : T.rain ? 1 : T.autumn ? 0.35 : 0, road = kind === "road";
     const def = ["LK_STRIP"]; if (road) def.push("LK_ROAD"); if (road && loose) def.push("LK_LOOSE"); if (kind === "line") def.push("LK_LINE"); if (T.winter) def.push("LK_SNOW");
@@ -571,6 +580,7 @@ function* worldSteps(key) {
   const edgeOf = (x, z, d) => {
     let f = Math.min(d - rim(x, z), lakeOut(x, z) + 5);
     if (f > 0) for (const l of rimLakes) f = Math.min(f, Math.hypot(x - l.x, z - l.z) - l.r - 14);
+    if (T.ore && f > 0) f = Math.min(f, Math.hypot(x - T.ore.x, z - T.ore.z) - T.ore.r - 14); // (the iron mountain stands inside it, js/rail.js)
     return f;
   };
   const EDGE_BACK = Math.max(16, HALF / 210 * 3); // how far behind the face the land itself has come up (its mesh is coarse)
@@ -611,6 +621,8 @@ function* worldSteps(key) {
       const Y = T.pit.yard, q = 1 - smooth(Y.r, Y.r + 60, Math.hypot(x - Y.x, z - Y.z)), k = Math.max(q, pitK(x, z));
       if (k > 0) h += (pitLand(x, z) - h) * k * smooth(W / 2 + 7, W / 2 + 24, d);
     }
+    if (T.ore) h = oreLand(x, z, h, nb);
+    if (RAIL) h = railLand(x, z, h, mesh);
     if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
     else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
     if (T.sea) h += (seaY - 7 - h) * smooth(-40, 40, offshore(x, z));
@@ -647,7 +659,7 @@ function* worldSteps(key) {
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true), roadGap = T.forest ? trackDist(x, z) : 0;
       p.setY(i, y);
       const n = Math.sin(x * 0.05 + z * 0.03) * Math.cos(z * 0.06 - x * 0.02) + (rnd() - 0.5) * 0.6;
-      if (T.winter) c.copy(base).offsetHSL(0, 0, n * 0.012 - y * 0.0015);
+      if (T.winter) { c.copy(base).offsetHSL(0, 0, n * 0.012 - y * 0.0015); if (T.ore) oreColour(c, x, z, n); }
       else {
         const above = y - lastBase;
         c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - (T.peaks ? Math.min(above, 30) : y) * 0.003);
@@ -865,6 +877,9 @@ function* worldSteps(key) {
   }
 
   if (T.pit) yield* placeMine(keep, sm, add); // the copper mine (js/mine.js)
+  if (RAIL) { if (RAIL.cross) bridges(wet, true, groundY, -2); yield* placeRail(add); } // the railway and its ore train (js/rail.js)
+  if (T.ore) placeOre(keep, add);
+  if (T.chapel) placeChapel(keep, add);
 
   // falu-red cottages
   [0.075, 0.24, 0.41, 0.59, 0.7, 0.875, 0.95].concat(fill > 1.5 ? [0.16, 0.33, 0.5, 0.79] : []).forEach((u, n) => {
@@ -1273,7 +1288,7 @@ function* worldSteps(key) {
       let best = -1, bv = 0;
       for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
         const c = i + (span >> 1);
-        if (taken(c) || inPit(S[i].x, S[i].z) || inPit(S[(i + span) % M].x, S[(i + span) % M].z) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
+        if (taken(c) || railNear(S[i].x, S[i].z, 110) || inPit(S[i].x, S[i].z) || inPit(S[(i + span) % M].x, S[(i + span) % M].z) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
         const v = Math.abs(bend(c)); if (v > bv) { bv = v; best = i; }
       }
       if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
@@ -1518,7 +1533,7 @@ function* worldSteps(key) {
   if (crop) yield* placeFields(crop, keep, add); // last: round everything that stands
 
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
-  snow.visible = T.winter;
+  snow.visible = T.winter && !T.fair;
   rain.visible = !!T.rain;
   buildBirdsAndClouds(add);
   yield 0.95;
@@ -4067,6 +4082,7 @@ function stepLife(dt, t, cx, cz) {
     b.heel.rotation.z = -Math.sign(off || 1) * Math.min(b.canoe ? 0.03 : 0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
   }
   if (life.ferry) stepCity(now);
+  if (life.train) stepTrain(trainTime(cx, cz));
   if (life.mist && life.mist.length) stepMist(t, wn.x, wn.z);
   stepFalls(t);
   stepSmoke(t, wn.x, wn.z);

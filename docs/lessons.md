@@ -243,3 +243,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **The land takes its height from the road, also from a high bridge.** `groundY()` carries the road's height outwards, so a
   road 25 m over the sea would lift both shores to a plateau. Under Öland's bridge the land reads `landY` instead: a straight
   line from the road's height on one shore to that on the other.
+- **A quick way out of a distance must not be nearer than its readers look.** `railD()` first gave only a rough distance past
+  90 m, while the railway shapes the land up to 170 m: the iron mountain got a straight cut through its terraces. The map
+  (`npm run maps`) showed it at once, a drive past it did not.
+- **What moves beside a race goes by the race clock.** By the time of day (as the ferry and the moose) the ore train would mostly
+  be gone when you come by. Everyone in a room starts together, so the race clock is the same for all who race.

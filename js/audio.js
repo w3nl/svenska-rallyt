@@ -170,6 +170,26 @@ function fallsVoice(level) {
   }
   FV.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.16, AC.currentTime, 0.3);
 }
+// the ore train (js/rail.js): a deep rumble with the beat of the wheels over the joints; level 0…1 by its distance
+let NV = null;
+function trainVoice(level) {
+  if (!AC) return;
+  if (!NV) {
+    if (level <= 0) return;
+    const n = Math.round(AC.sampleRate * 1.76), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0); // four wagon lengths at its speed
+    let b = 0;
+    for (let i = 0; i < n; i++) {
+      const u = (i / n * 4) % 1, hit = (x) => (u >= x ? Math.exp(-(u - x) * 26) : 0), w = Math.random() * 2 - 1; // the two bogies: da-dum, da-dum
+      b = b * 0.985 + w * 0.015; d[i] = b * 7 + w * 0.55 * (hit(0.05) + 0.7 * hit(0.17) + hit(0.6) + 0.7 * hit(0.72));
+    }
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lo = AC.createBiquadFilter(); lo.type = "lowpass"; lo.frequency.value = 620;
+    const g = AC.createGain(); g.gain.value = 0;
+    src.connect(lo).connect(g).connect(fxBus); src.start();
+    NV = { g };
+  }
+  NV.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.3, AC.currentTime, 0.15);
+}
 let TV = null;
 function tyreVoice(surface, speed, slip, level) {
   if (!AC) return;
@@ -275,7 +295,8 @@ const SFX = {
   go: () => tone(880, 0.35, "square", 0.12),
   lap: () => { tone(660, 0.12, "triangle", 0.15); setTimeout(() => tone(990, 0.2, "triangle", 0.15), 110); },
   finish: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.25, "triangle", 0.14), i * 130)),
-  tick: () => tone(1200, 0.04, "square", 0.05)
+  tick: () => tone(1200, 0.04, "square", 0.05),
+  horn: () => { for (const f of [311, 370]) { tone(f, 0.9, "sawtooth", 0.05); setTimeout(() => tone(f, 0.5, "sawtooth", 0.05), 1100); } } // the ore train's horn
 };
 function sfx(name) { if (SFX[name]) SFX[name](); }
 
