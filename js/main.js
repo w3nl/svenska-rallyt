@@ -1275,6 +1275,10 @@ function render(alpha, real) {
   else engineSound(rpm, g, st.gas, mode === "race" && st.running);
   // a waterfall roars when the camera comes near (new in this release: guarded for an older cached file)
   if (typeof fallsVoice === "function" && typeof fallsNear === "function") fallsVoice(mode === "race" || mode === "watch" || film ? fallsNear(camera.position.x, camera.position.z) : 0);
+  if (typeof trainVoice === "function" && typeof life !== "undefined") {
+    const Z = life.train, on = Z && (mode === "race" || mode === "watch" || film);
+    trainVoice(on ? Z.near : 0); if (on && Z.blow) sfx("horn");
+  }
   countFps(real);
   if (typeof stepSight === "function") stepSight();
   renderer.render(scene, camera);
@@ -1318,7 +1322,10 @@ function mapFit(cv) {
   // a frozen big lake (icelake): pale ice, one little square per point of its grid
   const iceP = new Path2D();
   if (typeof iceMap !== "undefined" && iceMap) { const c = iceMap.cell * k * dpr; for (const [x, z] of iceMap.pts) { const [a, b] = mapView.f(x, z); iceP.rect(a - c / 2, b - c / 2, c + 0.5, c + 0.5); } }
-  Object.assign(mapView, { road, tun, water, lakeP, brid, riverW, iceP, ice: typeof iceMap !== "undefined" && iceMap ? (iceMap.open ? "open" : "ice") : "", w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
+  // the railway: a thin dark line with its sleepers
+  const line = typeof railMap === "function" ? railMap() : null, rail = line ? new Path2D() : null;
+  if (rail) line.forEach(([x, z], i) => { const [a, b] = mapView.f(x, z); i ? rail.lineTo(a, b) : rail.moveTo(a, b); });
+  Object.assign(mapView, { rail, road, tun, water, lakeP, brid, riverW, iceP, ice: typeof iceMap !== "undefined" && iceMap ? (iceMap.open ? "open" : "ice") : "", w: cv.width, h: cv.height, dpr, S, key: level + ":" + css });
 }
 function drawMap(cx, cz, w) {
   const cv = document.getElementById("map");
@@ -1363,6 +1370,10 @@ function mapBase() {
     g.fillStyle = g.strokeStyle = "rgba(90,170,230,0.7)";
     if (mapView.riverW) { g.lineWidth = mapView.riverW * d; g.stroke(mapView.water); }
     g.fill(mapView.lakeP);
+  }
+  if (mapView.rail) {
+    g.strokeStyle = "rgba(30,30,34,0.85)"; g.lineWidth = 1.2 * d; g.stroke(mapView.rail);
+    g.lineCap = "butt"; g.lineWidth = 3.6 * d; g.setLineDash([1 * d, 3 * d]); g.stroke(mapView.rail); g.setLineDash([]); g.lineCap = "round";
   }
   g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7 * d; g.stroke(mapView.road);
   g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 3 * d; g.stroke(mapView.road);

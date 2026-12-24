@@ -73,6 +73,9 @@ const TIMES = {
 // orchids and junipers), sheep [[u, side, how many], …] (grazing flocks), ruin [x, z, turn] (a castle's ruin), walls [[from, to,
 // side], …] (where the fences or stone walls stand), mills also as [[u, side, how many], …] (rows of mills), lighthouse: "tall"
 // (a white tower of 42 m straight behind a stage's finish),
+// rail { from, to, off, start } (a railway beside the road between two lap fractions, with an ore train that races you, and
+// the road's bridge over it further on: js/rail.js), ore { x, z, r, h } (the terraced iron mountain), chapel [u, side, metres]
+// (the red wooden church), fair (a winter level without falling snow),
 // sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
@@ -435,6 +438,21 @@ LEVELS.oland = {
 // ice road between snowbanks marked with little spruces, past the ice fishers; then up a ladder of hairpins, over
 // the river beside its frozen waterfall, past a Sami camp with its reindeer, over the big jump where the crowd
 // stands, twice more over the river and over a last jump to the finish. Snow falls lightly from a pink and blue sky.
+LEVELS.kiruna = {
+  name: "Kiruna", season: "vinter", seed: 337, stage: true, samples: 3900,
+  desc: { nl: "Race de ertstrein in de winterzon", en: "Race the ore train in the winter sun", sv: "Kör ikapp malmtåget i vintersolen" },
+  sky: 0x8ec2ee, fog: [320, 1500], hemi: [0xdcebff, 0x8fa6c8, 0.46], sun: [0xffedcf, 0.82], sunAt: [-70, 34, -72], clouds: 0.15, fair: true, dome: [0x2f78c8, 0xdcebf6],
+  ground: 0xeef3f9, road: 0xaaa6a2,
+  route: [[-1080, -1480, 0], [-820, -1450, 70], [-640, -1280, 60], [-800, -1090, 55], [-1060, -1010, 60], [-990, -778, 60], [-198, -778, 882], [660, -622, 70],
+    [800, -810, 60], [1020, -770, 60], [940, -330, 70], [760, -170, 55], [120, -110, 24], [110, -52, 24], [640, 20, 24], [650, 78, 24], [130, 140, 24], [120, 198, 24],
+    [700, 290, 60], [870, 480, 60], [700, 690, 55], [400, 630, 55], [130, 760, 60], [-160, 690, 60], [-330, 470, 60], [-250, 220, 55], [-480, 60, 60], [-740, 170, 60],
+    [-980, 20, 60], [-900, -260, 60], [-640, -400, 60], [-360, -290, 50], [-60, -430, 0]],
+  // level beside the railway, up to the bridge over it, up the hairpins facing the mountain and down through the forest
+  rise: (u) => 6 + 9 * smooth01((u - 0.272) / 0.05) + 16 * smooth01((u - 0.42) / 0.16) - 17 * smooth01((u - 0.62) / 0.2) - 5 * smooth01((u - 0.88) / 0.08) +
+    1.8 * Math.sin(u * Math.PI * 34) * smooth01((u - 0.365) / 0.03) * (1 - smooth01((u - 0.95) / 0.03)) + 2 * Math.sin(u * Math.PI / 0.05) ** 2 * (u < 0.1 ? 1 : 0),
+  hills: 22, peaks: 150, pines: 0.35, reindeer: true, forest: 0.75, groves: [[0, 0.11], [0.375, 0.43], [0.6, 0.9]], wind: [230, 4],
+  rail: { from: 0.125, to: 0.268, off: 26, start: 7 }, jumps: [0.336], ore: { x: 450, z: -400, r: 205, h: 128 }, chapel: [0.955, 1, 40]
+};
 LEVELS.arjeplog = {
   name: "Arjeplog", season: "vinter", time: "schemer", seed: 181, stage: true, samples: 3600,
   desc: { nl: "Isväg over het meer, sprongen en een bevroren waterval", en: "An ice road over the lake, jumps and a frozen waterfall", sv: "Isväg över sjön, hopp och ett fruset fall" },
