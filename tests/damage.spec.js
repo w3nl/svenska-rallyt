@@ -126,11 +126,12 @@ test("driving the wrong way shows a warning, and it goes once you turn round", a
   await expect(page.locator("#wrongWay")).toHaveText(/Wrong way/);
 });
 
+// (In parts, each a test of its own: the time it takes grows with every new level.)
 // On every level, drive flat out from the road at every spectator, straight and at an angle from either end of the
 // pen: the straw bales and the rail fence keep every car away from every person.
-test("nobody in the crowd can be reached: every spectator stands in a pen of straw bales and a fence", async ({ page }) => {
+for (const part of [0, 1, 2, 3]) test(`nobody in the crowd can be reached: every spectator stands in a pen of straw bales and a fence (levels, part ${part + 1} of 4)`, async ({ page }) => {
   test.setTimeout(180_000);
-  const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
+  const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 4 === part).map((k) => {
     setLevel(k, true); T.wind = [0, 0];
     const people = obstacles.filter((o) => o.kind === "person"), b = carBody(C), out = { k, people: people.length, reached: 0, tries: 0, straw: obstacles.filter((o) => o.kind === "straw").length };
     for (let n = 0; n < people.length; n += 3) {
@@ -147,7 +148,8 @@ test("nobody in the crowd can be reached: every spectator stands in a pen of str
       }
     }
     return out;
-  }));
+  }), part);
+  expect(r.length).toBeGreaterThan(0);
   for (const l of r) {
     expect(l.people, l.k).toBeGreaterThan(20);
     expect(l.straw, l.k).toBeGreaterThan(50);
