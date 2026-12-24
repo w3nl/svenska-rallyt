@@ -311,7 +311,7 @@ const DMG_SOFT = 3, DMG_SCALE = 30, DMG_HIT = 0.6, DMG_POWER = 0.45;
 const GLASS_CRACK = 0.25, GLASS_BREAK = 0.6, TYRE_FLAT = 0.3;
 function damage(dv, hard, ct, body) {
   if (!st.dmg || dv <= DMG_SOFT || !hard) return 0;
-  const d = Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard);
+  const d = Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard * (C.soft || 1));
   // where on the car: front, rear, left or right, by the point of contact in the car's own frame
   const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
   const dx = ct.px - st.x, dz = ct.pz - st.z, lz = dx * fx + dz * fz, lx = dx * rx + dz * rz;

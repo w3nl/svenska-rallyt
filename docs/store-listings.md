@@ -62,6 +62,9 @@ A tree stops you hard and spins you round, a cottage is a wall you scrape along,
 RACE TOGETHER
 Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one.
 
+EARN POINTS, BUILD YOUR CAR
+Every race you finish pays points: the faster, the more, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
+
 THREE LAPS AGAINST THE CLOCK
 Race alone against your best lap on each track, without internet.
 
@@ -111,6 +114,9 @@ Een boom houdt je hard tegen en laat je tollen, langs een huisje schuur je als l
 
 SAMEN RACEN
 Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee.
+
+VERDIEN PUNTEN, BOUW JE AUTO
+Elke race die je uitrijdt levert punten op: hoe sneller, hoe meer, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
 
 DRIE RONDES TEGEN DE KLOK
 Race alleen tegen je beste ronde op elke baan, zonder internet.
@@ -162,6 +168,9 @@ Ett träd stoppar dig hårt och får dig att snurra, längs en stuga skrapar du 
 KÖR TILLSAMMANS
 Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa.
 
+TJÄNA POÄNG, BYGG DIN BIL
+Varje lopp du kör klart ger poäng: ju snabbare, desto fler, och skador kostar några. Köp däck, motortrimning, en vinge eller lack i garaget. Alla bilar är gratis, och poäng får du bara genom att köra, aldrig för pengar.
+
 TRE VARV MOT KLOCKAN
 Kör ensam mot ditt bästa varv på varje bana, utan internet.
 
@@ -189,7 +198,7 @@ Answer every question truthfully for the version you upload; check the answers a
 - **Data safety:**
   - *What leaves the device at all.* Racing alone sends nothing: the game's files, its font included (`vendor/fonts/`), are inside the app, and there are no ads, analytics or crash reporters. Only *Race together* (pressing *Join* or *New room*, or opening an invitation link, which joins at once) goes online: a request for a temporary key to the developer's small key service at Cloudflare (no user data; it stores nothing), the connection set-up through public Nostr relays (encrypted; the relays see the device's IP address and a coded room name), and then, directly between the players' devices, the name the player typed (or "Player"), the car, the track, the position on the track and the lap times. Where a network allows no direct connection, a TURN server of Cloudflare passes the same messages on, still encrypted between the players. The developer receives none of it.
   - *Does your app collect or share any of the required user data types?* Suggested answer: **Yes**, declared conservatively. In Google's Data safety definitions, data is *collected* when the app transmits it off the device, also to third parties. Data that is only processed ephemerally still counts as collected; you declare it and tick *processed ephemerally*. Data sent with end-to-end encryption, and data on-device only, are not collected. Data a user deliberately sends to other users is not *shared*, but that exemption is about sharing, not collection. Two parts need to be judged separately:
-    - *Gameplay data between players* (the typed name, car and whether it carries its prize spotlights, track, positions and lap times) goes over encrypted WebRTC channels directly to the other players' devices; the developer receives none of it. Declare **Personal info → Name** and **App activity → Other user-generated content (or Other actions)**: *collected*, **not shared** (the user sends it to other players on purpose), *optional* (only with *Race together*), purpose *App functionality*, not used for tracking or ads. Do **not** tick *processed ephemerally*: positions are thrown away within moments, but the other players' names and lap times stay in the game's memory for the results screen until the next race or leaving the room (never stored on the device, never sent to the developer), which is longer than Google's real-time definition of ephemeral.
+    - *Gameplay data between players* (the typed name, car with its prize spotlights and the looks bought for it, track, positions and lap times) goes over encrypted WebRTC channels directly to the other players' devices; the developer receives none of it. Declare **Personal info → Name** and **App activity → Other user-generated content (or Other actions)**: *collected*, **not shared** (the user sends it to other players on purpose), *optional* (only with *Race together*), purpose *App functionality*, not used for tracking or ads. Do **not** tick *processed ephemerally*: positions are thrown away within moments, but the other players' names and lap times stay in the game's memory for the results screen until the next race or leaving the room (never stored on the device, never sent to the developer), which is longer than Google's real-time definition of ephemeral.
     - *Metadata seen by third-party services*: the Nostr relays (and Cloudflare: its TURN servers and the key service) see the device's IP address, as any server reached over the internet does, plus a coded room name; the connection set-up messages themselves are encrypted. Google's list has no IP-address data type of its own. The relays do not derive a location from it and the app does not send them any other identifier, so nothing more is declared for them. If you judge otherwise (Google's guidance changes), the closest types are **Location → Approximate location** or **Device or other IDs**, with the same choices as above.
     Read the current Data safety definitions before you submit; this section is a reasoned suggestion, not legal advice.
   - *Is all of the user data encrypted in transit?* **Yes**: WebRTC data channels are always encrypted (DTLS), and the relays and the key service are reached over HTTPS/WSS.

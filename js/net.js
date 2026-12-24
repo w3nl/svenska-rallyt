@@ -61,7 +61,7 @@ function newRoomCode() {
 
 // hello also tells whether you are racing, and which race
 function myHello() {
-  const d = { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION, xl: extraljus() };
+  const d = { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION, xl: extraljus(), up: myLooks() };
   if (d.rr && NET.order.length) { d.grid = NET.order; d.ago = (performance.now() - NET.startAt) / 1000; }
   return d;
 }
@@ -254,7 +254,8 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
     const name = String(d.name || t("player")).slice(0, 16);
     const xl = d.xl === true; // the extra lights won as a prize (extraljus() in main.js)
-    if (p.car !== car || p.name !== name || p.xl !== xl || !p.mesh) { p.car = car; p.name = name; p.xl = xl; ghostMesh(p); }
+    const up = cleanParts(CARS[car], d.up), look = JSON.stringify(up); // what they bought that shows (myLooks() in garage.js)
+    if (p.car !== car || p.name !== name || p.xl !== xl || p.look !== look || !p.mesh) { p.car = car; p.name = name; p.xl = xl; p.up = up; p.look = look; ghostMesh(p); }
     p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true; p.role = d.role === "watch" ? "watch" : "race";
     p.v = Number.isInteger(d.v) && d.v > 0 && d.v < 1e6 ? d.v : 0; // 0: a game from before hello carried its version
     p.hello = true; p.seenAt = performance.now();
@@ -337,7 +338,8 @@ function removePeer(id) {
 
 function ghostMesh(p) {
   if (p.mesh) { scene.remove(p.mesh.group); disposeTree(p.mesh.group); }
-  p.mesh = makeCar(CARS[p.car], p.name, p.xl);
+  const def = p.up ? tunedCar(CARS[p.car], p.up, false, false) : CARS[p.car];
+  p.col = def.col; p.mesh = makeCar(def, p.name, p.xl);
   p.mesh.group.visible = false;
   scene.add(p.mesh.group);
 }

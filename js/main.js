@@ -28,7 +28,7 @@ function playerName() { return ($("name").value || "").trim().slice(0, 16) || t(
 // ---------- the car ----------
 function buildMyCar() {
   if (me) { scene.remove(me.group); disposeTree(me.group); }
-  C = CARS[carI]; me = makeCar(C, undefined, extraljus()); scene.add(me.group);
+  C = myTunedCar(); me = makeCar(C, undefined, extraljus()); scene.add(me.group);
   repairCar();
   carInfo();
 }
@@ -60,10 +60,11 @@ function carHealth() {
   return Math.max(0, 1 - (d.f * 0.6 + d.r * 0.4 + (d.l + d.rt) * 0.4 + Math.min(1, d.glass || 0) * 0.1 + flats * 0.1));
 }
 function carInfo() {
+  C = myTunedCar(); // with what you bought for it in the garage (garage.js), unless you are in a room
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: C.kmh, t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "") + (C.awd ? " · " + t("awd") : "");
-  lampsInfo();
+  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "") + (C.awd ? " · " + t("awd") : "");
+  lampsInfo(); walletInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
@@ -351,6 +352,8 @@ $("pSettings").onclick = () => openSettings("pauseCard");
 $("pHelp").onclick = () => openHelp("pauseCard");
 $("settingsBack").onclick = () => closeSettings();
 $("helpBack").onclick = () => closeHelp();
+opt("garageBtn", (b) => (b.onclick = () => openGarage()));
+opt("garageBack", (b) => (b.onclick = () => closeGarage()));
 $("statsBtn").onclick = () => openStats();
 $("statsBack").onclick = () => closeStats();
 $("reset").onclick = () => resetCar();
@@ -454,7 +457,7 @@ function peerList(L) {
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel"];
+const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel", "garagePanel"];
 function showPanel(id) { PANELS.forEach((p) => ($(p).hidden = p !== id)); $("menu").hidden = !id; }
 
 // Which race the room is in. Every race has a key "epoch:starter": an epoch (a counter) and the id of the player
@@ -561,6 +564,7 @@ function beginRace(lv, order, id, ago = 0) {
   const slot = gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false });
+  C = myTunedCar(); // on your own with what you bought for it, in a room as it comes
   resetDebris(); // snowmen and hay bales back where they stood
   repairCar();
   NET.results = {}; NET.res = id || ""; NET.mine = null;
@@ -598,6 +602,8 @@ function finish() {
   netSend("done", { total, best, r: NET.race });
   sfx("finish"); statRace();
   st.total = total; NET.mine = { total, best };
+  // before winLamps(), which builds the car again, whole and clean
+  st.points = racePoints(T.len * raceLaps() / 1000, total, carHealth()); earnPoints(st.points);
   st.prize = winLamps();
   mode = "result"; document.body.classList.add("inmenu"); showResult();
 }
@@ -638,7 +644,7 @@ function showResult() {
   $("resultBody").innerHTML =
     `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` +
-      (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
+      (st.points ? pointsLines(st.points) : "") + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
 }
 $("back").onclick = () => toMenu();
 
@@ -702,6 +708,8 @@ function uiAction(a, from) {
     if (a === "back" || a === "pause" || a === "select") closeHelp(); else panelAction(a, from);
   } else if (mode === "stats") {
     if (a === "back" || a === "pause") closeStats(); else panelAction(a, from);
+  } else if (mode === "garage") {
+    if (a === "back" || a === "pause") closeGarage(); else panelAction(a, from);
   } else if (mode === "pause") {
     if (a === "pause" || a === "back") resume(); else panelAction(a, from);
   } else if (mode === "result") {
@@ -818,7 +826,7 @@ function stepCar(dt) {
   // side, the front ones most
   const dm = st.dmg || { f: 0, r: 0, l: 0, rt: 0 }, power = 1 - DMG_POWER * dm.f - 0.1 * dm.r;
   const flat = (dm.tyre || [0, 0, 0, 0]).map((v) => v > TYRE_FLAT), flats = flat.filter(Boolean).length;
-  const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 - 0.15 * Math.max(dm.l, dm.rt)) * (1 - 0.12 * flats) * (st.ice ? ICE_ROAD_GRIP : 1);
+  const eng = carEngine(C), gripBase = T.grip[surf] * C.grip * (1 + (C.wing || 0) * Math.min(1, (st.vf / 45) ** 2)) * (1 - 0.15 * Math.max(dm.l, dm.rt)) * (1 - 0.12 * flats) * (st.ice ? ICE_ROAD_GRIP : 1);
   const pullK = C.awd ? T.max[surf] + (1 - T.max[surf]) * AWD_PULL : T.max[surf];
   // in the air (over a jump) the wheels have nothing to push on, grip or steer with
   const air = !!st.air;
@@ -830,7 +838,7 @@ function stepCar(dt) {
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
   if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * pullK * gas * dt; // gas while rolling backwards brakes first
-  if (brk && !air) vf -= vf > 1 ? 38 * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
+  if (brk && !air) vf -= vf > 1 ? 38 * (C.brake || 1) * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
   if (hand && !air) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + (air ? 0 : OFF_DRAG[surf])) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk && !air) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
@@ -1001,7 +1009,7 @@ function gearing(c) {
 }
 function gearRpm(gr, gear, v) { return Math.abs(v) / (2 * Math.PI * gr.r) * 60 * gr.g[gear - 1] * gr.final; }
 function driveTrain(dt) {
-  const gr = gearing(CARS[carI]), e = gr.e, top = gr.g.length, v = st.vf || 0;
+  const gr = gearing(C), e = gr.e, top = gr.g.length, v = st.vf || 0;
   const live = mode === "race" && st.running && !st.sunk && !st.finished;
   const gas = live ? st.gas || 0 : mode === "race" && !st.running && !st.finished ? input.gas : 0;
   st.gear = Math.min(top, Math.max(1, st.gear || 1));
@@ -1366,10 +1374,10 @@ function drawMap(cx, cz, w) {
   if (netOn()) for (const p of Object.values(NET.peers)) {
     const m = p.mesh && p.mesh.group;
     if (!m || !m.visible) continue;
-    if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#fff"]; continue; }
-    dot(m.position.x, m.position.z, CARS[p.car] ? hex(CARS[p.car].col) : "#ccc", false);
+    if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(p.col) : "#fff"]; continue; }
+    dot(m.position.x, m.position.z, CARS[p.car] ? hex(p.col) : "#ccc", false);
   }
-  if (mode === "race" || (mode === "menu" && !spectator())) mine = [cx, cz, hex(CARS[carI].col)]; // in the menu: your car on the grid
+  if (mode === "race" || (mode === "menu" && !spectator())) mine = [cx, cz, hex(C.col)]; // in the menu: your car on the grid
   if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another
   // what stands still is drawn once (mapBase()), and nothing at all while no dot has moved
   const key = dots.join(); if (key === mapView.dots) return;
@@ -1501,6 +1509,7 @@ function onLangChange() {
   if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
   if (mode === "stats") buildStats();
+  if (mode === "garage") buildGarage();
   $("best").textContent = fmt(st.best);
   if (mode === "result") showResult();
 }
