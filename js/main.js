@@ -906,6 +906,15 @@ function stepCar(dt) {
     st.waveT = 1; st.dirt = Math.max(0, (st.dirt || 0) - dt * 0.8); // (it washes the car)
   } else st.waveT = Math.max(0, (st.waveT || 0) - dt);
 
+  // meltwater over the road (melt, js/midnight.js): it drags at the wheels and takes half their grip
+  const ford = T.melt && !air && !st.sunk && typeof meltAt === "function" && meltAt(st.x, st.z, st.idx);
+  if (ford) {
+    vf -= vf * 0.8 * dt;
+    if (!(st.fordT > 0) && Math.abs(vf) > 5) { hitSound("splash", Math.min(1, Math.abs(vf) / 30)); rumble(0.35, 160); }
+    st.fordT = 0.6; st.dirt = Math.max(0, (st.dirt || 0) - dt * 0.8);
+    if (Math.abs(vf) > 8) for (const k of [-1, 1]) puff(st.x + rx * k * 1.2, st.z + rz * k * 1.2, 1.2, 0xe4f1f8, st.y + 0.2);
+  } else st.fordT = Math.max(0, (st.fordT || 0) - dt);
+
   // Steering turns the car, not its momentum: the velocity stays where it was in the world, so after a turn
   // part of it points sideways (slip). The tyres' grip then wears that sideways part down; on tarmac most of it
   // is turned into forward speed, on snow, ice or with the handbrake much less is, so the car slides.
@@ -921,7 +930,7 @@ function stepCar(dt) {
   st.w *= Math.exp(-(1 + gripBase * 0.5) * dt);
   const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
   vf = st.vx * fx2 + st.vz * fz2; vl = st.vx * rx2 + st.vz * rz2;
-  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase * (C.awd ? 1 + AWD_GRIP * gas * Math.max(0, 1 - T.grip[surf] / AWD_DRY) : 1), before = Math.hypot(vf, vl);
+  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase * (ford ? 0.5 : 1) * (C.awd ? 1 + AWD_GRIP * gas * Math.max(0, 1 - T.grip[surf] / AWD_DRY) : 1), before = Math.hypot(vf, vl);
   vl *= Math.exp(-grip * dt);
   // of the speed the sideways damping took away, give back a share as forward speed (never more than before)
   const after = Math.hypot(vf, vl), keep = after + (before - after) * Math.min(0.85, grip / 8);
@@ -1114,7 +1123,7 @@ const inTunnel = (i) => typeof tunnelK !== "undefined" && tunnelK[i] === 1;
 const TUN_CAM_AHEAD = 45, TUN_CAM_AFTER = 20;
 let tunCam = 0, tunEcho = 0;
 function tunnelNear(i) {
-  if (typeof tunnelK === "undefined" || !T || !T.tunnels) return false;
+  if (typeof tunnelK === "undefined" || !T || !(T.tunnels || T.galleries)) return false;
   const m = T.len / M, a = Math.round(TUN_CAM_AFTER / m), b = Math.round(TUN_CAM_AHEAD / m);
   for (let k = -a; k <= b; k++) { const j = i + k; if ((T.stage ? j >= 0 && j < M : true) && tunnelK[(j + M) % M]) return true; }
   return false;

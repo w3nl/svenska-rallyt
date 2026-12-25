@@ -70,6 +70,7 @@ const STR = {
   co_ice: { nl: "ijs", en: "ice", sv: "is" },
   co_jump: { nl: "sprong!", en: "jump!", sv: "hopp!" },
   co_animals: { nl: "pas op, dieren", en: "caution, animals", sv: "se upp, djur" },
+  co_ford: { nl: "water op de weg", en: "water on the road", sv: "vatten på vägen" },
   co_waves: { nl: "golven", en: "waves", sv: "vågor" },
   co_finish: { nl: "finish", en: "finish", sv: "mål" },
   tip7: { nl: "Luister naar je bijrijder: hoe lager het getal, hoe krapper de bocht. Bij een 1 of 2 rem je flink.", en: "Listen to your co-driver: the lower the number, the tighter the bend. Brake hard for a 1 or a 2.", sv: "Lyssna på din kartläsare: ju lägre siffra, desto snävare kurva. Bromsa hårt för en 1:a eller 2:a." },

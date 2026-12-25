@@ -140,7 +140,7 @@ function* worldSteps(key) {
   const snowWalls = []; // round the ice fishers
   clearSight();
   life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], work: [], far: [], props: {}, nets: [] };
-  RAIL = null; surfSpots = [];
+  RAIL = null; surfSpots = []; meltSpots = [];
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -301,6 +301,19 @@ function* worldSteps(key) {
     return h;
   };
   for (let i = 0; i < M; i += sm(9)) if (corr[i] > 0.05) keep.push({ x: S[i].x, z: S[i].z, r: 30 });
+  // the snow the road is cut through, the galleries and the meltwater (js/midnight.js); shut: no fence, crowd, tree or home there,
+  // nor in a tunnel's cutting
+  const shut = corr.slice(), snowy = !!T.cuts;
+  if (snowy) {
+    cutsPlan(sm);
+    for (let i = 0; i < M; i++) {
+      const k = Math.min(1, Math.max(snowCut[0][i], snowCut[1][i]) / 3);
+      if (k > 0.02) { shut[i] = Math.max(shut[i], k); shelterK[i] = Math.max(shelterK[i], 0.5 * k); if (i % sm(12) === 0) keep.push({ x: S[i].x, z: S[i].z, r: W / 2 + 27 }); }
+    }
+    for (const m of meltSpots) for (let i = m.i - sm(9); i <= m.i + sm(9); i++) shut[i] = 1;
+    for (const m of meltSpots) for (let o = -MELT_REACH; o <= MELT_REACH; o += 6) keep.push({ x: S[m.i].x + S[m.i].nx * o, z: S[m.i].z + S[m.i].nz * o, r: 5 });
+    if (T.lift) { const L = liftLine(); for (let a = -6; a < L.len + 8; a += 10) keep.push({ x: L.x + L.dx * a, z: L.z + L.dz * a, r: 12 }); }
+  }
   // sea: "west" puts all of it on the west side (+x) instead; everything below works with E·x, which grows inland
   const E = T.sea === "west" ? -1 : 1;
   // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
@@ -545,6 +558,7 @@ function* worldSteps(key) {
   // the hills dip, not up in the mountains), so they never sit in a pit on a slope
   yield;
   const lake = (x, z, r, y, col, edge) => {
+    if (T.floes) col = T.lake.col;
     const shore = add(new THREE.Mesh(new THREE.CircleGeometry(r + 2.5, 64), mat(edge, { tex: T.winter ? "snow" : "gravel" })));
     shore.rotation.x = -Math.PI / 2; shore.position.set(x, y + 0.03, z);
     const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 64), T.winter ? mat(0xb4d0e0, { map: iceMapFor(r), roughness: 0.22, shine: true }) : waterMat(col, { side: THREE.FrontSide })));
@@ -628,6 +642,7 @@ function* worldSteps(key) {
       if (k > 0) h += (pitLand(x, z) - h) * k * smooth(W / 2 + 7, W / 2 + 24, d);
     }
     if (T.ore) h = oreLand(x, z, h, nb);
+    if (snowy) h += cutLand(x, z, d, ni, mesh);
     if (RAIL) h = railLand(x, z, h, mesh);
     if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
     else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
@@ -676,6 +691,7 @@ function* worldSteps(key) {
         if (T.forest && inGrove(ni)) c.lerp(litter, Math.max(0, Math.min(1, woods(x, z) * 1.5)) * smooth(W / 2 + 7, W / 2 + 15, roadGap) * 0.72 * Math.min(1, T.forest));
         if (T.treeline) c.lerp(heath, smooth(T.treeline - 4, T.treeline + 14, y) * (0.55 + 0.25 * n));
         if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
+        if (snowy) c.lerp(white, Math.max(oldSnow(x, z, y - T.treeline), smooth(40, 70, above), smooth(0.3, 1.2, cutLand(x, z, trackDist(x, z), ni, true)))); // snow that has not melted yet
         if (river && rd < river.w + 4) c.lerp(bed, 0.7);
         if (quay && riverAt(x, z) < river.w + 46) c.lerp(paving, 1 - smooth(river.w + 27, river.w + 46, rd)); // gravel along the quays' paving
         if (T.pit) { pitColour(c, x, z, y, n); c.lerp(PIT_VERGE, 0.75 * (1 - smooth(T.pit.yard.r - 20, T.pit.yard.r + 20, Math.hypot(x - T.pit.yard.x, z - T.pit.yard.z)))); }
@@ -883,6 +899,15 @@ function* worldSteps(key) {
     placeCity({ river, riverAt, free, keep, sm, wet, cityK, yard, bankW: quay ? QUAY_WIDE + 2 : 10 }, add);
   }
 
+  // the midnight sun's snow and water (js/midnight.js)
+  if (snowy) {
+    yield* placeCuts(step, add);
+    if (T.galleries) yield* placeGalleries(step, add);
+    placeMelt(step, add);
+    if (T.floes) { const q = [1e9, -1e9, 1e9, -1e9]; S.forEach((s, i) => { if (dam[i]) { q[0] = Math.min(q[0], s.x); q[1] = Math.max(q[1], s.x); q[2] = Math.min(q[2], s.z); q[3] = Math.max(q[3], s.z); } }); placeFloes(lakes, open && { x0: q[0] - T.lake.w, x1: q[1] + T.lake.w, z0: q[2] - T.lake.w, z1: q[3] + T.lake.w, k: lakeK, y: iceY + 0.02 }, add); }
+    if (T.lift) placeLift(keep, add);
+    if (T.cairn) placeCairn(keep, add);
+  }
   if (T.pit) yield* placeMine(keep, sm, add); // the copper mine (js/mine.js)
   if (RAIL) { if (RAIL.cross) bridges(wet, true, groundY, -2); yield* placeRail(add); } // the railway and its ore train (js/rail.js)
   if (T.ore) placeOre(keep, add);
@@ -908,7 +933,7 @@ function* worldSteps(key) {
     let best = -1, bv = 0;
     for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
       const c = i + (span >> 1);
-      if (taken(c) || railNear(S[i].x, S[i].z, 110) || inPit(S[i].x, S[i].z) || inPit(S[(i + span) % M].x, S[(i + span) % M].z) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
+      if (taken(c) || railNear(S[i].x, S[i].z, 110) || inPit(S[i].x, S[i].z) || inPit(S[(i + span) % M].x, S[(i + span) % M].z) || wet[i] || wet[(i + span) % M] || shut[i] || shut[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
       const v = Math.abs(bend(c)); if (v > bv) { bv = v; best = i; }
     }
     if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
@@ -922,7 +947,7 @@ function* worldSteps(key) {
     const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
     if (T.country || dam[Math.round(u * M) % M] || !free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
     const rot = Math.atan2(s.tx, s.tz);
-    const built = house(x, z, rot, n, groundY(x, z), side), home = planHome(x, z, rot, side, n, Math.round(u * M), { free, sm, wet, corr, crowdAt });
+    const built = house(x, z, rot, n, groundY(x, z), side), home = planHome(x, z, rot, side, n, Math.round(u * M), { free, sm, wet, corr: shut, crowdAt });
     home.house = built; homes.push(home);
     // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
     keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 5.3, kind: "house", hx: 4.2, hz: 3.2, rot });
@@ -975,9 +1000,9 @@ function* worldSteps(key) {
   if (T.orchards) planted = planted.concat(placeOrchards(lakeSide));
   planted = planted.concat(yards.trees);
 
-  if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr, dam }, add); // cows and horses behind a fence (js/animals.js)
+  if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr: shut, dam }, add); // cows and horses behind a fence (js/animals.js)
   placeLived({ clear, keep, sm, crowdAt, wet }, add); // what makes towns, villages and farms lived in (js/village.js)
-  if (T.work) placeWork({ clear, keep, sm, crowdAt, wet, corr, dam }, add); // a tractor that ploughs (js/people.js)
+  if (T.work) placeWork({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // a tractor that ploughs (js/people.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -989,7 +1014,7 @@ function* worldSteps(key) {
     (T.walls || [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]]).forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !shut[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -1039,7 +1064,7 @@ function* worldSteps(key) {
       const i = Math.floor(((c + 0.2 + rnd() * 0.6) / want) * M), s = S[i];
       if (i < sm(120) || i > M - sm(120) || (T.stage && i > T.fin - sm(60))) continue;
       let ok = true;
-      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || corr[q] || iceK[q] || cityK[q] || dam[q]) ok = false; }
+      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || shut[q] || iceK[q] || cityK[q] || dam[q]) ok = false; }
       for (const u of T.jumps || []) if (Math.abs(i - u * M) < sm(160)) ok = false;
       const side = rnd() < 0.5 ? -1 : 1, D = W / 2 + 13;
       const ax = s.x + s.nx * D * side, az = s.z + s.nz * D * side, bx = s.x - s.nx * D * side, bz = s.z - s.nz * D * side;
@@ -1102,7 +1127,7 @@ function* worldSteps(key) {
   if (T.forest) {
     const bands = [[6, 14, 1], [14, 40, 1.6], [40, 110, 0.7]]; // metres past the road's edge, and trees per 3 m of road
     for (let i = 0; i < M; i += sm(3)) {
-      if (corr[i] || wet[i] || iceK[i] || cityK[i] || !inGrove(i)) continue;
+      if (shut[i] || wet[i] || iceK[i] || cityK[i] || !inGrove(i)) continue;
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
@@ -1211,7 +1236,7 @@ function* worldSteps(key) {
   };
   {
     const list = [];
-    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i] && !iceK[i] && !homes.some((h) => h.drive && h.r === k && Math.abs(i - h.i) * step < 4.5)) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
+    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !shut[i] && !iceK[i] && !homes.some((h) => h.drive && h.r === k && Math.abs(i - h.i) * step < 4.5)) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
     poleRow(list, [[T.winter ? new THREE.CylinderGeometry(0.06, 0.06, h, 10) : beamBox(0.13, h, 0.11, 0.05), mat(T.winter ? 0xd8322b : 0xeeece6, { roughness: 0.6 }), h / 2],
       [T.winter ? new THREE.CylinderGeometry(0.068, 0.068, bandH, 10) : beamBox(0.145, bandH, 0.125, 0.05), mat(T.winter ? 0xffffff : 0x1d1d22, { roughness: 0.6 }), h - 0.2]], 0.14);
@@ -1289,13 +1314,13 @@ function* worldSteps(key) {
       for (let j = 0; j < 14; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
         const x = si.x + si.nx * o + (rnd() - 0.5), z = si.z + si.nz * o + (rnd() - 0.5);
-        if (free(x, z, 0) && !T.autumn && !cityK[i]) lup.push([x, z, col, (0.7 + rnd() * 0.6) * (T.alvar ? 0.5 : 1), gy(x, z)]); // (on the alvar small orchids and cowslips)
+        if (free(x, z, 0) && !T.autumn && !cityK[i] && !(snowy && gy(x, z) > T.treeline)) lup.push([x, z, col, (0.7 + rnd() * 0.6) * (T.alvar ? 0.5 : 1), gy(x, z)]); // (on the alvar small orchids and cowslips)
       }
     }
     for (let n = 0; n < 2600 * fill && grass.length < grassMax; n++) {
       if (n % 400 === 0) yield;
       const [x, z] = spot(), d = trackDist(x, z);
-      if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0) && !cityK[ni]) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
+      if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0) && !cityK[ni] && !(snowy && oldSnow(x, z, groundY(x, z) - T.treeline) > 0.2)) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
     }
     const spike = add(new THREE.InstancedMesh(crossGeo(0.36, 1.05, 2), leafMat("lupin", 0xffffff, { sway: 0.25, near: 150 }), lup.length));
     const leaf = add(new THREE.InstancedMesh(crossGeo(1.05, 0.55, 3), leafMat("hands", 0xffffff, { sway: 0.15, near: 150 }), lup.length));
@@ -1306,13 +1331,13 @@ function* worldSteps(key) {
       dummy.position.y = y - 0.03; dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
     yield 0.88;
-    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) && !(T.city && pavedAt(x, z)) : T.alvar ? (x, z, pad) => alvarK(x, z) < 0.45 && free(x, z, pad) : T.city ? (x, z, pad) => free(x, z, pad) && !pavedAt(x, z) : free, hilly);
+    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) && !(T.city && pavedAt(x, z)) : T.alvar ? (x, z, pad) => alvarK(x, z) < 0.45 && free(x, z, pad) : T.city ? (x, z, pad) => free(x, z, pad) && !pavedAt(x, z) : snowy ? (x, z, pad) => free(x, z, pad) && oldSnow(x, z, groundY(x, z) - T.treeline) < 0.2 : free, hilly);
   }
   seed = seedBefore;
 
   // white-wrapped hay bales in the meadows (summer)
   yield;
-  if (!T.winter) {
+  if (!T.winter && !snowy) {
     const bm = mat(0xf0f0ec, { roughness: 0.32, tex: "snow", tm: 1.2, tn: 1.4, shine: true });
     const bg = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 32);
     for (let n = 0, c = 0; n < 200 && c < 7; n++) {
@@ -1393,7 +1418,7 @@ function* worldSteps(key) {
     // the night stage in the winter forest (js/winter.js): snowbanks along the road, but not where a crowd stands, a fire behind
     // every crowd, and torches along the ice road
     if (T.banks) {
-      const open = Uint8Array.from(S, (_, i) => wet[i] || corr[i] || iceK[i] || cityK[i] ? 1 : 0);
+      const open = Uint8Array.from(S, (_, i) => wet[i] || shut[i] || iceK[i] || cityK[i] ? 1 : 0);
       for (const [at] of spots) for (let j = -4; j <= span + 4; j++) if (S[at + j]) open[at + j] = 1;
       for (const h of homes) if (h.drive) for (let j = -sm(6); j <= sm(6); j++) open[(h.i + j + M) % M] = 1; // the drives
       yield* placeBanks(open, step, add);
@@ -1590,7 +1615,7 @@ function* worldSteps(key) {
   yield 0.95;
   obstacles.push(...snowWalls); // after all others, so theirs keep the numbers they had (a knock is shared by number)
   if (T.swans || T.seals) yield* placeSwimmers(add);
-  if (T.wild) yield* placeWild({ sm, wet, corr, dam, free });
+  if (T.wild) yield* placeWild({ sm, wet, corr: shut, dam, free });
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
 }
@@ -2362,7 +2387,7 @@ function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   rocks.forEach(([x, y, z, q], i) => { dummy.position.set(x, y + q * 0.25, z); dummy.rotation.set(r(), r() * 6, r()); dummy.scale.set(q * 1.2, q * 0.8, q); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
   rm.receiveShadow = true;
   // reeds and lilies grow in beds: where a slow pattern of the place is high, in the shallows
-  for (let q = 0; q < (T.storm ? 0 : low ? 8000 : 24000); q++) { // (none on a stormy fjord)
+  for (let q = 0; q < (T.storm || T.floes ? 0 : low ? 8000 : 24000); q++) { // (none on a stormy fjord)
     if (q % 500 === 0) yield;
     const i = on[Math.floor(r() * on.length)], s = S[i], o = (q % 3 ? w * (0.65 + r() * 0.5) : W / 2 + 9 + r() * 5) * (r() < 0.5 ? -1 : 1), x = s.x + s.nx * o + (r() - 0.5) * 3, z = s.z + s.nz * o + (r() - 0.5) * 3, bed = Math.sin(x * 0.041 + 1) + Math.sin(z * 0.037 - x * 0.013);
     if (Math.abs(bed) < 0.7 || !(lakeK(x, z) > 0)) continue;
@@ -2382,7 +2407,7 @@ function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   // canoes on slow rounds, two people paddling in each (life.boats: placed by the clock, the same for every player)
   yield;
   const wood = mat(0x9a7a56, { tex: "wood" }), coat = [0xd8322b, 0x1f4f8a, 0xe0b23c, 0x2f5a3a];
-  for (let q = 0, n = 0; !T.storm && q < 400 && n < 5; q++) {
+  for (let q = 0, n = 0; !T.storm && !T.floes && q < 400 && n < 5; q++) {
     const s = S[on[Math.floor((0.12 + 0.76 * r()) * on.length)]], R = 14 + r() * 14, o = (R + 20 + r() * w * 0.2) * (n % 2 ? 1 : -1), x = s.x + s.nx * o, z = s.z + s.nz * o;
     let ok = !life.boats.some((b) => Math.hypot(b.x - x, b.z - z) < 90);
     for (let a = 0; ok && a < 6.28; a += 0.5) if (lakeK(x + Math.cos(a) * (R + 5), z + Math.sin(a) * (R + 5)) < 0.75) ok = false;
@@ -4393,6 +4418,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.ferry) stepCity(now);
   if (life.tram) stepTram();
   if (life.balloons) stepBalloons(now);
+  if (life.lift) stepLift(now);
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);
   if (life.fires) stepFires(t);
@@ -4435,14 +4461,14 @@ function buildSky() {
   }
   if (!T.stars && !T.overcast) {
     // the sun where the light comes from, low and orange at dusk, with a soft glow round it
-    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(600), dusk = !!T.lamps;
-    const disc = new THREE.Mesh(new THREE.SphereGeometry(dusk ? 20 : 15, 20, 14), new THREE.MeshBasicMaterial({ color: dusk ? 0xffb36b : 0xfff6dc, fog: false }));
+    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(T.cuts ? 860 : 600), dusk = !!T.lamps; // (the midnight sun hangs behind the fells)
+    const disc = new THREE.Mesh(new THREE.SphereGeometry(dusk ? 20 : 15, 20, 14), new THREE.MeshBasicMaterial({ color: T.cuts ? 0xfff3d0 : dusk ? 0xffb36b : 0xfff6dc, fog: false }));
     disc.position.copy(sa); g.add(disc);
     const cv = document.createElement("canvas"); cv.width = cv.height = 64;
     const c = cv.getContext("2d"), gr = c.createRadialGradient(32, 32, 4, 32, 32, 32);
     gr.addColorStop(0, "rgba(255,240,200,0.9)"); gr.addColorStop(1, "rgba(255,240,200,0)"); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: dusk ? 0xffa060 : 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
-    glow.position.copy(sa); glow.scale.setScalar(dusk ? 170 : 120); g.add(glow);
+    glow.position.copy(sa); glow.scale.setScalar(dusk ? 170 : 120); g.add(glow); if (T.cuts) { glow.scale.multiplyScalar(1.4); disc.scale.setScalar(1.3); }
     g.userData.sun = disc;
   }
   g.userData.stars = !!T.stars;

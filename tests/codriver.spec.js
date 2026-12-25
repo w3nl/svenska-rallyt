@@ -46,11 +46,11 @@ for (const part of [0, 1, 2]) test(`every level has notes that fit its road: ben
       const wrong = bends.filter((n) => Math.sign(turned(n)) !== n.dir).length;
       return { n: bends.length, wrong, sorted: coNotes.every((n, i) => !i || n.from >= coNotes[i - 1].from), odd: coNotes.filter((n) => !(n.from >= 0 && n.to >= n.from) || /co_|undefined/.test(coText(n))).length,
         jumps: [many("jump"), (T.jumps || []).length], tunnel: [many("tunnel") > 0, tunnelK.some((v) => v)], ice: [many("ice") > 0, iceK.some((v) => v)], finish: [many("finish"), T.stage ? 1 : 0],
-        waves: [many("waves") > 0, (T.surf || []).some((w) => !w[3])], animals: [many("animals"), (T.crossAt || []).length] };
+        waves: [many("waves") > 0, (T.surf || []).some((w) => !w[3])], animals: [many("animals"), (T.crossAt || []).length], ford: [many("ford"), (T.melt || []).length] };
     }, lv);
     expect(r.n, lv).toBeGreaterThan(7);
     expect([r.wrong, r.sorted, r.odd], lv).toEqual([0, true, 0]);
-    for (const k of ["jumps", "tunnel", "ice", "finish", "waves", "animals"]) expect(r[k][0], lv + " " + k).toBe(r[k][1]);
+    for (const k of ["jumps", "tunnel", "ice", "finish", "waves", "animals", "ford"]) expect(r[k][0], lv + " " + k).toBe(r[k][1]);
   }
 });
 

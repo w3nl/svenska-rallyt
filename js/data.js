@@ -84,6 +84,9 @@ const TIMES = {
 // wind over the land and the lake), hall [x, z, turn] (the shell of a small castle), orchards [[from, to, side], …] (pear trees), candy
 // [[from, to], …] (a street with candy canes, stalls and pennants, in a village), isle { x, z, len, w } (a long island in the lake,
 // with a pier beside the finish and a ferry to it): js/vattern.js,
+// cuts [[from, to, side, height], …] (the road cut through old snow, a wall `height` metres high beside it; side 0: both), galleries
+// [[from, to, side], …] (snow galleries, the snow leaning on that side, open on the other), melt [[u, side], …] (meltwater over the
+// road), floes (ice floes on the lakes), lift [u, side, metres] (a chairlift), cairn (the border cairn at the finish): js/midnight.js,
 // banks (high ploughed snowbanks along the whole road that a car can lean on), fires (a bonfire behind every crowd), torches
 // [[from, to], …] (little flames on both sides, along the ice road), timber [[u, side], …] (stacks of logs): js/winter.js,
 // wild { kind: groups, … } (wild animals beside the road; only what really lives there, see docs/wildlife.md), elk: false (no moose
@@ -566,6 +569,30 @@ LEVELS.granna = {
   tunnels: [[0.172, 0.184]], jumps: [0.258, 0.784], river: { a: 0, off: -250, w: 6, col: 0x3f7f98, bridge: "wood", bend: 0.4 }, falls: { bridge: 0, up: 60, h: 14 },
   hall: [631, 1556, 1.2], balloons: { meadow: [0.645, -1], sky: 30 }, orchards: [[0.548, 0.566, -1], [0.605, 0.625, 0], [0.755, 0.772, 0]],
   candy: [[0.832, 0.874]], village: [[0.834, 0.873, 1], [0.834, 0.873, -1], [0.889, 0.9, 1], [0.93, 0.942, -1], [0.965, 0.98, -1]], isle: { x: 1330, z: -300, len: 1900, w: 120 }
+};
+// Riksgränsen at midnight in June, by the Norwegian border: from the birches in the valley beside the ore railway, over it and up the
+// hairpins onto the bare fell, where the road is cut through metres of old snow, through snow galleries open to the low sun in the
+// north, on a causeway over a black lake full of ice floes, through streams of meltwater, and over the river to the ski lift at the border
+LEVELS.riksgransen = {
+  name: "Riksgränsen", season: "sommar", time: "schemer", seed: 389, houses: ["timber", "red"], stage: true, samples: 4000,
+  desc: { nl: "Middernachtzon tussen metershoge sneeuwmuren", en: "The midnight sun between towering walls of snow", sv: "Midnattssol mellan meterhöga snöväggar" },
+  wild: { arcticfox: 2, fox: 2, hare: 5 },
+  sky: 0xf0b48c, fog: [260, 1300], hemi: [0xe6d6ea, 0x6a6a72, 0.62], sun: [0xffb070, 0.95], sunAt: [16, 19, 95], lamps: 0.2, clouds: 0.35, dome: [0x6d8fc4, 0xffa866],
+  ground: 0x7f9450, road: 0x67666c,
+  route: [[-760, -1560, 0], [-440, -1520, 70], [-300, -1330, 60], [-560, -1220, 50], [-480, -1060, 50], [-760, -1010, 45], [-770, -900, 45], [400, -925, 150], [655, -1015, 50], [760, -690, 60],
+    [280, -600, 24], [275, -540, 24], [700, -470, 24], [705, -410, 24], [250, -340, 24], [245, -280, 24], [580, -160, 50], [430, 60, 60], [60, -60, 60], [-250, 90, 60], [-540, -70, 60],
+    [-760, 130, 60], [-660, 400, 70], [-140, 440, 70], [90, 280, 50], [380, 360, 50], [520, 600, 60], [260, 740, 50], [-40, 660, 50], [-340, 790, 50], [-600, 720, 60], [-720, 1060, 60],
+    [-490, 1200, 50], [-240, 1080, 50], [10, 1190, 50], [200, 1390, 50], [460, 1290, 50], [840, 1440, 0]],
+  // level beside the railway, over it and up the hairpins, rolling over the high fell, flat across the lake, and down to the river and the border
+  rise: (u) => 7 + 9.5 * smooth01((u - 0.188) / 0.045) + 54 * smooth01((u - 0.27) / 0.155) + 7 * smooth01((u - 0.505) / 0.04) - 6 * smooth01((u - 0.554) / 0.03) - 18 * smooth01((u - 0.658) / 0.09) +
+    8 * smooth01((u - 0.747) / 0.03) - 24 * smooth01((u - 0.787) / 0.04) + 12 * smooth01((u - 0.842) / 0.06) + 1.5 * Math.sin(u * Math.PI * 44) * (smooth01((u - 0.43) / 0.02) * (1 - smooth01((u - 0.56) / 0.02)) + smooth01((u - 0.655) / 0.02) * (1 - smooth01((u - 0.95) / 0.03))) +
+    1.6 * Math.sin(u * Math.PI / 0.055) ** 2 * (u < 0.11 ? 1 : 0),
+  hills: 22, peaks: 190, treeline: 24, pines: 0.05, reindeer: true, forest: 0.8, groves: [[0.01, 0.25]], wind: [280, 5], walls: [], crossing: 0.8,
+  rail: { from: 0.127, to: 0.178, off: 26, start: 9 }, jumps: [0.7, 0.779], river: { a: 0, off: 930, w: 7, col: 0x3a6a80, bridge: "arch", bend: 0.4 }, falls: { bridge: 1, up: 75, h: 20 },
+  lake: { from: 0.594, to: 0.638, w: 190, col: 0x17242e, isles: [] }, floes: true,
+  cuts: [[0.453, 0.479, 0, 4.6], [0.5165, 0.537, 0, 5.4], [0.549, 0.561, 0, 3.6], [0.7425, 0.759, 0, 4.8], [0.873, 0.887, 0, 4.2], [0.9445, 0.9565, 0, 5]],
+  galleries: [[0.491, 0.5035, 1], [0.669, 0.681, -1]],
+  melt: [[0.29, 1], [0.333, -1], [0.378, 1], [0.441, 1], [0.58, 1], [0.7245, 1], [0.805, -1], [0.903, 1]], lift: [0.968, 1, 260], cairn: true
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
