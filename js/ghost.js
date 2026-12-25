@@ -11,27 +11,32 @@ let ghostWay = [];      // this race so far: x, z, y, h after each other
 let ghostCar = null;    // { run, group, mats }: the ghost on the road now
 const ghostKept = {};   // runs that could not be stored: they last as long as the page
 const GHOST_ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-const ghostRoad = () => M + ":" + Math.round(T.len); // a road that a later release laid differently has no ghost any more
+const GHOST_OFF = 1 << 23; // so that a place in full is never below 0 (some 80 km)
+const ghostRoad = () => M + ":" + Math.round(T.len); // a road that a later release made longer or shorter has no ghost any more (one that only went up or down keeps it)
 
 // ---------- small enough to keep ----------
-// Two letters a number: centimetres from the place before (at most some 20 m; further, as when you are put back on the
-// road, it catches up over the next few), and the heading in 4096 parts of a circle
+// Two letters a number: centimetres from the place before (at most some 20 m), and the heading in 4096 parts of a circle.
+// Further than that (you were put back on the road) is a jump: its first letters are "__", then the new place in full,
+// three times four letters
 function ghostPack(way) {
   const two = (n) => GHOST_ABC[n >> 6] + GHOST_ABC[n & 63], at = way.slice(0, 3).map((v) => Math.round(v * 100)), now0 = at.slice();
   let s = "";
   for (let i = 0; i < way.length; i += 4) {
-    for (let k = 0; k < 3; k++) { const d = Math.max(-2048, Math.min(2047, Math.round(way[i + k] * 100) - now0[k])); now0[k] += d; s += two(d + 2048); }
+    const to = [0, 1, 2].map((k) => Math.round(way[i + k] * 100)), far = to.some((v, k) => Math.abs(v - now0[k]) > 2040);
+    s += far ? "__" + to.map((v) => two(v + GHOST_OFF >> 12) + two(v + GHOST_OFF & 4095)).join("") : to.map((v, k) => two(v - now0[k] + 2048)).join("");
+    to.forEach((v, k) => (now0[k] = v));
     s += two(Math.round(way[i + 3] / (2 * Math.PI) * 4096) & 4095);
   }
   return { at, way: s };
 }
 function ghostUnpack(at, s) {
   if (!Array.isArray(at) || at.length !== 3 || !at.every((v) => Number.isInteger(v) && Math.abs(v) < 1e7)) return null;
-  if (typeof s !== "string" || s.length < 16 || s.length % 8 || s.length > GHOST_MAX * 8 || /[^\w-]/.test(s)) return null;
+  if (typeof s !== "string" || s.length < 16 || s.length > GHOST_MAX * 8 || /[^\w-]/.test(s)) return null;
   const c = at.slice(), way = [], two = (i) => GHOST_ABC.indexOf(s[i]) * 64 + GHOST_ABC.indexOf(s[i + 1]);
-  for (let i = 0; i < s.length; i += 8) {
-    for (let k = 0; k < 3; k++) { c[k] += two(i + k * 2) - 2048; way.push(c[k] / 100); }
-    way.push(two(i + 6) / 4096 * 2 * Math.PI);
+  for (let i = 0; i < s.length;) {
+    const far = s.startsWith("__", i), len = far ? 16 : 8; if (i + len > s.length) return null; // cut off halfway
+    for (let k = 0; k < 3; k++) { c[k] = far ? two(i + 2 + k * 4) * 4096 + two(i + 4 + k * 4) - GHOST_OFF : c[k] + two(i + k * 2) - 2048; way.push(c[k] / 100); }
+    way.push(two(i + len - 2) / 4096 * 2 * Math.PI); i += len;
   }
   return way;
 }
@@ -39,18 +44,27 @@ function ghostUnpack(at, s) {
 // ---------- the quickest race kept ----------
 // { car, up, total, way } for the track that is built, or null; anything odd in the storage counts as none
 function ghostRead() {
-  let o = ghostKept[T.key]; if (!o) try { o = JSON.parse(store.get("ghost-" + T.key, "null")); } catch (_) { o = null; }
+  let o = null; try { o = JSON.parse(store.get("ghost-" + T.key, "null")); } catch (_) { /* odd: none */ }
+  // one that could not be stored counts as long as it is the quickest: another tab may have stored a better one since
+  const a = ghostSound(o), b = ghostSound(ghostKept[T.key]);
+  return a && b ? (b.total < a.total ? b : a) : a || b;
+}
+function ghostSound(o) {
   if (!o || typeof o !== "object" || o.v !== 1 || o.road !== ghostRoad() || !(typeof o.total === "number" && o.total > 0 && o.total < 1e5)) return null;
   const def = CARS.find((c) => c.name === o.car), way = ghostUnpack(o.at, o.way);
-  return def && way ? { def, up: cleanParts(def, o.up), total: o.total, way } : null;
+  // a run whose places stop long before its finish, or go on long after it, is not whole
+  return def && way && Math.abs(way.length / 4 / GHOST_HZ - o.total) < 1 ? { def, up: cleanParts(def, o.up), total: o.total, way } : null;
 }
 // from finish(): kept when it is the quickest. Says how much quicker (below 0) or slower than the one kept, or null.
 function ghostFinish(total) {
   st.ghostBy = null; if (netOn() || ghostWay.length < 8 || ghostWay.length >= GHOST_MAX * 4) return;
-  const old = ghostRead(); if (old) st.ghostBy = total - old.total;
-  if (old && old.total <= total) return;
+  const old = ghostRead(), key = "ghost-" + T.key; if (old) st.ghostBy = total - old.total;
+  if (old && old.total <= total) { // not quicker, but the quickest may still wait to be stored
+    const o = ghostKept[T.key]; if (o && (o.total !== old.total || store.set(key, JSON.stringify(o)))) delete ghostKept[T.key];
+    return;
+  }
   const o = { v: 1, road: ghostRoad(), car: CARS[carI].name, up: myLooks(), total, ...ghostPack(ghostWay) };
-  if (store.set("ghost-" + T.key, JSON.stringify(o))) delete ghostKept[T.key]; else ghostKept[T.key] = o;
+  if (store.set(key, JSON.stringify(o))) delete ghostKept[T.key]; else ghostKept[T.key] = o;
 }
 // the line on the result screen
 function ghostLine() {
@@ -100,6 +114,8 @@ function stepGhost() {
 // where the ghost is at sec seconds into the race: a smooth line through the places; past its finish it rolls on for a moment
 function ghostAt(way, sec) {
   const n = way.length / 4, f = Math.max(0, sec * GHOST_HZ), i = Math.min(n - 2, Math.floor(f)), k = f - i, q = (j, c) => way[Math.max(0, Math.min(n - 1, j)) * 4 + c];
+  const jump = Math.hypot(q(i + 1, 0) - q(i, 0), q(i + 1, 1) - q(i, 1)) > 20, wide = (j) => Math.hypot(q(j + 1, 0) - q(j, 0), q(j + 1, 1) - q(j, 1)) > 20;
+  if (jump || wide(i - 1) || wide(i + 1)) { const e = jump ? (k < 1 ? 0 : 1) : k, at = (c) => q(i, c) + (q(i + 1, c) - q(i, c)) * e, dh = q(i + 1, 3) - q(i, 3); return { x: at(0), z: at(1), y: at(2), h: q(i, 3) + Math.atan2(Math.sin(dh), Math.cos(dh)) * Math.min(1, e), past: Math.max(0, f - (n - 1)) / GHOST_HZ }; }
   const at = (c) => { const a = q(i - 1, c), b = q(i, c), d = q(i + 1, c), e = q(i + 2, c); return k > 1 ? b + (d - b) * k : b + 0.5 * k * (d - a + k * (2 * a - 5 * b + 4 * d - e + k * (3 * (b - d) + e - a))); };
   const h = q(i, 3), dh = q(i + 1, 3) - h;
   return { x: at(0), z: at(1), y: at(2), h: h + Math.atan2(Math.sin(dh), Math.cos(dh)) * Math.min(1, k), past: Math.max(0, f - (n - 1)) / GHOST_HZ };

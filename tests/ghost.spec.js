@@ -82,6 +82,25 @@ test("no ghost in a room; odd, old or unstorable runs do no harm", async ({ page
   expect(r).toEqual({ full: true, stored: true, odd: Array(11).fill(true), back: true, room: true });
 });
 
+test("another tab's quicker run wins, one that had to wait is stored later, a cut-off one counts as none, and being put back is a jump", async ({ page }) => {
+  await seed(page); await page.evaluate(tools);
+  const r = await page.evaluate(() => {
+    const key = "rallyt-ghost-" + T.key, set = Storage.prototype.setItem, full = (on) => { Storage.prototype.setItem = on ? () => { throw new Error("full"); } : set; }, kept = () => JSON.parse(localStorage[key]).total, out = {};
+    race(100); const quick = localStorage[key], best = kept(); toMenu(); delete localStorage[key];
+    full(true); race(80); toMenu(); full(false); const held = ghostRead().total; // 80 m/s waits in this page
+    localStorage[key] = quick; out.tab = ghostRead().total === best && held > best; // and another tab stored 100 m/s
+    race(90); out.stays = kept() === best && !ghostKept[T.key]; toMenu();
+    delete localStorage[key]; full(true); race(80); toMenu(); full(false); const waits = ghostRead().total; race(70); out.later = kept() === waits && !ghostKept[T.key]; toMenu();
+    const o = JSON.parse(quick), cut = (way) => { localStorage[key] = JSON.stringify(Object.assign({}, o, { way })); return ghostRead() === null; };
+    out.cut = [cut(o.way.slice(0, 16)), cut(o.way.slice(0, o.way.length >> 1)), cut(o.way.slice(0, -3))]; localStorage[key] = quick; out.whole = !!ghostRead();
+    // 300 m through the woods and put back on the road: exact again at once, and never halfway in between
+    const way = []; for (let i = 0; i < 20; i++) way.push(i < 10 ? -900 - i * 4 : 600, i < 10 ? 50 : -350, 5, 1); const p = ghostPack(way), back = ghostUnpack(p.at, p.way);
+    out.jump = back.length === way.length && way.every((v, i) => Math.abs(v - back[i]) < 0.006); let mid = 0; for (let s = 1.3; s < 2; s += 0.01) { const g = ghostAt(back, s); mid = Math.max(mid, Math.min(Math.abs(g.x - 600), Math.abs(g.x + 936 - 0) > 30 ? 1e3 : 0)); }
+    out.mid = mid < 1; return out;
+  });
+  expect(r).toEqual({ tab: true, stays: true, later: true, cut: [true, true, true], whole: true, jump: true, mid: true });
+});
+
 test("the switch is in the settings, in three languages", async ({ page }) => {
   await seed(page);
   for (const [lang, word] of [["nl", "Spookauto"], ["en", "Ghost car"], ["sv", "Spökbil"]]) {
