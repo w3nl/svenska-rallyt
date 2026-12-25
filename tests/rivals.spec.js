@@ -89,6 +89,7 @@ test("they never run into a parked car and never stay behind it, however they co
   await seed(page, { settings: on("normal", 3) });
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0; const rnd = Math.random, out = [];
+    CARS.length = CARS.findIndex((c) => c.name === "Hermelin") + 1; // the cars of then: every car more shifts the random numbers, and these seeds would be other races
     for (const seed of [4, 11, 101, 202, 208]) { // these went wrong once: crossing over right behind it, and standing too close to steer out
       let a = seed * 7919 + 1; Math.random = () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296; for (let i = 0; i < 5; i++) Math.random();
       startRace(true); run(60 * 5); const road = rivalRoad(); place(150, 0); let hit = 0;

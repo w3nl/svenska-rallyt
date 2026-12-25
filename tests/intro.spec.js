@@ -69,8 +69,8 @@ test("the intro plays all its shots by itself and gives back the track and car y
 
 test("in Trollhättan and Göteborg drive only the cars of that town: in the intro, the videos and the loading pictures", async ({ page }) => {
   await seed(page);
-  const { home, cars, shots } = await page.evaluate(() => ({ home: HOME_CARS, cars: CARS.map((c) => c.name), shots: INTRO_SHOTS }));
-  expect(Object.values(home).flat().sort()).toEqual([...cars].sort()); // every car has its town, once
+  const { home, away, cars, shots } = await page.evaluate(() => ({ home: HOME_CARS, away: AWAY_CARS, cars: CARS.map((c) => c.name), shots: INTRO_SHOTS }));
+  expect(Object.values(home).flat().concat(away).sort()).toEqual([...cars].sort()); // every car has its town, once, or comes from elsewhere
   const read = (f) => require("fs").readFileSync(require("path").join(__dirname, "..", "tools", f), "utf8").split("\n");
   const lines = [...shots.map((s) => JSON.stringify(s)), ...read("promo-video.js"), ...read("scenes.js")];
   for (const town of Object.keys(home)) {
