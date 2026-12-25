@@ -153,6 +153,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   Those four were not equal: `--shard` cuts the list into stretches of files, and over eight runs the second had 60%
   more work than the first. `tools/test-shard.js` deals the tests out one by one instead, over six runners. The runners
   themselves still differ: up to twice as fast as each other on the same tests, and no way of sharing evens that out.
+  Running only the tests a change to the game needs is not safe here: the scripts share one scope and build one world.
+  So `tools/test-plan.js` leaves tests out only for what stands apart (documents, the test pages, the Android app).
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.
