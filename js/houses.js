@@ -31,7 +31,7 @@ function house(x, z, rot, n, y = 0, side = 0) {
   const g = new THREE.Group(), tex = H.stone ? "rock" : H.log ? "wood" : "boards", wall = mat(col, H.stone ? { tex, tm: 3.4, tn: 0.45, round: true } : { tex }), white = mat(trim, { tex: "wood", tn: 0.5 });
   const b = (w, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   const shape = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-  const stone = mat(0x8d877e, { tex: "rock", tm: 2.4, round: true }), pane = housePane(), out = { chimney: [2.2, U + R + 0.7, -0.8], porch: 4.2, boxes: [], col, trim };
+  const stone = mat(0x8d877e, { tex: "rock", tm: 2.4, round: true }), pane = housePane(), out = { chimney: [2.2, U + R + 0.7, -0.8], porch: 4.2, boxes: [], col, trim, pane };
   b(8.15, 1.4, 6.15, 0, -0.15, 0, stone); // the stone foot
   b(8, U, 6, 0, U / 2, 0, wall);
   if (H.log) { // round logs, whose ends cross at the corners

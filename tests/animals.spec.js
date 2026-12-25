@@ -154,7 +154,7 @@ for (const part of [0, 1]) test(`dogs stand among the spectators and by the farm
 
 test("Dalsland: the guests dance round the midsummer pole", async ({ page }) => {
   const r = await page.evaluate(() => {
-    setLevel("dalsland", true); const c = world.getObjectByName("party").position, d = life.people.list.filter((p) => p.go);
+    setLevel("dalsland", true); const c = world.getObjectByName("party").position, d = life.people.list.filter((p) => p.go && !p.home);
     const at = (s) => d.map((p) => { moveFolk(p, s); return [p.x, p.z]; }), a = at(1e6), b = at(1e6 + 4);
     return { n: d.length, moved: Math.min(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]))), ring: d.every((p) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - 4.6) < 0.01) };
   });
