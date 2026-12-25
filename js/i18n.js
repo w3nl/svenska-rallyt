@@ -327,6 +327,8 @@ const STR = {
   up_rims_d: { nl: "Glimmen in elke bocht", en: "They shine in every bend", sv: "Glänser i varje kurva" },
   up_rack: { nl: "Imperiaal", en: "Roof rack", sv: "Takräcke" },
   up_rack_d: { nl: "Met bagage voor onderweg", en: "With luggage for the road", sv: "Med packning för resan" },
+  up_roofbox: { nl: "Dakkoffer", en: "Roof box", sv: "Takbox" },
+  up_roofbox_d: { nl: "Voor op wintersport; in plaats van het imperiaal", en: "For the skiing holiday; instead of the roof rack", sv: "För skidsemestern; i stället för takräcket" },
   up_flaps: { nl: "Spatlappen", en: "Mud flaps", sv: "Stänklappar" },
   up_flaps_d: { nl: "Achter alle vier de wielen", en: "Behind all four wheels", sv: "Bakom alla fyra hjulen" },
   ptsWon: { nl: "⭐ +{n} punten", en: "⭐ +{n} points", sv: "⭐ +{n} poäng" },

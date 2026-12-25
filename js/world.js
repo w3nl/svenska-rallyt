@@ -3472,6 +3472,33 @@ function carKit(q) {
 
 // Builds a car; returns { group, body, wheels, shell (the meshes a dent bends), lamps (the lamps' materials), brokenM
 // (a broken lamp), glassM (the windows' material), lampM, tailM }. Forward is +z.
+// A roof box (the extra word "roofbox", from the garage), as families strap on for the winter holiday: a long shell with a
+// low nose that rises to the back, a dark floor under its seam, on two bars across the roof, a bit to the kerb's side.
+// roof(z): the roof's height; half: half its width; zs: [front, rear] of the box; up: how far the bars stand over the roof
+function roofBox({ add, box, black, roof, half, zs, feet, up }) {
+  const [zf, zr] = zs, L = zf - zr, V = (...a) => new THREE.Vector3(...a), hw = Math.min(0.39, half - 0.1), x0 = -Math.min(0.12, half - hw - 0.02);
+  const y0 = Math.max(...feet.map(roof)) + up;
+  // from nose to tail: [how far along, half width, height of the lid, depth of the floor], as shares of the biggest
+  const line = (k) => new THREE.CatmullRomCurve3([[0, 0.6, 0.12, 0.2], [0.012, 0.74, 0.3, 0.42], [0.05, 0.85, 0.41, 0.6], [0.13, 0.92, 0.52, 0.8], [0.3, 0.97, 0.71, 1], [0.5, 1, 0.87, 1], [0.7, 1, 0.97, 1], [0.86, 0.99, 1, 1], [0.95, 0.95, 0.96, 0.85], [0.988, 0.88, 0.8, 0.6], [1, 0.78, 0.55, 0.35]].map((q) => V(q[0], q[1], q[k])), false, "centripetal").getPoints(40);
+  // a skin over one cross-section after another ([x, y] shares, from one side to the other), closed at both ends
+  const skin = (k, sec, h, wide = 0) => {
+    const at = line(k).map((p) => sec.map(([x, y]) => [x * (hw * p.y + wide), y * (wide ? h : h * p.z), zf - L * p.x + (1 - 2 * p.x) * wide])), out = [], n = at.length - 1;
+    for (let i = 0; i < n; i++) for (let j = 0; j < sec.length - 1; j++) out.push(at[i][j], at[i + 1][j], at[i + 1][j + 1], at[i][j], at[i + 1][j + 1], at[i][j + 1]);
+    for (let j = 1; j < sec.length - 1; j++) out.push(at[0][0], at[0][j], at[0][j + 1], at[n][0], at[n][j + 1], at[n][j]);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(out.flat(), 3)); return creaseNormals(g, 38);
+  };
+  const D = 0.085, yS = y0 + D + 0.012, both = (l) => l.concat(l.slice().reverse().filter(([x]) => x).map(([x, y]) => [-x, y])), shell = mat(0xa3a9b0, { roughness: 0.36, shine: true });
+  const lid = add(skin(2, both([[1, 0], [0.995, 0.3], [0.96, 0.58], [0.88, 0.76], [0.74, 0.9], [0.6, 0.975], [0.3, 0.995], [0, 1]]), 0.29), shell, x0, yS, 0); lid.name = "roofbox";
+  add(skin(3, both([[1, 0], [0.97, -0.55], [0.86, -0.92], [0.7, -1], [0, -1]]).reverse(), D), mat(0x4a4e54, { roughness: 0.7 }), x0, yS, 0);
+  // the seam: the edges of lid and floor, a finger wider all round
+  add(skin(2, [[1, 0], [1, 1], [-1, 1], [-1, 0], [1, 0]], 0.03, 0.012), shell, x0, yS - 0.012, 0);
+  for (const s of [0.26, 0.74]) box(0.012, 0.022, 0.07, black, x0 - hw - 0.014, yS + 0.004, zf - L * s); // the locks
+  for (const z of feet) { // the bars, and their feet by the edges of the roof
+    box(half * 2 - 0.02, 0.026, 0.075, black, 0, y0 - 0.012, z);
+    for (const k of [-1, 1]) box(0.05, y0 - roof(z) + 0.04, 0.09, black, k * (half - 0.07), (y0 + roof(z)) / 2 - 0.03, z);
+  }
+}
+
 function makeCar(def, label, extraljus = false) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body); body.position.y = def.shape.lift || 0; // a tall car: its body stands higher over the wheels
@@ -4022,6 +4049,11 @@ function makeCar(def, label, extraljus = false) {
     }
   }
   if (ex2.includes("rack")) { box(cabW * 0.8, 0.06, (roofF - roofR) * 0.9, mat(0x2a2a2a), 0, roofY + 0.14, (roofF + roofR) / 2); box(0.6, 0.32, 1.1, mat(0x2f6b3e), 0, roofY + 0.33, (roofF + roofR) / 2 - 0.2); for (const k of [-1, 1]) for (const z of [roofF - 0.2, roofR + 0.2]) box(0.05, 0.14, 0.05, mat(0x2a2a2a), k * cabW * 0.38, roofY + 0.08, z); }
+  if (ex2.includes("roofbox")) { // clear of a wing behind it and of a searchlight before it
+    const roof = (z) => profileTop(cab, z) + (neat ? 0.03 : roofUp), front = ex2.includes("searchlight") ? cab[2][0] - 0.24 : roofF + 0.3, rear = roofR + (/wing/.test(def.extra) ? 0.2 : 0.02);
+    const L = Math.max(1.3, Math.min(1.95, front - rear)), zf = front - Math.max(0, front - rear - L) / 2;
+    roofBox({ add, box, black, roof, half: gx(roofY) - 0.02, zs: [zf, zf - L], feet: [Math.min(roofF - 0.12, zf - L * 0.25), Math.max(roofR + 0.12, zf - L * 0.78)], up: ex2.includes("rails") ? 0.13 : 0.1 });
+  }
   if (ex2.includes("flaps")) for (const k of [-1, 1]) for (const w of [P.wf, P.wr]) box(P.old ? 0.25 : 0.34, P.old ? 0.22 : 0.34, P.old ? 0.015 : 0.03, mat(def.flap != null ? def.flap : 0xc8102e), k * (Wd / 2 - (P.old ? 0.16 : 0.2)), P.old ? 0.19 : 0.2, w - R - (P.old ? 0.07 : 0.12));
   if (ex2.includes("rails") && !kit) for (const k of [-1, 1]) { // rails along the roof in one bow, down to it at both ends
     const zs = [roofF + 0.02, roofF - 0.16, (roofF + roofR) / 2, roofR + 0.22, roofR - 0.02], L = zs.map((z, i) => new V3(k * (gx(roofY) - 0.045), profileTop(cab, z) + [0.015, 0.07, 0.085, 0.07, 0.015][i], z));
