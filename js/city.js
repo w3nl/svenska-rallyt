@@ -416,12 +416,7 @@ function placeHarbour(env, add, done, fits) {
   }
   // the ferry: up and down the river between two places (ferry [t0, t1]), by the clock (stepCity()), the same for everyone
   if (H.ferry) {
-    const g = group(0, Y, 0, 0, "ferry"), white = mat(0xf4f3ee, { roughness: 0.4, side: THREE.DoubleSide }), pane = lit(0xffdfae, 0.95), blue = mat(0x1f4f7c, { roughness: 0.4, side: THREE.DoubleSide });
-    const hull = new THREE.Mesh(hullGeo(8, 3.6, 33), blue); hull.position.y = 0.5; g.add(hull);
-    box(g, 6.6, 0.2, 24, 0, 2.05, -2, white); box(g, 6.4, 2.5, 20, 0, 3.3, -2.5, white); box(g, 6.46, 0.95, 18.6, 0, 3.6, -2.5, pane); box(g, 5.4, 2.2, 12, 0, 5.6, -3, white); box(g, 5.46, 0.85, 11, 0, 5.8, -3, pane);
-    for (let z = -11; z < 7; z += 1.8) for (const k of [-1, 1]) box(g, 0.1, 1.1, 0.24, k * 3.24, 3.6, z, white);
-    box(g, 1.6, 1.8, 2.2, 0, 7.4, -5.5, blue); box(g, 0.1, 2.4, 0.1, 0, 7.9, 1.6, white); box(g, 0.3, 0.3, 0.3, 0, 9.1, 1.6, glowLamp());
-    fuse(g);
+    const g = ferryModel(); g.position.y = Y; add(g);
     life.ferry = { g, at, t0: H.ferry[0], t1: H.ferry[1], off: H.ferry[2] || 0, y: Y };
   }
 }
@@ -477,6 +472,17 @@ function placeFactory(Y, add) {
   for (const [x, z, hx, hz] of [[4, 0, 42.2, 20.3], [-45, 6, 7.2, 15.2], [30, -24, 2.4, 2.4]]) { const [px, pz] = at(x, z); obstacles.push({ x: px, z: pz, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot: Y.turn }); }
 }
 const glowLamp = () => new THREE.MeshBasicMaterial({ color: 0xfff0cc });
+// the ferry: a blue hull with two white decks, its bow to +z
+function ferryModel() {
+  const box = (g, bw, bh, bl, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bl), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const lit = (c, k = 1) => mat(c, { emissive: c, emissiveIntensity: T.lamps ? k : 0 });
+  const g = new THREE.Group(), white = mat(0xf4f3ee, { roughness: 0.4, side: THREE.DoubleSide }), pane = lit(0xffdfae, 0.95), blue = mat(0x1f4f7c, { roughness: 0.4, side: THREE.DoubleSide });
+  const hull = new THREE.Mesh(hullGeo(8, 3.6, 33), blue); hull.position.y = 0.5; g.add(hull);
+  box(g, 6.6, 0.2, 24, 0, 2.05, -2, white); box(g, 6.4, 2.5, 20, 0, 3.3, -2.5, white); box(g, 6.46, 0.95, 18.6, 0, 3.6, -2.5, pane); box(g, 5.4, 2.2, 12, 0, 5.6, -3, white); box(g, 5.46, 0.85, 11, 0, 5.8, -3, pane);
+  for (let z = -11; z < 7; z += 1.8) for (const k of [-1, 1]) box(g, 0.1, 1.1, 0.24, k * 3.24, 3.6, z, white);
+  box(g, 1.6, 1.8, 2.2, 0, 7.4, -5.5, blue); box(g, 0.1, 2.4, 0.1, 0, 7.9, 1.6, white); box(g, 0.3, 0.3, 0.3, 0, 9.1, 1.6, glowLamp());
+  g.name = "ferry"; return fuse(g);
+}
 // what moves in the harbour (from stepLife()): the ferry sails up the river, turns, and comes back
 function stepCity(now) {
   const F = life.ferry; if (!F) return;

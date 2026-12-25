@@ -601,6 +601,7 @@ function* worldSteps(key) {
   // otherwise the height to stand on, where the rock beside a tunnel's road is solid
   // A river runs in a valley: the hills and mountains fall away towards it (vy) over a couple of hundred metres.
   const wide = T.seaview === "wide", slope = wide ? Math.max(40, Math.min(66, (T.coast ?? 120) - 14)) : 40; // low hills only between the road and the sea, and the land slopes down to it from further back
+  const VIEW = T.view || 90; // metres inland from the shore: how far the land stays low and open towards the water
   const clump = (x, z) => Math.sin(x * 0.045 + T.seed) + Math.sin(z * 0.052 - T.seed * 0.6) + 0.6 * Math.sin((x + z) * 0.021 + T.seed * 1.7) > 0.7; // there the trees stand in groups, with a view between them
   const terrainY = (x, z, mesh) => {
     const d = trackDist(x, z), f = smooth(W / 2 + 22, W / 2 + 95, d), c = tunnels ? corr[ni] : 0;
@@ -609,7 +610,7 @@ function* worldSteps(key) {
     const m = tunnels ? Math.max(smooth(20, 28, d) * c * TH * (1 - smooth(45, 70, d)), smooth(20, 60, d) * ridgeY(x, z)) : 0;
     let h = lastBase = nb;
     if (f > 0 || m > 0) {
-      let kl = wide ? 1 - 0.75 * smooth(-210, -90, offshore(x, z)) : 1;
+      let kl = wide ? 1 - (T.view ? 0.92 : 0.75) * smooth(-VIEW - 120, -VIEW, offshore(x, z)) : 1;
       for (const l of lakes) kl = Math.min(kl, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
       h += Math.min(f, kl) * hill(x, z) * (T.hills || 20) * vy + m * kl;
       if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl * vy;
@@ -659,6 +660,7 @@ function* worldSteps(key) {
     const p = g.attributes.position, col = [], base = landCol.clone(), c = new THREE.Color();
     const rock = new THREE.Color(0x8a857c), white = new THREE.Color(0xf4f6f8), bed = new THREE.Color(0x9a8f78), leaf = new THREE.Color(0xc9782e);
     const heath = new THREE.Color(T.autumn ? 0xa65a32 : 0x8c8a4e), granite = new THREE.Color(0x9c8986), sand = new THREE.Color(0xf0e4c4), limestone = new THREE.Color(0xb3ad9b), litter = new THREE.Color(T.autumn ? 0x7d5f34 : 0x5c6334), paving = new THREE.Color(0x7c7a74);
+    const high = T.peaks || S.some((s) => s.y > 60); // a road up on a high plateau: darker by the height over it, or the grass there would be black
     for (let i = 0; i < p.count; i++) {
       if (i % 200 === 0) yield 0.1 + 0.3 * i / p.count;
       const x = p.getX(i), z = p.getZ(i), y = terrainY(x, z, true), roadGap = T.forest ? trackDist(x, z) : 0;
@@ -667,7 +669,7 @@ function* worldSteps(key) {
       if (T.winter) { c.copy(base).offsetHSL(0, 0, n * 0.012 - y * 0.0015); if (T.ore) oreColour(c, x, z, n); }
       else {
         const above = y - lastBase;
-        c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - (T.peaks ? Math.min(above, 30) : y) * 0.003);
+        c.copy(base).offsetHSL(n * 0.015, n * 0.05, n * 0.035 - (high ? Math.min(above, 30) : y) * 0.003);
         if (T.autumn) c.lerp(leaf, Math.max(0, n) * 0.3);
         // above the tree line the fell's heath: dwarf birch and blueberry bushes, red and brown in the autumn
         // under the trees moss and old needles instead of grass
@@ -887,6 +889,11 @@ function* worldSteps(key) {
   if (T.chapel) placeChapel(keep, add);
   // the storm on the coast (js/coast.js): the drawbridge, the villages and the breaking waves
   if (T.bascule) placeBascule(Math.round(T.bascule * M), step, keep, add);
+  // the morning by the lake (js/vattern.js): the castle's shell, the balloons' meadow and the town's canes and stalls
+  const lakeSide = { lakeX: coastX, seaY, bz, keep, step, free, clear, E };
+  if (T.hall) placeHall(keep, add);
+  if (T.balloons) placeBalloons(T.balloons, lakeSide, add);
+  if (T.candy) placeCandy(T.candy, lakeSide, add);
   if (T.village) placeVillages(T.village, step, free, keep, add);
   if (T.surf) placeSurf(T.surf, step, add);
   if (T.timber) placeTimber(T.timber, free, keep, add); // (js/winter.js)
@@ -941,6 +948,7 @@ function* worldSteps(key) {
     crop = cropPlan({ keep, offshore, riverAt, river, groveOut });
   }
   cropAt = crop ? crop.at : () => null;
+  if (T.orchards) planted = planted.concat(placeOrchards(lakeSide));
 
   if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr, dam }, add); // cows and horses behind a fence (js/animals.js)
   if (T.ruin) placeRuin(keep, add);
@@ -1052,12 +1060,12 @@ function* worldSteps(key) {
     obstacles.push({ x, z, r: 0.45, kind: "tree" });
     return true;
   };
-  for (const [x, z, kind, s, r] of planted) { trees.push({ x, z, y: groundY(x, z) - 0.2, kind, s, r }); obstacles.push({ x, z, r: kind === "apple" ? 0.25 : 0.5, kind: "tree" }); }
+  for (const [x, z, kind, s, r] of planted) { trees.push({ x, z, y: groundY(x, z) - 0.2, kind, s, r }); obstacles.push({ x, z, r: kind === "apple" || kind === "pear" ? 0.25 : 0.5, kind: "tree" }); }
   yield;
   for (let n = 0, c = 0; n < 1200 * fill && c < 560 * fill; n++) {
     const [x, z] = spot(30), d = trackDist(x, z);
     if (d < W / 2 + 5 || d > 130 || !free(x, z, 2)) continue;
-    if (wide && c % 6 && offshore(x, z) > -160 && E * (S[ni].x - x) > 0 && !clump(x, z)) { c++; continue; } // towards the sea groups of trees, and a lone one here and there
+    if (wide && c % 6 && offshore(x, z) > -VIEW - 70 && E * (S[ni].x - x) > 0 && !clump(x, z)) { c++; continue; } // towards the sea groups of trees, and a lone one here and there
     if (cityK[ni] && (d < W / 2 + 12 || c % 4)) { c++; continue; } // few trees in a town, none in its streets
     if ((T.country || T.alvar) && !inGrove(ni) && c % 6) { c++; continue; } // a tree here and there in the open land
     if (treeAt(x, z, false)) c++;
@@ -1070,13 +1078,14 @@ function* worldSteps(key) {
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
-        if (trackDist(x, z) < W / 2 + 6 || (T.fires && glade(ni) && trackDist(x, z) < W / 2 + 24) || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -125 && E * (S[ni].x - x) > 0 && !(wide && clump(x, z)))) continue; // (seaview: open land between the road and the sea)
+        if (trackDist(x, z) < W / 2 + 6 || (T.fires && glade(ni) && trackDist(x, z) < W / 2 + 24) || !free(x, z, 1.5) || cityK[ni] || (T.seaview && offshore(x, z) > -VIEW - 35 && E * (S[ni].x - x) > 0 && !(wide && clump(x, z)))) continue; // (seaview: open land between the road and the sea)
         treeAt(x, z, true);
       }
     }
   }
   yield 0.55;
   yield* placeEdge(trees, bx, bz, EDGE_BACK, landCol, (x, z) => (T.sea && offshore(x, z) > -16) || (quay && riverAt(x, z) < river.w + QUAY_WIDE + 4), add);
+  if (T.isle) placeIsle(T.isle, { lakeX: coastX, seaY, E }, trees, add);
   yield 0.7;
   plantTrees(trees, add);
 
@@ -1549,7 +1558,7 @@ function* worldSteps(key) {
   if (T.sea && T.skerries) placeSkerries(coastX, seaY, fill, bz, add);
   if (T.sami) placeSamiCamp(free, keep, add);
   if (T.sea && T.boathouses) placeBoathouses(coastX, seaY, free, keep, bz, add);
-  if (T.sound) placeSails(offshore, seaY, bx, bz, add);
+  if (T.sound || T.isle) placeSails(offshore, seaY, bx, bz, add);
   if (T.sheep) yield* placeSheep(clear, keep);
   if (T.alvar) yield* placeAlvar((x, z, i) => !inGrove(i) && free(x, z, 0.5), add);
   if (wide) yield* placeAlvar((x, z, i) => offshore(x, z) > -150 && offshore(x, z) < -8 && E * (S[i].x - x) > 0 && free(x, z, 0.5), add, 0xa08c89, 1500, 420);
@@ -1714,6 +1723,14 @@ function plantTrees(list, add) {
       [[crownGeo([[0, 4.7, 0, 1.6, 1.75, 34, 1.5]], 23), crownGeo([[0, 4.7, 0, 1.5, 1.6, 10, 2.2]], 24)], leafMat("birch", 0xffffff, { sway: 0.05 }), silver, leafShadow("birch")]] };
     KINDS.apple = { sy: 1, parts: [[[boughs(trunk(0.08, 0.16, 2.4, 8), 0.06, [[1.2, 0.5, 0.9, 0.8], [1.3, 2.6, 0.9, 0.8], [1.4, 4.6, 0.9, 0.9]]), trunk(0.1, 0.16, 2.2, 5)], mat(0x6d5c4c, { tex: "bark" }), wood],
       [[crownGeo([[0, 2.9, 0, 1.65, 1.15, 30, 1.15]], 27), crownGeo([[0, 2.9, 0, 1.5, 1.05, 9, 1.8]], 28)], leafMat("blossom", 0xffffff, { sway: 0.03 }), bloom, leafShadow("blossom")]] };
+  }
+  if (T.orchards) { // pear trees in late summer, full of yellow and red pears
+    const r = ownRnd(29), pears = [];
+    for (let i = 0; i < 34; i++) { const a = r() * 6.28, y = r() * 2 - 1, q = Math.sqrt(1 - y * y); pears.push([ball(0.1, 0.14, 0.1, Math.cos(a) * q * 1.75, 2.75 + y * 1.1, Math.sin(a) * q * 1.75, 6), r() < 0.3 ? 0xd2553a : 0xe0c23e]); }
+    const few = pears.filter((_, i) => i % 3 === 0);
+    KINDS.pear = { sy: 1, parts: [[[boughs(trunk(0.08, 0.16, 2.4, 8), 0.06, [[1.2, 0.5, 0.9, 0.8], [1.3, 2.6, 0.9, 0.8], [1.4, 4.6, 0.9, 0.9]]), trunk(0.1, 0.16, 2.2, 5)], mat(0x6d5c4c, { tex: "bark" }), wood],
+      [[crownGeo([[0, 2.9, 0, 1.6, 1.25, 30, 1.1]], 27), crownGeo([[0, 2.9, 0, 1.5, 1.15, 9, 1.8]], 28)], leafMat("birch", 0xffffff, { sway: 0.03 }), leafCols, leafShadow("birch")],
+      [[mergeGeo(pears), mergeGeo(few)], mat(0xffffff, { vertexColors: true, roughness: 0.6 }), wood]] };
   }
   // the places of every kind, and its meshes for the zones of sight.js: near by in full, further away the simple
   // shape, apart for those whose shadow falls in the picture; the parts of a tree share their places
@@ -4262,6 +4279,7 @@ function stepLife(dt, t, cx, cz) {
     b.heel.rotation.z = -Math.sign(off || 1) * Math.min(b.canoe ? 0.03 : 0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
   }
   if (life.ferry) stepCity(now);
+  if (life.balloons) stepBalloons(now);
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);
   if (life.fires) stepFires(t);

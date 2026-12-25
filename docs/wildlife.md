@@ -27,6 +27,7 @@ it, and change both.
 | `kiruna` | Kiruna | `fox` `hare` | yes | the red fox by the town; no wolf [11] |
 | `torsby` | Torsby | `wolf` `lynx` `fox` `hare` `roe` | yes | wolf [12] and lynx [13] |
 | `arjeplog` | Arjeplog | `fox` `arcticfox` `hare` `lynx` | yes | the Arjeplog and Vindel fells have most arctic foxes of the north [9]; no wolf: they only pass through Norrbotten [11] |
+| `granna` | Gränna | `roe` `fallow` `fox` `hare` `boar` `lynx` `swan` | yes | as in Småland: fallow deer [15], boar [16], lynx [13]; no seals in a lake |
 
 Red foxes, mountain hares (`hare`), roe deer (but for the far north, so not in Abisko, Kiruna or Arjeplog), cranes and mute swans (`swan`)
 live in most of Sweden and have no note of their own. `whooper` is the whooper swan of the northern lakes. Bears are only on summer and

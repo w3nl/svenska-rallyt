@@ -80,13 +80,17 @@ const TIMES = {
 // break over the road between two lap fractions, from that side (1 right, −1 left), and shove the car; with `off` on the shore
 // `off` metres from the road's middle, only to see), bascule (a drawbridge at that lap fraction, over a jump), village [[from,
 // to, side], …] (rows of wooden houses along the road): js/coast.js,
+// balloons { meadow: [u, side], sky } (hot-air balloons: some in a meadow beside the road, `sky` of them drifting with the
+// wind over the land and the lake), hall [x, z, turn] (the shell of a small castle), orchards [[from, to, side], …] (pear trees), candy
+// [[from, to], …] (a street with candy canes, stalls and pennants, in a village), isle { x, z, len, w } (a long island in the lake,
+// with a pier beside the finish and a ferry to it): js/vattern.js,
 // banks (high ploughed snowbanks along the whole road that a car can lean on), fires (a bonfire behind every crowd), torches
 // [[from, to], …] (little flames on both sides, along the ice road), timber [[u, side], …] (stacks of logs): js/winter.js,
 // wild { kind: groups, … } (wild animals beside the road; only what really lives there, see docs/wildlife.md), elk: false (no moose
 // and no crossings: Gotland), pasture [[u, side, kind, how many], …] (a fenced field with cows, horses, goats or sheep), swans and
 // seals (how many families and rocks; whooper: the northern swans): js/animals.js, crowds [[u, side], …] (more spectators in a
 // town), rink [u, side] (an ice rink with skaters: js/city.js),
-// sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea; "wide": groups of trees with a view between them, low hills, granite and junipers).
+// sea: "west" (the coast on the west side instead), seaview (no forest between the road and the sea; "wide": groups of trees with a view between them, low hills, granite and junipers; view: how many metres inland that goes, 90 by default).
 // wind: [from, m/s]: where the wind comes from in compass degrees (north is +z, east is −x) and how hard it blows.
 // Every flag flies with it, dust and snow drift with it, and it pushes the car: a tailwind gives top speed, a
 // headwind costs it, a crosswind pushes you sideways (more on ice and in a light car); tunnels and cuttings shelter.
@@ -536,6 +540,32 @@ LEVELS.arjeplog = {
   icelake: { from: 0.222, to: 0.338, w: 250 }, jumps: [0.085, 0.615, 0.902],
   river: { a: -0.85, off: 675, w: 7, col: 0x2f4f66, bridge: "wood" }, falls: { bridge: 0, up: 70, h: 20, frozen: true },
   forest: 1, wind: [340, 4]
+};
+// Gränna on a morning in late summer: a point-to-point stage of some 9 km along the great lake Vättern. From the shell of
+// a castle on the edge of the hill, high over the water, through the forest up there with its tunnel and over a jump; down a
+// bare ladder of hairpins with hot-air balloons over the lake in front of you; past pear orchards, a meadow where balloons
+// stand ready and a stream with its fall; through the town of candy canes and down to the harbour, where the ferry
+// leaves for the long island.
+LEVELS.granna = {
+  name: "Gränna", season: "sommar", seed: 373, stage: true, samples: 3600,
+  desc: { nl: "Luchtballonnen boven het Vättern en een stadje vol zuurstokken", en: "Hot-air balloons over lake Vättern and a town of candy canes", sv: "Luftballonger över Vättern och polkagrisarnas stad" },
+  wild: { roe: 5, fallow: 2, fox: 3, hare: 4, boar: 2, lynx: 1 }, swans: 4, pasture: [[0.7, 1, "cow", 6], [0.42, -1, "goat", 7]],
+  sky: 0xf0d9c4, fog: [260, 1150], hemi: [0xfff1e4, 0x6c7a4c, 0.52], sun: [0xffdcae, 0.8], sunAt: [-88, 40, 34], clouds: 0.3, dome: [0x4a8ccc, 0xffdcae],
+  ground: 0x86a44c, road: 0x66666a,
+  route: [[540, 1650, 0], [640, 1400, 70], [430, 1290, 50], [180, 1390, 50], [-80, 1270, 50], [-330, 1370, 50], [-590, 1240, 60], [-540, 960, 60], [-290, 900, 45], [-90, 1040, 45], [160, 960, 50],
+    [400, 1080, 50], [630, 960, 50], [640, 740, 40], [230, 700, 24], [225, 635, 24], [590, 595, 24], [595, 530, 24], [230, 490, 24], [225, 425, 24], [610, 370, 45],
+    [690, 130, 70], [580, -90, 60], [300, -20, 50], [60, -140, 50], [-200, -30, 50], [-450, -120, 60], [-430, -390, 55], [-170, -460, 45], [80, -350, 50], [330, -460, 50],
+    [600, -370, 60], [690, -620, 80], [640, -900, 60], [420, -960, 40], [400, -1130, 40], [640, -1200, 50], [700, -1420, 70], [650, -1700, 0]],
+  // along the edge and over the forest hill, down the hairpins to the lake, over a low rise and the stream, down into the
+  // town, up its back street and down to the harbour
+  rise: (u) => 84 - 8 * smooth01((u - 0.05) / 0.06) + 12 * smooth01((u - 0.11) / 0.06) - 8 * smooth01((u - 0.2) / 0.05) + 3 * smooth01((u - 0.29) / 0.03) - 73 * smooth01((u - 0.345) / 0.19) +
+    12 * smooth01((u - 0.585) / 0.05) - 8 * smooth01((u - 0.655) / 0.04) + 10 * smooth01((u - 0.725) / 0.05) - 16 * smooth01((u - 0.79) / 0.04) + 10 * smooth01((u - 0.885) / 0.03) - 13 * smooth01((u - 0.925) / 0.045) +
+    1.2 * Math.sin(u * Math.PI * 40) * smooth01((u - 0.02) / 0.02) * (1 - smooth01((u - 0.95) / 0.03)),
+  hills: 20, pines: 0.6, forest: 1, groves: [[0.03, 0.335], [0.665, 0.735], [0.9, 0.925]], crossing: 0.8, wind: [0, 3], mist: 0xf6e4d4,
+  sea: "west", seaview: "wide", view: 420, seaCol: 0x3f86ae, shore: true, coast: 55, boathouses: true, walls: [[0.58, 0.6, -1], [0.735, 0.755, 1], [0.8, 0.822, -1]],
+  tunnels: [[0.172, 0.184]], jumps: [0.258, 0.784], river: { a: 0, off: -250, w: 6, col: 0x3f7f98, bridge: "wood", bend: 0.4 }, falls: { bridge: 0, up: 60, h: 14 },
+  hall: [631, 1556, 1.2], balloons: { meadow: [0.645, -1], sky: 30 }, orchards: [[0.548, 0.566, -1], [0.605, 0.625, 0], [0.755, 0.772, 0]],
+  candy: [[0.832, 0.874]], village: [[0.834, 0.873, 1], [0.834, 0.873, -1], [0.889, 0.9, 1], [0.93, 0.942, -1], [0.965, 0.98, -1]], isle: { x: 1330, z: -300, len: 1900, w: 120 }
 };
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
