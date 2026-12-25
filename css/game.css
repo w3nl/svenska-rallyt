@@ -105,10 +105,11 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #mp { margin-top: 14px; border-top: 1px solid #ffffff2a; padding-top: 10px; }
 .mphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mphead h2 { margin: 0; font-size: 18px; }
-#togetherBtn { margin-top: 10px; }
-#choose[data-view="solo"] #mp, #choose[data-view="room"] #togetherBtn, #choose[data-view="room"] #mpBack { display: none; }
+#modeRow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 2px; }
+#modeRow button { padding: 6px; font-size: 13px; }
+#choose[data-view="solo"] #mp, #choose[data-view="room"] #modeRow, #choose[data-view="room"] #mpBack { display: none; }
 #choose[data-view="room"] #diffBtn { display: none; } /* there the others are people */
-#choose[data-view="together"] :is(#carPick, #spec, #raceRow, #go, #setRow, #togetherBtn) { display: none; }
+#choose[data-view="together"] :is(#carPick, #spec, #raceRow, #go, #setRow, #modeRow) { display: none; }
 #choose[data-view="together"] #mp { border-top: 0; margin-top: 0; padding-top: 0; }
 #choose[data-view="room"] :is(#lPrev, #lNext) { visibility: hidden; }
 #hostLevel .pick { margin: 6px 0 10px; }
@@ -224,6 +225,13 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 /* the garage (js/garage.js) */
 #garageBtn { font-weight: 700; }
 #garagePanel .pick small { min-height: 0; }
+/* the championship (js/cup.js) */
+#cupStages { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; }
+#cupStages li { padding: 4px 10px; border-radius: 14px; background: #ffffff14; }
+#cupStages li.on { background: var(--yellow); color: #0b1d33; font-weight: 800; }
+#cupPanel h3 { font-size: 15px; margin: 14px 0 0; }
+#cupPanel .prize { color: var(--yellow); font-weight: 700; }
+#cupPanel .cupEnd { font-size: 22px; font-weight: 800; margin: 12px 0 0; }
 #garagePanel { align-self: stretch; } /* the tabs stay in the same place, however long a tab is */
 #garageTabs { margin-top: 10px; }
 #garageTabs button { flex: 1; }
@@ -232,8 +240,8 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 .part small { display: block; font-size: 13px; opacity: .85; line-height: 1.3; }
 .part .steps { font-style: normal; color: var(--yellow); letter-spacing: 2px; }
 .part button { flex: none; min-height: 40px; min-width: 104px; padding: 0 10px; border: 0; border-radius: 20px; font-weight: 800; }
-.part button[data-buy] { background: var(--yellow); color: #0b1d33; }
-.part button[data-buy]:disabled { background: #ffffff22; color: #fff; opacity: .75; }
+.part :is(button[data-buy], button[data-fix], button[data-cup]) { background: var(--yellow); color: #0b1d33; }
+.part :is(button[data-buy], button[data-fix]):disabled { background: #ffffff22; color: #fff; opacity: .75; }
 .part .done { flex: none; min-width: 104px; text-align: center; color: var(--yellow); font-weight: 800; font-size: 20px; }
 #paints { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #paints button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #ffffff66; background: var(--c); font-size: 15px; padding: 0; }

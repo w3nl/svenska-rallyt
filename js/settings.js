@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 77;
+const GAME_VERSION = 78;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -77,7 +77,9 @@ if (!Object.prototype.hasOwnProperty.call(DIFFICULTY, SETTINGS.difficulty)) SETT
 if (!RIVAL_COUNTS.includes(SETTINGS.rivalCount)) SETTINGS.rivalCount = 3;
 // the easier of two: a race pays for the easiest it was driven on, so switching to hard before the finish gains nothing
 function easier(a, b) { const all = Object.keys(DIFFICULTY); return all[Math.min(all.indexOf(a), all.indexOf(b))]; }
-function hardness() { return DIFFICULTY[netOn() ? "normal" : SETTINGS.difficulty]; }
+function hardness() { return DIFFICULTY[netOn() ? "normal" : myDifficulty()]; }
+// the difficulty you drive on: a championship keeps the one it was begun with (cup.js)
+function myDifficulty() { return st.cup ? st.cup.diff : SETTINGS.difficulty; }
 // the button under Start: each press is the next difficulty
 function difficultyInfo() {
   const b = $("diffBtn"), n = SETTINGS.rivalCount;
@@ -111,7 +113,7 @@ function buildSettings() {
     sw("setEngine", "engine", "engineSound") +
     sw("setEffects", "effects", "effectsSound") +
     `<h2>${t("racing")}</h2>` +
-    `<div class="setrow stack"><span>${t("difficulty")}</span><div class="seg3" id="setDiff">${seg("diff", Object.keys(DIFFICULTY), SETTINGS.difficulty, (k) => t("diff_" + k))}</div></div>` +
+    `<div class="setrow stack"><span>${t("difficulty")}</span><div class="seg3" id="setDiff">${seg("diff", Object.keys(DIFFICULTY), myDifficulty(), (k) => t("diff_" + k))}</div></div>` +
     `<p class="help">${t("diffHelp")}</p>` +
     `<div class="setrow stack"><span>${t("rivals")}</span><div class="seg3" id="setRivalCount">${seg("rn", RIVAL_COUNTS, SETTINGS.rivalCount, String)}</div></div>` +
     `<p class="help">${t("rivalsHelp")}</p>` +
@@ -156,6 +158,7 @@ function buildSettings() {
   }));
   document.querySelectorAll("#setCamera button").forEach((b) => (b.onclick = () => { SETTINGS.camera = b.dataset.cam; saveSettings(); refreshSettings("c:" + b.dataset.cam); }));
   document.querySelectorAll("#setDamage button").forEach((b) => (b.onclick = () => { SETTINGS.damage = b.dataset.dmg; saveSettings(); refreshSettings("d:" + b.dataset.dmg); }));
+  if (st.cup) document.querySelectorAll("#setDiff button").forEach((b) => (b.disabled = true)); // fixed for the whole championship
   document.querySelectorAll("#setDiff button").forEach((b) => (b.onclick = () => { SETTINGS.difficulty = b.dataset.diff; saveSettings(); RIVALS.forEach(rivalSkill); difficultyInfo(); refreshSettings("df:" + b.dataset.diff); }));
   document.querySelectorAll("#setRivalCount button").forEach((b) => (b.onclick = () => { SETTINGS.rivalCount = +b.dataset.rn; saveSettings(); difficultyInfo(); refreshSettings("rn:" + b.dataset.rn); }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));

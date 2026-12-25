@@ -39,7 +39,6 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
 
 ### The game around it
 
-- **A championship** *(next)*: several stages in a row against the same opponents, points per place, a table at the end. For instance a *Winter Rally* (Torsby, Kiruna, Arjeplog), a *Coast Rally* (Bohuslän, Göteborg, Öland, Roslagen) and a *Mountain Rally* (Jämtland, Stekenjokk, Tännforsen). The damage stays between the stages, with a short service stop where you choose what to repair.
 - **More upgrades as prizes**: a roof rack, studded tyres, mud flaps, won by finishing stages or beating a time.
 - **Save codes**: copy your best times to another device.
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
@@ -55,6 +54,7 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
 
 - **Points per race, and a garage to spend them in**: tyres, engine, brakes, spoiler, paint and more for every car, and every car stays free: `js/garage.js`.
 - **More points for a better place and for driving on hard**: `beat` and `extra` in `DIFFICULTY`, `racePoints()` in `js/garage.js`.
+- **A championship**: three or four stages against the same opponents, points per place, damage that stays and a service in between: `js/cup.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
 - **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.
 

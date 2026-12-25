@@ -332,7 +332,7 @@ function damage(dv, hard, ct, body) {
   st.dmg[zone] = Math.min(1, st.dmg[zone] + d);
   // the dent, where it was hit (drawn: dentCar() in world.js), pushed in along the hit
   st.dents = st.dents || [];
-  st.dents.push({ lx, lz, nx: ct.nx * rx + ct.nz * rz, nz: ct.nx * fx + ct.nz * fz, d });
+  st.dents.push({ lx, lz, nx: ct.nx * rx + ct.nz * rz, nz: ct.nx * fx + ct.nz * fz, d, zone });
   // every hard hit shakes the glass, a hit on the side most (the side windows are right there)
   st.dmg.glass = (st.dmg.glass || 0) + d * (zone === "l" || zone === "rt" ? 1 : 0.7);
   // the tyres near the hit: a blow on a wheel bursts it

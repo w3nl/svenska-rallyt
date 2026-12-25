@@ -58,6 +58,11 @@ function garage() {
   let o = null; try { o = JSON.parse(store.get("garage", "null")); } catch (_) { /* broken: start again */ }
   const g = { points: wholeNum(o && o.points, 1e9), cars: {} };
   for (const c of CARS) if (o && o.cars && Object.prototype.hasOwnProperty.call(o.cars, c.name)) g.cars[c.name] = cleanParts(c, o.cars[c.name]);
+  // the championship (cup.js), in the same record: a repair and its price are stored together. A tab with a release from
+  // before it writes the record without it: then the copy beside it counts (saveGarage())
+  let cup = o && o.cup;
+  if (cup === undefined) try { cup = JSON.parse(store.get("cup", "null")); } catch (_) { cup = null; }
+  g.cup = typeof cupClean === "function" ? cupClean(cup) : cup;
   for (const f of garageTodo) f(g);
   return g;
 }
@@ -65,7 +70,16 @@ function changeGarage(f) {
   garageTodo.push(f); saveGarage();
 }
 // tried again now and then, and when the page is left: the points are kept as soon as the storage works, without another race
-function saveGarage() { if (garageTodo.length && store.set("garage", JSON.stringify(garage()))) garageTodo = []; }
+function saveGarage() {
+  if (!garageTodo.length) return;
+  // The old copy of the championship goes first: should the browser stop halfway, there is no copy rather than one that
+  // no longer fits the points (a prize paid twice)
+  const g = garage(), copy = store.get("cup", null); dropCupCopy();
+  if (!store.set("garage", JSON.stringify(g))) { if (copy !== null) store.set("cup", copy); return; }
+  garageTodo = [];
+  store.set("cup", JSON.stringify(g.cup));
+}
+function dropCupCopy() { try { localStorage.removeItem("rallyt-cup"); } catch (_) { /* no storage */ } }
 setInterval(saveGarage, 5000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveGarage(); });
 function partsOf(def) { return garage().cars[def.name] || cleanParts(def, null); }
@@ -180,7 +194,7 @@ function openGarage() { garageTab = "fast"; mode = "garage"; showPanel("garagePa
 function closeGarage() { mode = "menu"; showPanel("choose"); onNetChange(); $("garageBtn").focus({ preventScroll: true }); }
 // bought or earned in another tab of the game
 addEventListener("storage", (e) => {
-  if (e.key !== "rallyt-garage" || (mode !== "menu" && mode !== "garage")) return;
-  buildMyCar(); if (mode === "garage") buildGarage();
+  if (e.key !== "rallyt-garage" || (mode !== "menu" && mode !== "garage" && mode !== "cup")) return;
+  buildMyCar(); if (mode === "garage") buildGarage(); if (mode === "cup") refreshCup();
 });
 // @license-end
