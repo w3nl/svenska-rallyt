@@ -85,6 +85,25 @@ test("they drive round a car that stands still on the road, and round a moose", 
   if (moose) { expect(moose.near).toBeGreaterThan(1.6); expect(moose.past).toBeGreaterThan(10); }
 });
 
+test("they never run into a parked car and never stay behind it, however they come up to it", async ({ page }) => {
+  await seed(page, { settings: on("normal", 3) });
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; const rnd = Math.random, out = [];
+    for (const seed of [4, 11, 101, 202, 208]) { // these went wrong once: crossing over right behind it, and standing too close to steer out
+      let a = seed * 7919 + 1; Math.random = () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296; for (let i = 0; i < 5; i++) Math.random();
+      startRace(true); run(60 * 5); const road = rivalRoad(); place(150, 0); let hit = 0;
+      RIVALS.forEach((q, k) => { q.s = road.len[90 - k * 5]; q.d = 0; q.v = 18; });
+      run(60 * 16, () => { hit = Math.max(hit, Math.hypot(st.vx, st.vz)); });
+      out.push([seed, hit < 0.5, RIVALS.every((q) => q.i > 155)]); toMenu();
+    }
+    // one that stands right behind it backs up and drives round
+    startRace(true); run(60 * 5); const road = rivalRoad(); place(150, 0); RIVALS.forEach((q, k) => { q.s = road.len[500 + k * 40]; }); const q = RIVALS[0]; q.s = road.len[150] - 5.8; q.d = 0; q.v = 0; let hit = 0, back = 0;
+    run(60 * 12, () => { hit = Math.max(hit, Math.hypot(st.vx, st.vz)); back = Math.min(back, q.v); });
+    Math.random = rnd; return { out, alone: [hit < 0.5, back < -1, q.i > 155] };
+  });
+  expect(r).toEqual({ out: [4, 11, 101, 202, 208].map((s) => [s, true, true]), alone: [true, true, true] });
+});
+
 for (const [level, secs] of [["smaland", 60], ["torsby", 60], ["bohuslan", 60], ["stockholm", 60]])
   test("they stay on the road and get on, on " + level, async ({ page }) => {
     await seed(page, { settings: on("hard", 7) });
