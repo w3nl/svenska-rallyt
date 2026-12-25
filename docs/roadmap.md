@@ -16,7 +16,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 | Step | What | Size |
 |---|---|---|
 | 1 ✓ | **Homes at the cottages**: drive and car, garden, letterbox, wood stack, who lives there (`js/homes.js`) | M |
-| 2 | **Houses that differ**: more colours, a glass porch, an extension, a garage or carport, a playhouse; per region (Gotland's limestone, the north's low timber houses) | M |
+| 2 ✓ | **Houses that differ**: more colours, a glass porch, an extension, a garage or carport, a playhouse; per region (Gotland's limestone, the north's low timber houses) | M |
 | 3 | **Villages and farms lived in**: gardens, bicycles, nets and lobster pots in Bohuslän, tractors and milk churns on the farms, benches and shop signs in the towns | M |
 | 4 | **People at home who do something**: waving from the porch, raking leaves, clearing snow, a cat on the step; lights that go on at dusk | S |
 
@@ -52,3 +52,4 @@ After round 1 one step from each of the other rounds by turns works well too: th
 - **Animals, the Christmas market, the tram that rides, dogs with their people** (`js/animals.js`, `js/city.js`).
 - **Bridges with planks or paving slabs** instead of a verge.
 - **Step 1**, the homes at the cottages.
+- **Step 2**, houses that differ per region (`js/houses.js`).

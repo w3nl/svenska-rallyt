@@ -10,7 +10,7 @@ for (const part of [0, 1, 2]) test(`the cottages are homes: clear of the road, o
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 3 === part).map((k) => {
     setLevel(k, true);
     const out = { k, homes: life.homes.length, yards: 0, cars: 0, near: 1e9, wet: 0, within: [], nan: 0, gap: -1, over: 0 };
-    // is there anything but the garden's own trees, people and fence in the garden, or on the drive but the car?
+    // is there anything but the garden's own trees, people and fence (and the house's extension) in the garden, or on the drive but the car?
     for (const h of life.homes) {
       const P = h.plan, c = Math.cos(P.rot), q = Math.sin(P.rot), local = (o) => { const dx = o.x - P.x, dz = o.z - P.z; return [(dx * c - dz * q) * P.r, dx * q + dz * c]; };
       if (P.garden && P.drive) out.yards++; if (h.car) out.cars++;
@@ -19,7 +19,7 @@ for (const part of [0, 1, 2]) test(`the cottages are homes: clear of the road, o
       h.small.geometry.computeBoundingBox(); if (!isFinite(h.small.geometry.boundingBox.max.lengthSq())) out.nan++;
       for (const o of obstacles) {
         if (Math.hypot(o.x - P.x, o.z - P.z) > 22) continue; const [p, a] = local(o);
-        if (P.garden && p > -4.6 && p < P.front - 0.4 && a > -12.6 && a < -3.6 && !["tree", "person"].includes(o.kind)) out.within.push([o.kind, +p.toFixed(1), +a.toFixed(1)]);
+        if (P.garden && p > -4.6 && p < P.front - 0.4 && a > -12.6 && a < -3.6 && !["tree", "person"].includes(o.kind) && !(o.kind === "house" && a > -4.2 && P.house.boxes.some((b) => b[1] < 0))) out.within.push([o.kind, +p.toFixed(1), +a.toFixed(1)]);
         if (P.drive && p > -3 && p < 12 && Math.abs(a - HOME_DRIVE) < 1.5 && o.kind !== "parked") out.within.push(["drive", o.kind, +p.toFixed(1), +a.toFixed(1)]);
       }
     }
@@ -48,4 +48,29 @@ test("a parked car stands firm, a letterbox falls and is back for the next race,
   });
   expect(r).toMatchObject({ stood: true, fell: true, back: true, close: [true, false], away: [false, true] });
   expect(r.least).toBeGreaterThan(2);
+});
+
+test("every region has houses of its own, no two neighbours alike, and a car bumps into what is built on to them", async ({ page }) => {
+  test.setTimeout(120000);
+  const r = await page.evaluate(() => {
+    const out = { kinds: {}, twins: [], odd: [], sheds: {}, inside: [] };
+    for (const [k, L] of Object.entries(LEVELS)) for (const h of L.houses || []) if (!HOUSES[h]) out.odd.push([k, h]);
+    for (const k of ["smaland", "gotland", "arjeplog", "roslagen", "abisko"]) {
+      setLevel(k, true);
+      const looks = life.homes.map((h) => JSON.stringify([houseLook(h.plan.n).col, houseLook(h.plan.n).front, h.plan.house.boxes.length, h.plan.shed]));
+      out.kinds[k] = [...new Set(life.homes.map((h) => Object.keys(HOUSES).find((q) => HOUSES[q] === houseLook(h.plan.n).H)))].sort();
+      looks.forEach((l, i) => { if (i && l === looks[i - 1]) out.twins.push([k, i]); });
+      for (const h of life.homes) {
+        const P = h.plan, c = Math.cos(P.rot), q = Math.sin(P.rot);
+        if (P.shed) out.sheds[P.shed] = (out.sheds[P.shed] || 0) + 1;
+        // each extension, porch and garage has its obstacle; the garage and carport leave room for the car, and none stands near the road
+        for (const [a, b, hx, hz] of P.house.boxes) { const x = P.x + a * c + b * q, z = P.z - a * q + b * c; if (!obstacles.some((o) => o.kind === "house" && o.hx === hx && o.hz === hz && Math.hypot(o.x - x, o.z - z) < 0.01) || roadDist(x, z) < W / 2 + 4) out.odd.push([k, "box", P.n]); }
+        if (P.shed === "garage") { const [x, z] = P.to(-6.9, HOME_DRIVE); if (!obstacles.some((o) => o.kind === "house" && Math.hypot(o.x - x, o.z - z) < 0.01)) out.odd.push([k, "garage", P.n]); }
+        if (h.car) for (const o of obstacles) if (o.kind !== "parked" && Math.hypot(o.x - h.car.x, o.z - h.car.z) < 1.3) out.inside.push([k, P.n, o.kind]);
+      }
+    }
+    return out;
+  });
+  expect(r).toMatchObject({ twins: [], odd: [], inside: [], kinds: { gotland: ["kalk"], arjeplog: ["timber"], smaland: ["red"], roslagen: ["painted", "red"], abisko: ["red", "timber"] } });
+  expect(r.sheds.garage).toBeGreaterThan(3); expect(r.sheds.carport).toBeGreaterThan(3);
 });
