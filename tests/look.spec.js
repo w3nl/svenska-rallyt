@@ -193,7 +193,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare"]);
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
 });
 
@@ -213,6 +213,22 @@ test("tail lights that climb beside the rear window lie in one smooth curve, who
   }));
   expect(r.map((c) => c.name)).toEqual(["Falk", "Grönfink", "Järv", "Gulsparv", "Säl", "Svan", "Bäver", "Hermelin"]);
   for (const c of r) { expect(c, c.name).toMatchObject({ even: true, clad: true, seams: 0 }); expect(c.rough, c.name).toBeLessThan(0.01); expect(c.area[0], c.name).toBeGreaterThan(0.02); }
+});
+
+test("the supercar: a twin-turbo V8 behind two seats, the fastest car, low, with four round tail lights and a wing of its own", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Kungsfiskare"), car = makeCar(def), e = ENGINES[def.engine], height = (d) => Math.max(...d.shape.cab.map((q) => q[1]));
+    car.group.updateMatrixWorld(true);
+    const round = car.body.children.filter((m) => { if (m.material !== car.tailM) return false; const s = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); return Math.abs(s.x / s.y - 1) < 0.1; }).length;
+    // straight down on the middle of the back seat: a cushion there, or not; and on the tail, with its wing and without it
+    const down = (c, m, x, z) => { c.group.updateMatrixWorld(true); const h = new THREE.Raycaster(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0)).intersectObjects(m, false); return h.length ? h[0].point.y : 0; };
+    const bench = (d) => { const c = makeCar(d); return down(c, c.body.children.filter((m) => m.isMesh && m.material.vertexColors && m.material.side === THREE.DoubleSide), 0, -0.8) > 0.55; };
+    const bare = makeCar({ ...def, extra: def.extra.replace("tailwing", "") }), tail = (c) => Math.max(...[-1.9, -2, -2.1, -2.2].map((z) => down(c, c.body.children.filter((m) => m.isMesh), 0.4, z)));
+    setCar(CARS.indexOf(def));
+    return { back: bench(def), others: CARS.filter((d) => ["Falk", "Säl", "Älg"].includes(d.name)).map(bench), tailwing: tail(car) - tail(bare) > 0.08, cyl: e.cyl, turbo: e.turbo, fastest: CARS.every((c) => c === def || (c.kmh < def.kmh && c.t100 > def.t100)), lowest: CARS.every((c) => c === def || height(c) > height(def)), round, spec: $("spec").textContent, wing: UPGRADES.spoiler.fits(def) };
+  });
+  expect(r).toEqual({ back: false, others: [true, true, true], tailwing: true, cyl: 8, turbo: true, fastest: true, lowest: true, round: 4, wing: false, spec: "320 km/h · 0-100 in 4.2 s · V8 twin-turbo · 6-speed" });
 });
 
 test("clear tail lights burn red only with the lights on", async ({ page }) => {

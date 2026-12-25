@@ -67,6 +67,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 
 - **Something that moves by the clock makes a test flaky.** The moose that cross the road go by `Date.now()`, so a
   test driving a lap would now and then meet one. `seed()` keeps them in the forest unless a test asks for them.
+- **A test that picks its races by a seed for `Math.random()` changes with every new car**: `pickRivals()` draws a number per
+  car, so the seeds were suddenly other races. Such a test shortens `CARS` to the cars it was written with.
 
 - **A row of round obstacles has gaps.** The diagonal fence had a post every third piece and the bridge railings a
   post every sample, so a car slipped through at an angle, and the spectators stood behind a tape that was only
