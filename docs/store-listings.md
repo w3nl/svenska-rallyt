@@ -16,7 +16,7 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 | Chromebook screenshots | the same eight | 1920×1080 |
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
-- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker, a race against opponents in Småland (summer), the garage, Dalarna (autumn), Abisko (polar night, northern lights, chase camera), Höga Kusten (the coast), Gotland (a summer evening, chase camera), the finish. Play takes at most eight, so not every track has a screenshot of its own.
+- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), a race against opponents in Småland (summer), the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the bridge to Öland, the finish. Play takes at most eight, so not every track has a screenshot of its own.
 - The promo video (optional: a YouTube link): [below](#the-promo-video-and-the-youtube-short).
 
 ## Main store listing
