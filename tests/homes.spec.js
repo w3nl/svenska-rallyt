@@ -75,13 +75,18 @@ test("every region has houses of its own, no two neighbours alike, and a car bum
   expect(r.sheds.garage).toBeGreaterThan(3); expect(r.sheds.carport).toBeGreaterThan(3);
 });
 
-test("the parked and the new cars are the game's own: other ones per level, the light ones as big as the real ones", async ({ page }) => {
+test("the parked and the new cars are the game's own: other ones per level, mostly everyday ones, the light ones as big as the real ones", async ({ page }) => {
+  test.setTimeout(180000);
   const r = await page.evaluate(() => {
     const out = { kinds: {}, size: [], heavy: 0, nan: 0 }, box = (g) => { g.computeBoundingBox(); return g.boundingBox.getSize(new THREE.Vector3()); };
     for (const k of ["smaland", "stockholm", "trollhattan"]) {
       setLevel(k, true); out.kinds[k] = [...new Set(life.homes.filter((h) => h.car).map((h) => h.car.name))];
       if (out.kinds[k].some((n) => !CARS.some((d) => d.name === n) || T.winter && CARS.find((d) => d.name === n).shape.open)) out.size.push(k);
     }
+    // mostly everyday cars: the rare ones seldom and never two alike, the supercar never; the picks of many seeds show how often
+    const seen = {}, seed = T.seed; for (let k = 1; k <= 600; k++) { T.seed = k * 7 + 100003; const l = homeKinds(); if (homeShare(l[0]) < 1 || homeShare(l[1]) < 1) out.size.push(["first", l[0].name, l[1].name]); l.forEach((d) => (seen[d.name] = (seen[d.name] || 0) + 1)); } T.seed = seed;
+    out.odd = Object.keys(HOME_RARE).filter((n) => !CARS.some((d) => d.name === n) || seen[n] > seen.Hare / 2); out.super = seen.Kungsfiskare || 0; out.hare = seen.Hare > 40; out.twice = [];
+    for (const k in LEVELS) { setLevel(k, true); const l = life.homes.filter((h) => h.car).map((h) => h.car.name), rare = l.filter((n) => n in HOME_RARE); if (new Set(rare).size < rare.length || rare.length > l.length / 2 || l.some((n, i) => i && n === l[i - 1])) out.twice.push([k, l]); }
     // at the factories and on the drives of the two car towns only cars built in that town, and in the yard those very models
     out.town = ["goteborg", "trollhattan"].map((k) => {
       setLevel(k, true); const home = HOME_CARS[k], yard = world.children.filter((m) => m.name === "newCars"), n = (g) => g.attributes.position.count;
@@ -97,7 +102,7 @@ test("the parked and the new cars are the game's own: other ones per level, the 
     const seats = parkedCar("Svala").attributes.position.count, full = CARS.find((d) => d.name === "Svala"); const car = makeCar(full); let n = 0; car.group.traverse((o) => { if (o.isMesh) n += (o.geometry.index || o.geometry.attributes.position).count; });
     out.empty = seats < n; out.from = out.kinds.trollhattan.every((k) => HOME_CARS.trollhattan.includes(k)); return out;
   });
-  expect(r).toMatchObject({ size: [], nan: 0, made: 3, empty: true, from: true, town: [true, true] }); expect(r.many).toBeGreaterThan(40); expect(r.heavy).toBeLessThan(2000);
+  expect(r).toMatchObject({ size: [], nan: 0, made: 3, empty: true, from: true, town: [true, true], odd: [], super: 0, hare: true, twice: [] }); expect(r.many).toBeGreaterThan(40); expect(r.heavy).toBeLessThan(2000);
   for (const k in r.kinds) expect(r.kinds[k].length, k).toBeGreaterThan(1);
   expect(r.kinds.smaland).not.toEqual(r.kinds.stockholm);
 });

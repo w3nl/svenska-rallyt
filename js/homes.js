@@ -33,13 +33,21 @@ function inYard(h, x, z) {
   return (h.garden && p > -6 && p < h.front + 0.3 && a > -14 && a < -2.5) || (h.drive && p > -4 && p < 13 && Math.abs(a - HOME_DRIVE) < 3);
 }
 
-// Which of our cars are parked on this level: other ones on every level (in a car town those built there), and no open one
+// How often a car that is not an everyday one stands on a drive, next to 1 for those that are not named here: sports cars,
+// open ones and very old ones are a rare sight (and then one of its kind on a level), a supercar never stands in the woods.
+const HOME_RARE = { Kungsfiskare: 0, Falk: 0.15, Mård: 0.15, Räv: 0.15, Groda: 0.15, Igelkott: 0.15, Grävling: 0.15, Tjäder: 0.2, Svala: 0.2, Rödhake: 0.2, Hjort: 0.25, Örn: 0.25, Järv: 0.25 };
+const homeShare = (d) => (d.name in HOME_RARE ? HOME_RARE[d.name] : 1);
+// Which of our cars are parked on this level, two everyday ones first: other ones on every level (in a car town those built there), and no open one
 // but on a summer's day. By the level's seed alone, so everyone in a room bumps into the same car.
 function homeKinds() {
   const own = ownRnd(T.seed * 17 + 5), from = HOME_CARS[Object.keys(LEVELS).find((k) => LEVELS[k].seed === T.seed)], cold = T.winter || T.autumn || T.lamps || T.rain;
-  const pool = CARS.filter((d) => (from ? from.includes(d.name) : !AWAY_CARS.includes(d.name)) && !(cold && d.shape.open)), out = [];
+  const pool = CARS.filter((d) => homeShare(d) > 0 && (!from || from.includes(d.name)) && !(cold && d.shape.open)), out = [];
   for (let k = 0; k < 3; k++) own(); // (the first numbers from a small seed are all near 0)
-  while (out.length < HOME_KINDS && pool.length) out.push(pool.splice(Math.floor(own() * pool.length), 1)[0]);
+  while (out.length < HOME_KINDS && pool.length) {
+    const share = pool.map((d) => (out.length > 1 || homeShare(d) === 1 ? homeShare(d) : 0)); let left = own() * share.reduce((s, v) => s + v, 0), i = 0;
+    while (i < pool.length - 1 && (left -= share[i]) >= 0) i++;
+    out.push(pool.splice(i, 1)[0]);
+  }
   return out;
 }
 // a car of ours as one shape with its colours, for one that only stands there: nobody in it, and without the rally's lamps and flaps
@@ -125,7 +133,11 @@ function driveStrip(h, p0, p1, a, w, along, road) {
 // buildWorld() plants and puts up with its other trees and posts.
 function* placeHomes(list, keep, add) {
   const out = { trees: [], boxes: [] }, white = 0xf0ede5, wood = 0x8a6f52, cold = T.winter, pickets = [], hedges = [], blooms = [], leaves = [];
-  const kinds = homeKinds(), far = {}; let parked = 0;
+  const kinds = homeKinds(), far = {}, seen = {}; let parked = 0;
+  const nextCar = () => { // by turns, but a rare one only once
+    let d; do d = kinds[parked++ % kinds.length]; while (homeShare(d) < 1 && seen[d.name]);
+    seen[d.name] = true; return d;
+  };
   for (const k in homeCarGeo) if (!kinds.some((d) => d.name === k)) { homeCarGeo[k].dispose(); delete homeCarGeo[k]; } // (some 6 MB each: only this level's are kept)
   life.homes = [];
   const solid = (h, p, a, hp, ha, kind) => { const [x, z] = h.to(p, a); obstacles.push({ x, z, r: Math.hypot(hp, ha), kind, hx: hp, hz: ha, rot: h.rot }); };
@@ -149,7 +161,7 @@ function* placeHomes(list, keep, add) {
         if (h.shed === "garage") { solid(h, p, HOME_DRIVE, 2.65, 1.95, "house"); keep.push({ x, z, r: 4 }); } else for (const dp of [-2.7, 2.5]) for (const da of [-1.8, 1.8]) solid(h, p + dp, HOME_DRIVE + da, 0.09, 0.09, "post");
       }
       if (n % 4 !== 3) { // (at one home in four they are out)
-        const p = n % 2 ? -0.6 : 0.4, [x, z] = to(p, HOME_DRIVE + 0.1), def = kinds[parked++ % kinds.length], name = def.name;
+        const p = n % 2 ? -0.6 : 0.4, [x, z] = to(p, HOME_DRIVE + 0.1), def = nextCar(), name = def.name;
         car = { x, z, name, turn: h.road + (own() - 0.5) * 0.06 + (n % 3 === 1 ? Math.PI : 0), col: def.col };
         solid(h, p, HOME_DRIVE + 0.1, def.len / 2, def.wid / 2, "parked");
       }
