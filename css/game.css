@@ -19,6 +19,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .top small { opacity: .9; font-size: 13px; }
 .top .mid { text-align: center; } .top .end { text-align: right; }
 #pos { color: var(--yellow); }
+#gap { display: table; margin: 2px auto 0; padding: 2px 8px; border-radius: 10px; background: #0008; font-size: 14px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } #gap[hidden] { display: none; }
+#gap.ahead { color: #a5f0b8; } #gap.late { color: #ffc2b8; }
 .gauge { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; background: #0009; border-radius: 8px; overflow: hidden; font-size: 18px; white-space: nowrap; }
 .gauge span { padding: 6px 12px; } .gauge span + span { border-left: 1px solid #fff3; letter-spacing: 2px; }
 /* the wind: an arrow (up is a tailwind) and its strength */
