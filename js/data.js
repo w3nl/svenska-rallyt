@@ -156,7 +156,7 @@ const LEVELS = {
     village: [[0.604, 0.642, 1], [0.604, 0.642, -1]], forest: 1, wind: [225, 3.5]
   },
   varmland: {
-    name: "Värmland", season: "vinter", seed: 29,
+    name: "Värmland", season: "vinter", seed: 29, houses: ["red", "painted"],
     desc: { nl: "Sneeuw, ijs en bevroren meren", en: "Snow, ice and frozen lakes", sv: "Snö, is och frusna sjöar" },
     wild: { wolf: 1, lynx: 1, fox: 2, hare: 5, roe: 3 },
     route: [[360, -240, 100], [-260, -270, 130], [-430, -120, 90], [-380, 120, 110], [-420, 250, 22], [-370, 290, 22], [-250, 140, 60],
@@ -168,7 +168,7 @@ const LEVELS = {
   // the fells in late summer: a gravel road that climbs up a ladder of hairpins, through a tunnel in the ridge and
 // down again, over a mountain river on two wooden bridges
   jamtland: {
-    name: "Jämtland", season: "sommar", seed: 47,
+    name: "Jämtland", season: "sommar", seed: 47, houses: ["dala", "red"],
     desc: { nl: "Fjellen, grindweg en rendieren", en: "Fells, a gravel road and reindeer", sv: "Fjäll, grusväg och renar" },
     wild: { bear: 1, lynx: 1, fox: 2, hare: 4 }, swans: 2, whooper: true, pasture: [[0.38, 1, "cow", 5], [0.7, -1, "goat", 7]],
     sky: 0x96c8ee, fog: [220, 820], hemi: [0xffffff, 0x63774a, 0.52], sun: [0xfff4dc, 0.78],
@@ -183,7 +183,7 @@ const LEVELS = {
   },
   // the river valley: rolling hills and a wide river that the road crosses four times on steel arch bridges
   dalarna: {
-    name: "Dalarna", season: "host", seed: 63,
+    name: "Dalarna", season: "host", seed: 63, houses: ["dala"],
     desc: { nl: "Rivierdal met stalen bruggen", en: "A river valley with steel bridges", sv: "Älvdal med stålbroar" },
     wild: { bear: 1, lynx: 1, fox: 3, roe: 4, hare: 3 }, swans: 2, whooper: true, pasture: [[0.3, -1, "horse", 5]],
     route: [[380, -260, 70], [-200, -280, 90], [-420, -150, 60], [-400, 230, 70], [-250, 300, 60], [-120, 200, 40], [-60, -80, 35],
@@ -195,7 +195,7 @@ const LEVELS = {
 // polar night far up north: a winding road over the fells under the northern lights, through a tunnel and over
 // a river in its gorge twice, reindeer by the road
 LEVELS.abisko = {
-  name: "Abisko", season: "vinter", time: "nacht", seed: 83,
+  name: "Abisko", season: "vinter", time: "nacht", seed: 83, houses: ["timber", "red"],
   desc: { nl: "Poolnacht onder het noorderlicht", en: "Polar night under the northern lights", sv: "Polarnatt under norrskenet" },
   wild: { arcticfox: 2, fox: 2, hare: 5 },
   route: [[400, -220, 90], [-300, -280, 110], [-430, -100, 70], [-330, 0, 25], [-370, 50, 25], [-430, 230, 70], [-200, 310, 70],
@@ -206,7 +206,7 @@ LEVELS.abisko = {
 };
 // the High Coast: steep hills straight out of the sea, a road through two tunnels, and a hard wind off the sea
 LEVELS.hogakusten = {
-  name: "Höga Kusten", season: "sommar", seed: 97,
+  name: "Höga Kusten", season: "sommar", seed: 97, houses: ["painted", "red"],
   desc: { nl: "Steile kust, tunnels en harde zeewind", en: "A steep coast, tunnels and a hard sea wind", sv: "Brant kust, tunnlar och hård havsvind" },
   wild: { roe: 4, fox: 3, hare: 3, lynx: 1 }, seals: 4, swans: 2,
   sky: 0x9cc0d8, fog: [160, 620], hemi: [0xf4f8ff, 0x5c7448, 0.5], sun: [0xfff2dc, 0.7],
@@ -220,7 +220,7 @@ LEVELS.hogakusten = {
 // Gotland on a midsummer evening: pale limestone gravel roads, stone walls and old post mills on the island, the
 // sea along the east coast with its limestone stacks (raukar) standing in the water, and a stream crossed twice
 LEVELS.gotland = {
-  name: "Gotland", season: "sommar", time: "schemer", seed: 109,
+  name: "Gotland", season: "sommar", time: "schemer", seed: 109, houses: ["kalk"],
   desc: { nl: "Kalksteenkust, raukar en molens", en: "A limestone coast, sea stacks and mills", sv: "Kalkkust, raukar och väderkvarnar" },
   elk: false, wild: { rabbit: 6, roe: 4 }, seals: 3, pasture: [[0.12, -1, "sheep", 8], [0.5, 1, "horse", 5], [0.74, -1, "sheep", 7]],
   fog: [180, 720], ground: 0x8fa656, berm: 0xd6ccb4, road: 0xcdc3ab, mark: 0xa89c82, dust: 0xe6dcc4,
@@ -237,7 +237,7 @@ LEVELS.gotland = {
 // line (treeline) onto the bare, red-brown fell under snow-capped peaks, through a tunnel in a rock ridge, over a
 // couple of crests where the car goes light, and down again over the river to the finish
 LEVELS.stekenjokk = {
-  name: "Stekenjokk", season: "host", seed: 131, stage: true, samples: 2400,
+  name: "Stekenjokk", season: "host", seed: 131, houses: ["timber"], stage: true, samples: 2400,
   desc: { nl: "Bergpas in herfstkleuren", en: "A mountain pass in autumn colours", sv: "Fjällväg i höstfärger" },
   wild: { bear: 1, arcticfox: 5, hare: 6 }, swans: 2, whooper: true,
   sky: 0x8cc4ee, fog: [240, 1000], hemi: [0xfff6ea, 0x6e5a3a, 0.52], sun: [0xffe6c0, 0.76], clouds: 0.35,
@@ -259,7 +259,7 @@ LEVELS.stekenjokk = {
 // Trollhättan: wet tarmac beside the Göta älv, past the town's old houses and the car factory,
 // across the canal and past the falls, with a climb through the woods.
 LEVELS.trollhattan = {
-  name: "Trollhättan", season: "host", time: "schemer", seed: 149,
+  name: "Trollhättan", season: "host", time: "schemer", seed: 149, houses: ["painted", "red"],
   desc: { nl: "Göta älv, sluizen en waterval in de mist", en: "Göta älv, locks and falls in the mist", sv: "Göta älv, slussar och fall i dimman" },
   wild: { roe: 3, red: 2, boar: 2, fox: 2, hare: 3 }, swans: 4, crowds: [[0.04, 1], [0.21, -1]],
   sky: 0x91a3ad, fog: [65, 265], hemi: [0xdbe8f1, 0x6d604c, 0.62], sun: [0xe3eaf0, 0.27], lamps: 0.85,
@@ -278,7 +278,7 @@ LEVELS.trollhattan = {
 // at the river's mouth, high over the ships and in the side wind; past the old shipyard and out along the archipelago
 // coast, over the hills and back to the shore, to the finish at the lighthouse. (sea: "west" puts the sea on that side)
 LEVELS.goteborg = {
-  name: "Göteborg", season: "sommar", time: "schemer", seed: 173, stage: true, samples: 3800,
+  name: "Göteborg", season: "sommar", time: "schemer", seed: 173, houses: ["painted"], stage: true, samples: 3800,
   desc: { nl: "Havenstad aan zee, een grote hangbrug en de scheren", en: "A harbour town by the sea, a great suspension bridge and the skerries", sv: "Hamnstad vid havet, en stor hängbro och skärgård" },
   wild: { roe: 5, fox: 3, hare: 4 }, seals: 5, swans: 5, crowds: [[0.365, 1], [0.44, -1]],
   sky: 0xe8a283, fog: [220, 900], hemi: [0xf6d2c4, 0x4c4a66, 0.5], sun: [0xffa566, 0.66], sunAt: [95, 21, 12], lamps: 0.75,
@@ -335,7 +335,7 @@ LEVELS.stockholm = {
 // inland over the pink granite hills and through the pine woods (a ladder of hairpins, a tunnel in a ridge, a
 // bridge over a stream to its mouth), and back to the coast to the finish at the lighthouse
 LEVELS.roslagen = {
-  name: "Roslagen", season: "sommar", seed: 167, stage: true, samples: 3800,
+  name: "Roslagen", season: "sommar", seed: 167, houses: ["painted", "red"], stage: true, samples: 3800,
   desc: { nl: "Scherenkust, boothuizen en een vuurtoren", en: "Archipelago coast, boathouses and a lighthouse", sv: "Skärgårdskust, sjöbodar och en fyr" },
   wild: { roe: 6, boar: 3, fox: 4, hare: 5 }, seals: 6, swans: 7, pasture: [[0.3, 1, "cow", 6]],
   sky: 0xb4d8f0, fog: [200, 820], hemi: [0xfffaf0, 0x5d7448, 0.52], sun: [0xffe2b4, 0.78], sunAt: [-90, 32, 20], clouds: 0.3,
@@ -389,7 +389,7 @@ LEVELS.osterlen = {
 // up a ladder of hairpins onto the red-brown fell, through a tunnel, over the river again above the fall and down
 // through the forest
 LEVELS.tannforsen = {
-  name: "Tännforsen", season: "host", seed: 241, samples: 1900,
+  name: "Tännforsen", season: "host", seed: 241, houses: ["dala", "timber"], samples: 1900,
   desc: { nl: "Een grote waterval in de ochtendzon, met regenboog", en: "A great waterfall in the morning sun, with a rainbow", sv: "Ett stort vattenfall i morgonsol, med regnbåge" },
   wild: { bear: 1, lynx: 1, fox: 3, hare: 4 }, swans: 2, whooper: true,
   sky: 0xf0d2b4, fog: [170, 980], hemi: [0xffeedd, 0x6b5a48, 0.52], sun: [0xffcf94, 0.78], sunAt: [-92, 34, -30], dome: [0x5b95cf, 0xffd49a], clouds: 0.35,
@@ -429,7 +429,7 @@ LEVELS.dalsland = {
 // the dark forest and a tunnel to the rim, down a spiral of lamps to the floor between a green and a red pool, up a second
 // spiral that lies between the turns of the first, and out through the forest again.
 LEVELS.falun = {
-  name: "Falun", season: "host", time: "nacht", seed: 283, samples: 2100,
+  name: "Falun", season: "host", time: "nacht", seed: 283, houses: ["falu"], samples: 2100,
   desc: { nl: "In een spiraal van lampen de kopermijn in", en: "Down a spiral of lamps into the copper mine", sv: "Ner i koppargruvan längs en spiral av lampor" },
   wild: { fox: 4, roe: 3, hare: 4, lynx: 1 },
   gravel: true, road: 0x8a6a55, mark: 0x5e4436, berm: 0x8f6a4c, dust: 0xa87a5a, fog: [130, 720], hemi: [0x6b80b4, 0x2a2220, 0.42], clouds: 0.3,
@@ -449,7 +449,7 @@ LEVELS.falun = {
 // limestone heath between stone walls, rows of windmills, orchids and flocks of sheep, to the tall white lighthouse on
 // the island's southern tip.
 LEVELS.oland = {
-  name: "Öland", season: "sommar", seed: 311, stage: true, samples: 3900,
+  name: "Öland", season: "sommar", seed: 311, houses: ["red", "kalk"], stage: true, samples: 3900,
   desc: { nl: "Over de hoge brug naar het eiland van de molens", en: "Over the high bridge to the island of windmills", sv: "Över den höga bron till väderkvarnarnas ö" },
   wild: { crane: 5, hare: 6, roe: 3, fallow: 2 }, seals: 3, swans: 4, pasture: [[0.38, 1, "cow", 6], [0.78, 1, "cow", 6]],
   sky: 0xb9d9f2, fog: [280, 1250], hemi: [0xf4f6ff, 0x9a9a72, 0.5], sun: [0xffe2b0, 0.8], sunAt: [-88, 34, -28], clouds: 0.35, dome: [0x4b90d2, 0xf6e4c6],
@@ -474,7 +474,7 @@ LEVELS.oland = {
 // the river beside its frozen waterfall, past a Sami camp with its reindeer, over the big jump where the crowd
 // stands, twice more over the river and over a last jump to the finish. Snow falls lightly from a pink and blue sky.
 LEVELS.bohuslan = {
-  name: "Bohuslän", season: "host", time: "nacht", seed: 349, stage: true, samples: 3600,
+  name: "Bohuslän", season: "host", time: "nacht", seed: 349, houses: ["painted"], stage: true, samples: 3600,
   desc: { nl: "Herfststorm: golven slaan over de dam naar de ophaalbrug", en: "Autumn storm: waves break over the causeway to the drawbridge", sv: "Höststorm: vågor slår över vägbanken mot klaffbron" },
   wild: { fox: 3, roe: 3 }, seals: 5,
   storm: true, rain: true, clouds: 1, sky: 0x0d1420, fog: [90, 560], hemi: [0x6478a0, 0x1c2028, 0.42], sun: [0x9fb2dc, 0.3], sunAt: [60, 50, -30], road: 0x46474e,
@@ -490,7 +490,7 @@ LEVELS.bohuslan = {
   tunnels: [[0.713, 0.731]], forest: 0.25, crossing: 0, wind: [300, 21]
 };
 LEVELS.kiruna = {
-  name: "Kiruna", season: "vinter", seed: 337, stage: true, samples: 3900,
+  name: "Kiruna", season: "vinter", seed: 337, houses: ["timber", "red"], stage: true, samples: 3900,
   desc: { nl: "Race de ertstrein in de winterzon", en: "Race the ore train in the winter sun", sv: "Kör ikapp malmtåget i vintersolen" },
   wild: { fox: 5, hare: 7 },
   sky: 0x8ec2ee, fog: [320, 1500], hemi: [0xdcebff, 0x8fa6c8, 0.46], sun: [0xffedcf, 0.82], sunAt: [-70, 34, -72], clouds: 0.15, fair: true, dome: [0x2f78c8, 0xdcebf6],
@@ -506,7 +506,7 @@ LEVELS.kiruna = {
   rail: { from: 0.125, to: 0.268, off: 26, start: 7 }, jumps: [0.336], ore: { x: 450, z: -400, r: 205, h: 128 }, chapel: [0.955, 1, 40]
 };
 LEVELS.torsby = {
-  name: "Torsby", season: "vinter", time: "nacht", seed: 367, stage: true, samples: 3900,
+  name: "Torsby", season: "vinter", time: "nacht", seed: 367, houses: ["dala", "red"], stage: true, samples: 3900,
   desc: { nl: "Nachtetappe: sneeuwwallen, kampvuren en fakkels op het ijs", en: "Night stage: snowbanks, bonfires and torches on the ice", sv: "Nattsträcka: snövallar, eldar och marschaller på isen" },
   wild: { wolf: 1, lynx: 2, fox: 4, hare: 7, roe: 3 },
   fog: [110, 560], hemi: [0x7388bc, 0x3a4462, 0.42], clouds: 0.5, road: 0xb4b2b8,
@@ -520,7 +520,7 @@ LEVELS.torsby = {
   forest: 1.1, crossing: 0.7, wind: [20, 3]
 };
 LEVELS.arjeplog = {
-  name: "Arjeplog", season: "vinter", time: "schemer", seed: 181, stage: true, samples: 3600,
+  name: "Arjeplog", season: "vinter", time: "schemer", seed: 181, houses: ["timber"], stage: true, samples: 3600,
   desc: { nl: "Isväg over het meer, sprongen en een bevroren waterval", en: "An ice road over the lake, jumps and a frozen waterfall", sv: "Isväg över sjön, hopp och ett fruset fall" },
   wild: { fox: 3, arcticfox: 2, hare: 6, lynx: 1 },
   sky: 0xb4a7cc, fog: [150, 760], hemi: [0xcdd6f6, 0x737aa6, 0.62], sun: [0xffb391, 0.5], sunAt: [-60, 14, 95], lamps: 0.75,
@@ -547,7 +547,7 @@ LEVELS.arjeplog = {
 // stand ready and a stream with its fall; through the town of candy canes and down to the harbour, where the ferry
 // leaves for the long island.
 LEVELS.granna = {
-  name: "Gränna", season: "sommar", seed: 373, stage: true, samples: 3600,
+  name: "Gränna", season: "sommar", seed: 373, houses: ["painted"], stage: true, samples: 3600,
   desc: { nl: "Luchtballonnen boven het Vättern en een stadje vol zuurstokken", en: "Hot-air balloons over lake Vättern and a town of candy canes", sv: "Luftballonger över Vättern och polkagrisarnas stad" },
   wild: { roe: 5, fallow: 2, fox: 3, hare: 4, boar: 2, lynx: 1 }, swans: 4, pasture: [[0.7, 1, "cow", 6], [0.42, -1, "goat", 7]],
   sky: 0xf0d9c4, fog: [260, 1150], hemi: [0xfff1e4, 0x6c7a4c, 0.52], sun: [0xffdcae, 0.8], sunAt: [-88, 40, 34], clouds: 0.3, dome: [0x4a8ccc, 0xffdcae],
