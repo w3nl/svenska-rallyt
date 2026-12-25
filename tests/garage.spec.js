@@ -157,6 +157,32 @@ test("paint and a spoiler: bought once, then switched for nothing", async ({ pag
   await expect(page.locator("#choose")).toBeVisible(); await expect(page.locator("#garageBtn")).toBeFocused();
 });
 
+test("a roof box instead of the roof rack: only one of them on the roof, on every car it fits, clear of a spoiler", async ({ page }) => {
+  await open(page, rich(2000));
+  await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); });
+  await page.locator("#garageBtn").click(); await page.locator('[data-tab="look"]').click();
+  await page.locator('[data-buy="rack"]').click(); await page.locator('[data-buy="roofbox"]').click();
+  const rack = page.locator('[data-toggle="rack"]'), box = page.locator('[data-toggle="roofbox"]');
+  await expect(box).toHaveAttribute("aria-checked", "true"); await expect(rack).toHaveAttribute("aria-checked", "false");
+  expect(await page.evaluate(() => [garage().points, C.extra.split(" ").filter((w) => /^(rack|roofbox)$/.test(w)), !!me.group.getObjectByName("roofbox"), myLooks()])).toEqual([1000, ["roofbox"], true, { roofbox: 1 }]);
+  await rack.click();
+  await expect(rack).toHaveAttribute("aria-checked", "true"); await expect(box).toHaveAttribute("aria-checked", "false");
+  expect(await page.evaluate(() => [garage().points, !!me.group.getObjectByName("roofbox")])).toEqual([1000, false]);
+  const r = await page.evaluate(() => {
+    const bad = [], both = cleanParts(CARS.find((c) => c.name === "Säl"), { rack: 1, roofbox: 1 }); let n = 0;
+    for (const def of CARS) {
+      const p = cleanParts(def, { roofbox: 1, spoiler: 1 }); if (!p.roofbox) continue;
+      const car = makeCar(tunedCar(def, p, true, false)), lid = car.group.getObjectByName("roofbox"), b = new THREE.Box3().setFromObject(lid); n++;
+      const roof = Math.max(...def.shape.cab.map((q) => q[1])) + (def.shape.lift || 0);
+      if (b.min.y < roof + 0.1 || b.max.y > roof + 0.65 || b.max.x > def.wid / 2 || b.min.x < -def.wid / 2 || b.max.z - b.min.z < 1.2) bad.push(def.name);
+      disposeTree(car.group);
+    }
+    return { bad, n, both, open: CARS.filter((c) => c.shape.open).some((c) => cleanParts(c, { roofbox: 1 }).roofbox) };
+  });
+  expect(r.bad).toEqual([]); expect(r.n).toBeGreaterThan(10); expect(r.open).toBe(false);
+  expect(r.both.off).toHaveLength(1); // both at once, from another player: one of them
+});
+
 test("in a room the car drives as it comes; the others see only its looks, checked", async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => {

@@ -14,7 +14,7 @@ const POINTS_TOP = 300;    // km/h: an average above this is no driving
 
 // What there is to buy. price: per step; fast: it changes how the car drives (not in a room, where everyone's car is
 // as it comes, so the best driver wins and not the fullest wallet); look: you see it on the car, and can take it off;
-// fits: not on every car; tune(c, n) changes the car's own copy of its entry in CARS
+// place: only one part at a time goes there (a roof rack or a roof box); fits: not on every car; tune(c, n) changes the car's own copy of its entry in CARS
 const hasExtra = (c, word) => c.extra.split(" ").includes(word);
 const addExtra = (c, word) => { if (!hasExtra(c, word)) c.extra = (c.extra + " " + word).trim(); };
 const UPGRADES = {
@@ -25,7 +25,8 @@ const UPGRADES = {
   armour: { price: [1000, 2500], fast: true, tune: (c, n) => { c.soft = 1 - 0.2 * n; } },
   spoiler: { price: [1200], look: true, fits: (c) => !/wing/.test(c.extra), tune: (c) => { addExtra(c, c.shape.open ? "bootwing" : "wing"); } },
   rims: { price: [500], look: true, tune: (c) => { c.hub = GOLD; if (c.spokes) c.spokes = GOLD; } },
-  rack: { price: [400], look: true, fits: (c) => !c.shape.open && !hasExtra(c, "rack") && c.shape.kit !== "brick", tune: (c) => addExtra(c, "rack") },
+  rack: { price: [400], look: true, place: "roof", fits: (c) => !c.shape.open && !hasExtra(c, "rack") && c.shape.kit !== "brick", tune: (c) => addExtra(c, "rack") },
+  roofbox: { price: [600], look: true, place: "roof", fits: (c) => UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "roofbox") },
   flaps: { price: [200], look: true, fits: (c) => !hasExtra(c, "flaps"), tune: (c) => addExtra(c, "flaps") }
 };
 const GOLD = 0xc79a35;
@@ -40,6 +41,12 @@ let garageTodo = [];
 // only real numbers: anything else, from the storage or another player, counts as nothing (+v on an odd object throws)
 const wholeNum = (v, max) => (typeof v === "number" && v > 0 ? Math.min(max, Math.floor(v)) : 0);
 const pts = (n) => n.toLocaleString({ nl: "nl-NL", en: "en-GB", sv: "sv-SE" }[LANG]);
+const onCar = (p, id) => !!p[id] && !p.off.includes(id);
+// `id` goes on the car: what sat in the same place comes off
+function alone(p, id) {
+  const at = UPGRADES[id].place;
+  if (at) for (const x in UPGRADES) if (x !== id && UPGRADES[x].place === at && onCar(p, x)) p.off.push(x);
+}
 // one car's record, with only what exists and fits: from the storage, or from another player
 function cleanParts(def, o) {
   const p = { off: [], paints: [], paint: 0 };
@@ -49,6 +56,7 @@ function cleanParts(def, o) {
     if (n && (!U.fits || U.fits(def))) p[id] = n;
   }
   if (Array.isArray(o.off)) p.off = Object.keys(UPGRADES).filter((id) => UPGRADES[id].look && o.off.includes(id));
+  for (const id in UPGRADES) if (onCar(p, id)) alone(p, id);
   if (Array.isArray(o.paints)) p.paints = PAINTS.map((_, i) => i).filter((i) => i && o.paints.includes(i));
   if (p.paints.includes(o.paint)) p.paint = o.paint;
   return p;
@@ -140,11 +148,11 @@ function buyPart(id) {
   const U = UPGRADES[id], def = CARS[carI];
   if (!U || (U.fits && !U.fits(def))) return false;
   const to = (partsOf(def)[id] || 0) + 1;
-  return workOn(U.price[to - 1], (p) => { if (p[id] >= to) return false; p[id] = to; p.off = p.off.filter((x) => x !== id); }, U.look);
+  return workOn(U.price[to - 1], (p) => { if (p[id] >= to) return false; p[id] = to; p.off = p.off.filter((x) => x !== id); alone(p, id); }, U.look);
 }
 function togglePart(id) {
   const off = !partsOf(CARS[carI]).off.includes(id);
-  return workOn(0, (p) => { p.off = p.off.filter((x) => x !== id); if (off) p.off.push(id); }, true);
+  return workOn(0, (p) => { p.off = p.off.filter((x) => x !== id); if (off) p.off.push(id); else alone(p, id); }, true);
 }
 function paintCar(i) {
   const have = !i || partsOf(CARS[carI]).paints.includes(i);
