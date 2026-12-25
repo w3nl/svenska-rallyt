@@ -52,6 +52,26 @@ function grimeCar(car, d) {
     if (m.color.getHex() !== col) m.color.setHex(col);
   }
 }
+// how a car sags onto its flat tyres (its body's rotation); yours (stepCar()) and another player's (wearGhost())
+function tyreSag(dmg) {
+  const [a, b, c, d] = ((dmg && dmg.tyre) || [0, 0, 0, 0]).map((v) => (v > TYRE_FLAT ? 1 : 0));
+  return { x: 0.035 * ((a || b) - (c || d)), z: 0.045 * (a + c - b - d) };
+}
+// What a damaged car throws up, `dt` seconds of it, for yours and the other players' (nearer than WEAR_FAR metres): a
+// wheel on its rim sparks at speed; from under a bent bonnet comes a wisp of white steam, thicker and greyer the worse
+// it gets, black from a wrecked engine (it still runs: a Swedish car always gets home)
+const WEAR_FAR = 150;
+function wearPuffs(p, h, def, dmg, v, dt) {
+  const fx = Math.sin(h), fz = Math.cos(h), flat = (dmg.tyre || []).map((k) => k > TYRE_FLAT), flats = flat.filter(Boolean).length, n = dt * 60;
+  if (flats && Math.abs(v) > 12 && Math.random() < 0.25 * flats * n) {
+    const w = flat.findIndex(Boolean), wz = w < 2 ? def.shape.wf : def.shape.wr, wx = (w % 2 ? 1 : -1) * (def.wid / 2 - 0.1);
+    puff(p.x + fx * wz + fz * wx, p.z + fz * wz - fx * wx, 0.25, 0xffb347, p.y - 0.2);
+  }
+  if (dmg.f > 0.25 && Math.random() < (0.03 + (dmg.f - 0.25) * 0.18) * n) {
+    const bz = (def.shape.wf + def.len / 2) / 2 - 0.2, grey = Math.round(0xee - Math.min(1, Math.max(0, (dmg.f - 0.4) / 0.6)) * 0xc0);
+    puff(p.x + fx * bz, p.z + fz * bz, 0.25 + dmg.f * 0.45, grey * 0x10101, p.y + 0.4);
+  }
+}
 // the share of a car's lamps of one kind that still work (none at all gives `none`)
 function beamShare(list, none) { return list.length ? list.filter((m) => !m.userData.m0).length / list.length : none; }
 function carHealth() {
@@ -576,7 +596,7 @@ function beginRace(lv, order, id, ago = 0) {
   if (typeof placeGhost === "function") placeGhost(); // your best race on this track (ghost.js)
   if (typeof placeCodriver === "function") placeCodriver(); // the pace notes (codriver.js)
   st.hp0 = carHealth(); // the damage you started with costs no points again
-  NET.results = {}; NET.res = id || ""; NET.mine = null;
+  NET.results = {}; NET.res = id || ""; NET.mine = null; NET.wear = null;
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
   hideLoading();
   mode = "race"; document.body.classList.remove("inmenu"); showPanel(null);
@@ -612,6 +632,7 @@ function finish() {
   const total = st.laps.reduce((a, b) => a + b, 0), best = Math.min(...st.laps);
   netSend("done", { total, best, r: NET.race });
   sfx("finish"); statRace();
+  st.endDirt = st.dirt; // the others go on seeing the car as it came in, also when winLamps() builds yours again, clean
   st.total = total; NET.mine = { total, best };
   // before winLamps(), which builds the car again, whole and clean
   const beaten = RIVALS.length ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
@@ -911,12 +932,7 @@ function stepCar(dt) {
   // bumping into trees, rocks, houses, moose, snowmen, hay bales and the other cars (collide.js)
   const hit = collideStep(dt);
   if (hit) hitEffects(hit, carBody(C).m);
-  if (st.dents && st.dents.length) { dentCar(me, st.dents, st.dmg); if (st.cup) st.cupDents.push(...st.dents); st.dents = []; }
-  // a wheel on its rim throws sparks at speed
-  if (flats && Math.abs(vf) > 12 && Math.random() < 0.25 * flats) {
-    const w = flat.findIndex(Boolean), k = w % 2 ? 1 : -1, wz = w < 2 ? C.shape.wf : C.shape.wr, wx = k * (C.wid / 2 - 0.1);
-    puff(st.x + fx2 * wz + rx2 * wx, st.z + fz2 * wz + rz2 * wx, 0.25, 0xffb347, st.y - 0.2);
-  }
+  if (st.dents && st.dents.length) { dentCar(me, st.dents, st.dmg); if (st.cup) st.cupDents.push(...st.dents); shareWear(st.dents, st.dmg); st.dents = []; }
   vl = st.vx * rx2 + st.vz * rz2; vf = st.vx * fx2 + st.vz * fz2;
 
   // laps: half way round, then over the line; a stage (T.stage): half way along, then over its finish line (T.fin)
@@ -944,12 +960,7 @@ function stepCar(dt) {
     const rate = [T.gravel ? DIRT_GRAVEL : T.winter ? DIRT_SNOW : T.rain ? DIRT_SNOW : DIRT_ROAD, DIRT_VERGE, DIRT_OFF, DIRT_SNOW][surf];
     st.dirt = Math.min(1, (st.dirt || 0) + rate * Math.min(1.5, speed / 25) * (1 + Math.min(1, Math.abs(vl) / 6)) * dt);
   }
-  // smoke from under the bonnet: a wisp of white steam once the front is bent, thicker and greyer the worse it gets,
-  // black from a wrecked engine (it still runs: a Swedish car always gets home)
-  if (dm.f > 0.25 && Math.random() < 0.03 + (dm.f - 0.25) * 0.18) {
-    const bz = (C.shape.wf + C.len / 2) / 2 - 0.2, grey = Math.round(0xee - Math.min(1, Math.max(0, (dm.f - 0.4) / 0.6)) * 0xc0);
-    puff(st.x + fx2 * bz, st.z + fz2 * bz, 0.25 + dm.f * 0.45, grey * 0x10101, st.y + 0.4);
-  }
+  wearPuffs(st, st.h, C, dm, vf, dt);
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
     const petals = surf === 2 && cropAt(st.x, st.z) === "rape" ? 0xf6dc2c : undefined; // through a field of rape: petals instead of dust
     for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, petals, st.y + (petals ? 0.8 : 0));
@@ -999,7 +1010,7 @@ function stepCar(dt) {
   st.landT = Math.max(0, (st.landT || 0) - dt);
   // the body leans in corners and pitches under braking and gas (the whole car follows the slope: tiltCar() in world.js)
   // and it sags onto a flat tyre's corner (+z rotation lifts the car's left, +x lowers the nose)
-  const sagZ = 0.045 * ((flat[0] ? 1 : 0) + (flat[2] ? 1 : 0) - (flat[1] ? 1 : 0) - (flat[3] ? 1 : 0)), sagX = 0.035 * ((flat[0] || flat[1] ? 1 : 0) - (flat[2] || flat[3] ? 1 : 0));
+  const sag = tyreSag(dm), sagZ = sag.z, sagX = sag.x;
   me.body.rotation.z += ((-vl * 0.012 + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
   // in the air the nose follows the way it flies (+x lowers the nose); after a hard landing it dips and bounces
   const pitch = st.air ? -Math.atan2(st.vy, Math.max(5, Math.abs(vf))) * 0.7 : (brk ? 0.03 : 0) - (gas ? 0.025 : 0) + sagX;
@@ -1162,7 +1173,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key });
+      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100) });
     }
   }
 }
