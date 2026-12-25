@@ -801,7 +801,7 @@ test("going back while a room is still being joined calls the join off, and the 
 
 test("the others see your damage and dirt: dents, lamps, glass, a flat tyre and mud; whole and clean again in the next race", async ({ page }) => {
   const r = await page.evaluate(() => {
-    NET.send.pos = (d) => sent.push(["pos", d]); NET.send.wear = (d) => sent.push(["wear", JSON.parse(JSON.stringify(d))]);
+    NET.room.getPeers = () => ({ g: {} }); NET.send.pos = (d) => sent.push(["pos", d]); NET.send.wear = (d) => sent.push(["wear", JSON.parse(JSON.stringify(d))]);
     T.wind = [0, 0];
     peer("g", { name: "Bo", car: carI });
     remoteStart(level, ["g", "me"], "1:g");
@@ -845,14 +845,14 @@ test("the others see your damage and dirt: dents, lamps, glass, a flat tyre and 
   expect(r.next.look.broken + r.next.look.glass).toBe(0);
 });
 
-test("damage and dirt over the wire: a newcomer gets yours, odd messages are ignored, and a finished car keeps its mud", async ({ page }) => {
+test("damage and dirt over the wire: everyone gets the latest once, a newcomer and a slow line too; the lightest dent goes first; odd messages are ignored; a finished car keeps its mud", async ({ page }) => {
   await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a);" }));
   const r = await page.evaluate(async () => {
     netLeave();
-    const on = {}, act = {};
+    const on = {}, act = {}, here = {};
     window.__lib = { joinRoom: () => ({
       makeAction: (name) => (act[name] = { sent: [], async send(d, o) { this.sent.push([d, o]); }, onMessage(fn) { this.fn = fn; } }),
-      onPeerJoin: (fn) => (on.join = fn), onPeerLeave() {}, leave: async () => {}, getSelf: async () => ({ peerId: "me", userId: "u" })
+      onPeerJoin: (fn) => (on.join = fn), onPeerLeave() {}, leave: async () => {}, getPeers: () => here, getSelf: async () => ({ peerId: "me", userId: "u" })
     }) };
     await netJoin("abcde", true);
     on.join({ peerId: "Q", userId: "V" });
@@ -860,14 +860,33 @@ test("damage and dirt over the wire: a newcomer gets yours, odd messages are ign
     act.hello.fn({ name: "Bo", car: 1, level, v: GAME_VERSION }, { peerId: "Q" });
     remoteStart(level, ["Q", "me"], "1:Q");
     st.dmg.f = 0.5; shareWear([{ lx: 0, lz: 2, nx: 0, nz: -1, d: 0.5 }], st.dmg);
-    on.join({ peerId: "R", userId: "W" });
-    const mine = act.wear.sent.pop();
+    here.Q = {}; const send = () => sendPos({}), to = () => act.wear.sent.splice(0).map((m) => [m[1].target, m[0].d.length]);
+    send(); send(); const mine = act.wear.sent[0], first = to(); // once
+    here.R = {}; on.join({ peerId: "R", userId: "W" }); send(); const newcomer = to();
+    on.join({ peerId: "Q", userId: "V" }); send(); const back = to(); // after a lost connection
+    // Q is far behind: two more hits, and only the latest once the line is free
+    const pc = {}, line = { bufferedAmount: 1e6 }; CHANNEL.set(pc, line); here.Q = { connection: pc };
+    const hit = (lz, d) => shareWear([{ lx: 0, lz, nx: 0, nz: -1, d }], st.dmg);
+    hit(2, 0.4); send(); hit(2, 0.3); send(); const slow = to(); line.bufferedAmount = 0; send(); const free = to();
+    // more hits than fit: a hard one on the tail still counts, and the other side rebuilds the car
+    for (let i = 0; i < WEAR_MAX; i++) hit(2, 0.1);
+    const q = NET.peers.Q; q.wear = readWear(myWear()); wearGhost(q, "1:Q");
+    hit(-2, 0.6); const full = [NET.wear.dents.length, NET.wear.dents.some((d) => d[1] === -2), NET.wear.dents.some((d) => d[4] === 0.5)];
+    const tail = () => q.mesh.shell.map((m) => { const p = m.geometry.attributes.position; let z = 1e9; for (let i = 0; i < p.count; i++) z = Math.min(z, p.getZ(i)); return z; });
+    const z0 = tail(); shareWear([{ lx: 0, lz: -CARS[1].len / 2, nx: 0, nz: 1, d: 0.6 }], st.dmg); q.wear = readWear(myWear()); wearGhost(q, "1:Q"); const z1 = tail();
+    const bent = z1.some((z, i) => Math.abs(z - z0[i]) > 0.02);
     const wear = (o) => { NET.peers.Q.wear = null; act.wear.fn(Object.assign({}, mine[0], o), { peerId: "Q" }); return !!NET.peers.Q.wear; };
     const dent = mine[0].d[0], odd = [wear({ r: "x" }), wear({ m: [1] }), wear({ m: mine[0].m.map(() => NaN) }), wear({ d: Array(WEAR_MAX + 1).fill(dent) }), wear({ d: [[0, 2, 0, "a", 1]] }), wear({ d: [[0, 1e9, 0, -1, 1]] }), wear({ d: 5 })];
     const good = wear({});
     const pos = (o) => { act.pos.fn(Object.assign({ x: 0, z: 0, h: 0, v: 0, s: 0, l: 1, i: 0, f: false, r: "1:Q", lv: level }, o), { peerId: "Q" }); return NET.peers.Q.cur.d; };
-    const mud = [pos({}), pos({ d: 40 }), pos({ d: "a" }), pos({ d: -5 }), pos({ d: 60 }), pos({ d: 0, f: true })];
-    return { whole, to: mine[1], m: mine[0].m[0], odd, good, mud };
+    const mud = [pos({}), pos({ d: 40 }), pos({ d: "a" }), pos({ d: -5 }), pos({ d: 60 })];
+    // your first finish builds your car again, clean: the others still get the mud it came in with
+    st.dirt = 0.6; st.laps = [40, 41, 39]; act.pos.sent.length = 0; finish(); const clean = st.dirt; run(10);
+    const endMud = act.pos.sent.pop()[0].d;
+    return { whole, first, newcomer, back, slow, free, full, bent, m: mine[0].m[0], odd, good, mud, clean, endMud };
   });
-  expect(r).toEqual({ whole: 0, to: { target: "R" }, m: 0.5, odd: Array(7).fill(false), good: true, mud: [0, 0.4, 0, 0, 0.6, 0.6] });
+  expect(r).toEqual({
+    whole: 0, first: [["Q", 1]], newcomer: [["R", 1]], back: [["Q", 1]], slow: [["R", 2], ["R", 3]], free: [["Q", 3]], full: [60, true, true], bent: true,
+    m: 0.5, odd: Array(7).fill(false), good: true, mud: [0, 0.4, 0, 0, 0.6], clean: 0, endMud: 60
+  });
 });

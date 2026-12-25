@@ -593,6 +593,7 @@ function beginRace(lv, order, id, ago = 0) {
   C = myTunedCar(); // on your own with what you bought for it, in a room as it comes
   resetDebris(); // snowmen and hay bales back where they stood
   repairCar(); if (st.cup) cupDress(st.cup);
+  if (typeof placeGhost === "function") placeGhost(); // your best race on this track (ghost.js)
   st.hp0 = carHealth(); // the damage you started with costs no points again
   NET.results = {}; NET.res = id || ""; NET.mine = null; NET.wear = null;
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
@@ -616,7 +617,7 @@ function toMenu() {
   if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
   const wasRacing = racingNow() || mode === "result", cup = st.cup;
   st.cup = cupNext = st.cupRows = null;
-  mode = "menu"; st.running = false; countdown = 0; $("big").textContent = ""; clearRivals();
+  mode = "menu"; st.running = false; countdown = 0; $("big").textContent = ""; clearRivals(); if (typeof clearGhost === "function") clearGhost();
   document.body.classList.remove("watching"); NET.watch = "";
   NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
   if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
@@ -630,10 +631,12 @@ function finish() {
   const total = st.laps.reduce((a, b) => a + b, 0), best = Math.min(...st.laps);
   netSend("done", { total, best, r: NET.race });
   sfx("finish"); statRace();
+  st.endDirt = st.dirt; // the others go on seeing the car as it came in, also when winLamps() builds yours again, clean
   st.total = total; NET.mine = { total, best };
   // before winLamps(), which builds the car again, whole and clean
   const beaten = RIVALS.length ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
   st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
+  if (typeof ghostFinish === "function") ghostFinish(total);
   if (st.cup) cupFinish();
   st.prize = winLamps();
   mode = "result"; document.body.classList.add("inmenu"); showResult();
@@ -679,7 +682,7 @@ function showResult() {
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
-    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` +
+    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof ghostLine === "function" ? ghostLine() : "") +
       (st.points ? pointsLines(st.points) : "") + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
 }
 $("back").onclick = () => toMenu();
@@ -1158,7 +1161,7 @@ function step() {
   }
   if (life.train && raceSec() != null) trainBoxes(trainTime()); // the train where it is at this very step, so it hits what it runs into
   stepRivals(STEP);
-  stepCar(STEP);
+  stepCar(STEP); if (typeof stepGhost === "function") stepGhost();
   driveTrain(STEP);
   const wn = windNow(-1);
   stepDust(STEP, wn.x, wn.z);
@@ -1169,7 +1172,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
-      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round((st.dirt || 0) * 100) });
+      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100) });
     }
   }
 }
@@ -1192,7 +1195,7 @@ function render(alpha, real) {
   me.group.visible = !film && !(spectator() && (mode === "menu" || mode === "watch")); // a spectator has no car on the track
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
-  stepGhosts(dt); drawRivals(alpha, dt);
+  stepGhosts(dt); drawRivals(alpha, dt); if (typeof drawGhost === "function") drawGhost(alpha, dt);
   if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, film ? film.x : cx, film ? film.z : cz); // flags, spectators, animals, birds, clouds, rain
 
   // camera
@@ -1407,6 +1410,7 @@ function drawMap(cx, cz, w) {
     if (p === follow) { mine = [m.position.x, m.position.z, CARS[p.car] ? hex(p.col) : "#fff"]; continue; }
     dot(m.position.x, m.position.z, CARS[p.car] ? hex(p.col) : "#ccc", false);
   }
+  if (typeof ghostCar !== "undefined" && ghostCar && ghostCar.group.visible && !ghostCar.gone) dot(ghostCar.x, ghostCar.z, "#3fb4ff", false);
   for (const r of RIVALS) dot(r.x, r.z, hex(r.def.col), false);
   if (mode === "race" || (mode === "menu" && !spectator())) mine = [cx, cz, hex(C.col)]; // in the menu: your car on the grid
   if (mine) dot(mine[0], mine[1], mine[2], true); // last, so it is never hidden under another

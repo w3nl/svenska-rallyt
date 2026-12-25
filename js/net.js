@@ -15,7 +15,7 @@
 //                                  and how dirty the car is (d, 0 to 100 percent)
 //   wear  {r, m, d}                your car's damage in race r, whole every time: m [front, rear, left, right, glass, the four
 //                                  tyres] and every dent d [[lx, lz, nx, nz, depth], ...] in the order they came; sent after a
-//                                  hit and to who joins, so everyone sees your car as bent as you do
+//                                  hit and to who joins (each player once their line is free), so everyone sees your car as bent as you do
 //   start {level, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r); sent again to who comes back after a lost connection
 //   knock {i, x, z, vx, vz, w, r, lv} you knocked obstacle number i (standing at x, z) over in race r on level lv:
@@ -54,7 +54,7 @@ const LATE_START = 30;
 // A player this many bytes behind (a slow line) skips positions until they have caught up: old positions waiting in
 // line would only make the cars lag and jump.
 const POS_BACKLOG = 3000;
-// More dents than this are not sent: by then the car is bent as far as it goes (DENT_MAX), and the message stays small.
+// At most this many dents are sent, so the message stays small: with more, the lightest one is left out.
 const WEAR_MAX = 60;
 
 function netStatus(text) { NET.status = text; if (typeof onNetChange === "function") onNetChange(); }
@@ -116,17 +116,21 @@ function sendPos(d) {
   let peers = {}; try { peers = NET.room.getPeers(); } catch (_) {}
   const ids = Object.keys(peers), free = ids.filter((id) => backlog(id, peers) <= POS_BACKLOG);
   if (free.length === ids.length) netSend("pos", d); else for (const id of free) NET.send.pos(d, id);
-  if (NET.wear && NET.wear.fresh) { NET.wear.fresh = false; netSend("wear", myWear()); } // with a position, so at most as often
+  // your damage as it is now, to who keeps up and does not have it yet: who is behind gets only the latest, later on
+  if (NET.wear) for (const id of free) if (!NET.wear.got.has(id)) { NET.wear.got.add(id); NET.send.wear(myWear(), id); }
 }
 // A hit bent your car in a race of the room: keep it for the others (beginRace() empties it). A copy of its own, because
 // the car on your screen can be built again, whole, while the race is still on for the others (winLamps()).
 function shareWear(dents, dmg) {
   if (!NET.room || !NET.race) return;
-  const w = NET.wear || (NET.wear = { dents: [] }), r = (n) => Math.round(n * 1000) / 1000;
-  for (const d of dents) if (w.dents.length < WEAR_MAX) w.dents.push([d.lx, d.lz, d.nx, d.nz, d.d].map(r));
-  w.dmg = [dmg.f, dmg.r, dmg.l, dmg.rt, dmg.glass, ...dmg.tyre].map(r); w.fresh = true;
+  const w = NET.wear || (NET.wear = { dents: [], got: new Set() }), r = (n) => Math.round(n * 1000) / 1000;
+  for (const d of dents) {
+    w.dents.push([d.lx, d.lz, d.nx, d.nz, d.d].map(r));
+    if (w.dents.length > WEAR_MAX) w.dents.splice(w.dents.reduce((a, x, i) => (x[4] <= w.dents[a][4] ? i : a), 0), 1);
+  }
+  w.dmg = [dmg.f, dmg.r, dmg.l, dmg.rt, dmg.glass, ...dmg.tyre].map(r); w.got.clear();
 }
-function myWear() { return { r: NET.race, m: NET.wear.dmg, d: NET.wear.dents }; }
+function myWear() { return { r: NET.race, m: NET.wear.dmg, d: NET.wear.dents.slice() }; } // (a copy: it may be sent only after the next hit)
 // another player's damage as it came in, checked: { r, dmg, dents } as st.dmg and st.dents, or null when it makes no sense
 function readWear(d) {
   const nums = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every((v) => typeof v === "number" && v >= lo && v <= hi);
@@ -254,7 +258,7 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     NET.send.hello(myHello(), id); netStatus("");
     // back after a lost connection: your finish may have been lost with it (someone new ignores it)
     if (NET.mine && NET.res) NET.send.done({ ...NET.mine, r: NET.res }, id);
-    if (NET.race && NET.wear) NET.send.wear(myWear(), id); // and how bent your car is
+    if (NET.wear) NET.wear.got.delete(id); // and how bent your car is, with the next position
     setTimeout(() => netStatus(""), SYNC_WAIT + 50);
   });
   // someone who was in the room leaves: say so for a few seconds (searchNote() in main.js)
@@ -296,9 +300,7 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.f ? "" : r; p.seenAt = performance.now();
-    // once finished the car keeps its mud: on its own screen it may have been built again, clean (winLamps())
-    const mud = d.f && p.cur && p.cur.r === r ? p.cur.d : fin(d.d, 100) ? Math.max(0, d.d) / 100 : 0;
-    p.cur = { d: mud, x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, lv: Object.prototype.hasOwnProperty.call(LEVELS, d.lv) ? d.lv : "", t: performance.now() };
+    p.cur = { d: fin(d.d, 100) ? Math.max(0, d.d) / 100 : 0, x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, lv: Object.prototype.hasOwnProperty.call(LEVELS, d.lv) ? d.lv : "", t: performance.now() };
   });
   getStart((d) => {
     if (!d || !Object.prototype.hasOwnProperty.call(LEVELS, d.level) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
@@ -372,11 +374,13 @@ function ghostMesh(p) {
 }
 
 // Bends another player's car as theirs is in race `race`; whole again in the menu ("") and in the next race. Their
-// list only grows during a race, so only the new dents are pressed in; a car built again (ghostMesh()) gets them all.
+// list normally only grows during a race, so only the new dents are pressed in; when one was left out (WEAR_MAX), or the
+// car was built again (ghostMesh()), it gets them all.
 function wearGhost(p, race) {
   const m = p.mesh, w = race && p.wear && p.wear.r === race ? p.wear : null, was = m.worn || null;
   if (w === was) return;
-  const done = w && was && was.r === w.r && was.dents.length <= w.dents.length ? was.dents.length : 0;
+  const same = (a, b) => b && a.lx === b.lx && a.lz === b.lz && a.nx === b.nx && a.nz === b.nz && a.d === b.d;
+  const done = w && was && was.r === w.r && was.dents.every((d, i) => same(d, w.dents[i])) ? was.dents.length : 0;
   if (was && !done) dentCar(m, [], null, true);
   if (w) dentCar(m, w.dents.slice(done), w.dmg);
   const sag = tyreSag(w && w.dmg); m.body.rotation.x = sag.x; m.body.rotation.z = sag.z;

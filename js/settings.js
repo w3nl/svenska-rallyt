@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 79;
+const GAME_VERSION = 80;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -17,7 +17,8 @@ const SETTINGS_DEFAULT = {
   quality: "auto", autoQuality: true, smooth: true,
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
   fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false,
-  difficulty: "normal", rivalCount: 3 // DIFFICULTY, and how many opponents (rivals.js)
+  difficulty: "normal", rivalCount: 3, // DIFFICULTY, and how many opponents (rivals.js)
+  ghost: true // your best race drives along (ghost.js)
 };
 // What each picture quality means: ratio the most pixels per CSS pixel, over drawing more pixels than the screen has
 // (smoother edges), shadow the shadow map, sharp how finely textures are read at a slant, grass and lupins. How far
@@ -117,6 +118,8 @@ function buildSettings() {
     `<p class="help">${t("diffHelp")}</p>` +
     `<div class="setrow stack"><span>${t("rivals")}</span><div class="seg3" id="setRivalCount">${seg("rn", RIVAL_COUNTS, SETTINGS.rivalCount, String)}</div></div>` +
     `<p class="help">${t("rivalsHelp")}</p>` +
+    sw("setGhost", "ghost", "ghostCar") +
+    `<p class="help">${t("ghostHelp")}</p>` +
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +
@@ -143,6 +146,7 @@ function buildSettings() {
   toggle("setSound", "sound", applySound);
   toggle("setEngine", "engine", applySound);
   toggle("setEffects", "effects", applySound);
+  toggle("setGhost", "ghost");
   toggle("setMap", "map");
   toggle("setWind", "wind");
   toggle("setFps", "fps", applyFps);
