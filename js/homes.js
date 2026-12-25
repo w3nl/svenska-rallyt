@@ -6,7 +6,7 @@
 // depends on a setting.
 //
 // The yard has its own measures: p metres from the middle of the house towards the road, a metres along the road on the
-// side of the front door (js/world.js: house() is 8 × 6 m, its door at a = 3, its gables at p = ±4).
+// side of the front door (js/houses.js: house() is 8 × 6 m, its door at a = 3, its gables at p = ±4).
 
 const HOME_DRIVE = 8.4, HOME_CARS4 = ["Älg", "Gulsparv", "Varg", "Svan"]; // where the drive lies; who is parked there
 const HOME_NEAR = 85, HOME_SMALL = 240; // up to so many metres the real car is drawn, and the small things
@@ -20,6 +20,9 @@ function planHome(x, z, rot, r, n, i, { free, sm, wet, corr, crowdAt }) {
   const j = nearest(...to(13, HOME_DRIVE), i, 30); // the road sample where the drive comes out (in a bend not the one beside it)
   const plain = [-1, 0, 1].every((k) => { const e = (j + k * sm(5) + M) % M; return !wet[e] && !corr[e] && !cityK[e] && !iceK[e]; });
   h.i = j; h.drive = plain && calm(HOME_DRIVE) && room([[-2.5, HOME_DRIVE], [1, HOME_DRIVE], [5, HOME_DRIVE], [9, HOME_DRIVE]], 1.9);
+  // a garage behind the drive where there is level room for it, else a carport over it; at one home in three neither
+  const lies = (l) => l.every((p) => Math.abs(groundY(...to(p, HOME_DRIVE)) - groundY(...to(l[0], HOME_DRIVE))) < 0.45), what = (n + T.seed) % 3;
+  h.shed = !h.drive || what === 2 ? null : what === 0 && room([[-6.8, HOME_DRIVE], [-5.6, HOME_DRIVE], [-8.4, HOME_DRIVE]], 2.8) && lies([-6.8, -4.2, -9.4]) ? "garage" : lies([-0.5, -3, 2]) ? "carport" : null;
   h.garden = calm(-3) && calm(-8) && calm(-13) && [-6, -12].every((a) => roadDist(...to(h.front, a)) > W / 2 + (T.banks ? 8.7 : 5)) && room([[-3, -6], [-3, -11], [h.front - 2, -6], [h.front - 2, -11]], 3);
   return h;
 }
@@ -76,18 +79,22 @@ function* placeHomes(list, keep, add) {
     const path = cold ? 0xc9ced6 : 0xb8ab93;
     let car = null;
     if (h.drive) {
-      strip(-3.6, 7.4, HOME_DRIVE, 3.3, cold ? 0xbfc3ca : 0xa89c86, false, true); strip(4.2, HOME_DRIVE - 1.5, 0, 1.3, path, true);
+      strip(h.shed === "garage" ? -4.4 : -3.6, 7.4, HOME_DRIVE, 3.3, cold ? 0xbfc3ca : 0xa89c86, false, true); strip(h.house.porch, HOME_DRIVE - 1.5, 0, 1.3, path, true);
       for (const p of [-2, 2.5, 7]) keep.push({ x: to(p, HOME_DRIVE)[0], z: to(p, HOME_DRIVE)[1], r: 2.6 });
       out.boxes.push([...to(8.7, HOME_DRIVE + 2.5), groundY(...to(8.7, HOME_DRIVE + 2.5)), h.road]);
+      if (h.shed) { // the garage or carport
+        const p = h.shed === "garage" ? -6.9 : -0.4, [x, z] = to(p, HOME_DRIVE), y = h.shed === "garage" ? groundY(...to(-4.3, HOME_DRIVE)) : groundY(x, z), s = add(carHouse(h.shed, h)); s.position.set(x, y, z); s.rotation.y = h.rot + (r < 0 ? Math.PI : 0);
+        if (h.shed === "garage") { solid(h, p, HOME_DRIVE, 2.65, 1.95, "house"); keep.push({ x, z, r: 4 }); } else for (const dp of [-2.7, 2.5]) for (const da of [-1.8, 1.8]) solid(h, p + dp, HOME_DRIVE + da, 0.09, 0.09, "post");
+      }
       if (n % 4 !== 3) { // (at one home in four they are out)
         const p = n % 2 ? -0.6 : 0.4, [x, z] = to(p, HOME_DRIVE + 0.1), name = fits[(T.seed + (n % 3 === 0 ? 1 : 0)) % fits.length], def = CARS.find((d) => d.name === name);
         car = { x, z, name, turn: h.road + (own() - 0.5) * 0.06 + (n % 3 === 1 ? Math.PI : 0), col: def.col };
         solid(h, p, HOME_DRIVE + 0.1, def.len / 2, def.wid / 2, "parked");
       }
-    } else strip(4.2, 6.6, 0, 1.3, path, true);
+    } else strip(h.house.porch, 6.8, 0, 1.3, path, true);
     // by the door: a tub of flowers on each side, or a snow shovel and a broom; a doormat
-    box(0.8, 0.04, 0.5, 0x5a4a3a, 0, 3.6, 0.31);
-    if (cold) { rod(0.02, 1.3, wood, 1.35, 3.2, 0.1); box(0.45, 0.42, 0.05, 0xc0392b, 1.35, 3.24, 0.02); } else for (const k of [-1, 1]) { put(new THREE.CylinderGeometry(0.3, 0.22, 0.42, 14), 0x9c5a3c, k * 1.6, 3.7, 0.21); blooms.push([...to(k * 1.6, 3.7), 0.4, n + k]); }
+    box(0.8, 0.04, 0.5, 0x5a4a3a, 0, h.house.porch > 4.5 ? 5.25 : 3.6, 0.31);
+    if (cold) { rod(0.02, 1.3, wood, 1.55, 3.2, 0.1); box(0.45, 0.42, 0.05, 0xc0392b, 1.55, 3.24, 0.02); } else for (const k of [-1, 1]) { put(new THREE.CylinderGeometry(0.3, 0.22, 0.42, 14), 0x9c5a3c, k * 1.6, 3.7, 0.21); blooms.push([...to(k * 1.6, 3.7), 0.4, n + k]); }
     // the wood stack under its own little roof against the gable away from the road
     for (let k = 0; k < 4; k++) for (let j = 0; j < 14; j++) { const g = new THREE.CylinderGeometry(0.11, 0.11, 0.42, 6); g.rotateZ(Math.PI / 2); put(g, [0xc49a6a, 0xb58858, 0xd0aa7c][(j * 5 + k * 3) % 3], -4.5, -1.6 + j * 0.23 + (k % 2) * 0.11, 0.2 + k * 0.2); }
     for (const a of [-1.8, 1.7]) box(0.5, 1.25, 0.08, wood, -4.5, a, 0); { const g = new THREE.BoxGeometry(0.75, 0.06, 3.8); g.rotateZ(0.2); put(g, cold ? 0xf4f7fb : 0x4a4342, -4.52, -0.05, 1.32); }
@@ -128,10 +135,17 @@ function* placeHomes(list, keep, add) {
         for (let k = 0; k < 6; k++) { const w = k * 1.047; rod(0.03, 2.5, 0x9aa0a6, at[0] + Math.cos(w) * 1.62, at[1] + Math.sin(w) * 1.62, 0); } { const g = new THREE.TorusGeometry(1.62, 0.02, 5, 26); g.rotateX(Math.PI / 2); put(g, 0x2b2e33, ...at, 2.45); }
         folk(2.4, -8, { h: 0.6 });
       }
+      if (n % 2 === 0) { // a playhouse for the children, as the house itself
+        const at = [0.9, -11.6], c = h.house.col, roofC = cold ? 0xf4f7fb : 0x4a4342;
+        box(1.9, 1.35, 1.5, c, ...at, 0.12); box(2, 0.3, 1.6, 0x8d877e, ...at, -0.12); for (const k of [-0.95, 0.95]) for (const e of [-0.75, 0.75]) box(0.12, 1.38, 0.12, white, at[0] + k, at[1] + e, 0.12);
+        for (const k of [0, 1, 2, 3]) box(1.9, 0.18, 1.5 - k * 0.4, c, ...at, 1.46 + k * 0.15);
+        for (const k of [-1, 1]) { const e = new THREE.BoxGeometry(2.3, cold ? 0.16 : 0.07, 1.16); e.rotateX(k * 0.68); put(e, roofC, at[0], at[1] + k * 0.44, 1.83); }
+        box(0.55, 1.05, 0.05, 0x2f4f6b, at[0] - 0.4, at[1] + 0.78, 0.15); box(0.62, 0.55, 0.04, white, at[0] + 0.45, at[1] + 0.77, 0.6); box(0.48, 0.41, 0.05, T.lamps ? 0xffcf80 : 0x24303c, at[0] + 0.45, at[1] + 0.78, 0.67);
+      }
       if (!cold) { // a table with chairs, and berry bushes along the back
         put(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 18), white, -3, -5.2, 0.72); rod(0.04, 0.7, white, -3, -5.2, 0);
         for (const w of [0.4, 2.5, 4.6]) { const p = -3 + Math.cos(w), a = -5.2 + Math.sin(w) * 0.95; box(0.42, 0.05, 0.42, white, p, a, 0.42, w); for (const e of [-0.16, 0.16]) box(0.05, 0.42, 0.36, white, p + e, a, 0); }
-        for (let k = 0; k < 4; k++) leaves.push([...to(-1.6 + k * 1.25, -12.2), 0.8 + own() * 0.3, own() * 6]);
+        if (n % 2) for (let k = 0; k < 4; k++) leaves.push([...to(-1.6 + k * 1.25, -12.2), 0.8 + own() * 0.3, own() * 6]);
       }
     }
     // each home: one mesh of small things, one of its paths
@@ -146,9 +160,9 @@ function* placeHomes(list, keep, add) {
       home.far = stand(new THREE.Mesh(plainCar(car.col), homeM.things)); home.far.name = "homeCarFar";
       if (SETTINGS.quality !== "low") { yield; home.near = stand(new THREE.Mesh(parkedCar(car.name), homeM.paint || (homeM.paint = mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true, side: THREE.DoubleSide })))); home.near.name = "homeCar"; }
     }
-    if (cold || T.lamps || T.autumn) { // the stove is lit (house(): the chimney at 2.2, -0.8)
-      const cx = h.x + 2.2 * Math.cos(h.rot) - 0.8 * Math.sin(h.rot), cz = h.z - 2.2 * Math.sin(h.rot) - 0.8 * Math.cos(h.rot); life.smoke = life.smoke || [];
-      for (let k = 0; k < 3; k++) { const m = new THREE.Sprite(smokeM.clone()); add(m); life.smoke.push({ m, x: cx, y: y0 + 7.6, z: cz, ph: k / 3 + n * 0.13, size: 0.45, far: 420 }); }
+    if (cold || T.lamps || T.autumn) { // the stove is lit (houses.js)
+      const [ax, ay, az] = h.house.chimney, cx = h.x + ax * Math.cos(h.rot) + az * Math.sin(h.rot), cz = h.z - ax * Math.sin(h.rot) + az * Math.cos(h.rot); life.smoke = life.smoke || [];
+      for (let k = 0; k < 3; k++) { const m = new THREE.Sprite(smokeM.clone()); add(m); life.smoke.push({ m, x: cx, y: y0 + ay, z: cz, ph: k / 3 + n * 0.13, size: 0.45, far: 420 }); }
     }
     life.homes.push(home);
   }
@@ -162,7 +176,7 @@ function* placeHomes(list, keep, add) {
   const cc = new THREE.Color(), cols = T.autumn ? [0xd98a3a, 0xb8433a, 0xe0c23e] : [0xe05a7a, 0xf2f0f4, 0xe0b23a, 0xb04aa8, 0xd8453a];
   row(mergeGeo(Array.from({ length: 7 }, (_, k) => { const w = k * 2.4, R = 0.06 + (k % 3) * 0.07; return new THREE.IcosahedronGeometry(0.075, 0).translate(Math.cos(w) * R, 0.3 + (k % 4) * 0.05, Math.sin(w) * R); })), mat(0xffffff), blooms, ([x, z, up, c], i, im) => { dummy.position.set(x, groundY(x, z) + up, z); dummy.rotation.y = i; im.setColorAt(i, cc.setHex(cols[(c + 50) % cols.length])); }, "homeFlowers");
   row(crossGeo(0.6, 0.42, 3), leafMat("hands", 0xffffff, { sway: 0.1 }), blooms, ([x, z, up], i) => { dummy.position.set(x, groundY(x, z) + up, z); dummy.rotation.y = i; }, "homeLeaves");
-  row(crownGeo([[0, 0.45, 0, 0.55, 0.5, 9, 0.8]], 41), leafMat("birch", 0xffffff, { sway: 0.03 }), leaves, ([x, z, s, turn]) => { dummy.position.set(x, groundY(x, z), z); dummy.rotation.y = turn; dummy.scale.setScalar(s); }, "berryBushes");
+  row(crownGeo([[0, 0.45, 0, 0.55, 0.5, 9, 0.8]], 41), leafMat("birch", T.autumn ? 0xb5642c : 0x5d8a3c, { sway: 0.03 }), leaves, ([x, z, s, turn]) => { dummy.position.set(x, groundY(x, z), z); dummy.rotation.y = turn; dummy.scale.setScalar(s); }, "berryBushes");
   for (const k in homeM) delete homeM[k]; // (a level's materials go with it)
   return out;
 }

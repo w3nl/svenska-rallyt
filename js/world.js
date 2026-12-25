@@ -922,10 +922,11 @@ function* worldSteps(key) {
     const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
     if (T.country || dam[Math.round(u * M) % M] || !free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
     const rot = Math.atan2(s.tx, s.tz);
-    house(x, z, rot, n, groundY(x, z));
-    homes.push(planHome(x, z, rot, side, n, Math.round(u * M), { free, sm, wet, corr, crowdAt }));
+    const built = house(x, z, rot, n, groundY(x, z), side), home = planHome(x, z, rot, side, n, Math.round(u * M), { free, sm, wet, corr, crowdAt });
+    home.house = built; homes.push(home);
     // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
     keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 5.3, kind: "house", hx: 4.2, hz: 3.2, rot });
+    for (const [a, b, hx, hz] of built.boxes) obstacles.push({ x: x + a * Math.cos(rot) + b * Math.sin(rot), z: z - a * Math.sin(rot) + b * Math.cos(rot), r: Math.hypot(hx, hz), kind: "house", hx, hz, rot }); // its glass porch, its extension
   });
 
   yield;
@@ -2068,45 +2069,6 @@ function placeLighthouse(coastX, seaY, keep, add) {
   obstacles.push({ x, z, r: 3, kind: "house" });
   keep.push({ x, z, r: 10 });
   life.beacon = beam;
-}
-
-function house(x, z, rot, n, y = 0) {
-  const g = new THREE.Group(), red = mat(n % 3 === 2 ? 0xc9a23e : 0x9b2a22, { tex: "boards" }), white = mat(0xf0ede5, { tex: "wood", tn: 0.5 });
-  const b = (w, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-  const stone = mat(0x8d877e, { tex: "rock", tm: 2.4, round: true }), pane = mat(0x1c2733, { roughness: 0.08, shine: true, emissive: T.lamps || T.winter ? 0xffb85c : 0, emissiveIntensity: T.lamps ? 0.9 : 0.35 });
-  b(8.15, 1.4, 6.15, 0, -0.15, 0, stone); // the stone foot
-  b(8, 4.5, 6, 0, 2.25, 0, red);
-  [[-4, -3], [4, -3], [-4, 3], [4, 3]].forEach(([cx, cz]) => b(0.35, 4.6, 0.35, cx, 2.3, cz, white));
-  // windows: a white frame, a sill, and six panes that mirror the sky (lit from inside at dusk and at night)
-  const win = (wx, wy, wz, turn) => {
-    const w = new THREE.Group(); w.position.set(wx, wy, wz); w.rotation.y = turn; g.add(w);
-    const q = (ww, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(ww, h, l), m); o.position.set(px, py, pz); w.add(o); };
-    q(1.1, 1.3, 0.04, 0, 0, 0.02, pane);
-    for (const k of [-1, 1]) { q(0.16, 1.56, 0.12, k * 0.6, 0, 0.05, white); q(1.36, 0.16, 0.12, 0, k * 0.7, 0.05, white); }
-    q(0.06, 1.3, 0.07, 0, 0, 0.04, white); for (const k of [-1, 1]) q(1.1, 0.05, 0.07, 0, k * 0.22, 0.04, white);
-    q(1.5, 0.08, 0.24, 0, -0.8, 0.1, white);
-  };
-  [-2.5, 2.5].forEach((wx) => { win(wx, 2.6, 3, 0); win(wx, 2.6, -3, Math.PI); }); win(0, 2.6, -3, Math.PI);
-  for (const k of [-1, 1]) { win(k * 4, 2.6, 0, k * Math.PI / 2); win(k * 4, 5.2, 0, k * Math.PI / 2); }
-  // the porch: a door under a little roof on two posts, with a step
-  b(1.1, 2.2, 0.1, 0, 1.45, 3.03, mat(0x35543f, { tex: "boards" })); for (const k of [-1, 1]) { b(0.14, 2.4, 0.14, k * 0.65, 1.5, 3.04, white); b(0.14, 2.3, 0.14, k * 1, 1.5, 4.1, white); }
-  b(2.4, 0.3, 1.4, 0, 0.15, 3.6, stone); { const p = b(2.6, 0.14, 1.7, 0, 2.85, 3.7, mat(T.winter ? 0xf4f7fb : 0x7a3a2c, { tex: T.winter ? "snow" : "tiles" })); p.rotation.x = 0.22; }
-  const sh = new THREE.Shape(); sh.moveTo(-3.3, 0); sh.lineTo(3.3, 0); sh.lineTo(0, 2.4); sh.lineTo(-3.3, 0);
-  const gg = new THREE.ExtrudeGeometry(sh, { depth: 8, bevelEnabled: false }); gg.translate(0, 0, -4); gg.rotateY(Math.PI / 2);
-  const gable = new THREE.Mesh(gg, red); gable.position.y = 4.5; gable.castShadow = true; g.add(gable);
-  const roofM = T.winter ? mat(0xf4f7fb, { tex: "snow", tm: 4 }) : mat(n % 2 ? 0x8a4030 : 0x4a4342, { tex: "tiles" }), ang = Math.atan2(2.4, 3.3);
-  [-1, 1].forEach((k) => {
-    const r = new THREE.Mesh(T.winter ? roundBox(8.9, 0.42, 4.5, 0.16) : new THREE.BoxGeometry(8.8, 0.2, 4.4), roofM); r.position.set(0, 5.78, k * 1.65); r.rotation.x = k * ang; r.castShadow = r.receiveShadow = true; g.add(r);
-    for (const e of [-1, 1]) { const v = b(0.1, 0.26, 4.4, e * 4.42, 5.7, k * 1.65, white); v.rotation.x = k * ang; } // the white barge boards
-  });
-  b(0.8, 1.7, 0.8, 2.2, 6.7, -0.8, mat(0x8c5a48, { tex: "rock", tm: 1.6 })); b(0.95, 0.14, 0.95, 2.2, 7.5, -0.8, mat(T.winter ? 0xf4f7fb : 0x4a4542));
-  fuse(g);
-  if (n % 2 === 0) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 9, 12), mat(0xf4f1ea, { roughness: 0.5 })); p.position.set(6, 4.5, 3); p.castShadow = true; g.add(p);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), mat(0xe0b23c, { roughness: 0.3, metalness: 0.7, shine: true })); knob.position.set(6, 9.1, 3); g.add(knob);
-    addFlag(g, 6, 8.95, 3, 2.4, 1.5, rot);
-  }
-  g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
 }
 
 // the spectators' and fishers' shapes, each about its own middle (the crowd is drawn as instances: posePeople())
