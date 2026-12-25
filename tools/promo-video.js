@@ -49,6 +49,7 @@ const TEXT = {
   bohuslan: { en: "Bohuslän: waves break over the road", nl: "Bohuslän: golven slaan over de weg", sv: "Bohuslän: vågor slår över vägen" },
   falun: { en: "Falun: down into the copper mine", nl: "Falun: de kopermijn in", sv: "Falun: ner i koppargruvan" },
   oland: { en: "Öland: over the high bridge to the island", nl: "Öland: over de hoge brug naar het eiland", sv: "Öland: över den höga bron till ön" },
+  gotakanal: { en: "Göta kanal: under the boats", nl: "Göta kanal: onder de boten door", sv: "Göta kanal: under båtarna" },
   levels: { en: "Pick a track, all over Sweden", nl: "Kies een baan, door heel Zweden", sv: "Välj en bana, i hela Sverige" },
   torsby: { en: "Torsby: a night stage by torchlight", nl: "Torsby: een nachtetappe bij fakkellicht", sv: "Torsby: en nattsträcka i fackelsken" },
   riksgransen: { en: "Riksgränsen: midnight sun between walls of snow", nl: "Riksgränsen: middernachtzon tussen sneeuwmuren", sv: "Riksgränsen: midnattssol mellan snöväggar" },
@@ -59,37 +60,39 @@ const TEXT = {
   where: { en: "Play in your browser, on a computer, phone or tablet", nl: "Speel in je browser, op je computer, telefoon of tablet", sv: "Spela i webbläsaren, på dator, mobil eller surfplatta" }
 };
 
-// A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js) or `race` a race with the autopilot at
+// A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js; `boat` the Göta canal's clock at its start,
+// so the steamer is on the aqueduct whatever the scene's place in the video) or `race` a race with the autopilot at
 // the wheel (level, car, camera, where on the lap `at`, how fast it may take the bends `pace`, `start` for the
 // countdown from the grid, `rivals` how many opponents, only with `start`), or `menu` the game's menu on a level with
 // a car, in which `taps` presses the real buttons: [seconds into the scene, CSS selector], shown by a dot; `card` a title or end card over it; `cap` the caption (a key
 // of TEXT, or of the game's STR with `str`), and how long it lasts (the whole promo little
 // more than a minute: PROMO_MAX); `short`: only for the Short.
 const SCENES = [
-  { id: "title", card: "title", secs: 3, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
-  { id: "start", secs: 5.2, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true, rivals: 5 }, cap: "rivals" },
-  { id: "granna", secs: 3.6, film: { lv: "granna", at: 0.639, secs: 4.8, cam: "front", cars: ["Svala", "Räv"] }, cap: "granna" },
-  { id: "kiruna", secs: 3.6, film: { lv: "kiruna", at: 0.2, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"] }, cap: "kiruna" },
-  { id: "cars", secs: 4, menu: { lv: "smaland", car: "Säl", taps: [0.9, 1.4, 1.9, 2.4, 2.9, 3.4].map((s) => [s, "#next"]) }, cap: "cars" },
+  { id: "title", card: "title", secs: 2.8, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
+  { id: "start", secs: 5, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true, rivals: 5 }, cap: "rivals" },
+  { id: "granna", secs: 3.4, film: { lv: "granna", at: 0.639, secs: 4.8, cam: "front", cars: ["Svala", "Räv"] }, cap: "granna" },
+  { id: "kiruna", secs: 3.4, film: { lv: "kiruna", at: 0.2, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"] }, cap: "kiruna" },
+  { id: "cars", secs: 4, menu: { lv: "smaland", car: "Svan", taps: [0.9, 1.4, 1.9, 2.4, 2.9, 3.4].map((s) => [s, "#next"]) }, cap: "cars" },
   { id: "garage", secs: 4.6, menu: { lv: "smaland", car: "Varg", taps: [[0.5, "#garageBtn"], [1.1, '[data-tab="look"]'], [1.7, '[data-buy="spoiler"]'], [2.3, '[data-buy="rims"]'], [2.9, '[data-tab="paint"]'], [3.4, '[data-paint="6"]'], [3.9, '[data-paint="3"]']] }, cap: "garage" },
-  { id: "abisko", secs: 3.4, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
-  { id: "bohuslan", secs: 3.8, race: { lv: "bohuslan", car: "Bäver", cam: "chase", at: 0.362, pace: 0.9 }, cap: "bohuslan" },
-  { id: "trollhattan", secs: 3.4, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Hermelin", "Säl"] }, cap: "intro6", str: true },
-  { id: "falun", secs: 3.4, film: { lv: "falun", at: 0.551, secs: 4.8, cam: "chase", cars: ["Uggla", "Järv", "Mård"] }, cap: "falun" },
-  { id: "oland", secs: 3.6, race: { lv: "oland", car: "Kungsfiskare", cam: "chase", at: 0.15, pace: 0.9 }, cap: "oland" },
+  { id: "abisko", secs: 3.2, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
+  { id: "bohuslan", secs: 3.6, race: { lv: "bohuslan", car: "Bäver", cam: "chase", at: 0.362, pace: 0.9 }, cap: "bohuslan" },
+  { id: "trollhattan", secs: 3.2, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Hermelin", "Säl"] }, cap: "intro6", str: true },
+  { id: "falun", secs: 3.2, film: { lv: "falun", at: 0.551, secs: 4.8, cam: "chase", cars: ["Uggla", "Järv", "Mård"] }, cap: "falun" },
+  { id: "oland", secs: 3.4, race: { lv: "oland", car: "Kungsfiskare", cam: "chase", at: 0.15, pace: 0.9 }, cap: "oland" },
   { id: "goteborg", secs: 3.2, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
-  { id: "levels", secs: 4.2, menu: { lv: "roslagen", car: "Hermelin", taps: [0.8, 1.5, 2.2, 2.9, 3.6].map((s) => [s, "#lNext"]) }, cap: "levels" },
-  { id: "torsby", secs: 3.4, film: { lv: "torsby", at: 0.405, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Älg", "Lodjur"] }, cap: "torsby" },
-  { id: "riksgransen", secs: 3.8, race: { lv: "riksgransen", car: "Falk", cam: "chase", at: 0.514, pace: 0.9 }, cap: "riksgransen" },
-  { id: "stockholm", secs: 3.4, film: { lv: "stockholm", at: 0.004, secs: 4.8, cam: "chase", cars: ["Lodjur", "Svan", "Uggla"] }, cap: "stockholm" },
-  { id: "cup", secs: 4.2, menu: { lv: "arjeplog", car: "Järv", taps: [[0.6, "#diffBtn"], [1.6, "#cupBtn"], [2.7, '[data-cup="winter"]']] }, cap: "cup" },
-  { id: "jump", secs: 3.8, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
-  { id: "together", secs: 3.4, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
-  { id: "end", card: "end", secs: 4, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
+  { id: "gotakanal", secs: 3.4, film: { lv: "gotakanal", at: 0.547, secs: 4.8, cam: "chase", cars: ["Igelkott", "Grävling", "Groda"], boat: 57 }, cap: "gotakanal" },
+  { id: "levels", secs: 4, menu: { lv: "roslagen", car: "Hermelin", taps: [0.7, 1.35, 2, 2.65, 3.3].map((s) => [s, "#lNext"]) }, cap: "levels" },
+  { id: "torsby", secs: 3.2, film: { lv: "torsby", at: 0.405, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Älg", "Lodjur"] }, cap: "torsby" },
+  { id: "riksgransen", secs: 3.6, race: { lv: "riksgransen", car: "Falk", cam: "chase", at: 0.514, pace: 0.9 }, cap: "riksgransen" },
+  { id: "stockholm", secs: 3.2, film: { lv: "stockholm", at: 0.004, secs: 4.8, cam: "chase", cars: ["Lodjur", "Svan", "Uggla"] }, cap: "stockholm" },
+  { id: "cup", secs: 4, menu: { lv: "arjeplog", car: "Järv", taps: [[0.6, "#diffBtn"], [1.6, "#cupBtn"], [2.7, '[data-cup="winter"]']] }, cap: "cup" },
+  { id: "jump", secs: 3.6, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
+  { id: "together", secs: 3.2, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
+  { id: "end", card: "end", secs: 3.8, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
 ];
 const PROMO_MAX = 75; // seconds
 // the short: under a minute, upright
-const SHORT_SCENES = [["title", 2.8], ["start", 4.8], ["granna", 3.8], ["kiruna", 3.8], ["bohuslan", 4], ["falun", 3.8], ["oland", 4],
+const SHORT_SCENES = [["title", 2.8], ["start", 4.8], ["granna", 3.8], ["kiruna", 3.8], ["bohuslan", 4], ["falun", 3.8], ["gotakanal", 3.8], ["oland", 4],
   ["abisko", 3.8], ["torsby", 3.8], ["riksgransen", 4], ["stockholm", 3.8], ["jump", 4.2], ["together", 3.8], ["end", 4]]
   .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }));
 
@@ -118,7 +121,7 @@ function pageSetup() {
       #promoCard small{font-size:26px;font-weight:500;color:#d6e4f2}
       #promoCard .url{margin-top:10px;padding:10px 28px;border-radius:14px;background:#fecc02;color:#0b1d33;font-size:34px;font-weight:800}
       #promo.race #promoCap{bottom:66px}
-      #promo.tall.race #promoCap{bottom:17%}
+      #promo.tall.race #promoCap{bottom:auto;top:22%}
       #promo.menu #promoCap{left:828px;width:max-content;max-width:800px;box-sizing:border-box;white-space:normal;text-align:center;font-size:32px;line-height:1.2} /* beside the menu */
       #promoTap{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#ffffff80;border:3px solid #fff;box-shadow:0 0 12px #0008;box-sizing:border-box;opacity:0}
       #promoFade{position:absolute;inset:0;background:#000;opacity:0}
@@ -213,6 +216,7 @@ function startScene([sc, card, cap, t0, t1]) {
   if (mode !== "menu") { mode = "menu"; st.running = false; countdown = 0; document.getElementById("big").textContent = ""; document.body.classList.add("inmenu"); showPanel("choose"); }
   window.scene = { sc, auto: null };
   if (sc.film) {
+    if (sc.film.boat) { const from = Date.now(); canalTime = () => sc.film.boat + (Date.now() - from) / 1000; }
     openIntro(null, [sc.film]); introReady();
     return;
   }
