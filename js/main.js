@@ -1326,6 +1326,7 @@ function render(alpha, real) {
   // at night the lamps themselves glow brighter on the car you follow
   if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 1 + 2.2 * lampsOn : 0.12;
   if (me && me.grime) grimeCar(me, st.dirt || 0);
+  if (typeof stepFog === "function") stepFog(li, dt); // (after the light was set above: js/faro.js)
   stepSky(performance.now() / 1000);
   stepLook(performance.now() / 1000, T.wind ? T.wind[1] : 3, tunDark);
   // the HUD shows the wind you feel, as an arrow (up: it blows the way you drive, a tailwind) and its strength

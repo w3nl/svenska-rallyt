@@ -132,7 +132,7 @@ function* worldSteps(key) {
   const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
   sampleArrays(samplesOf(L));
   world = new THREE.Group(); scene.add(world);
-  skyColours(); sky = buildSky(); if (sky) world.add(sky);
+  fogPlan(); skyColours(); sky = buildSky(); if (sky) world.add(sky);
   scene.background.setHex(T.sky); scene.fog.color.setHex(T.sky);
   [scene.fog.near, scene.fog.far] = T.fog;
   lightLook(); hemi.intensity = T.hemi[2] * LIGHT.hemi; sun.intensity = T.sun[1] * LIGHT.sun;
@@ -304,6 +304,9 @@ function* worldSteps(key) {
   // the snow the road is cut through, the galleries and the meltwater (js/midnight.js); shut: no fence, crowd, tree or home there,
   // nor in a tunnel's cutting
   const shut = corr.slice(), snowy = !!T.cuts;
+  // (nor at Fårö's stacks, huts and ferry: js/faro.js)
+  for (const [a, b] of [...(T.stacks || []), ...(T.huts || [])]) for (let i = Math.round(a * M); i <= b * M; i++) shut[i] = 1;
+  if (T.roadFerry) for (let i = -sm(16); i <= sm(16); i++) shut[Math.round(T.roadFerry[0] * M) + i] = 1;
   if (snowy) {
     cutsPlan(sm);
     for (let i = 0; i < M; i++) {
@@ -433,7 +436,7 @@ function* worldSteps(key) {
   // a town along these stretches of the road (city): no forest, fences or cottages there
   cityK.fill(0);
   yield;
-  for (const [a, b] of [...(T.city || []), ...(T.village || [])]) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
+  for (const [a, b] of [...(T.city || []), ...(T.village || []), ...(T.huts || []), ...(T.stacks || [])]) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
   // the car factory (factory [lap fraction, side], js/city.js): a level yard beside the road, at the road's height
   const yard = T.factory ? factoryYard(T.factory, sm) : null;
   yield;
@@ -710,6 +713,7 @@ function* worldSteps(key) {
         if (yard) c.lerp(paving, 1 - smooth(0, 6, yard.out(x, z)));
         if (T.city && cityK[ni]) c.lerp(paving, 0.5 * (1 - smooth(60, 130, trackDist(x, z))));
         if (T.alvar && !inGrove(ni)) c.lerp(limestone, alvarK(x, z) * 0.8 * smooth(4, 30, -offshore(x, z)) * smooth(W / 2 + 7, W / 2 + 18, trackDist(x, z))); // bare limestone (js/island.js)
+        if (T.stacks && T.stacks.some(([a, b]) => ni > a * M && ni < b * M)) c.lerp(limestone, (0.62 + 0.3 * n) * smooth(W / 2 + 4, W / 2 + 12, trackDist(x, z))); // gravel among the stacks (js/faro.js)
         if (T.beach) c.lerp(sand, smooth(-42, -24, offshore(x, z) + n * 4)); // a white beach
         // the archipelago's bare pink granite: smooth slabs along the shore and on the tops of the hills
         if (T.skerries) c.lerp(granite, Math.max(1 - smooth(4, 45, -offshore(x, z)), smooth(7, 14, above + n * 4)) * (0.75 + 0.2 * n));
@@ -935,6 +939,10 @@ function* worldSteps(key) {
   if (T.balloons) placeBalloons(T.balloons, lakeSide, add);
   if (T.candy) placeCandy(T.candy, lakeSide, add);
   if (T.village) placeVillages(T.village, step, free, keep, add);
+  if (T.roadFerry) placeRoadFerry(keep, seaY, add); // Fårö in the mist (js/faro.js)
+  if (T.huts) placeHuts(step, keep, (x, z) => groundY(x, z) > seaY + 0.7, add);
+  if (T.stacks) yield* placeStacks(step, keep, (x, z) => groundY(x, z) > seaY - 1.2, add);
+  if (T.lambs) placeLambs(keep, (x, z) => groundY(x, z) > seaY + 1, add);
   if (T.surf) placeSurf(T.surf, step, add);
   if (T.timber) placeTimber(T.timber, free, keep, add); // (js/winter.js)
 
@@ -1623,7 +1631,9 @@ function* worldSteps(key) {
   if (T.sheep) yield* placeSheep(clear, keep);
   if (T.alvar) yield* placeAlvar((x, z, i) => !inGrove(i) && free(x, z, 0.5), add);
   if (wide) yield* placeAlvar((x, z, i) => offshore(x, z) > -150 && offshore(x, z) < -8 && E * (S[i].x - x) > 0 && free(x, z, 0.5), add, 0xa08c89, 1500, 420);
+  if (T.stacks) yield* placeAlvar((x, z, i) => T.stacks.some(([a, b]) => i > a * M && i < b * M) && offshore(x, z) < -12 && keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > k.r ** 2), add, 0x9a9484, 1300, 90);
   if (T.sea && T.lighthouse && T.lighthouse !== "tall") placeLighthouse(coastX, seaY, keep, add);
+  if (T.fogs) placeFog(add);
   if (crop) yield* placeFields(crop, keep, add); // last: round everything that stands
 
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
@@ -2101,7 +2111,7 @@ function placeLighthouse(coastX, seaY, keep, add) {
   const cyl = (r0, r1, h, py, m, seg = 40) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.y = py; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   cyl(5.5, 6.5, 2.5, y - 0.5, mat(0xa89080, { tex: "rock", round: true }), 14); // the granite it stands on
   cyl(2.2, 2.8, 15, y + 8.2, white);
-  cyl(2.25, 2.4, 3, y + 11, red);
+  cyl(2.25, 2.4, 3, y + 11, T.fogs ? white : red); // (Fårö's is white all over)
   cyl(2.9, 2.9, 0.3, y + 15.85, mat(0x2a2a2a)); // the gallery
   const lantern = cyl(1.4, 1.4, 2.2, y + 17.1, mat(0xfff1c0, { emissive: 0xffd77a, roughness: 0.2, shine: true }), 24);
   lantern.name = "lantern";

@@ -1100,6 +1100,46 @@ test("Haparanda: a 9 km winter stage over the frozen sea, from island to island,
   }))));
   expect(step).toBeLessThan(0.4);
 });
+test("Fårö: a stage in the mist, by the co-driver's notes, among limestone stacks to the lighthouse where the fog lifts", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.evaluate(() => { SETTINGS.rivalCount = 3; setLevel("faro", true); });
+  for (const [lang, text, fog] of [["nl", "Rijd in de mist op je bijrijder", "dichte mist"], ["sv", "Lita på kartläsaren i dimman", "tät dimma"], ["en", "Trust your co-driver in the mist", "thick fog"]]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+    expect(await page.evaluate(() => coText({ kind: "fog" }))).toBe(fog);
+  }
+  const r = await page.evaluate(() => {
+    startRace(true); run(5 * 60);
+    const draw = renderer.render; renderer.render = () => {}; // (only what a picture would show)
+    const at = (i) => { place(i); for (let k = 0; k < 40; k++) render(1, 1 / 10); return { far: scene.fog.far, want: fogFar[i], haze: skyU.uHaze.value, sun: sky.userData.sun.visible, wisps: life.wisps.filter((q) => q.m.visible).length, sunk: sun.intensity }; };
+    const thin = (a, b, i) => T.stacks.some(([p, q]) => i > p * M && i < q * M);
+    const lowest = fogFar.indexOf(Math.min(...fogFar)), thick = at(lowest), clear = at(T.fin);
+    const trees = () => FIELDS.filter((f) => f.far).reduce((n, f) => n + f.draws.reduce((m, d) => m + d.ims[0].count, 0), 0);
+    // an opponent some way ahead in the thick of it: its red lamps show
+    place(lowest); const v = RIVALS[0], q = S[lowest + 12]; v.x = v.px = q.x; v.z = v.pz = q.z; v.y = v.py = q.y; v.i = lowest + 12; v.h = v.ph = Math.atan2(q.tx, q.tz); camera.position.set(S[lowest].x, S[lowest].y + 3, S[lowest].z); fogNow.i = -1; render(1, 1 / 60);
+    const red = life.fogLamps.filter((m) => m.visible && m.material.color.r > 0.9 && m.material.color.g < 0.5 && Math.hypot(m.position.x - q.x, m.position.z - q.z) < 4).length, seen = trees();
+    renderer.render = draw;
+    const rocks = obstacles.filter((o) => o.kind === "rock" && thin(0, 0, nearest(o.x, o.z, 0, M)));
+    return { stage: T.stage, len: T.len, thick, clear, red, seen, stacks: rocks.length, close: rocks.filter((o) => roadDist(o.x, o.z) < W / 2 + 9).length,
+      block: obstacles.filter((o) => ["rock", "house", "wall", "rail"].includes(o.kind) && roadDist(o.x, o.z) < W / 2 + 2 + (o.hx ? Math.min(o.hx, o.hz) : o.r)).length,
+      notes: coNotes.filter((n) => n.kind === "fog").length, horn: Math.hypot(life.horn.x - S[T.fin].x, life.horn.z - S[T.fin].z),
+      ferry: (() => { const f = world.getObjectByName("roadFerry").position; return { wet: waterAt(f.x, f.z) !== null, d: roadDist(f.x, f.z) }; })(), huts: world.getObjectByName("huts").userData.all || world.getObjectByName("huts").count,
+      huts2: obstacles.filter((o) => o.kind === "house" && waterAt(o.x, o.z) !== null).length, lambs: world.getObjectByName("lambWalls").count };
+  });
+  expect(r).toMatchObject({ stage: true, block: 0, huts2: 0, lambs: 4 });
+  expect(r.len).toBeGreaterThan(7000);
+  expect(r.thick.far).toBeLessThan(80); expect(Math.abs(r.thick.far - r.thick.want)).toBeLessThan(8);
+  expect(r.thick.haze).toBe(1); expect(r.thick.sun).toBe(false); expect(r.thick.wisps).toBeGreaterThan(2);
+  expect(r.clear.far).toBeGreaterThan(800); expect(r.clear.haze).toBe(0); expect(r.clear.sun).toBe(true); expect(r.clear.sunk).toBeGreaterThan(r.thick.sunk * 2);
+  expect(r.red).toBe(2);
+  expect(r.stacks).toBeGreaterThan(90); expect(r.close).toBeGreaterThan(15); // they stand right beside the road
+  expect(r.notes).toBeGreaterThan(3); expect(r.horn).toBeLessThan(150);
+  expect(r.ferry.wet).toBe(true); expect(r.ferry.d).toBeLessThan(110); expect(r.huts).toBeGreaterThan(20);
+  // the next level has its own clear air again
+  const next = await page.evaluate(() => { toMenu(); setLevel("gotland", true); render(1, 1 / 60); return { far: scene.fog.far, haze: skyU.uHaze.value, fogFar }; });
+  expect(next).toEqual({ far: 720, haze: 0, fogFar: null });
+});
+
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Arjeplog");
@@ -1235,7 +1275,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, points: n, valley: n ? (far - near) / n : 0 };
   }));
   for (const x of r) {
-    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(x.k === "haparanda" ? 0 : ["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Haparanda crosses a frozen sea on an ice road instead, Öland's one bridge crosses a whole sound: it has a test of its own)
+    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(["haparanda", "faro"].includes(x.k) ? 0 : ["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Haparanda crosses a frozen sea on an ice road instead, Fårö has hardly a stream, Öland's one bridge crosses a whole sound: it has a test of its own)
     if (x.k !== "oland") for (const b of x.bridges) {
       expect(b.len, x.k).toBeLessThan(["goteborg", "stockholm"].includes(x.k) ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);

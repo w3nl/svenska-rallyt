@@ -355,6 +355,20 @@ function hitSound(fx, s) {
   else noise(s);
 }
 
+// the foghorn (js/faro.js): a long low note with a grunt at its end; level: how near it is
+function fogHorn(level) {
+  if (!AC || !SETTINGS.sound || !SETTINGS.effects) return;
+  const t0 = AC.currentTime, lo = AC.createBiquadFilter(), g = AC.createGain(), v = 0.2 * level;
+  lo.type = "lowpass"; lo.frequency.value = 260 + 500 * level; g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(v, t0 + 0.35); g.gain.setValueAtTime(v, t0 + 2.3); g.gain.linearRampToValueAtTime(v * 0.8, t0 + 2.7); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 3.8);
+  for (const [f, k] of [[92, 1], [93.1, 1], [138, 0.45]]) {
+    const o = AC.createOscillator(), q = AC.createGain(); o.type = "sawtooth"; q.gain.value = k * 0.5;
+    o.frequency.setValueAtTime(f, t0); o.frequency.setValueAtTime(f, t0 + 2.4); o.frequency.linearRampToValueAtTime(f * 0.66, t0 + 2.6);
+    o.connect(q).connect(lo); o.start(t0); o.stop(t0 + 3.9);
+  }
+  lo.connect(g).connect(fxBus);
+}
+
 const SFX = {
   count: () => tone(440, 0.18, "square", 0.1),
   go: () => tone(880, 0.35, "square", 0.12),

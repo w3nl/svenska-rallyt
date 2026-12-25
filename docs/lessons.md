@@ -329,3 +329,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   would stand somewhere else, and their obstacles' numbers would differ.
 - **The first number from `ownRnd(seed)` is near 0 for every small seed**, so the first pick from a list was the same car on nearly every level. Throw a few away before you pick.
 - **Nothing in the middle of the picture while driving.** The co-driver's card hung under the clock, just where the road ahead is. What you glance at goes to an edge.
+- **Fog belongs to the place, not to the clock.** In a race everyone must see equally far at the same bend, and a test or a replay must find the same
+  fog. So it is a number per road sample, followed by the picture only. The level's own `fog` stays the clearest value, because trees, sea and light are built
+  by it. Everything drawn with `fog: false` (sun, clouds, sky) has to fade along by itself, or it hangs in front of the grey.
