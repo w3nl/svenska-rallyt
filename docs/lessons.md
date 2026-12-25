@@ -233,6 +233,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A page without animation frames never sees `waitForFunction()` again.** Playwright polls on `requestAnimationFrame`,
   which `tools/promo-video.js` switches off, so once the game started in steps (the loading screen) the video could not
   be made any more, and nobody noticed. Pass `{ polling: 100 }` there, and film one scene after changing the start.
+- **Look at the finished file, not at what the script says it made.** The promo video said 2560×1440 and came out at 1280×720: a newer
+  Chromium gives `Page.captureScreenshot` at the layout's size unless the same connection sets the size of the screen. The script now stops
+  when a frame has another size than it should.
 - **A long job freezes the page, whatever lies over it.** A photo over a level that is being built hides the stutter but
   not the dead buttons. As a generator (`worldSteps()`) the same code runs in pieces of some milliseconds; keep `rnd()`'s
   seed between the pieces, and let every event that reads the world finish it first (`needWorld()`).
