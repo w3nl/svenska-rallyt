@@ -807,6 +807,78 @@ test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake
   expect(d.near).toBeGreaterThan(2);
 });
 
+test("Riksgränsen: a stage under the midnight sun, between walls of snow, through snow galleries and meltwater to the border", async ({ page }) => {
+  test.setTimeout(150000);
+  await backTo(page, "Riksgränsen");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Middernachtzon tussen metershoge sneeuwmuren"],
+    ["sv", "Midnattssol mellan meterhöga snöväggar"],
+    ["en", "The midnight sun between towering walls of snow"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const sample = (u) => Math.round(u * M), high = (i, k, d = W / 2 + 5) => { const s = S[i]; return groundY(s.x + s.nx * d * k, s.z + s.nz * d * k) - s.y; };
+    const dir = new THREE.Vector3(...T.sunAt).normalize();
+    // what stands beside the road, its corners' distance to the middle
+    const gap = (kinds) => Math.min(...obstacles.filter((o) => kinds.includes(o.kind)).flatMap((o) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    // the floes lie on open water, none against the causeway
+    const m = new THREE.Matrix4(), fl = world.getObjectByName("floes"), all = fl.userData.all || fl.count; let afloat = 0, near = 1e9;
+    for (let i = 0; i < all; i++) { fl.getMatrixAt(i, m); const x = m.elements[12], z = m.elements[14]; if (waterAt(x, z) != null) afloat++; near = Math.min(near, roadDist(x, z)); }
+    // the chairs hang where the clock says, clear of the land
+    const chair = (t) => { stepLift(t); life.lift.chairs.getMatrixAt(3, m); return [m.elements[12], m.elements[13], m.elements[14]]; }, c0 = chair(1000), c1 = chair(1010), c2 = chair(1000);
+    let low = 1e9; for (let t = 0; t < 300; t += 7) { const [x, y, z] = chair(t); low = Math.min(low, y - 2.8 - groundY(x, z)); }
+    return {
+      stage: T.stage, len: T.len, sunNorth: dir.z > 0.9, sunLow: dir.y,
+      cuts: T.cuts.map(([a, b, , h]) => Math.min(...[-1, 1].map((k) => high(sample((a + b) / 2), k)) , ) / h),
+      gallery: T.galleries.map(([a, b, k]) => { const i = sample((a + b) / 2); return [tunnelK[i], high(i, k) > 6, high(i, -k) < 3, darkK[i] < 0.5]; }),
+      post: gap(["post", "house", "rock"]), bank: gap(["snowbank", "wall"]), floes: all, afloat, near,
+      clock: c0.every((v, i) => v === c2[i]), moves: Math.hypot(c1[0] - c0[0], c1[2] - c0[2]), low,
+      missing: ["snowCut", "snowSticks", "gallery", "galleryRoof", "galleryPosts", "melt", "meltFoam", "liftMasts", "liftChairs", "skis", "cairn"].filter((n) => !world.getObjectByName(n)),
+      train: !!life.train && !!RAIL.cross, trees: obstacles.filter((o) => o.kind === "tree" && groundY(o.x, o.z) > T.treeline + 8).length
+    };
+  });
+  expect(r).toMatchObject({ stage: true, sunNorth: true, gallery: [[1, true, true, true], [1, true, true, true]], clock: true, missing: [], train: true, trees: 0 });
+  expect(r.len).toBeGreaterThan(10500);
+  expect(r.sunLow).toBeLessThan(0.25);
+  for (const h of r.cuts) expect(h).toBeGreaterThan(0.75);
+  expect(r.post).toBeGreaterThan(5);
+  expect(r.bank).toBeGreaterThan(6.8);
+  expect(r.floes).toBeGreaterThan(150);
+  expect(r.afloat).toBe(r.floes);
+  expect(r.near).toBeGreaterThan(15);
+  expect(r.moves).toBeGreaterThan(5);
+  expect(r.low).toBeGreaterThan(0.2);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60); windNow = () => ({ x: 0, z: 0, ms: 0 }); life.animals.length = 0;
+    const drive = (n, v) => run(n, () => { const q = S[Math.min(M - 1, st.idx + 6)], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); const now = Math.hypot(st.vx, st.vz); input.gas = now < v ? 1 : 0; input.brake = now > v + 3 ? 1 : 0; });
+    const put = (i, turn, v) => { place(i); st.h = Math.atan2(S[i].tx, S[i].tz) + turn; st.vx = Math.sin(st.h) * v; st.vz = Math.cos(st.h) * v; repairCar(); };
+    // straight at a wall of snow, to both sides: it stops the car beside the road
+    const wall = [-1, 1].map((k) => { put(Math.round(0.527 * M), k * 1.2, 25); let far = 0; run(150, () => { input.steer = 0; input.gas = 1; input.brake = 0; far = Math.max(far, roadDist(st.x, st.z)); }); return far; });
+    // through a snow gallery and between the walls at speed: on the road, whole, the gallery's roof over the camera
+    const way = (a, b, v) => { put(Math.round(a * M), 0, v); const hp = carHealth(); let off = 0; for (let k = 0; k < 60 * 150 && st.idx < b * M; k++) { drive(1, v); off = Math.max(off, roadDist(st.x, st.z)); } return { there: st.idx >= b * M, off, whole: carHealth() === hp }; };
+    const snow = way(0.45, 0.565, 22), pins = way(0.33, 0.435, 11);
+    // through a stream: slower than on the dry road just before it, with a splash
+    const roll = (i) => { put(i, 0, 30); st.fordT = 0; input.gas = input.steer = input.brake = 0; const v = Math.hypot(st.vx, st.vz); let wet = 0; run(30, () => { if (st.fordT > 0) wet++; }); return [v - Math.hypot(st.vx, st.vz), wet]; };
+    const c = meltSpots[4].i, ford = roll(c - 2), dry = roll(c - 40);
+    const jumps = T.jumps.map((u) => { const c = Math.round(u * M); let air = 0; put(c - 25, 0, 30); for (let k = 0; k < 240; k++) { drive(1, 60); if (st.air) air += 1 / 60; } return air > 0.5 && st.idx > c + 10; });
+    input.gas = input.steer = input.brake = 0;
+    return { wall, snow, pins, ford, dry, jumps };
+  });
+  for (const w of d.wall) expect(w).toBeLessThan(9);
+  expect(d).toMatchObject({ snow: { there: true, whole: true }, pins: { there: true, whole: true }, jumps: [true, true] });
+  expect(d.snow.off).toBeLessThan(6);
+  expect(d.pins.off).toBeLessThan(7);
+  expect(d.ford[1]).toBeGreaterThan(0);
+  expect(d.dry[1]).toBe(0);
+  expect(d.ford[0]).toBeGreaterThan(d.dry[0] + 1);
+});
+
 test("Gränna: a summer morning stage from a castle on the hill down to lake Vättern, with balloons and a town of candy canes", async ({ page }) => {
   test.setTimeout(150000);
   await backTo(page, "Gränna");

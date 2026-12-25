@@ -107,7 +107,7 @@ function rivalAt(r) {
 // how far from the middle there is road to drive on, and how far a push may shove them: nothing gives beside a bridge,
 // in a tunnel, between snowbanks or on a causeway
 function rivalRoom(i) {
-  const shut = bridgeK[i] > 0 || tunnelK[i] || iceK[i] || darkK[i] > 0 || T.banks || T.surf || cityK[i];
+  const shut = bridgeK[i] > 0 || tunnelK[i] || iceK[i] || darkK[i] > 0 || T.banks || T.surf || cityK[i] || (T.cuts && Math.max(snowCut[0][i], snowCut[1][i]) > 0.3);
   return shut ? [W / 2 - 1.3, W / 2 - 1.1] : [W / 2 - 1, W / 2 + 1.5];
 }
 
@@ -197,6 +197,7 @@ function driveRival(r, users, R, lap, dt) {
   if (Math.abs(r.d) > W / 2 + 0.3) r.v -= r.v * 0.25 * dt; // on the verge
   const wave = T.surf ? surfAt(r.x, r.z, i) : null;
   if (wave) { r.v -= r.v * 0.5 * wave.k * dt; r.vd += 9 * wave.k * (wave.nx * S[i].nx + wave.nz * S[i].nz) * dt; }
+  if (T.melt && !r.air && meltAt(r.x, r.z, i)) r.v -= r.v * 0.8 * dt; // through the meltwater
   r.v = Math.max(-8, r.v);
   // across the road: it steers over as fast as its speed lets it
   const most = Math.min(3.4, Math.abs(r.v) * (r.v < 0 ? 0.4 : 0.22)), over = Math.max(-most, Math.min(most, (lane - r.d) * 1.7));

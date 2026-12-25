@@ -304,3 +304,7 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **One material for instances with and without a colour each crashes three.js r128** (`isInterleavedBufferAttribute` of null, only from the
   camera's place where both were drawn). It keeps the shader of the first one. Give every instanced mesh that shares a material colours
   (`setColorAt()`), and single meshes a material of their own.
+- **What stands beside the road needs one list of closed stretches.** Every new thing along the road (a tunnel's cutting, walls of snow, a
+  stream) had to be named in each place that puts down fences, homes, crowds, trees and animals. They now ask `shut` in `buildWorld()`; add to that.
+- **A low sun hangs in front of the fells.** The sun was drawn 600 m away, so at 11° it shone through a mountain behind it. For a sun low
+  enough to touch the land, draw it just within the camera's reach (900 m).

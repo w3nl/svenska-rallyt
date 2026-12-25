@@ -41,6 +41,7 @@ function coRead() {
   for (const u of T.jumps || []) mark("jump", u * n, u * n);
   for (const i of T.crossAt || []) mark("animals", i, i);
   for (const [a, b, , off] of T.surf || []) if (!off) mark("waves", a * n, b * n);
+  for (const [u] of T.melt || []) mark("ford", u * n, u * n);
   if (T.stage) out.push({ kind: "finish", from: len[T.fin], to: len[T.fin] });
   return out.sort((p, q) => p.from - q.from);
 }
@@ -81,6 +82,7 @@ const CO_ART = {
   ice: '<path d="M32 6v52M9.5 19l45 26M54.5 19l-45 26M25 10l7 7 7-7M25 54l7-7 7 7"/>',
   jump: '<path d="M4 54h22l12-14v14M34 26C42 14 50 16 56 26M56 14v12H44"/>',
   animals: '<path d="M32 8 60 56H4z"/><path d="M32 26v14M32 48v1"/>',
+  ford: '<path d="M32 4q-9 13-9 19a9 9 0 0 0 18 0q0-6-9-19zM4 46q7-12 14 0t14 0 14 0 14 0"/>',
   waves: '<path d="M4 24q7-12 14 0t14 0 14 0 14 0M4 40q7-12 14 0t14 0 14 0 14 0"/>',
   finish: '<path d="M14 58V8h38v26H14"/><path d="M14 8h13v13H14zM39 8h13v13H39zM27 21h12v13H27z" fill="currentColor" stroke="none"/>'
 };
