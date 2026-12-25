@@ -128,6 +128,18 @@ function chanSeal(c, of) {
 
 // Pressure ridges: at every jump on the ice a wall of slabs right across, on both sides of the road, and under the road's ramp the
 // ice pushed up
+// How high the flank of a ramp on the ice stands above the ice at (x, z), as placeRidges() draws it: full height up to the
+// snowbank, then down to the ice, so a car that goes over the bank rolls off it instead of falling through.
+function rampFlank(x, z, sm) {
+  for (const u of T.jumps) {
+    const c = Math.round(u * M), p = S[c]; if (!iceK[c] || Math.hypot(x - p.x, z - p.z) > 50) continue;
+    let best = 1e9, s = p;
+    for (let i = c - sm(JUMP_UP) - 1; i <= c + sm(JUMP_DOWN) + 1; i++) { const q = S[i], d = Math.hypot(x - q.x, z - q.z); if (d < best) { best = d; s = q; } }
+    const h = Math.max(0, s.y - FAIRWAY.y);
+    return h * Math.max(0, Math.min(1, 1 - (best - W / 2 - 6.6) / (2.8 + h * 1.3)));
+  }
+  return 0;
+}
 function* placeRidges(sm, add) {
   const r = ownRnd(T.seed + 95), slabs = [], y0 = FAIRWAY ? FAIRWAY.y : 0;
   const pos = [], idx = [];

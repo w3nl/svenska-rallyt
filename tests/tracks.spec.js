@@ -1092,6 +1092,13 @@ test("Haparanda: a 9 km winter stage over the frozen sea, from island to island,
     return { air, past: st.idx > c + 10 };
   }));
   for (const x of j) { expect(x.air).toBeGreaterThan(0.5); expect(x.past).toBe(true); }
+  // the ramps' flanks are solid: from the snowbank down to the ice without a step
+  const step = await page.evaluate(() => Math.max(...T.jumps.map((u) => Math.round(u * M)).filter((c) => iceK[c]).flatMap((c) => [-1, 1].map((k) => {
+    const at = (d) => groundY(S[c].x + S[c].nx * d * k, S[c].z + S[c].nz * d * k); let most = 0;
+    for (let d = W / 2 + 4; d < W / 2 + 20; d += 0.5) most = Math.max(most, Math.abs(at(d + 0.5) - at(d)));
+    return Math.abs(at(W / 2 + 18) - FAIRWAY.y) > 0.1 ? 9 : most;
+  }))));
+  expect(step).toBeLessThan(0.4);
 });
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
   test.setTimeout(120000);
@@ -1228,7 +1235,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, points: n, valley: n ? (far - near) / n : 0 };
   }));
   for (const x of r) {
-    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Öland's one bridge crosses a whole sound: it has a test of its own)
+    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(x.k === "haparanda" ? 0 : ["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Haparanda crosses a frozen sea on an ice road instead, Öland's one bridge crosses a whole sound: it has a test of its own)
     if (x.k !== "oland") for (const b of x.bridges) {
       expect(b.len, x.k).toBeLessThan(["goteborg", "stockholm"].includes(x.k) ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);

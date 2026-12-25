@@ -670,7 +670,7 @@ function* worldSteps(key) {
       if (k > 0) {
         const hl = Math.max(h, iceY + 2.2 * smooth(W / 2 + 6, W / 2 + 40, d));
         h = hl + (iceY - 0.6 - hl) * k;
-        if (!mesh) h = Math.max(h, chanOpen(x, z) ? iceY - 2.6 : iceY);
+        if (!mesh) h = Math.max(h, chanOpen(x, z) ? iceY - 2.6 : iceY + (T.ridges ? rampFlank(x, z, sm) : 0)); // (js/bothnia.js)
       }
     }
     if (d > 120) { const e = edgeOf(x, z, d); if (e > 0) h += edgeRock(x, z) * smooth(0, EDGE_BACK, e); }
