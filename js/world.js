@@ -139,7 +139,7 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], far: [], props: {}, nets: [] };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], work: [], far: [], props: {}, nets: [] };
   RAIL = null; surfSpots = [];
   const add = (o) => { world.add(o); return o; };
 
@@ -977,6 +977,7 @@ function* worldSteps(key) {
 
   if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr, dam }, add); // cows and horses behind a fence (js/animals.js)
   placeLived({ clear, keep, sm, crowdAt, wet }, add); // what makes towns, villages and farms lived in (js/village.js)
+  if (T.work) placeWork({ clear, keep, sm, crowdAt, wet, corr, dam }, add); // a tractor that ploughs (js/people.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -4150,7 +4151,7 @@ function ringWalk(cx, cz, R, v, a, o = {}) {
     if (p.dog) { const d = p.dog, s = Math.sin(p.face), c = Math.cos(p.face), x = p.x + s * 0.9 - c * 0.45, z = p.z + c * 0.9 + s * 0.45; d.g.position.set(x, groundY(x, z), z); d.g.rotation.y = p.face; d.legs.forEach((l, i) => (l.rotation.x = Math.min(1, sp / 0.5) * 0.45 * Math.sin(q * R * 6 + (i === 0 || i === 3 ? 0 : Math.PI)))); }
   };
 }
-function moveFolk(p, now) { p.go(now, p); if (p.o) { p.o.x = p.x; p.o.z = p.z; } }
+function moveFolk(p, now, cx, cz) { p.go(now, p, cx, cz); if (p.o) { p.o.x = p.x; p.o.z = p.z; } }
 const CAR_SHADE = 0.42, PEOPLE_FAR = 330; // a part of a car smaller than this (radius, m) throws no shadow; how far away the crowds are drawn
 // the spectators: right arm waving now and then, and when a car comes close both arms up and a little hop
 function posePeople(t, cx, cz) {
@@ -4163,17 +4164,17 @@ function posePeople(t, cx, cz) {
   L.list.forEach((p, i) => {
     const d = Math.hypot(p.x - cx, p.z - cz), quiet = p.go || p.calm, cheer = quiet ? 0 : Math.max(0, Math.min(1, (55 - d) / 20));
     const go = p.go && Math.hypot(p.x - px, p.z - pz) < 200;
-    if (go) { moveFolk(p, now); walked = true; }
+    if (go) { moveFolk(p, now, cx, cz); walked = true; }
     const hop = (p.hop = go ? p.lift : cheer * Math.max(0, Math.sin(t * 9 + p.ph)) * 0.22);
     // those with something else to do (on the market, on the ice, in the field) wave with one arm as you pass, if at all
-    const idle = p.arms ? p.arms : quiet ? (p.wave && d < 50 && p.calm ? 2.6 + 0.35 * Math.sin(t * 6 + p.ph) : 0.12) : p.flag ? 2.7 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
+    const idle = p.arms ? p.arms : quiet ? (!p.tool && (p.greet ? d < 80 : p.wave && d < 50) && p.calm ? 2.6 + 0.35 * Math.sin(t * 6 + p.ph) : 0.12) : p.flag ? 2.7 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
     const right = (p.right = idle + (2.75 + 0.35 * Math.sin(t * 11 + p.ph) - idle) * cheer);
     const left = (p.left = (p.arms || 0.12) + (2.75 + 0.35 * Math.sin(t * 11 + p.ph + 1.3) - 0.12) * cheer);
     const put = (m, y, sy, s) => { dummy.position.set(p.x, y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.set(s, sy, s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
     const hopping = hop > 0 || p.hopped || go;
     if (!L.legs) {
       const f = p.fig; f.m.geometry.attributes.iPose.setXYZ(f.j, left - 0.12, right - 0.12, hop / f.size);
-      if (go) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(f.size); dummy.updateMatrix(); f.m.setMatrixAt(f.j, dummy.matrix); f.m.geometry.attributes.iStep.setX(f.j, p.swing); }
+      if (go) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(f.size); dummy.updateMatrix(); f.m.setMatrixAt(f.j, dummy.matrix); f.m.geometry.attributes.iStep.setX(f.j, p.swing); f.m.geometry.attributes.iReach.setX(f.j, p.reach || 0); }
       if (hopping) { const s = T.winter ? 1.06 : 0.001, [hx, hy, hz] = f.top, c = Math.cos(p.face), n = Math.sin(p.face); put(L.hats, p.y + (hy + 0.015) * f.size + hop, s, s); L.hats.instanceMatrix.array[i * 16 + 12] += (hx * c + hz * n) * f.size; L.hats.instanceMatrix.array[i * 16 + 14] += (hz * c - hx * n) * f.size; }
     } else {
       const sx = Math.cos(p.face), sz = -Math.sin(p.face), sy = p.y + 1.5 * p.h + hop;
@@ -4188,7 +4189,7 @@ function posePeople(t, cx, cz) {
     }
     if (hopping) { p.hopped = hop > 0; moved = true; if (p.g) p.g.position.y = p.y + hop; }
   });
-  if (L.legs) L.arms.instanceMatrix.needsUpdate = true; else for (const m of L.figures) { m.geometry.attributes.iPose.needsUpdate = true; if (walked) m.instanceMatrix.needsUpdate = m.geometry.attributes.iStep.needsUpdate = true; }
+  if (L.legs) L.arms.instanceMatrix.needsUpdate = true; else for (const m of L.figures) { m.geometry.attributes.iPose.needsUpdate = true; if (walked) m.instanceMatrix.needsUpdate = m.geometry.attributes.iStep.needsUpdate = m.geometry.attributes.iReach.needsUpdate = true; }
   if (moved) (L.legs ? [L.legs, L.torso, L.heads, L.hats] : [L.hats]).forEach((m) => (m.instanceMatrix.needsUpdate = true));
 }
 
@@ -4357,7 +4358,8 @@ function stepLife(dt, t, cx, cz) {
   posePeople(t, cx, cz);
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
   if (life.dogs.length) stepDogs(t, cx, cz);
-  if (life.homes.length) stepHomes();
+  if (life.homes.length) { stepHomes(); stepPeople(dt, t, cx, cz); }
+  if (life.work.length) stepWork(); // (js/people.js)
   if (life.far.length) stepLived();
   if (life.swim.length) stepSwimmers(Date.now() / 1000);
   for (const fl of life.birds) {

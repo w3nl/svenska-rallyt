@@ -148,7 +148,7 @@ const LEVELS = {
   smaland: {
     name: "Småland", season: "sommar", seed: 11,
     desc: { nl: "Bossen, blauwe meren en rode huisjes", en: "Forests, blue lakes and red cottages", sv: "Skogar, blå sjöar och röda stugor" },
-    wild: { roe: 4, fallow: 2, fox: 3, hare: 4, boar: 2, lynx: 1 }, swans: 3, pasture: [[0.15, 1, "cow", 5], [0.72, -1, "horse", 4]],
+    wild: { roe: 4, fallow: 2, fox: 3, hare: 4, boar: 2, lynx: 1 }, swans: 3, pasture: [[0.15, 1, "cow", 5], [0.72, -1, "horse", 4]], work: [[0.3, -1]],
     route: [[300, -270, 70], [-220, -275, 90], [-420, -170, 70], [-360, -40, 40], [-430, 70, 45], [-310, 170, 40], [-380, 300, 45], [-130, 290, 60],
       [-75, 110, 19], [-25, 110, 19], [20, 300, 55], [260, 290, 60], [230, 150, 40], [380, 60, 50], [420, -130, 70]],
     river: { a: 0.05, off: -30, w: 5, col: 0x3f7fa6, bridge: "wood" },
@@ -185,7 +185,7 @@ const LEVELS = {
   dalarna: {
     name: "Dalarna", season: "host", seed: 63, houses: ["dala"],
     desc: { nl: "Rivierdal met stalen bruggen", en: "A river valley with steel bridges", sv: "Älvdal med stålbroar" },
-    wild: { bear: 1, lynx: 1, fox: 3, roe: 4, hare: 3 }, swans: 2, whooper: true, pasture: [[0.3, -1, "horse", 5]],
+    wild: { bear: 1, lynx: 1, fox: 3, roe: 4, hare: 3 }, swans: 2, whooper: true, pasture: [[0.3, -1, "horse", 5]], work: [[0.5, 1]],
     route: [[380, -260, 70], [-200, -280, 90], [-420, -150, 60], [-400, 230, 70], [-250, 300, 60], [-120, 200, 40], [-60, -80, 35],
       [60, -80, 35], [120, 200, 40], [250, 300, 60], [420, 220, 70], [430, -100, 60]],
     rise: (u) => 6 * Math.sin(u * Math.PI * 10 + 1) + 4 * Math.sin(u * Math.PI * 16),
@@ -361,7 +361,7 @@ LEVELS.roslagen = {
 LEVELS.osterlen = {
   name: "Österlen", season: "sommar", seed: 191, stage: true, samples: 3900,
   desc: { nl: "Gele koolzaadvelden, vakwerkboerderijen en de Oostzee", en: "Yellow rape fields, half-timbered farms and the Baltic", sv: "Gula rapsfält, korsvirkesgårdar och Östersjön" },
-  wild: { hare: 5, crane: 4, roe: 3, red: 2, fallow: 2, boar: 1 }, seals: 2, swans: 3, pasture: [[0.16, 1, "horse", 5], [0.36, -1, "cow", 6]],
+  wild: { hare: 5, crane: 4, roe: 3, red: 2, fallow: 2, boar: 1 }, seals: 2, swans: 3, pasture: [[0.16, 1, "horse", 5], [0.36, -1, "cow", 6]], work: [[0.55, 1], [0.08, -1]],
   sky: 0xbfdff4, fog: [260, 1100], hemi: [0xffffff, 0x6f8a45, 0.52], sun: [0xfff0cc, 0.78], sunAt: [-70, 52, -34], clouds: 0.4, dome: [0x3f86cc, 0xfff0c8],
   ground: 0x86b84e, road: 0x64646a,
   route: [[560, -1480, 0], [600, -1230, 80], [400, -1120, 60], [170, -1200, 60], [-60, -1060, 70], [-330, -1130, 60], [-600, -1010, 70], [-650, -760, 70],
@@ -409,7 +409,7 @@ LEVELS.tannforsen = {
 LEVELS.dalsland = {
   name: "Dalsland", season: "sommar", time: "schemer", seed: 263, stage: true, samples: 3900,
   desc: { nl: "Midzomernacht: over een smalle dam dwars door het meer", en: "Midsummer night: a narrow causeway right across the lake", sv: "Midsommarnatt: en smal vägbank tvärs över sjön" },
-  wild: { roe: 6, crane: 4, boar: 2, fox: 3, hare: 4, lynx: 1 }, swans: 6, pasture: [[0.06, -1, "cow", 6], [0.44, 1, "horse", 5], [0.7, -1, "cow", 6]],
+  wild: { roe: 6, crane: 4, boar: 2, fox: 3, hare: 4, lynx: 1 }, swans: 6, pasture: [[0.06, -1, "cow", 6], [0.44, 1, "horse", 5], [0.7, -1, "cow", 6]], work: [[0.2, 1]],
   sky: 0xd6a9b4, fog: [150, 900], hemi: [0xb9b6ee, 0x4a4a62, 0.5], sun: [0xff9d78, 0.42], sunAt: [30, 10, 95], lamps: 0.8,
   dome: [0x35468c, 0xffb27a], clouds: 0.35, gravel: true, road: 0x8d7f70, mark: 0xb9a78f, dust: 0xc4b199, mist: 0xf0dfe8,
   route: [[-840, -1360, 0], [-470, -1400, 60], [-320, -1270, 50], [-110, -1370, 45], [130, -1280, 50], [370, -1390, 60], [640, -1330, 60],
@@ -451,7 +451,7 @@ LEVELS.falun = {
 LEVELS.oland = {
   name: "Öland", season: "sommar", seed: 311, houses: ["red", "kalk"], stage: true, samples: 3900,
   desc: { nl: "Over de hoge brug naar het eiland van de molens", en: "Over the high bridge to the island of windmills", sv: "Över den höga bron till väderkvarnarnas ö" },
-  wild: { crane: 5, hare: 6, roe: 3, fallow: 2 }, seals: 3, swans: 4, pasture: [[0.38, 1, "cow", 6], [0.78, 1, "cow", 6]],
+  wild: { crane: 5, hare: 6, roe: 3, fallow: 2 }, seals: 3, swans: 4, pasture: [[0.38, 1, "cow", 6], [0.78, 1, "cow", 6]], work: [[0.55, -1]],
   sky: 0xb9d9f2, fog: [280, 1250], hemi: [0xf4f6ff, 0x9a9a72, 0.5], sun: [0xffe2b0, 0.8], sunAt: [-88, 34, -28], clouds: 0.35, dome: [0x4b90d2, 0xf6e4c6],
   ground: 0x8fb254, berm: 0xcfc7b0, road: 0x6c6c70, dust: 0xe2dac4,
   route: [[1300, 780, 0], [1230, 1040, 70], [960, 1020, 60], [900, 1410, 90], [280, 1450, 900], [-420, 1370, 80],

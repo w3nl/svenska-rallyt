@@ -106,6 +106,7 @@ function* placeHomes(list, keep, add) {
     // a bench and a bed of flowers along the gable that looks at the road
     if (!T.banks) { box(0.45, 0.06, 1.6, white, 4.65, 1.4, 0.45); box(0.06, 0.5, 1.6, white, 4.45, 1.4, 0.5); for (const a of [0.7, 2.1]) box(0.4, 0.45, 0.07, white, 4.65, a, 0); }
     if (!cold) { box(0.8, 0.14, 2.6, 0x4a3a2c, 4.7, -1.4, 0); for (let k = 0; k < 6; k++) blooms.push([...to(4.55 + (k % 2) * 0.3, -2.5 + k * 0.44), 0.1, n * 3 + k]); }
+    const folk = (p, a, o) => { const [x, z] = to(p, a); life.folk.push(Object.assign({ x, z, y: groundY(x, z), face: h.road + (own() - 0.5) * 0.7, flag: false, h: 0.95 + own() * 0.12, calm: true, home: true }, o)); };
     if (h.garden) {
       const F = h.front, B = -5, A0 = -3.2, A1 = -13, green = !cold && n % 3 === 1;
       for (const [p, a] of [[-2.5, -5.5], [-2.5, -10.5], [F - 2.5, -5.5], [F - 2.5, -10.5]]) keep.push({ x: to(p, a)[0], z: to(p, a)[1], r: 4.2 });
@@ -118,8 +119,7 @@ function* placeHomes(list, keep, add) {
         }
       }
       if (!T.treeline || groundY(...to(0, -11)) < T.treeline - 2) out.trees.push([...to(F - 1.9, -11), "fruit", 0.9 + own() * 0.25, own() * 6], [...to(-3, -11.2), "fruit", 0.85 + own() * 0.25, own() * 6]); // (none on the bare fell)
-      const folk = (p, a, o) => { const [x, z] = to(p, a); life.folk.push(Object.assign({ x, z, y: groundY(x, z), face: h.road + (own() - 0.5) * 0.7, flag: false, h: 0.95 + own() * 0.12, calm: true, home: true }, o)); };
-      folk(F - 1.3, -5.2 - own() * 1.5, { dogs: n % 2 === 0 });
+      if (n % 2 === 0) folk(F - 1.3, -5.2 - own() * 1.5, { dogs: true }); // (else somebody is at work there: placeLife())
       if (cold) { // a sledge, a lantern of snowballs with a light in it
         for (const k of [-0.2, 0.2]) box(1.1, 0.05, 0.04, 0xa8322a, 1, -6.2 + k, 0.02); box(0.9, 0.05, 0.5, wood, 1, -6.2, 0.16);
         const at = [F - 3, -8.4]; for (let k = 0; k < 4; k++) for (let j = 0; j < 7 - k * 2; j++) { const w = (j + k * 0.5) / (7 - k * 2) * 6.283, R = 0.36 - k * 0.1; put(new THREE.IcosahedronGeometry(0.13, 1), 0xf4f7fb, at[0] + Math.cos(w) * R, at[1] + Math.sin(w) * R, 0.12 + k * 0.2); }
@@ -152,13 +152,15 @@ function* placeHomes(list, keep, add) {
         if (n % 2) for (let k = 0; k < 4; k++) leaves.push([...to(-1.6 + k * 1.25, -12.2), 0.8 + own() * 0.3, own() * 6]);
       }
     }
+    const home = { x: h.x, z: h.z, small: null, near: null, far: null, plan: h, car };
+    placeLife(h, home, { folk, put, box, rod, strip, solid, add, own, white, path }); // what they do, their cat and their lamp (js/people.js)
     // each home: one mesh of small things, one of its paths
     const g = add(new THREE.Group()); g.name = "home"; g.position.set(h.x, y0, h.z);
     const mesh = (l, m, name) => { const o = new THREE.Mesh(mergeGeo(l), m); l.forEach(([e]) => e.dispose()); o.name = name; o.receiveShadow = true; g.add(o); return o; };
     mesh(ground, homeM.ground || (homeM.ground = mat(0xffffff, { vertexColors: true, tex: cold ? "snow" : "gravel", polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })), "homePath");
     const small = mesh(things, homeM.things || (homeM.things = mat(0xffffff, { vertexColors: true })), "homeThings"); small.castShadow = true;
     if (glow.length) mesh(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), "homeGlow");
-    const home = { x: h.x, z: h.z, small, near: null, far: null, plan: h, car };
+    home.small = small;
     if (car) {
       const y = groundY(car.x, car.z) + 0.05, stand = (o) => { o.position.set(car.x - h.x, y - y0, car.z - h.z); o.rotation.y = car.turn; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
       home.far = stand(new THREE.Mesh(plainCar(car.col), homeM.things)); home.far.name = "homeCarFar";
