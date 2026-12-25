@@ -220,6 +220,23 @@ function stormVoice(level, wave) {
   GV.g.gain.setTargetAtTime(level * (0.06 + 0.12 * gust), s, 0.4);
   GV.w.gain.setTargetAtTime(level * Math.max(0, Math.min(1, wave)) * 0.16, s, 0.12);
 }
+// the icebreaker (js/bothnia.js): its engines' deep hum and the ice that cracks and grinds along its hull
+let HV = null;
+function shipVoice(level) {
+  if (!AC) return;
+  if (!HV) {
+    if (level <= 0) return;
+    const n = AC.sampleRate * 4, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+    let b = 0, crack = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (Math.random() < 5 / AC.sampleRate) crack = 0.5 + Math.random() * 0.5; crack *= 0.9994; b = b * 0.98 + w * 0.02; d[i] = b * 4 + w * crack * 0.5 + 0.22 * Math.sin(i / AC.sampleRate * 2 * Math.PI * 46); }
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lo = AC.createBiquadFilter(); lo.type = "lowpass"; lo.frequency.value = 900;
+    const g = AC.createGain(); g.gain.value = 0;
+    src.connect(lo).connect(g).connect(fxBus); src.start();
+    HV = { g };
+  }
+  HV.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.35, AC.currentTime, 0.2);
+}
 function trainVoice(level) {
   if (!AC) return;
   if (!NV) {

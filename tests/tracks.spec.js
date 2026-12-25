@@ -1037,6 +1037,69 @@ test("Gränna: a summer morning stage from a castle on the hill down to lake Vä
   expect(d.close).toBeLessThan(3.5);
 });
 
+test("Haparanda: a 9 km winter stage over the frozen sea, from island to island, over pressure ridges and beside an icebreaker", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.evaluate(() => setLevel("haparanda", true));
+  for (const [lang, text] of [
+    ["nl", "Over de bevroren zee, naast een ijsbreker"],
+    ["sv", "Över det frusna havet bredvid en isbrytare"],
+    ["en", "Over the frozen sea beside an icebreaker"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const runs = []; for (let i = 0; i < M; i++) if (iceK[i] && !iceK[i - 1]) { let n = 0; while (iceK[i + n]) n++; runs.push([i, i + n]); }
+    const step = T.len / T.fin, ramp = (i) => T.jumps.some((u) => Math.abs(i - u * M) * step < 34);
+    const flat = runs.every(([a, b]) => S.slice(a, b).every((s, j) => ramp(a + j) || Math.abs(s.y - FAIRWAY.y) < 0.1));
+    // the channel: over ice all the way, clear of the road and of everything you can hit
+    const on = FAIRWAY.pts.filter((p) => p.s > 20 && p.s < FAIRWAY.len - 20);
+    return {
+      stage: T.stage, len: T.len, runs: runs.length, ice: runs.reduce((n, [a, b]) => n + b - a, 0) * step, flat,
+      road: Math.min(...on.map((p) => roadDist(p.x, p.z))), hit: obstacles.filter((o) => chanD(o.x, o.z) < CHAN_HALF + 1).length,
+      wide: on.filter((p) => ![-1, 1].every((k) => iceAt(p.x + p.tz * 20 * k, p.z - p.tx * 20 * k))).length,
+      ridge: T.jumps.map((u) => { const s = S[Math.round(u * M)]; return obstacles.filter((o) => o.kind === "rock" && Math.hypot(o.x - s.x, o.z - s.z) < 150).length; }),
+      block: obstacles.filter((o) => o.kind === "rock" && roadDist(o.x, o.z) < W / 2 + 3.5 + o.r).length, seals: life.seals.length
+    };
+  });
+  expect(r).toMatchObject({ stage: true, runs: 3, flat: true, hit: 0, block: 0, wide: 0 });
+  expect(r.len).toBeGreaterThan(9000);
+  expect(r.ice).toBeGreaterThan(3500);
+  expect(r.road).toBeGreaterThan(40);
+  expect(r.road).toBeLessThan(80); // near enough to see the ship from the car
+  for (const n of r.ridge.slice(0, 3)) expect(n).toBeGreaterThan(20);
+  expect(r.seals).toBeGreaterThan(2);
+  // by the race clock: whole ice before the bow, open water behind it, where a car sinks and comes back on the road
+  const w = await page.evaluate(() => {
+    startRace(true); run(4 * 60);
+    const at = (d) => { const p = chanPos(shipAt(raceSec()) + d); return { ice: iceAt(p.x, p.z), water: waterAt(p.x, p.z) !== null, p }; };
+    const s0 = shipAt(raceSec()), a = at(SHIP_BOW + 15), b = at(-80);
+    st.x = a.p.x; st.z = a.p.z; st.vx = st.vz = 0; st.idx = nearest(st.x, st.z, 0, M); run(1); const before = !!st.sunk;
+    const q = chanPos(shipAt(raceSec()) - 80); st.x = q.x; st.z = q.z; st.idx = nearest(st.x, st.z, 0, M); run(1); const behind = !!st.sunk;
+    run(6 * 60);
+    return { before, behind, ice: [a.ice, b.ice], water: [a.water, b.water], back: !st.sunk && roadDist(st.x, st.z) < W / 2, on: (shipAt(raceSec()) - s0) / SHIP_MS, near: (render(1, 1 / 60), FAIRWAY.ship.position.distanceTo(new THREE.Vector3(chanPos(shipAt(raceSec())).x, FAIRWAY.y, chanPos(shipAt(raceSec())).z))) };
+  });
+  expect(w).toMatchObject({ before: false, behind: true, ice: [true, false], water: [false, true], back: true });
+  expect(w.on).toBeGreaterThan(5.5);
+  expect(w.near).toBeLessThan(1);
+  // over every ridge the car flies and lands on the road
+  const j = await page.evaluate(() => T.jumps.map((u) => {
+    const c = Math.round(u * M), s = S[c - 25]; place(c - 25); st.vx = s.tx * 30; st.vz = s.tz * 30;
+    let air = 0;
+    run(200, () => { const q = S[Math.min(M - 1, st.idx + 8)]; let e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; e = Math.atan2(Math.sin(e), Math.cos(e)); input.steer = Math.max(-1, Math.min(1, e * 3)); input.gas = 1; if (st.air) air += 1 / 60; });
+    input.gas = 0; input.steer = 0;
+    return { air, past: st.idx > c + 10 };
+  }));
+  for (const x of j) { expect(x.air).toBeGreaterThan(0.5); expect(x.past).toBe(true); }
+  // the ramps' flanks are solid: from the snowbank down to the ice without a step
+  const step = await page.evaluate(() => Math.max(...T.jumps.map((u) => Math.round(u * M)).filter((c) => iceK[c]).flatMap((c) => [-1, 1].map((k) => {
+    const at = (d) => groundY(S[c].x + S[c].nx * d * k, S[c].z + S[c].nz * d * k); let most = 0;
+    for (let d = W / 2 + 4; d < W / 2 + 20; d += 0.5) most = Math.max(most, Math.abs(at(d + 0.5) - at(d)));
+    return Math.abs(at(W / 2 + 18) - FAIRWAY.y) > 0.1 ? 9 : most;
+  }))));
+  expect(step).toBeLessThan(0.4);
+});
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
   test.setTimeout(120000);
   await backTo(page, "Arjeplog");
@@ -1172,7 +1235,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, points: n, valley: n ? (far - near) / n : 0 };
   }));
   for (const x of r) {
-    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Öland's one bridge crosses a whole sound: it has a test of its own)
+    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(x.k === "haparanda" ? 0 : ["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Haparanda crosses a frozen sea on an ice road instead, Öland's one bridge crosses a whole sound: it has a test of its own)
     if (x.k !== "oland") for (const b of x.bridges) {
       expect(b.len, x.k).toBeLessThan(["goteborg", "stockholm"].includes(x.k) ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);

@@ -321,3 +321,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A flat side cut into long, thin triangles shows it as soon as it bends.** Halving the longest edges keeps the thin ones thin, and over
   *Igelkott*'s swelling wings they caught the light as scratches. Cut a side that must bend along a grid (`gridGeo()`), and give slivers
   their neighbour's direction. And look for a stray black band in the picture: `profileZ()` gives ±1e9 for a height outside the profile.
+- **What moves by the clock and changes the ground must not change what is built.** The icebreaker's channel is water behind the ship and ice
+  before it. A level is built at any moment, so while it is built the whole channel counts as water; else each player's huts and seals
+  would stand somewhere else, and their obstacles' numbers would differ.

@@ -30,8 +30,9 @@ it, and change both.
 | `granna` | Gränna | `roe` `fallow` `fox` `hare` `boar` `lynx` `swan` | yes | as in Småland: fallow deer [15], boar [16], lynx [13]; no seals in a lake |
 | `gotakanal` | Göta kanal | `roe` `fox` `hare` `boar` `crane` `swan` | yes | northern Götaland: boar [16]; no lynx or fallow deer looked up there |
 | `riksgransen` | Riksgränsen | `arcticfox` `fox` `hare` | yes | in the same municipality as Abisko: arctic foxes in its fells, few [9] |
+| `haparanda` | Haparanda | `fox` `hare` `lynx` `seal` | yes | lynx nearly everywhere [13], grey seals in the whole Baltic [17]; no wolf [11] |
 
-Red foxes, mountain hares (`hare`), roe deer (but for the far north, so not in Abisko, Kiruna, Riksgränsen or Arjeplog), cranes and mute swans (`swan`)
+Red foxes, mountain hares (`hare`), roe deer (but for the far north, so not in Abisko, Kiruna, Riksgränsen, Arjeplog or Haparanda), cranes and mute swans (`swan`)
 live in most of Sweden and have no note of their own. `whooper` is the whooper swan of the northern lakes. Bears are only on summer and
 autumn levels: they sleep in winter. Looked up in December 2026; not found in a source, so left out: foxes and hares on Gotland.
 
