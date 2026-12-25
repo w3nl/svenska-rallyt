@@ -27,9 +27,7 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 
 ### Tracks
 
-New levels, each with something no other level has:
-
-- **The Bay of Bothnia between Luleå and Haparanda** *(next)*: a winter stage in the blue hour, out over the frozen sea. An ice road from island to island, pressure ridges that lift the ice into ramps, an icebreaker cutting an open channel beside the road, and fishing huts and red cottages on the shores. New: the icebreaker by the race clock, the open channel, the ridges.
+The list of new levels is empty: all twenty-five places we picked are built. A new one should have something no other level has.
 
 And for the levels there are:
 
@@ -95,6 +93,7 @@ And for the levels there are:
 - **Gränna on a summer morning**, a point-to-point stage along lake Vättern: from the shell of a castle on the edge of the hill, down a ladder of hairpins with hot-air balloons over the lake (`balloons`), past pear `orchards` and the meadow the balloons rise from, through a town of candy canes (`candy`) to the harbour and its ferry to the long island (`isle`): `js/vattern.js`.
 - **Riksgränsen under the midnight sun**, a point-to-point stage at midnight in June: beside the ore railway and up onto the bare fell, between walls of old snow (`cuts`), through snow galleries open to the low sun (`galleries`), on a causeway over a black lake with ice floes (`floes`), through `melt`water on the road, to the chairlift (`lift`) and the yellow border cairn (`cairn`): `js/midnight.js`.
 - **The Göta canal at Berg on a summer day**, a lap: up beside a staircase of seven locks with a boat that climbs it, over lifting bridges that open for steamers and yachts in the menu but stay down in a race (nobody should lose one by waiting for a boat), and under an aqueduct that carries the canal over the road (`canal`, `js/canal.js`).
+- **The Bay of Bothnia in the blue hour**, a winter stage from Luleå's coast to Haparanda: an ice road over the frozen sea from island to island, pressure ridges the road jumps over, and an icebreaker that cuts its channel beside the road by the race clock (`channel`, `ridges`, `js/bothnia.js`).
 - **Tunnels** with an echo: `tunnels`, `tunnelEcho()`. **Waterfalls**, also a frozen one: `falls`.
 - **Rain and a misty, overcast dusk**: `rain`, `overcast`.
 - **More animals**: foxes, hares, rabbits, deer, boar, lynxes, wolves, bears, cranes, cows, horses and goats in their fields, swans, seals and gulls: `js/animals.js`.

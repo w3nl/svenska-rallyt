@@ -1376,6 +1376,10 @@ function render(alpha, real) {
     const Z = life.train, on = Z && (mode === "race" || mode === "watch" || film);
     trainVoice(on ? Z.near : 0); if (on && Z.blow) sfx("horn");
   }
+  if (typeof shipVoice === "function" && typeof FAIRWAY !== "undefined") {
+    const on = FAIRWAY && (mode === "race" || mode === "watch" || film);
+    shipVoice(on ? FAIRWAY.near : 0); if (on && FAIRWAY.blow) sfx("horn");
+  }
   if (typeof stormVoice === "function" && typeof life !== "undefined") stormVoice(T.storm && (mode === "race" || mode === "watch" || film) ? 1 : 0, life.surfNear || 0);
   countFps(real);
   if (typeof stepSight === "function") stepSight();
@@ -1409,7 +1413,7 @@ function mapFit(cv) {
   });
   // the water under the road: the river (its line, as wide as it is) and the lakes; and the bridges over it
   const water = new Path2D(), lakeP = new Path2D(), brid = new Path2D();
-  if (typeof riverLine !== "undefined" && (riverLine || T.canal)) (riverLine || CANAL).pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
+  if (typeof riverLine !== "undefined" && (riverLine || T.canal || T.channel)) (riverLine || CANAL || FAIRWAY).pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
   if (!T.winter) for (const l of lakes) { const [a, b] = mapView.f(l.x, l.z); lakeP.moveTo(a + l.r * k * dpr, b); lakeP.arc(a, b, l.r * k * dpr, 0, Math.PI * 2); }
   if (typeof bridgeK !== "undefined") S.forEach((s, i) => {
     if (!bridgeK[i] || !bridgeK[(i + 1) % M]) return;

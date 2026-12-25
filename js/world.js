@@ -140,7 +140,7 @@ function* worldSteps(key) {
   const snowWalls = []; // round the ice fishers
   clearSight();
   life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], work: [], far: [], props: {}, nets: [] };
-  RAIL = null; surfSpots = []; meltSpots = []; CANAL = null;
+  RAIL = null; surfSpots = []; meltSpots = []; CANAL = null; FAIRWAY = null;
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -349,15 +349,17 @@ function* worldSteps(key) {
   if (bigLake) {
     const L = bigLake, i0 = Math.round(L.from * M), i1 = Math.round(L.to * M), mi = sm(L.w * 0.6), spine = [];
     for (let i = i0 + mi; i <= i1 - mi; i += 3) spine.push(S[i]);
-    iceY = S[Math.round((i0 + i1) / 2)].y - (open ? DAM_UP : 0.02);
+    iceY = S[Math.round((L.level ?? (L.from + L.to) / 2) * M)].y - (open ? DAM_UP : 0.02);
     const ss = (a, b, v) => smooth01((v - a) / (b - a)), R0 = L.w * 1.35;
-    const x0 = Math.min(...spine.map((s) => s.x)) - R0, x1 = Math.max(...spine.map((s) => s.x)) + R0;
-    const z0 = Math.min(...spine.map((s) => s.z)) - R0, z1 = Math.max(...spine.map((s) => s.z)) + R0;
     // islands: off the road, on either side of the lake's middle
     for (const [f, side] of L.isles || [[0.3, 1], [0.7, -1]]) {
       const s = spine[Math.round(f * (spine.length - 1))], o = (L.w * 0.45 + rnd() * L.w * 0.15) * side;
       lakeIsles.push({ x: s.x + s.nx * o, z: s.z + s.nz * o, r: 16 + rnd() * 12 });
     }
+    const lands = (L.lands || []).map(([x, z, r]) => ({ x, z, r })); // islands the road runs over
+    if (T.channel) { chanLay(iceY); spine.push(...FAIRWAY.pts); } // the lake (here a frozen sea) reaches out along the icebreaker's channel (js/bothnia.js)
+    const box = (k, f, d) => f(...spine.map((s) => s[k])) + d;
+    const x0 = box("x", Math.min, -R0), x1 = box("x", Math.max, R0), z0 = box("z", Math.min, -R0), z1 = box("z", Math.max, R0);
     lakeOut = (x, z) => {
       if (x < x0 || x > x1 || z < z0 || z > z1) return 1e9;
       let b = 1e18;
@@ -368,6 +370,7 @@ function* worldSteps(key) {
       let k = 1 - ss(-45, 0, lakeOut(x, z));
       if (k <= 0) return 0;
       for (const is of lakeIsles) k *= ss(is.r * 0.5, is.r + 22, Math.hypot(x - is.x, z - is.z));
+      for (const is of lands) k *= ss(is.r - 28, is.r + 10, Math.hypot(x - is.x, z - is.z) + 7 * Math.sin(x * 0.05) * Math.cos(z * 0.043));
       const d = trackDist(x, z); // beside the road before and after the lake, the land stays
       if (ni < i0 - sm(20) || ni > i1 + sm(20)) k *= ss(35, 90, d);
       return k;
@@ -583,6 +586,7 @@ function* worldSteps(key) {
     if (T.sea && offshore(x, z) > 0 && groundY(x, z) < seaY - 0.3) return seaY;
     if (open && lakeK(x, z) > 0 && groundY(x, z) < iceY - 0.3) return iceY;
     if (river && riverAt(x, z) < river.w + 0.5) return ry;
+    if (FAIRWAY) return chanOpen(x, z) ? FAIRWAY.y : null;
     if (CANAL) return canalWater(x, z);
     return null;
   };
@@ -666,7 +670,7 @@ function* worldSteps(key) {
       if (k > 0) {
         const hl = Math.max(h, iceY + 2.2 * smooth(W / 2 + 6, W / 2 + 40, d));
         h = hl + (iceY - 0.6 - hl) * k;
-        if (!mesh) h = Math.max(h, iceY);
+        if (!mesh) h = Math.max(h, chanOpen(x, z) ? iceY - 2.6 : iceY);
       }
     }
     if (d > 120) { const e = edgeOf(x, z, d); if (e > 0) h += edgeRock(x, z) * smooth(0, EDGE_BACK, e); }
@@ -728,10 +732,11 @@ function* worldSteps(key) {
     iceAt = () => false;
     iceMap = yield* openLake({ dam, lakeK, openK, iceY, w: T.lake.w, isles: lakeIsles, keep }, add);
   } else if (lakeK) {
-    iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY;
-    const G2 = 8, xs = [], zs = [];
+    iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY && !chanOpen(x, z);
+    const G2 = FAIRWAY ? 14 : 8, xs = [], zs = [];
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let i = 0; i < M; i += 6) { const s = S[i]; if (lakeK(s.x, s.z) > 0 || iceK[i]) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); } }
+    if (FAIRWAY) for (const s of FAIRWAY.pts) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
     x0 -= T.icelake.w * 1.4; x1 += T.icelake.w * 1.4; z0 -= T.icelake.w * 1.4; z1 += T.icelake.w * 1.4;
     for (let x = x0; x <= x1; x += G2) xs.push(x);
     for (let z = z0; z <= z1; z += G2) zs.push(z);
@@ -760,6 +765,7 @@ function* worldSteps(key) {
     const pts = [];
     for (let z = z0; z <= z1; z += 12) for (let x = x0; x <= x1; x += 12) if (iceAt(x, z)) pts.push([x, z]);
     iceMap = { pts, cell: 12 };
+    if (FAIRWAY) { for (const p of FAIRWAY.pts) keep.push({ x: p.x, z: p.z, r: CHAN_HALF + 5 }); yield* placeChannel(add); }
   } else iceAt = () => false;
 
   // a waterfall (T.falls { bridge, up, h }): beside the river, `up` metres upstream of the level's bridge number
@@ -937,7 +943,7 @@ function* worldSteps(key) {
   const span = sm(38), bend = (i) => { const a = S[(i - sm(15) + M) % M], b = S[(i + sm(15)) % M]; return Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); };
   const spots = T.stage ? [[sm(3), 0], [T.fin - sm(32), 0]] : [[M - sm(35), 0]], taken = (i) => spots.some(([a]) => Math.min(Math.abs(a - i), M - Math.abs(a - i)) < M * 0.12);
   // a crowd on both sides of every jump, along where the cars fly past and land
-  for (const u of T.jumps || []) if (!dam[Math.round(u * M)]) spots.push([Math.round(u * M) - sm(6), 0]); // (nobody stands on a causeway)
+  for (const u of T.jumps || []) if (!dam[Math.round(u * M)] && !iceK[Math.round(u * M)]) spots.push([Math.round(u * M) - sm(6), 0]); // (nobody stands on a causeway or between the ice road's snowbanks)
   for (let n = 0; n < 3; n++) {
     let best = -1, bv = 0;
     for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
@@ -1309,6 +1315,8 @@ function* worldSteps(key) {
     poleRow(twigs, [[new THREE.CylinderGeometry(0.04, 0.05, 1.7, 4), mat(0x5a4030), 0.85], [spruceGeo(-0.55, 0.75, 0.46, 5, 7, 12), leafMat("spruce", 0xffffff, { sway: 0 }), 1.05]], 0.3);
   }
 
+  if (T.ridges) yield* placeRidges(sm, add); // (js/bothnia.js)
+
   // lupins along the verge and tufts of grass (summer); how many depends on the quality setting, so they draw from
   // rnd() and then put its seed back: everything placed after them (hay bales, spectators, …) stands in the same
   // place for every player, whatever their quality, and the obstacles are numbered the same for knocks shared in a room
@@ -1626,6 +1634,7 @@ function* worldSteps(key) {
   obstacles.push(...snowWalls); // after all others, so theirs keep the numbers they had (a knock is shared by number)
   if (T.swans || T.seals) yield* placeSwimmers(add);
   if (T.wild) yield* placeWild({ sm, wet, corr: shut, dam, free });
+  if (FAIRWAY) { FAIRWAY.set = true; stepChannel(chanTime(), 1e9, 1e9); } // from here on only what the ship has cut is water
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
 }
@@ -4426,7 +4435,7 @@ function buildBirdsAndClouds(add) {
     }
   }
   const n = Math.round((T.clouds || 0) * [14, 22, 32][q]);
-  const col = T.stars ? 0x39425a : T.overcast ? 0x7d8c99 : T.lamps ? 0xf3b796 : T.winter ? 0xe6eaf0 : 0xffffff;
+  const col = T.cloudCol || (T.stars ? 0x39425a : T.overcast ? 0x7d8c99 : T.lamps ? 0xf3b796 : T.winter ? 0xe6eaf0 : 0xffffff);
   const kinds = cloudSprites().map((map) => new THREE.SpriteMaterial({ map, color: col, fog: false, transparent: true, depthWrite: false, opacity: T.stars ? 0.55 : T.overcast ? 0.8 : 0.95 }));
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(), sc = 90 + Math.random() * 130;
@@ -4508,6 +4517,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.balloons) stepBalloons(now);
   if (life.lift) stepLift(now);
   if (CANAL) stepCanal(canalTime());
+  if (FAIRWAY) stepChannel(chanTime(cx, cz), cx, cz);
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);
   if (life.fires) stepFires(t);

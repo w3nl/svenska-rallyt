@@ -89,6 +89,7 @@ const TIMES = {
 // cuts [[from, to, side, height], …] (the road cut through old snow, a wall `height` metres high beside it; side 0: both), galleries
 // [[from, to, side], …] (snow galleries, the snow leaning on that side, open on the other), melt [[u, side], …] (meltwater over the
 // road), floes (ice floes on the lakes), lift [u, side, metres] (a chairlift), cairn (the border cairn at the finish): js/midnight.js,
+// channel { line, from } (an icebreaker's channel through an icelake), ridges (pressure ridges at the jumps on the ice), cloudCol: js/bothnia.js,
 // banks (high ploughed snowbanks along the whole road that a car can lean on), fires (a bonfire behind every crowd), torches
 // [[from, to], …] (little flames on both sides, along the ice road), timber [[u, side], …] (stacks of logs): js/winter.js,
 // wild { kind: groups, … } (wild animals beside the road; only what really lives there, see docs/wildlife.md), elk: false (no moose
@@ -613,6 +614,22 @@ LEVELS.gotakanal = {
   hills: 16, pines: 0.35, forest: 0.8, groves: [[0.15, 0.27], [0.38, 0.52], [0.6, 0.71], [0.8, 0.96]], crossing: 0.8, wind: [240, 4],
   sea: true, shore: true, coast: 70, seaCol: 0x3f7f9c, boathouses: true, village: [[0.125, 0.15, 1], [0.245, 0.27, 1]], crowds: [[0.306, -1]], jumps: [0.862], walls: [[0.03, 0.045, -1], [0.62, 0.64, 1], [0.95, 0.965, 1]],
   canal: { line: [[1800, 90, 0], [1150, -20, 300], [620, 20, 300], [200, 0, 300], [-300, 0, 300], [-1900, -80, 0]], top: 18.9, low: 0, locks: [18, 26], n: 7, open: [0, 3] }
+};
+// The Bay of Bothnia in the blue hour of a winter afternoon: a point-to-point stage from the coast by Luleå out over the frozen sea,
+// from island to island on the ice road, over pressure ridges and beside an icebreaker that cuts its channel, to Haparanda
+LEVELS.haparanda = {
+  name: "Haparanda", season: "vinter", time: "schemer", seed: 419, houses: ["red", "timber"], stage: true, samples: 3700,
+  desc: { nl: "Over de bevroren zee, naast een ijsbreker", en: "Over the frozen sea beside an icebreaker", sv: "Över det frusna havet bredvid en isbrytare" },
+  wild: { fox: 4, hare: 6, lynx: 1 }, seals: 4,
+  sky: 0x7f9ad0, fog: [230, 1150], hemi: [0x9db4ee, 0x56618e, 0.6], sun: [0xc2b4ec, 0.4], sunAt: [70, 20, -85], lamps: 0.9, clouds: 0.3, dome: [0x15265c, 0x9a9fd0], fair: true, cloudCol: 0xb3a6cf, ground: 0xdde6f6, road: 0xa9a8b2,
+  route: [[-260, -1560, 0], [-20, -1760, 60], [240, -1700, 50], [300, -1500, 50], [540, -1440, 50], [620, -1650, 55], [860, -1660, 60], [930, -1400, 60], [700, -1270, 50], [740, -1080, 50], [960, -960, 60], [860, -770, 90], [560, -720, 140], [640, -430, 110], [430, -330, 55], [530, -170, 60], [300, 20, 90], [-60, -70, 260], [-420, -20, 220], [-760, 40, 110], [-700, 330, 120], [-470, 360, 55], [-470, 560, 55], [-180, 530, 120], [120, 650, 150], [390, 570, 120], [560, 790, 100], [430, 1010, 60], [150, 950, 50], [60, 1160, 50], [340, 1240, 50], [620, 1160, 60], [820, 1330, 60], [640, 1530, 60], [360, 1430, 50], [110, 1560, 50], [-140, 1400, 50], [-420, 1500, 0]],
+  // through the coast's forest down to the ice, a hill on each of the two islands, and up into the forest again on the far shore
+  rise: (u) => 8 + 11 * smooth01((u - 0.07) / 0.08) - 18 * smooth01((u - 0.185) / 0.07) + 5 * smooth01((u - 0.343) / 0.01) * (1 - smooth01((u - 0.36) / 0.01)) + 5 * smooth01((u - 0.547) / 0.012) * (1 - smooth01((u - 0.566) / 0.012)) +
+    17 * smooth01((u - 0.725) / 0.08) - 13 * smooth01((u - 0.89) / 0.08) + 1.5 * Math.sin(u * Math.PI * 40) * (1 - smooth01((u - 0.2) / 0.02) + smooth01((u - 0.74) / 0.02)),
+  hills: 22, pines: 0.75, forest: 1, wind: [40, 6], walls: [], crossing: 0.6,
+  icelake: { from: 0.262, to: 0.712, w: 330, level: 0.42, isles: [[0.08, 1], [0.42, 1], [0.8, -1]], lands: [[480, -250, 130], [-480, 455, 160]] },
+  channel: { line: [[-1100, -650, 0], [290, -570, 240], [270, -60, 140], [-70, -137, 200], [-430, -88, 200], [-1500, -190, 0]], from: 250 }, ridges: true, jumps: [0.312, 0.45, 0.617, 0.892],
+  village: [[0.006, 0.03, 1], [0.006, 0.03, -1], [0.55, 0.575, -1]], torches: [[0.59, 0.61], [0.625, 0.685]]
 };
 const OLD_LEVEL = { sommar: "smaland", vinter: "varmland", fjall: "jamtland", host: "dalarna" };
 
