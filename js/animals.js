@@ -27,6 +27,38 @@ function canine(c, l, d, t, bushy, snout, ear) {
     head, at: [0, 0.66, 0.36], leg: [leg(0), leg(1)], legs: [[-0.08, 0.44, 0.27], [0.08, 0.44, 0.27], [-0.08, 0.44, -0.32], [0.08, 0.44, -0.32]]
   };
 }
+// a dog: the same animal with the curled tail of a spitz, a part of its own so that it can wag
+function hound(c, l, d, t) {
+  const q = canine(c, l, d, t, 1, 0.13, 0.11); q.body = q.body.slice(0, 3);
+  q.tail = [[new THREE.TorusGeometry(0.1, 0.045, 7, 12, 4.4).rotateZ(-1.1).rotateY(Math.PI / 2).translate(0, 0.09, 0.02), c], [ball(0.05, 0.05, 0.05, 0, 0.1, 0.1, 8), t]];
+  return q;
+}
+// Dogs among the spectators and beside the farmers (life.dogs), one with every ninth who has room for it: always on the
+// same side of the fence as its people, so no car can reach one. It wags its tail, looks at a car that comes by and bounces.
+const DOG_FAR = 140;
+function crowdDogs(list, add) {
+  life.dogs = [];
+  list.forEach((p, i) => {
+    if (p.go || (p.o ? !p.dogs : i % 9 !== 4)) return; // (those on the market have their own: marketFolk())
+    const c = Math.cos(p.face), s = Math.sin(p.face), n = life.dogs.length;
+    for (const k of [1, -1]) {
+      const x = p.x + c * 0.62 * k + s * 0.15, z = p.z - s * 0.62 * k + c * 0.15;
+      if (list.some((q) => q !== p && Math.hypot(q.x - x, q.z - z) < 0.75) || life.dogs.some((d) => Math.hypot(d.x - x, d.z - z) < 0.9)) continue;
+      const d = beastGroup("dog" + n % DOGS.length, DOGS[n % DOGS.length], 0, 0, 0.85 + (i * 7 % 5) * 0.06), y = groundY(x, z);
+      d.g.name = "dog"; d.g.position.set(x, y, z); d.g.rotation.y = p.face + ((i % 5) - 2) * 0.25; add(d.g);
+      life.dogs.push(Object.assign(d, { x, y, z, ph: i * 2.399, p })); return;
+    }
+  });
+}
+function stepDogs(t, cx, cz) {
+  for (const d of life.dogs) {
+    d.g.visible = Math.hypot(d.x - camera.position.x, d.z - camera.position.z) < DOG_FAR; if (!d.g.visible) continue;
+    const glad = Math.max(0, Math.min(1, (45 - Math.hypot(d.x - cx, d.z - cz)) / 20)), to = Math.atan2(cx - d.x, cz - d.z) - d.g.rotation.y, idle = 0.5 * Math.sin(t * 0.5 + d.ph);
+    d.tail.rotation.z = Math.sin(t * (7 + 7 * glad) + d.ph) * (0.25 + 0.3 * glad);
+    d.head.rotation.y = idle + (Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(to), Math.cos(to)))) - idle) * glad;
+    const up = glad * Math.max(0, Math.sin(t * 10 + d.ph)); d.g.position.y = d.y + up * 0.1; d.g.rotation.x = -up * 0.16;
+  }
+}
 // a hare or a rabbit: c its coat, l its belly, ear how long its ears are
 function hare(c, l, ear) {
   const e = 0x2c241e, head = [[ball(0.062, 0.068, 0.09, 0, 0.04, 0.05, 10), c], [ball(0.04, 0.038, 0.04, 0, 0.02, 0.125, 8), l]];
@@ -149,7 +181,7 @@ function beastShape(kind, d, n) {
   const key = kind + n + (T.winter ? "w" : T.autumn ? "a" : "");
   if (!SHAPES[key]) { const q = d.make(n); const first = q.body[0][0].index.count, body = mergeGeo(q.body);
     if (q.paint) { const p = body.attributes.position, c = body.attributes.color, k = new THREE.Color(); for (let i = 0; i < first; i++) { const w = q.paint(p.getX(i), p.getY(i), p.getZ(i)); if (w != null) { k.setHex(w); c.setXYZ(i, k.r, k.g, k.b); } } } // (the trunk only: it comes first)
-    SHAPES[key] = { body, head: mergeGeo(q.head), leg: q.leg, legs: q.legs, at: q.at }; }
+    SHAPES[key] = { body, head: mergeGeo(q.head), leg: q.leg, legs: q.legs, at: q.at, tail: q.tail && mergeGeo(q.tail) }; }
   return SHAPES[key];
 }
 // an animal as a group with a body, a head that turns and legs that walk, not yet in the world; shade makes no two alike
@@ -158,8 +190,9 @@ function beastGroup(kind, d, n, shade, size) {
   const put = (geo, to) => { const o = new THREE.Mesh(geo, coat); o.castShadow = true; to.add(o); };
   put(q.body, g); head.position.set(...q.at); g.add(head); put(q.head, head);
   q.legs.forEach((p, i) => { const l = new THREE.Group(); l.position.set(...p); g.add(l); legs.push(l); put(q.leg[i > 1 ? 1 : 0], l); });
+  let tail = null; if (q.tail) { tail = new THREE.Group(); tail.position.set(0, 0.6, -0.44); g.add(tail); put(q.tail, tail); } // a tail that wags
   g.scale.setScalar(d.size * size); g.name = kind;
-  return { g, head, legs };
+  return { g, head, legs, tail };
 }
 function placeBeast(kind, d, x, z, turn, n, size = 1) {
   const a = beastGroup(kind, d, d.kinds ? n % d.kinds : 0, n, size), o = { x, z, r: d.r * size, kind: "elk", m: d.m * size };
@@ -247,7 +280,7 @@ function* placePastures(env, add) {
       const a = kind === "sheep" ? sheep(...p, r() * 6, n++) : placeBeast(kind, FARM[kind], ...p, r() * 6, n++, many > 3 && j === many - 1 ? 0.6 : 0.95 + r() * 0.1); // (a calf or a foal)
       a.pen = pen; walker(a, FARM[kind] ? FARM[kind].R : 7, 0, FARM[kind] ? FARM[kind].speed : 0.7);
     }
-    const f = to(5, PEN_Z - 1), p = { x: f[0], z: f[1], y: groundY(...f), face: rot + (r() - 0.5) * 0.6, flag: false, h: 1, calm: true };
+    const f = to(5, PEN_Z - 1), p = { x: f[0], z: f[1], y: groundY(...f), face: rot + (r() - 0.5) * 0.6, flag: false, h: 1, calm: true, dogs: true };
     life.folk.push(p);
   }
   const wood = mat(0x8a7a66, { tex: "wood", along: true }), rm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.11, 1), wood, rails.length)), pm = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1.6, 0.13), wood, posts.length));

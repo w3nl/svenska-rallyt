@@ -227,7 +227,7 @@ function marketFolk(p, to, own, add) {
   for (const f of life.folk) f.calm = !f.go || f.calm;
 }
 // three dogs, each for a lane: a spitz the colour of a fox, a grey elkhound and a black and white one
-const DOGS = [[0xc07a3c, 0xf0dcc0, 0xb06c34, 0xf0dcc0], [0x74726e, 0xc4c0b8, 0x9a968e, 0x504e4a], [0x24221f, 0xf4f0ea, 0x24221f, 0xf4f0ea]].map((c) => ({ size: 0.85, make: () => canine(...c, 1.2, 0.13, 0.11) }));
+const DOGS = [[0xc07a3c, 0xf0dcc0, 0xb06c34, 0xf0dcc0], [0x74726e, 0xc4c0b8, 0x9a968e, 0x504e4a], [0x24221f, 0xf4f0ea, 0x24221f, 0xf4f0ea]].map((c) => ({ size: 0.85, make: () => hound(...c) }));
 // a round fence of N rails with a string of lights on its posts: no car gets in (kind "rail")
 function ringFence(cx, cz, R, N, high, add, bulb) {
   const wood = mat(0x6b4a34, { tex: "wood", along: true }), rail = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.12, 1), wood, N * 2)), post = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 8), wood, N));

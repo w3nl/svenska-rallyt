@@ -43,6 +43,7 @@ And for the levels there are:
 
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
+- **Homes instead of lone houses**: what stands round a house. A footpath to the door, a gravel drive with a car beside the house (one of our own cars), a garden with a hedge or fence, flower beds, apple trees and a flagpole, a swing, a wood stack, a letterbox by the road, washing on the line; in winter a cleared path, a snow shovel and light in the windows. For the cottages (`house()`), the farms and the edge of the villages; drawn as instances, in a few plans that differ per region. *(the owner's idea)*
 - **Puddles** that splash and pull at the wheel in the rain.
 
 ### Racing together

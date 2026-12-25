@@ -139,7 +139,7 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [] };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [] };
   RAIL = null; surfSpots = [];
   const add = (o) => { world.add(o); return o; };
 
@@ -1387,6 +1387,7 @@ function* worldSteps(key) {
     people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; if (p.go) moveFolk(p, 0); });
     life.people = { list: people, grp: null };
     drawCrowd(life.people); posePeople(0, 1e9, 1e9);
+    crowdDogs(people, add); // some have their dog with them (js/animals.js)
     flags.forEach((p) => {
       const g = new THREE.Group();
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), mat(0x8a7058)); stick.position.set(0.46, 1.9 * p.h, 0); g.add(stick);
@@ -4309,6 +4310,7 @@ function stepLife(dt, t, cx, cz) {
   stepFlags(t, wn.x, wn.z, wn.ms);
   posePeople(t, cx, cz);
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
+  if (life.dogs.length) stepDogs(t, cx, cz);
   if (life.swim.length) stepSwimmers(Date.now() / 1000);
   for (const fl of life.birds) {
     fl.a += fl.w * dt;

@@ -135,6 +135,23 @@ test("what lives keeps moving: the tram on its track, the ferry, the boats, the 
   expect(r.shove).toBeGreaterThan(3);
 });
 
+for (const part of [0, 1]) test(`dogs stand among the spectators and by the farmers, in the pens, and are glad when a car comes by (levels, part ${part + 1} of 2)`, async ({ page }) => {
+  test.setTimeout(150_000);
+  const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 2 === part).map((k) => {
+    setLevel(k, true); const D = life.dogs, gap = (o, x, z) => { const c = Math.cos(o.rot), s = Math.sin(o.rot), dx = x - o.x, dz = z - o.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - o.hx), Math.max(0, Math.abs(dx * s + dz * c) - o.hz)); };
+    const walls = obstacles.filter((o) => ["straw", "rail", "house", "rock"].includes(o.kind) && o.hx), d = D[0];
+    const look = (cx) => { camera.position.set(d.x + 8, d.y + 2, d.z); let wag = 0, up = 0; for (let t = 0; t < 3; t += 0.05) { stepDogs(t, cx, d.z); wag = Math.max(wag, Math.abs(d.tail.rotation.z)); up = Math.max(up, d.g.position.y - d.y); } return [wag, up, d.g.visible]; };
+    const calm = look(1e6), glad = look(d.x + 12); camera.position.set(1e5, 0, 0); stepDogs(0, 0, 0);
+    return { k, n: D.length, road: Math.min(...D.map((q) => roadDist(q.x, q.z))), wet: D.filter((q) => waterAt(q.x, q.z) != null).length, wall: Math.min(...D.flatMap((q) => walls.map((o) => gap(o, q.x, q.z)))),
+      apart: Math.min(...D.flatMap((q) => life.people.list.map((p) => Math.hypot(p.x - q.x, p.z - q.z)))), calm, glad, far: d.g.visible };
+  }), part);
+  for (const x of r) {
+    expect(x.n, x.k).toBeGreaterThan(1); expect(x.n, x.k).toBeLessThan(40);
+    expect(x.road, x.k).toBeGreaterThan(9.5); expect(x.wet, x.k).toBe(0); expect(x.wall, x.k).toBeGreaterThan(0.1); expect(x.apart, x.k).toBeGreaterThan(0.5);
+    expect(x.calm[1], x.k).toBe(0); expect(x.calm[2], x.k).toBe(true); expect(x.glad[1], x.k).toBeGreaterThan(0.05); expect(x.glad[0], x.k).toBeGreaterThan(x.calm[0]); expect(x.far, x.k).toBe(false);
+  }
+});
+
 test("Dalsland: the guests dance round the midsummer pole", async ({ page }) => {
   const r = await page.evaluate(() => {
     setLevel("dalsland", true); const c = world.getObjectByName("party").position, d = life.people.list.filter((p) => p.go);
