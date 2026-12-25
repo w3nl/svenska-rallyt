@@ -82,6 +82,36 @@ test("Stockholm: people stroll over the Christmas market and skate on the rink, 
   expect(r.moved).toBeGreaterThan(35);
 });
 
+test("what lives keeps moving: the tram on its track, the ferry, the boats, the birds and the swans", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const now = Date.now, out = {};
+    for (const k of ["goteborg", "stockholm"]) {
+      setLevel(k, true); const at = (o) => o.position.toArray(), Z = life.tram, o = out[k] = { off: 0, near: 1e9, hit: 0, jump: 0, stands: 0 };
+      const from = [Z.cars[0].g, life.ferry.g, ...life.boats.map((b) => b.g), ...life.swim.filter((s) => s.m).map((s) => s.m)];
+      camera.position.copy(life.swim.find((s) => s.m).m.position); Date.now = () => 1.8e12; stepLife(0.01, 5, 1e9, 1e9); const a = from.map(at), wing = life.birds.length && life.birds[0].birds[0].l.rotation.z;
+      Date.now = () => 1.8e12 + 30000; stepLife(0.01, 5.1, 1e9, 1e9); const b = from.map(at);
+      o.moved = from.filter((q, i) => Math.hypot(b[i][0] - a[i][0], b[i][2] - a[i][2]) > 1).length; o.ferry = Math.hypot(b[1][0] - a[1][0], b[1][2] - a[1][2]) > 1; o.boats = life.boats.every((q, i) => Math.hypot(b[2 + i][0] - a[2 + i][0], b[2 + i][2] - a[2 + i][2]) > 5);
+      o.flap = !life.birds.length || life.birds[0].birds[0].l.rotation.z !== wing;
+      const solid = obstacles.filter((q) => q.kind !== "train" && Math.hypot(q.x - Z.way[0].x, q.z - Z.way[0].z) < 900); let last = null, lo = 1e9, hi = -1e9;
+      for (let s = 0; s < Z.time; s += 0.5) { // a whole run up and down
+        Date.now = () => s * 1000; Z.now = null; stepTram();
+        for (const c of Z.cars) { const h = Math.sin(c.o.rot), e = Math.cos(c.o.rot); for (const d of [-7, 0, 7]) { const x = c.o.x + h * d, z = c.o.z + e * d; o.near = Math.min(o.near, roadDist(x, z)); if (Math.abs(groundY(x, z) + 0.1 - c.g.position.y) > 1) o.off++; for (const q of solid) { const dx = x - q.x, dz = z - q.z, n = Math.sin(q.rot || 0), m = Math.cos(q.rot || 0), g = q.hx ? Math.hypot(Math.max(0, Math.abs(dx * m - dz * n) - q.hx), Math.max(0, Math.abs(dx * n + dz * m) - q.hz)) : Math.hypot(dx, dz) - q.r; if (g < 1.3) o.hit++; } } }
+        const c = Z.cars[0].o; if (last) { const v = Math.hypot(c.x - last[0], c.z - last[1]); o.jump = Math.max(o.jump, v); if (v < 0.01) o.stands++; } last = [c.x, c.z]; lo = Math.min(lo, c.x + c.z); hi = Math.max(hi, c.x + c.z);
+      }
+      o.far = Math.hypot(Z.way[0].x - Z.way[Z.way.length - 1].x, Z.way[0].z - Z.way[Z.way.length - 1].z); Date.now = now;
+    }
+    // a tram that rides into a standing car shoves it along
+    startRace(true); setLevel("goteborg", true); const Z = life.tram; Date.now = () => (Z.legs[0].t + Z.legs[0].d / 2) * 1000; mode = "menu"; Z.now = null; stepTram();
+    const c = Z.cars[0].o; st.x = c.x + Math.sin(c.rot) * 8; st.z = c.z + Math.cos(c.rot) * 8; st.h = c.rot + 1.5; st.vx = st.vz = 0; collideStep(1 / 60); out.shove = st.vx * Math.sin(c.rot) + st.vz * Math.cos(c.rot); Date.now = now; mode = "race";
+    return out;
+  });
+  for (const k of ["goteborg", "stockholm"]) {
+    expect(r[k], k).toMatchObject({ off: 0, hit: 0, ferry: true, boats: true, flap: true });
+    expect(r[k].near, k).toBeGreaterThan(10); expect(r[k].jump, k).toBeLessThan(7); expect(r[k].stands, k).toBeGreaterThan(40); expect(r[k].far, k).toBeGreaterThan(300);
+  }
+  expect(r.shove).toBeGreaterThan(3);
+});
+
 test("Dalsland: the guests dance round the midsummer pole", async ({ page }) => {
   const r = await page.evaluate(() => {
     setLevel("dalsland", true); const c = world.getObjectByName("party").position, d = life.people.list.filter((p) => p.go);

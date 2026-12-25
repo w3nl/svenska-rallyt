@@ -277,3 +277,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Dark by height above the road, not above the sea.** The land's colour got darker with its height, which was only right for hills beside a
   road near sea level. Gränna's road runs over 80 m up, and its grass turned black. Levels with a high road now go by the height above the
   road, as those with mountains did. Look at a new level at `high` quality with all textures loaded: a black colour looks like a texture still missing.
+- **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the
+  statement that moved them had ended up behind a `//`. Nothing failed, so test that what should move does move
+  (`tests/animals.spec.js`, *what lives keeps moving*).

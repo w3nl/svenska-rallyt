@@ -139,7 +139,7 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [], train: null, folk: [], swim: [], seals: [] };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [] };
   RAIL = null; surfSpots = [];
   const add = (o) => { world.add(o); return o; };
 
@@ -4256,7 +4256,8 @@ function stepLife(dt, t, cx, cz) {
     const bx = fl.x + Math.cos(fl.a) * fl.R, bz = fl.z + Math.sin(fl.a) * fl.R, head = Math.atan2(-Math.sin(fl.a) * fl.w, Math.cos(fl.a) * fl.w);
     for (const b of fl.birds) {
       b.g.position.set(bx + b.off[0], fl.y + b.off[1] + Math.sin(t * 0.8 + b.ph) * 1.2, bz + b.off[2]); b.g.rotation.y = head;
-      const flap = b.g.name === "gull" ? Math.sin(t * 5 + b.ph) * 0.35 * (0.5 + 0.5 * Math.sin(t * 0.7 + b.ph)) - 0.08 : Math.sin(t * 9 + b.ph) * 0.6; // a gull glides in between b.l.rotation.z = flap; b.r.rotation.z = -flap;
+      const flap = b.g.name === "gull" ? Math.sin(t * 5 + b.ph) * 0.35 * (0.5 + 0.5 * Math.sin(t * 0.7 + b.ph)) - 0.08 : Math.sin(t * 9 + b.ph) * 0.6; // (a gull glides in between)
+      b.l.rotation.z = flap; b.r.rotation.z = -flap;
     }
   }
   for (const c of life.clouds) {
@@ -4271,7 +4272,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.beacon) life.beacon.rotation.y += dt * 0.9;
   const now = Date.now() / 1000, wa = Math.atan2(wn.x, wn.z);
   for (const b of (life.boats || [])) {
-    const a = now * 0.012 + b.ph;
+    const a = (now * (b.canoe ? 1.1 : 2.3) / b.r) % (Math.PI * 2) + b.ph; // metres a second, however big its round
     b.g.position.set(b.x + Math.cos(a) * b.r, b.y + Math.sin(now * 1.3 + b.ph) * 0.12, b.z + Math.sin(a) * b.r);
     b.g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
     const off = Math.atan2(Math.sin(wa - b.g.rotation.y), Math.cos(wa - b.g.rotation.y));
@@ -4279,6 +4280,7 @@ function stepLife(dt, t, cx, cz) {
     b.heel.rotation.z = -Math.sign(off || 1) * Math.min(b.canoe ? 0.03 : 0.35, 0.02 + wn.ms * 0.025) + Math.sin(now * 0.9 + b.ph) * 0.03;
   }
   if (life.ferry) stepCity(now);
+  if (life.tram) stepTram();
   if (life.balloons) stepBalloons(now);
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);

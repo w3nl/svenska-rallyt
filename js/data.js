@@ -302,7 +302,7 @@ LEVELS.goteborg = {
   sea: "west", shore: true, seaview: true, seaCol: 0x4a789c, coast: 52, skerries: true, boathouses: true, lighthouse: true,
   river: { a: 0, off: 0, w: 38, col: 0x4a6f8c, bridge: "arch", bend: 0.5, quay: true, cable: 1 },
   city: [[0.298, 0.343, -1], [0.346, 0.385, 0], [0.385, 0.41, -1], [0.412, 0.475, 0], [0.71, 0.74, -1]],
-  harbour: { ship: [170, -1], crane: [60, 1], freighter: [440, 1], cranes: [[400, 1], [480, 1], [250, 1], [-440, -1], [-60, -1]], tower: [-330, -1], tram: [0.397, -1], ferry: [-430, 1000, 9],
+  harbour: { ship: [170, -1], crane: [60, 1], freighter: [440, 1], cranes: [[400, 1], [480, 1], [250, 1], [-440, -1], [-60, -1]], tower: [-330, -1], tram: [0.3655, 0.4095, 0.397, -1], ferry: [-430, 1000, 9],
     containers: [[-560, -20, 1], [120, 360, 1], [330, 520, -1], [-540, -400, -1]] }
 };
 // Stockholm: a lap on a winter's evening before Christmas, blue snow and warm windows. Along the quay past the brick
@@ -326,7 +326,7 @@ LEVELS.stockholm = {
   hills: 22, pines: 0.8, forest: 0.8, wind: [40, 3],
   river: { a: 0, off: 0, w: 38, col: 0x1c3350, bridge: "arch", bend: 0.4, quay: true },
   city: [[-0.075, 0.04, 1], [0.042, 0.262, 0], [0.525, 0.61, 0], [0.7, 0.925, 0]],
-  harbour: { hall: [70, 1], ship: [-90, -1], tram: [0.105, 1], ferry: [-430, 340, 6] },
+  harbour: { hall: [70, 1], ship: [-90, -1], tram: [0.057, 0.153, 0.105, 1], ferry: [-430, 340, 6] },
   market: [0.895, 1], deers: [0.031, -1], garlands: [[0.008, 0.028], [0.052, 0.098], [0.112, 0.15], [0.222, 0.255], [0.81, 0.845], [0.932, 0.955]],
   spires: [[330, 270, 0.3], [-560, 400, -0.4], [-215, -420, 0.6]]
 };
