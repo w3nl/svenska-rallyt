@@ -106,7 +106,7 @@ function* placeHomes(list, keep, add) {
           solid(h, p, a, across ? L / N / 2 + 0.05 : 0.12, across ? 0.12 : L / N / 2 + 0.05, "rail");
         }
       }
-      out.trees.push([...to(F - 1.9, -11), "fruit", 0.9 + own() * 0.25, own() * 6], [...to(-3, -11.2), "fruit", 0.85 + own() * 0.25, own() * 6]);
+      if (!T.treeline || groundY(...to(0, -11)) < T.treeline - 2) out.trees.push([...to(F - 1.9, -11), "fruit", 0.9 + own() * 0.25, own() * 6], [...to(-3, -11.2), "fruit", 0.85 + own() * 0.25, own() * 6]); // (none on the bare fell)
       const folk = (p, a, o) => { const [x, z] = to(p, a); life.folk.push(Object.assign({ x, z, y: groundY(x, z), face: h.road + (own() - 0.5) * 0.7, flag: false, h: 0.95 + own() * 0.12, calm: true, home: true }, o)); };
       folk(F - 1.3, -5.2 - own() * 1.5, { dogs: n % 2 === 0 });
       if (cold) { // a sledge, a lantern of snowballs with a light in it
