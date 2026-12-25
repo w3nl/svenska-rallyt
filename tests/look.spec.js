@@ -131,7 +131,8 @@ test("photo textures and 3D models come in on their own time, and stand where th
   await page.waitForFunction(() => !!figures && !!beasts && surfaceTex.asphalt.photo && foliageTex.spruce.photo);
   expect(await page.evaluate(() => figures.every((f) => figureTex[f.name].image.width > 0))).toBe(true); // no spectator without a picture: it would be invisible
   const r = await page.evaluate(() => {
-    const where = () => JSON.stringify([obstacles.map((o) => [o.kind, o.x, o.z, o.r]), life.people.list.map((p) => [p.x, p.z]), life.animals.map((a) => a.o.r)]);
+    // everybody and everything that moves by the clock at one and the same moment
+    const where = () => { stepWork(1e6); for (const p of life.people.list) if (p.go) moveFolk(p, 1e6); return JSON.stringify([obstacles.map((o) => [o.kind, o.x, o.z, o.r]), life.people.list.map((p) => [p.x, p.z]), life.animals.map((a) => a.o.r)]); };
     const F = figures, B = beasts; stepAnimals(1e6); const now = where();
     figures = beasts = null; buildWorld(level); stepAnimals(1e6); const simple = [where(), !!life.people.legs, life.animals.find((x) => !x.o.m).g.children.some((c) => c.name === "beast")];
     figures = F; beasts = B; buildWorld(level); stepAnimals(1e6);
