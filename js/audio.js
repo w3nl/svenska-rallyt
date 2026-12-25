@@ -65,20 +65,22 @@ function engineGraph() {
   EV = { out, lp, fire, fireG, fire2, fire2G, cam, camG, wob, wobG, bp, nG, tw, twG, boost: 0, load: 0, t: AC.currentTime };
   return EV;
 }
+// the firing note in Hz: a cylinder fires every other turn, in a two-stroke every turn
+function engineNote(e, rpm) { return rpm / 60 * e.cyl / (e.two ? 1 : 2); }
 // gear: the gear the box is in (driveTrain() in main.js); a change is heard as a shift (shiftSound()). Left out (an
 // older main.js, the intro's film cars) nothing is heard for it.
 function engineVoice(e, rpm, load, level, gear) {
   const v = engineGraph();
   if (!v) return;
   const now = AC.currentTime, dt = Math.min(0.1, Math.max(0, now - v.t)), k = 0.03; v.t = now;
-  const f = rpm / 60 * e.cyl / 2, half = rpm / 120, x = Math.max(0, Math.min(1, (rpm - e.idle) / (e.red - e.idle)));
+  const f = engineNote(e, rpm), half = e.two ? rpm / 60 : rpm / 120, x = Math.max(0, Math.min(1, (rpm - e.idle) / (e.red - e.idle)));
   v.fire.frequency.setTargetAtTime(f, now, k);
-  v.fire2.frequency.setTargetAtTime(f * 2.01, now, k);
+  v.fire2.frequency.setTargetAtTime(f * (e.two ? 3.02 : 2.01), now, k); // a two-stroke rings
   v.cam.frequency.setTargetAtTime(half, now, k);
-  v.wob.frequency.setTargetAtTime(half, now, k);
+  v.wob.frequency.setTargetAtTime(e.two ? f / (4 - 2 * load) : half, now, k); // and off the gas it only fires now and then: it pops
   v.fire2G.gain.setTargetAtTime(0.012 * e.smooth * (0.5 + x), now, k);
   v.camG.gain.setTargetAtTime(0.05 * e.lope, now, k);
-  v.wobG.gain.setTargetAtTime(0.03 * e.lope, now, k);
+  v.wobG.gain.setTargetAtTime(0.03 * e.lope * (e.two ? 2 - load : 1), now, k);
   v.lp.frequency.setTargetAtTime(260 + rpm * (0.1 + 0.16 * load) + (e.turbo ? 150 : 0), now, 0.05);
   v.bp.frequency.setTargetAtTime(300 + rpm * 0.3, now, 0.05);
   v.nG.gain.setTargetAtTime((0.006 + 0.035 * load * (0.3 + x)) * (e.turbo ? 1.2 : 1), now, 0.05);

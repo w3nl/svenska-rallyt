@@ -40,7 +40,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 
 | Step | What | Size |
 |---|---|---|
-| 11 | ***Ripa*, the electric fastback**, with the engine type without gears that two more cars can use | M |
+| 11 | **More cars with an engine** first: *Hare*, *Myskoxe* and the big rear-wheel-drive saloon ([ideas](ideas.md)); the electric ones, *Ripa* first, later | M |
 | 12 | **Riksgränsen under the midnight sun**, a new stage with high walls of snow | L |
 | 13 | **Fill a room with opponents**, and race a friend's ghost | L |
 
