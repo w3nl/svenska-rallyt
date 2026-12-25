@@ -139,7 +139,7 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [] };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], far: [], props: {}, nets: [] };
   RAIL = null; surfSpots = [];
   const add = (o) => { world.add(o); return o; };
 
@@ -967,7 +967,7 @@ function* worldSteps(key) {
   yield;
   let planted = [];
   if (T.country) {
-    planted = placeCountry({ clear, keep, sm }, add);
+    planted = placeCountry({ clear, keep, sm, crowdAt, wet }, add);
     const groveOut = () => { let d = 1e9; for (const [a, b] of T.groves || []) d = Math.min(d, Math.max(a * M - ni, ni - b * M) * step - 6); return d; };
     crop = cropPlan({ keep, offshore, riverAt, river, groveOut });
   }
@@ -976,6 +976,7 @@ function* worldSteps(key) {
   planted = planted.concat(yards.trees);
 
   if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr, dam }, add); // cows and horses behind a fence (js/animals.js)
+  placeLived({ clear, keep, sm, crowdAt, wet }, add); // what makes towns, villages and farms lived in (js/village.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -987,7 +988,7 @@ function* worldSteps(key) {
     (T.walls || [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]]).forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z))) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -1304,7 +1305,7 @@ function* worldSteps(key) {
       dummy.position.y = y - 0.03; dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
     yield 0.88;
-    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) : T.alvar ? (x, z, pad) => alvarK(x, z) < 0.45 && free(x, z, pad) : free, hilly);
+    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) && !(T.city && pavedAt(x, z)) : T.alvar ? (x, z, pad) => alvarK(x, z) < 0.45 && free(x, z, pad) : T.city ? (x, z, pad) => free(x, z, pad) && !pavedAt(x, z) : free, hilly);
   }
   seed = seedBefore;
 
@@ -1573,7 +1574,7 @@ function* worldSteps(key) {
 
   if (T.sea && T.skerries) placeSkerries(coastX, seaY, fill, bz, add);
   if (T.sami) placeSamiCamp(free, keep, add);
-  if (T.sea && T.boathouses) placeBoathouses(coastX, seaY, free, keep, bz, add);
+  if (T.sea && T.boathouses) { placeBoathouses(coastX, seaY, free, keep, bz, add); placeFishing(add); } // with nets and pots beside them
   if (T.sound || T.isle) placeSails(offshore, seaY, bx, bz, add);
   if (T.sheep) yield* placeSheep(clear, keep);
   if (T.alvar) yield* placeAlvar((x, z, i) => !inGrove(i) && free(x, z, 0.5), add);
@@ -2042,7 +2043,7 @@ function placeBoathouses(coastX, seaY, free, keep, bz, add) {
     fuse(g);
     g.position.set(x, 0, z); g.rotation.y = (rnd() - 0.5) * 0.25 + (E < 0 ? Math.PI : 0); add(g);
     obstacles.push({ x, z, r: 3.6, kind: "house", hx: 2.5, hz: 3, rot: g.rotation.y });
-    keep.push({ x, z, r: 9 });
+    keep.push({ x, z, r: 9 }); life.huts.push({ x, z, rot: g.rotation.y });
     n++;
   }
 }
@@ -4325,6 +4326,7 @@ function stepLife(dt, t, cx, cz) {
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
   if (life.dogs.length) stepDogs(t, cx, cz);
   if (life.homes.length) stepHomes();
+  if (life.far.length) stepLived();
   if (life.swim.length) stepSwimmers(Date.now() / 1000);
   for (const fl of life.birds) {
     fl.a += fl.w * dt;

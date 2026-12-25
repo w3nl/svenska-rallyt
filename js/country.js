@@ -136,7 +136,7 @@ function stepGable(x, y, w, up, n, d) {
 // What is built in the open land. country: castle [x, z, turn], church [x, z, turn], farms [[lap fraction, side], …] (four
 // wings round a yard), cots (small thatched cottages), avenue [[from, to], …] (pollard willows), orchard [[from, to, side], …], ship [lap
 // fraction, side] (the stone ship). Returns the trees it wants: [x, z, kind, size, turn].
-function placeCountry({ clear, keep, sm }, add) {
+function placeCountry({ clear, keep, sm, crowdAt, wet }, add) {
   const C = T.country, trees = [], r = ownRnd(300 + T.seed), wings = [], cots = [];
   const low = (x, z, rot, hx, hz) => { let y = 1e9; const c = Math.cos(rot), s = Math.sin(rot); for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) y = Math.min(y, groundY(x + a * hx * c + b * hz * s, z - a * hx * s + b * hz * c)); return y; };
   const solid = (x, z, rot, hx, hz, h = 1.9) => { obstacles.push({ x, z, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot }); };
@@ -183,6 +183,11 @@ function placeCountry({ clear, keep, sm }, add) {
     stork = stork || wings[wings.length - 3];
     trees.push([...at(5, 1), "beech", 1.05, 1], [...at(-24, -20), "beech", 1.1, 2], [...at(24, -21), "beech", 1.2, 3], [...at(3, -24), "beech", 1, 4]);
     keep.push({ x, z, r: 29 }, ...[[-24, -20], [24, -21]].map(([a, b]) => { const [tx, tz] = at(a, b); return { x: tx, z: tz, r: 3 }; })); // (the two trees that stand further out)
+    { // its lane, out to the road (js/village.js)
+      const j = nearest(...at(0, 40), Math.round(u * M), sm(20)); if ([-1, 0, 1].some((k) => wet[j + k * sm(4)]) || crowdAt(j, side)) continue;
+      let b = 30; while (b < 44 && roadDist(...at(0, b)) > W / 2 + 6) b += 0.5;
+      life.farms.push({ x, z, rot, i: j, b }); for (let k = 28; k <= b; k += 4) keep.push({ x: at(0, k)[0], z: at(0, k)[1], r: 4 });
+    }
   }
   for (const [u, side] of C.cots) {
     const s = S[Math.round(u * M)], o = (W / 2 + 15) * side, x = s.x + s.nx * o, z = s.z + s.nz * o, rot = Math.atan2(-s.nx * side, -s.nz * side);
@@ -190,6 +195,7 @@ function placeCountry({ clear, keep, sm }, add) {
     wing(cots, x, z, rot, 5.5); keep.push({ x, z, r: 9 });
     trees.push([x + s.tx * 10, z + s.tz * 10, "apple", 1.1, r() * 6]);
   }
+  placeLanes(life.farms, add);
   const wall = mat(0xffffff, { map: timberTex() }), foot = mat(0x8d877e, { tex: "rock", tm: 2.4, round: true }), thatch = mat(0x9c8560, { tex: "straw", tm: 1.6, tn: 1.6, round: true });
   for (const [list, w] of [[wings, 22], [cots, 11]]) {
     const g = new THREE.BoxGeometry(w, 3.3, 7), uv = g.attributes.uv; for (let i = 0; i < 24; i++) { const f = i >> 2; uv.setX(i, uv.getX(i) * (f < 2 ? 0.5 : w / 11)); } g.translate(0, 1.85, 0);

@@ -252,7 +252,7 @@ function* placePastures(env, add) {
       let lo = 1e9, hi = -1e9, near = 1e9;
       for (let a = -1; a <= 1; a += 0.5) for (const b of [-1, 0, 1]) { const p = to(a * PEN_X, b * PEN_Z), y = groundY(...p); lo = Math.min(lo, y); hi = Math.max(hi, y); near = Math.min(near, roadDist(...p)); }
       if (near < W / 2 + 11.5 || hi - lo > 6) continue;
-      at = { x, z, rot, c, q, to };
+      at = { x, z, rot, c, q, to }; life.pastures.push({ x, z, rot, i: i % M, side });
     }
     if (!at) { console.error("No room for a pasture at " + u); continue; }
     const { x, z, rot, c, q, to } = at, pen = { x, z, c, s: q, hx: PEN_X - 1.2, hz: PEN_Z - 1.2 };

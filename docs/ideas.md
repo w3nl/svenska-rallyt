@@ -43,7 +43,7 @@ And for the levels there are:
 
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
-- **More homes**: the farms and villages are still bare (steps 3 and 4 in `docs/roadmap.md`).
+- **People at work**: a tractor in the field, someone raking leaves or clearing snow (step 4 in `docs/roadmap.md`).
 - **Puddles** that splash and pull at the wheel in the rain.
 
 ### Racing together
@@ -103,6 +103,7 @@ And for the levels there are:
 - **More animals**: foxes, hares, rabbits, deer, boar, lynxes, wolves, bears, cranes, cows, horses and goats in their fields, swans, seals and gulls: `js/animals.js`.
 - **People who go about**: a busy Christmas market with a straw goat, skaters on an ice rink, dancers round the midsummer pole: `ringWalk()`, `marketFolk()`, `iceRink()`.
 - **Homes instead of lone houses**: a drive with one of our own cars, a garden with who lives there, a letterbox, a wood stack, and in winter snow lanterns and smoke from the chimney: `js/homes.js`. Houses that differ per region (red timber in Dalarna, limestone on Gotland, painted boards on the coast), with glass porches, garages and playhouses: `js/houses.js`. *(the owner's idea)*
+- **Towns, villages and farms lived in**: shops with signs and awnings on a pavement, benches, bicycles and café tables, tractors and combine harvesters, nets and lobster pots: `js/village.js`. *(the owner's idea)*
 - **Real Swedish forest and wildlife**: deep woods, moose and reindeer that cross behind a warning sign and run from a car: `forest`, `crosser()`, `stepFlight()`.
 
 ### Racing together
