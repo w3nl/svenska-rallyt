@@ -17,7 +17,7 @@ const CO_TURN = 14;         // degrees: a kink that turns less is not worth a wo
 const CO_LEAD = 4.2, CO_NEAR = 60; // called this many seconds ahead, and never nearer than this many metres
 const CO_INTO = 40;         // metres: a note this close behind the last is called along with it
 
-let coRoad = null, coNotes = [], coSaid = -1, coWait = [], coShown = "", coVoice = null, coTalk = null;
+let coRoad = null, coNotes = [], coSaid = -1, coShown = "", coVoice = null, coTalk = null;
 
 // the notes of the road that is built, in order: { kind, dir (1 left, -1 right), grade, long, from, to } in metres from sample 0
 function coRead() {
@@ -46,7 +46,7 @@ function coRead() {
 }
 
 // from beginRace(): the notes for this road
-function placeCodriver() { coNotes = coRead(); coSaid = -1; coHush(); coShow(null); }
+function placeCodriver() { coHush(); coNotes = coRead(); coSaid = -1; coShow(null); }
 
 // how far into the race you are, in metres; below 0 on the grid before the line
 function coDone() {
@@ -54,16 +54,19 @@ function coDone() {
   const s = S[i], along = (st.x - s.x) * s.tx + (st.z - s.z) * s.tz;
   return (st.lap - 1 - back) * coRoad.lap + coRoad.len[i] + Math.max(-3, Math.min(3, along));
 }
+// Whether note b comes right after note a: close behind a bend's end, and close behind the start of anything else (an ice
+// road or a tunnel goes on for hundreds of metres, and a bend far along it is not "into")
+function coClose(a, b) { return b.from - (a.note.kind === "bend" ? a.to : a.from) < CO_INTO; }
 // The notes ahead of you, soonest first, with how many metres away each is: those that must be called by now, and the ones
 // close behind them. A bend stays until you are well into it, anything else until you are there.
 function coAhead(done, v) {
   const out = [], n = coNotes.length, lap = coRoad.lap, laps = raceLaps(), near = Math.max(CO_NEAR, v * CO_LEAD);
   if (!n) return out;
   for (let k = Math.max(0, Math.floor(done / lap)) * n; k < n * laps; k++) {
-    const note = coNotes[k % n], at = Math.floor(k / n) * lap, from = at + note.from, to = at + note.to, last = out[out.length - 1];
+    const note = coNotes[k % n], at = Math.floor(k / n) * lap, from = at + note.from, to = at + note.to, last = out[out.length - 1], one = { note, k, from, to, away: from - done };
     if (done >= (note.kind === "bend" ? from + (to - from) * 0.6 : from)) continue;
-    if (from - done > near && !(last && from - last.to < CO_INTO)) break;
-    out.push({ note, k, to, away: from - done });
+    if (from - done > near && !(last && from - done < near * 1.6 && coClose(last, one))) break;
+    out.push(one);
     if (from - done > near) break; // one note along with the last, no more
   }
   return out;
@@ -120,20 +123,25 @@ function coFindVoice() {
 }
 const LANGS_SPEAK = { nl: "nl-NL", en: "en-GB", sv: "sv-SE" };
 function coSpeak(text) {
-  coVoice = coFindVoice(); if (!coVoice || !SETTINGS.sound || !SETTINGS.volume) return false;
+  coVoice = coFindVoice(); if (!coVoice || !SETTINGS.sound || !SETTINGS.volume || document.hidden) return false;
   const u = new SpeechSynthesisUtterance(text), done = () => { if (coTalk === u) { coTalk = null; applySound(); } };
-  u.voice = coVoice; u.lang = coVoice.lang; u.rate = 1.2; u.volume = SETTINGS.volume / 100; u.onend = u.onerror = done; u.at = performance.now();
+  u.voice = coVoice; u.lang = coVoice.lang; u.rate = 1.2; u.volume = SETTINGS.volume / 100; u.onend = u.onerror = done; u.at = performance.now(); u.was = coSaid;
   coTalk = u; speechSynthesis.speak(u);
   if (AC && SETTINGS.engine) engineBus.gain.setTargetAtTime(0.45, AC.currentTime, 0.05); // the engine a little softer while it talks
   return true;
 }
-function coHush() { coWait = []; if (coTalk) { coTalk = null; speechSynthesis.cancel(); applySound(); } }
-// say what was called and is still ahead, in one breath, as soon as the last words are out
-function coTell(done) {
-  if (coTalk && performance.now() - coTalk.at > 6000) coHush(); // a browser that never says it is done
-  if (coTalk || !coWait.length) return;
-  const say1 = coWait.filter((a) => a.from > done); coWait = [];
-  if (say1.length) coSpeak(say1.map((a, k) => (k && a.from - say1[k - 1].to < CO_INTO ? t("co_into") + " " : "") + coText(a.note)).join(", "));
+// stop talking; what was cut off is said again if it is still ahead by then
+function coHush() { if (coTalk) { coSaid = Math.min(coSaid, coTalk.was); coTalk = null; speechSynthesis.cancel(); applySound(); } }
+// from applySound() (audio.js): words on their way cannot get another volume, so they stop
+function coSound() { if (coTalk && (!SETTINGS.sound || coTalk.volume !== SETTINGS.volume / 100)) coHush(); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) coHush(); }); // no pictures are drawn then, so not from drawCodriver()
+// say what must be called by now and is still ahead, in one breath, as soon as the last words are out
+function coTell(list, done) {
+  if (coTalk && performance.now() - coTalk.at > 6000) { coTalk = null; speechSynthesis.cancel(); applySound(); } // a browser that never says it is done
+  if (coTalk) return;
+  const now1 = list.filter((a) => a.k > coSaid && a.from > done); if (!now1.length) return;
+  coSpeak(now1.map((a, k) => (k && coClose(now1[k - 1], a) ? t("co_into") + " " : "") + coText(a.note)).join(", "));
+  coSaid = now1[now1.length - 1].k;
 }
 // some browsers only talk after they were asked to in a tap or a key press, and load their voices then
 if (CAN_SPEAK) {
@@ -144,10 +152,8 @@ if (CAN_SPEAK) {
 // from render(): what to show and say now
 function drawCodriver() {
   const on = mode === "race" && !st.finished && coMode() !== "off" && coRoad && coRoad.n === M;
-  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (coWait.length || coTalk && mode !== "settings") coHush(); return; }
+  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (mode !== "settings") coHush(); return; }
   const done = coDone(), list = coAhead(done, Math.max(0, st.vf || 0)); coShow(list);
-  if (coMode() !== "voice" || !st.running) return;
-  for (const a of list) if (a.k > coSaid) { coSaid = a.k; coWait.push({ note: a.note, from: done + a.away, to: a.to }); }
-  coTell(done);
+  if (coMode() === "voice" && st.running) coTell(list, done);
 }
 // @license-end

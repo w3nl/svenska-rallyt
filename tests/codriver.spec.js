@@ -41,9 +41,9 @@ for (const part of [0, 1, 2]) test(`every level has notes that fit its road: ben
     const r = await page.evaluate((lv) => {
       setLevel(lv, true); placeCodriver();
       const bends = coNotes.filter((n) => n.kind === "bend"), many = (k) => coNotes.filter((n) => n.kind === k).length;
-      const at = (m) => { let i = 0; while (i < M - 1 && coRoad.len[i + 1] <= m) i++; return S[i]; };
-      // from a bend's start its end lies to the side it is called (+x of the car is its left)
-      const wrong = bends.filter((n) => n.grade > 0 && !n.long).filter((n) => { const a = at(n.from), b = at(n.to), h = Math.atan2(a.tx, a.tz); return Math.sign((b.x - a.x) * Math.cos(h) - (b.z - a.z) * Math.sin(h)) !== n.dir; }).length;
+      // how far the road itself turns between a bend's ends, sample by sample (its hairpins and long bends too): + is left
+      const turned = (n) => { let sum = 0; for (let i = 0; i < M - 1; i++) if (coRoad.len[i] >= n.from - 1 && coRoad.len[i + 1] <= n.to + 1) sum += S[i].tz * S[i + 1].tx - S[i].tx * S[i + 1].tz; return sum; };
+      const wrong = bends.filter((n) => Math.sign(turned(n)) !== n.dir).length;
       return { n: bends.length, wrong, sorted: coNotes.every((n, i) => !i || n.from >= coNotes[i - 1].from), odd: coNotes.filter((n) => !(n.from >= 0 && n.to >= n.from) || /co_|undefined/.test(coText(n))).length,
         jumps: [many("jump"), (T.jumps || []).length], tunnel: [many("tunnel") > 0, tunnelK.some((v) => v)], ice: [many("ice") > 0, iceK.some((v) => v)], finish: [many("finish"), T.stage ? 1 : 0],
         waves: [many("waves") > 0, (T.surf || []).some((w) => !w[3])], animals: [many("animals"), (T.crossAt || []).length] };
@@ -108,6 +108,37 @@ test("the voice waits for its own words, joins what is still ahead, and is silen
   });
   expect(r.one).toBeLessThan(6); // (it gives up waiting after some seconds)
   expect(r).toMatchObject({ lang: "sv-SE", volume: true, more: true, hushed: true, muted: true, noVoice: true });
+});
+
+test("a bend far along an ice road or through a tunnel is not called before its time", async ({ page }) => {
+  await seed(page);
+  const far = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; renderer.render = () => {}; const out = [];
+    for (const lv of ["torsby", "arjeplog", "hogakusten"]) {
+      setLevel(lv, true); placeCodriver();
+      for (let m = 0; m < coRoad.len[T.stage ? T.fin : M - 1]; m += 10) for (const a of coAhead(m, 30)) if (a.away > 30 * CO_LEAD * 1.6) out.push([lv, coText(a.note), a.away]);
+      const ice = coNotes.findIndex((n) => n.kind === "ice"); // the first note on it that starts well along it
+      if (ice >= 0) { const n = coNotes[ice], next = coNotes[ice + 1]; if (next.from - n.from > CO_INTO && coAhead(n.from - 50, 15).some((a) => a.note === next)) out.push([lv, "with the ice", next.from - n.from]); }
+    }
+    return out;
+  });
+  expect(far).toEqual([]);
+});
+
+test("words cut off by a pause or a hidden page come again if they are still ahead, and stop at once when the sound goes off or softer", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["en-GB"]);
+  await seed(page); await page.evaluate(tools);
+  const r = await page.evaluate(() => {
+    const V = voiceBox, out = {}; startRace(true); roll(5, 4);
+    const until = () => { let n = 0; while (!V.now && n++ < 60) roll(10, 1); return V.now && V.now.text; };
+    const text = until(), times = () => V.said.filter((s) => s.text === text).length;
+    pause(); drawCodriver(); out.paused = V.now === null; resume(); drawCodriver(); out.again = times();
+    Object.defineProperty(document, "hidden", { configurable: true, value: true }); document.dispatchEvent(new Event("visibilitychange")); out.hidden = V.now === null;
+    delete document.hidden; resume(); drawCodriver(); out.back = times();
+    SETTINGS.volume = 30; applySound(); out.softer = V.now === null; drawCodriver(); out.volume = V.now.volume;
+    SETTINGS.sound = false; applySound(); out.off = V.now === null; return out;
+  });
+  expect(r).toEqual({ paused: true, again: 2, hidden: true, back: 3, softer: true, volume: 0.3, off: true });
 });
 
 test("the setting: arrow and voice, arrow only or off, kept, with a word to hear when the voice goes on", async ({ page }) => {

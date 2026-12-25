@@ -23,6 +23,7 @@ function unlockAudio() {
 ["keydown", "pointerdown", "touchstart"].forEach((t) => addEventListener(t, unlockAudio, { capture: true, passive: true }));
 
 function applySound() {
+  if (typeof coSound === "function") coSound(); // the co-driver's words (codriver.js)
   if (!AC) return;
   const now = AC.currentTime;
   master.gain.setTargetAtTime(SETTINGS.sound ? SETTINGS.volume / 100 : 0, now, 0.03);
