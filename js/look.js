@@ -765,7 +765,8 @@ function fuse(group) {
   }
   return group;
 }
-// normals that are smooth over a gentle curve and sharp at an edge (more than `deg` degrees)
+// normals that are smooth over a gentle curve and sharp at an edge (more than `deg` degrees); in a gridGeo() (userData.even)
+// a sliver a few millimetres high, whose own direction says nothing, takes that of its biggest neighbour
 function creaseNormals(g, deg = 40) {
   const p = g.attributes.position.array, n = p.length / 9, cos = Math.cos(deg * Math.PI / 180), fn = new Float32Array(n * 3), at = new Map(), key = new Array(n * 3);
   for (let f = 0; f < n; f++) {
@@ -774,6 +775,15 @@ function creaseNormals(g, deg = 40) {
     for (let v = 0; v < 3; v++) { const q = o + v * 3, k = Math.round(p[q] * 2000) + "," + Math.round(p[q + 1] * 2000) + "," + Math.round(p[q + 2] * 2000); key[f * 3 + v] = k; const l = at.get(k); if (l) l.push(f); else at.set(k, [f]); }
   }
   const out = new Float32Array(p.length), len = (f) => Math.hypot(fn[f * 3], fn[f * 3 + 1], fn[f * 3 + 2]) || 1;
+  if (g.userData.even) {
+    const own = fn.slice(), size = (f) => Math.hypot(own[f * 3], own[f * 3 + 1], own[f * 3 + 2]);
+    for (let f = 0; f < n; f++) {
+      const o = f * 9; let long = 0; for (let v = 0; v < 3; v++) { const a = o + v * 3, b = o + (v + 1) % 3 * 3; long = Math.max(long, Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2])); }
+      if (size(f) > long * 0.006) continue;
+      let big = f; for (let v = 0; v < 3; v++) for (const h of at.get(key[f * 3 + v])) if (size(h) > size(big)) big = h;
+      const s = 1e-6 / (size(big) || 1); for (let j = 0; j < 3; j++) fn[f * 3 + j] = own[big * 3 + j] * s;
+    }
+  }
   for (let f = 0; f < n; f++) {
     const lf = len(f);
     for (let v = 0; v < 3; v++) {
@@ -798,6 +808,31 @@ function fineGeo(g0, max) {
   }
   const r = new THREE.BufferGeometry(); r.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
   return r;
+}
+// cuts every triangle along the planes of a grid with cells of `step` metres: even pieces, however long and thin they were
+function gridGeo(g0, step) {
+  const p = (g0.index ? g0.toNonIndexed() : g0).attributes.position.array, out = [];
+  for (let i = 0; i < p.length; i += 9) {
+    let polys = [[0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2]])];
+    for (let axis = 0; axis < 3; axis++) {
+      const next = [];
+      for (let P of polys) {
+        const at = P.map((v) => v[axis]), hi = Math.max(...at);
+        for (let c = (Math.floor(Math.min(...at) / step + 1e-6) + 1) * step; c < hi - 1e-6 && P.length > 2; c += step) {
+          const low = [], high = [];
+          P.forEach((a, k) => {
+            const b = P[(k + 1) % P.length], da = Math.abs(a[axis] - c) < 1e-7 ? 0 : a[axis] - c, db = Math.abs(b[axis] - c) < 1e-7 ? 0 : b[axis] - c; if (da <= 0) low.push(a); if (da >= 0) high.push(a);
+            if (da * db < 0) { const f = da / (da - db), m = a.map((v, j) => (j === axis ? c : v + (b[j] - v) * f)); low.push(m); high.push(m); }
+          });
+          if (low.length > 2) next.push(low); P = high;
+        }
+        if (P.length > 2) next.push(P);
+      }
+      polys = next;
+    }
+    for (const P of polys) for (let k = 1; k < P.length - 1; k++) out.push(...P[0], ...P[k], ...P[k + 1]);
+  }
+  const r = new THREE.BufferGeometry(); r.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); r.userData.even = true; return r;
 }
 // a box with rounded edges (radius r), one step of rounding: small parts of a car, furniture, people's boxes
 function roundBox(w, h, l, r = 0.02) {
@@ -900,11 +935,11 @@ function softOutline(pts, r, n = pts.length) {
 // A car's body panel (body or roof): the side profile extruded across the car, cut fine enough to bend, and then shaped
 // (fn gives the new [x, y, z] of a point): sides that curve, a nose and tail rounded seen from above. dentCar() bends
 // the points further and calls creaseNormals() again.
-function panelGeo(pts, width, bevel, segs, fn, max = 0.3) {
+function panelGeo(pts, width, bevel, segs, fn, max = 0.3, cells = 0) { // cells: cut along a grid that fine instead, for a shape with wings swelling out of it
   const sh = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? sh.lineTo(z, y) : sh.moveTo(z, y)));
   const g0 = new THREE.ExtrudeGeometry(sh, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: segs, curveSegments: 4 });
   g0.translate(0, 0, -(width - bevel * 2) / 2); g0.rotateY(-Math.PI / 2);
-  const g = fineGeo(g0, max), p = g.attributes.position;
+  const g = cells ? gridGeo(g0, cells) : fineGeo(g0, max), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, ...fn(p.getX(i), p.getY(i), p.getZ(i)));
   return creaseNormals(g, 38);
 }
@@ -995,6 +1030,7 @@ function holeGeo(g, poly, yMin) {
   }
   const r = new THREE.BufferGeometry(), n = tint ? 6 : 3; r.setAttribute("position", new THREE.Float32BufferAttribute(tint ? out.filter((_, i) => i % n < 3) : out, 3));
   if (tint) r.setAttribute("color", new THREE.Float32BufferAttribute(out.filter((_, i) => i % n > 2), 3)); // the dark foot of a clad body keeps its colour
+  if (g.userData.even) r.userData.even = true;
   return creaseNormals(r, 38);
 }
 /** A strip with the cross-section sec ([out, y] points, from top to bottom) drawn along a path of [x, z, nx, nz] points

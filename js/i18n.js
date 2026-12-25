@@ -117,6 +117,7 @@ const STR = {
   statTop: { nl: "Topsnelheid", en: "Top speed", sv: "Toppfart" },
   statGrip: { nl: "Grip", en: "Grip", sv: "Väggrepp" },
   statSteer: { nl: "Sturen", en: "Steering", sv: "Styrning" },
+  eng_i2s: { nl: "2-cilinder tweetakt", en: "two-cylinder two-stroke", sv: "tvåcylindrig tvåtakt" },
   eng_v4: { nl: "V4", en: "V4", sv: "V4" },
   eng_i4: { nl: "4-cilinder", en: "four-cylinder", sv: "fyrcylindrig" },
   eng_i4t: { nl: "4-cilinder turbo", en: "four-cylinder turbo", sv: "fyrcylindrig turbo" },

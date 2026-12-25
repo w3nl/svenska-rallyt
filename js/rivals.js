@@ -257,6 +257,7 @@ function drawRivals(alpha, dt) {
     r.mesh.wheels[0].rotation.y = r.mesh.wheels[1].rotation.y = Math.max(-0.45, Math.min(0.45, k * 5 - r.yaw));
     r.mesh.wheels.forEach((w) => { w.children[0].rotation.x += r.v * dt / (r.def.shape.r || 0.42); });
     if (r.mesh.lampM) r.mesh.lampM.emissiveIntensity = 0.12 + Math.max(lamps, darkK[r.i] || 0) * 2.4;
+    if (!frozen() && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 70) oilSmoke(r, r.h, r.def, r.gas ? 1 : 0, dt);
     if (!frozen() && !r.air && r.v > 8 && (T.gravel || T.winter || r.skid > 0) && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 70) {
       const sx = Math.sin(r.h), cz = Math.cos(r.h);
       for (const side of [-1, 1]) if (Math.random() < 20 * dt) puff(r.x - sx * 1.7 + cz * side * 0.9, r.z - cz * 1.7 - sx * side * 0.9, 0.9, undefined, r.y);
