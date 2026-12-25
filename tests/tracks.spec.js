@@ -548,7 +548,7 @@ test("the sea shows from the road on Höga Kusten and Roslagen: between groups o
       }
     }
     const groups = trees.filter((o) => o.x < Math.min(...S.map((p) => p.x)) + 20 && roadDist(o.x, o.z) > 8).length;
-    return [k, near, seen / near, groups, world.getObjectByName("junipers").count, life.boats.length, life.boats.every((b) => waterAt(b.g.position.x, b.g.position.z) != null)];
+    return [k, near, seen / near, groups, (({ userData, count }) => userData.all ?? count)(world.getObjectByName("junipers")), life.boats.length, life.boats.every((b) => waterAt(b.g.position.x, b.g.position.z) != null)];
   }));
   for (const [k, near, seen, groups, junipers, boats, afloat] of r) { expect(near, k).toBeGreaterThan(8); expect(seen, k).toBeGreaterThan(0.45); expect(groups, k).toBeGreaterThan(40); expect(junipers, k).toBeGreaterThan(60); expect(boats, k).toBeGreaterThan(5); expect(afloat, k).toBe(true); }
 });
@@ -574,7 +574,7 @@ test("Torsby: a night stage between snowbanks, past bonfires and torches, over t
       inPen: banks.filter((b) => straw.some((o) => Math.hypot(o.x - b.x, o.z - b.z) < 1.5)).length,
       fires: fires.length, fireGap: Math.min(...fires.map((p) => roadDist(p.x, p.z))), burnt: Math.min(...fires.flatMap((p) => people.map((o) => Math.hypot(o.x - p.x, o.z - p.z)))),
       inTrees: fires.filter((p) => obstacles.some((o) => o.kind === "tree" && Math.hypot(o.x - p.x, o.z - p.z) < 1.5)).length,
-      logs: obstacles.filter((o) => o.kind === "house" && o.hz === 5.6).map((o) => roadDist(o.x, o.z) - o.hx), torches: world.getObjectByName("torches").count, ice: iceK.reduce((a, v) => a + v, 0) * step,
+      logs: obstacles.filter((o) => o.kind === "house" && o.hz === 5.6).map((o) => roadDist(o.x, o.z) - o.hx), torches: (({ userData, count }) => userData.all ?? count)(world.getObjectByName("torches")), ice: iceK.reduce((a, v) => a + v, 0) * step,
       stuck: obstacles.filter((o) => o.kind === "house" && o.hx && straw.some((q) => Math.hypot(o.x - q.x, o.z - q.z) < 2.5)).length };
   });
   expect(r).toMatchObject({ onBridge: 0, inPen: 0, inTrees: 0, stuck: 0 });
@@ -624,7 +624,7 @@ test("Bohuslän: a stage in an autumn storm, waves over the causeway, the drawbr
     for (let i = 1; i < M; i++) steep = Math.max(steep, Math.abs(S[i].y - S[i - 1].y) / step);
     const J = S[Math.round(T.bascule * M)], houses = obstacles.filter((o) => o.kind === "house"), towers = houses.filter((o) => Math.hypot(o.x - J.x, o.z - J.z) < 9);
     return { len: T.len, wet: wet.filter(Boolean).length / wet.length, steep, towers: towers.map((o) => roadDist(o.x, o.z) - o.hx), gap: Math.min(...houses.filter((o) => !towers.includes(o)).map((o) => roadDist(o.x, o.z) - Math.hypot(o.hx || o.r, o.hz || 0))),
-      homes: ((m) => m.userData.all || m.count)(world.getObjectByName("villageWalls")), dry: houses.filter((o) => !towers.includes(o) && o.kind === "house" && waterAt(o.x, o.z) != null).length, boats: life.boats.length,
+      homes: (({ userData, count }) => userData.all ?? count)(world.getObjectByName("villageWalls")), dry: houses.filter((o) => !towers.includes(o) && o.kind === "house" && waterAt(o.x, o.z) != null).length, boats: life.boats.length,
       crowd: obstacles.filter((o) => o.kind === "straw" && Math.hypot(o.x - J.x, o.z - J.z) < 60).length, both: [surfSpots.filter((w) => w.off).length, surfSpots.filter((w) => !w.off).length],
       stuck: houses.filter((o) => o.hx && obstacles.some((q) => q.kind === "straw" && Math.hypot(o.x - q.x, o.z - q.z) < Math.hypot(o.hx, o.hz) + 0.5)).length,
       names: ["bascule", "basculeDeck", "villageWindows", "surf", "lighthouse", "causeway"].filter((n) => !world.getObjectByName(n)) };

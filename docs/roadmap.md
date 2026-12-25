@@ -32,7 +32,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 
 | Step | What | Size |
 |---|---|---|
-| 8 | **A co-driver with pace notes**: an arrow in view first, the voice in three languages after that | L |
+| 8 | **More from the co-driver**: his voice in the Android app, distances, "tightens" and "don't cut" | M |
 | 9 | **Opponents with a character**, engines you hear beside you, dents where you hit them | M |
 | 10 | **More for the garage**: gears, springs, horn, number roundels | M |
 
@@ -48,6 +48,7 @@ After round 1 one step from each of the other rounds by turns works well too: th
 
 ## Done
 
+- **The co-driver**: an arrow and a voice that call the road ahead (`js/codriver.js`).
 - **Animals, the Christmas market, the tram that rides, dogs with their people** (`js/animals.js`, `js/city.js`).
 - **Bridges with planks or paving slabs** instead of a verge.
 - **Step 1**, the homes at the cottages.

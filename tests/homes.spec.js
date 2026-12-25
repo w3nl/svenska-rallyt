@@ -20,7 +20,7 @@ for (const part of [0, 1, 2]) test(`the cottages are homes: clear of the road, o
       for (const o of obstacles) {
         if (Math.hypot(o.x - P.x, o.z - P.z) > 22) continue; const [p, a] = local(o);
         if (P.garden && p > -4.6 && p < P.front - 0.4 && a > -12.6 && a < -3.6 && !["tree", "person"].includes(o.kind)) out.within.push([o.kind, +p.toFixed(1), +a.toFixed(1)]);
-        if (P.drive && p > -3 && p < 10.5 && Math.abs(a - HOME_DRIVE) < 1.5 && o.kind !== "parked") out.within.push(["drive", o.kind, +p.toFixed(1), +a.toFixed(1)]);
+        if (P.drive && p > -3 && p < 12 && Math.abs(a - HOME_DRIVE) < 1.5 && o.kind !== "parked") out.within.push(["drive", o.kind, +p.toFixed(1), +a.toFixed(1)]);
       }
     }
     for (const o of obstacles) if (o.kind === "parked") { out.near = Math.min(out.near, roadDist(o.x, o.z)); if (waterAt(o.x, o.z) != null) out.wet++; }

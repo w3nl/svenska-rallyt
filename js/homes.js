@@ -17,7 +17,7 @@ function planHome(x, z, rot, r, n, i, { free, sm, wet, corr, crowdAt }) {
   const c = Math.cos(rot), q = Math.sin(rot), to = (p, a) => [x + p * r * c + a * q, z - p * r * q + a * c], room = (l, pad) => l.every(([p, a]) => free(...to(p, a), pad) && Math.abs(groundY(...to(p, a)) - groundY(x, z)) < 1.6);
   const step = T.len / (T.fin || M), calm = (a) => !crowdAt((i + Math.round(a / step) + M) % M, r); // (no crowd stands there)
   const h = { x, z, rot, r, n, to, road: Math.atan2(r * c, -r * q), front: T.banks ? 3.9 : 6.5 }; // road: the way to the road
-  const j = i + Math.round(HOME_DRIVE / step); // the road sample at the drive
+  const j = nearest(...to(13, HOME_DRIVE), i, 30); // the road sample where the drive comes out (in a bend not the one beside it)
   const plain = [-1, 0, 1].every((k) => { const e = (j + k * sm(5) + M) % M; return !wet[e] && !corr[e] && !cityK[e] && !iceK[e]; });
   h.i = j; h.drive = plain && calm(HOME_DRIVE) && room([[-2.5, HOME_DRIVE], [1, HOME_DRIVE], [5, HOME_DRIVE], [9, HOME_DRIVE]], 1.9);
   h.garden = calm(-3) && calm(-8) && calm(-13) && [-6, -12].every((a) => roadDist(...to(h.front, a)) > W / 2 + (T.banks ? 8.7 : 5)) && room([[-3, -6], [-3, -11], [h.front - 2, -6], [h.front - 2, -11]], 3);
@@ -62,11 +62,11 @@ function* placeHomes(list, keep, add) {
     // a strip on the ground from p0 to p1 (or, `along`, from a to a), w wide, that follows the land; `road`: it goes on to the road
     const strip = (p0, p1, a, w, col, along, road) => {
       const pos = [], idx = [], N = Math.max(1, Math.round(Math.abs(p1 - p0)));
-      for (let k = 0; k <= N; k++) { const p = p0 + (p1 - p0) * k / N; for (const e of [-0.5, 0, 0.5]) { const [x, z] = along ? to(a + e * w, p) : to(p, a + e * w); pos.push(x - h.x, groundY(x, z) - y0 + (e ? 0.035 : 0.07), z - h.z); } }
+      for (let k = 0; k <= N; k++) { const p = p0 + (p1 - p0) * k / N; for (const e of [-0.5, 0, 0.5]) { const [x, z] = along ? to(a + e * w, p) : to(p, a + e * w); pos.push(x - h.x, groundY(x, z) - y0 + (e ? 0.06 : 0.1), z - h.z); } }
       if (road) for (let k = 1; k <= 10; k++) for (const e of [-0.5, 0, 0.5]) { // over the verge up to the tarmac, wider at its mouth, lying just above the verge
         const wide = a + e * (w + 2.4 * smooth01((k - 4) / 6)); let end = p1; while (end < p1 + 9 && roadDist(...to(end, wide)) > W / 2 - 0.12) end += 0.05;
-        const [x, z] = to(p1 + (end - p1) * k / 10, wide), s = S[nearest(x, z, h.i, 30)], by = smooth01((W / 2 + 5.5 - roadDist(x, z)) / 2);
-        pos.push(x - h.x, (groundY(x, z) + (e ? 0.035 : 0.07)) * (1 - by) + (s.y + VERGE_UP + 0.016) * by - y0, z - h.z);
+        const [x, z] = to(p1 + (end - p1) * k / 10, wide), j = nearest(x, z, h.i, 30), s = S[j], t = S[(j + 1) % M], o = S[(j + M - 1) % M], off = (x - s.x) * s.tx + (z - s.z) * s.tz, next = off > 0 ? t : o, sy = s.y + (next.y - s.y) * Math.min(1, Math.abs(off) / (Math.hypot(next.x - s.x, next.z - s.z) || 1)), by = smooth01((W / 2 + 5.5 - roadDist(x, z)) / 2);
+        pos.push(x - h.x, (groundY(x, z) + (e ? 0.07 : 0.1)) * (1 - by) + (sy + VERGE_UP + 0.02) * by - y0, z - h.z);
       }
       for (let k = 0; k < pos.length / 9 - 1; k++) for (const e of [0, 1]) { const A = k * 3 + e, B = A + 3; idx.push(A, B, A + 1, A + 1, B, B + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -137,7 +137,7 @@ function* placeHomes(list, keep, add) {
     // each home: one mesh of small things, one of its paths
     const g = add(new THREE.Group()); g.name = "home"; g.position.set(h.x, y0, h.z);
     const mesh = (l, m, name) => { const o = new THREE.Mesh(mergeGeo(l), m); l.forEach(([e]) => e.dispose()); o.name = name; o.receiveShadow = true; g.add(o); return o; };
-    mesh(ground, homeM.ground || (homeM.ground = mat(0xffffff, { vertexColors: true, tex: cold ? "snow" : "gravel", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), "homePath");
+    mesh(ground, homeM.ground || (homeM.ground = mat(0xffffff, { vertexColors: true, tex: cold ? "snow" : "gravel", polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })), "homePath");
     const small = mesh(things, homeM.things || (homeM.things = mat(0xffffff, { vertexColors: true })), "homeThings"); small.castShadow = true;
     if (glow.length) mesh(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), "homeGlow");
     const home = { x: h.x, z: h.z, small, near: null, far: null, plan: h, car };

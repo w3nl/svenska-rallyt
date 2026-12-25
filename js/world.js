@@ -1041,6 +1041,7 @@ function* worldSteps(key) {
       const side = rnd() < 0.5 ? -1 : 1, D = W / 2 + 13;
       const ax = s.x + s.nx * D * side, az = s.z + s.nz * D * side, bx = s.x - s.nx * D * side, bz = s.z - s.nz * D * side;
       if (!ok || trackDist(ax, az) < D - 2 || trackDist(bx, bz) < D - 2 || !free(ax, az, 2) || !free(bx, bz, 2)) continue;
+      (T.crossAt = T.crossAt || []).push(i); // for the co-driver's notes (codriver.js)
       const herd = T.reindeer ? 2 + Math.floor(rnd() * 2) : 1;
       for (let k = 0; k < herd; k++) {
         const ox = (k - (herd - 1) / 2) * 2.4 * s.tx, oz = (k - (herd - 1) / 2) * 2.4 * s.tz;
@@ -1207,7 +1208,7 @@ function* worldSteps(key) {
   };
   {
     const list = [];
-    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i] && !iceK[i] && !homes.some((h) => h.drive && h.r === k && Math.abs(i - h.i) * step < 3)) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
+    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i] && !iceK[i] && !homes.some((h) => h.drive && h.r === k && Math.abs(i - h.i) * step < 4.5)) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
     poleRow(list, [[T.winter ? new THREE.CylinderGeometry(0.06, 0.06, h, 10) : beamBox(0.13, h, 0.11, 0.05), mat(T.winter ? 0xd8322b : 0xeeece6, { roughness: 0.6 }), h / 2],
       [T.winter ? new THREE.CylinderGeometry(0.068, 0.068, bandH, 10) : beamBox(0.145, bandH, 0.125, 0.05), mat(T.winter ? 0xffffff : 0x1d1d22, { roughness: 0.6 }), h - 0.2]], 0.14);
@@ -1391,7 +1392,7 @@ function* worldSteps(key) {
     if (T.banks) {
       const open = Uint8Array.from(S, (_, i) => wet[i] || corr[i] || iceK[i] || cityK[i] ? 1 : 0);
       for (const [at] of spots) for (let j = -4; j <= span + 4; j++) if (S[at + j]) open[at + j] = 1;
-      for (const h of homes) if (h.drive) for (let j = -sm(4); j <= sm(4); j++) open[(h.i + j + M) % M] = 1; // the drives
+      for (const h of homes) if (h.drive) for (let j = -sm(6); j <= sm(6); j++) open[(h.i + j + M) % M] = 1; // the drives
       yield* placeBanks(open, step, add);
     }
     if (T.fires) placeFires(spots.flatMap(([at, side]) => (side ? [[at, side]] : [[at, 1], [at, -1]])), PEN1 + 4, span, add);

@@ -282,6 +282,11 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Dark by height above the road, not above the sea.** The land's colour got darker with its height, which was only right for hills beside a
   road near sea level. Gränna's road runs over 80 m up, and its grass turned black. Levels with a high road now go by the height above the
   road, as those with mountains did. Look at a new level at `high` quality with all textures loaded: a black colour looks like a texture still missing.
+- **Read notes from the road, do not write them by hand.** The co-driver's notes come from the curvature and the level's own lists, so a new or
+  changed level has them at once, and a test checks on every level that each bend really goes to the side it is called.
+- **Speech is a guest.** `speechSynthesis` is missing in Android's WebView, may have no voice for the language, talks only after a tap in some
+  browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and nothing
+  waits in a queue: what to say is worked out once the voice is free, so what is behind you by then is not said any more.
 - **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the
   statement that moved them had ended up behind a `//`. Nothing failed, so test that what should move does move
   (`tests/animals.spec.js`, *what lives keeps moving*).
@@ -289,8 +294,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   and the three that lie at anchor in Gränna have a radius of 0: their place became `NaN` and they were gone, with no error.
 - **`life.animals[0]` is not "the moose".** Tests took the first animal of a level, which became a cow in a field once there were
   more animals. Pick what a test is about by what it is (`o.m`, `g.name`), not by its place in a list.
-- **A mesh's `count` is what is in sight, not how many there are.** `thinWorld()` hands the graphics card only the instances the camera
-  sees, so a test that read `count` found 0 houses whenever the camera happened to look away. Read `userData.all` instead.
+- **An instanced mesh's `count` is what is in the picture, not how many there are.** `sight.js` refills it with only what the camera sees, so
+  the Bohuslän test counted 1 or 26 of the villages' houses, just as the camera stood, after passing by luck for days. Read
+  `userData.all` for the whole number.
 - **A strip in another colour is still a verge.** The bridges carried the gravel verge on in brown or grey, and it kept looking like gravel.
   Stop the strip at the bridge and lay what belongs there, on the road's slope (level pieces make steps on a steep bridge).
 - **Beside the road means beside every bend of it.** A yard laid out as a rectangle beside one point of the road got a fence, a snowbank and
