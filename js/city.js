@@ -91,7 +91,7 @@ function placeCity(env, add) {
     done.push(...c);
     houses[Math.floor(rnd() * 2)].push([x, y, z, rot, wall[Math.floor(rnd() * wall.length)], sy]);
     roofs.push([x, y + 9.6 * sy, z, rot, tile[Math.floor(rnd() * tile.length)]]);
-    obstacles.push({ x, z, r: 9.8, kind: "house", hx: 8.1, hz: 5.6, rot });
+    obstacles.push({ x, z, r: 9.8, kind: "house", hx: 8.1, hz: 5.6, rot }); life.fronts.push({ x, z, y, rot: Math.atan2(-s.nx * k, -s.nz * k), b: 5.5, k: 1, s: sy, door: -1.33, town: true, i: (i + M) % M, side: k });
   }
   // taller blocks of brick behind them
   const rowsN = roofs.length;

@@ -47,6 +47,23 @@ function parkedCar(name) {
   return (homeCarGeo[name] = g);
 }
 
+// A strip on the ground from p0 to p1 (or, `along`, from a to a), w wide, that follows the land; `road`: it goes on to
+// the road. h: { x, z, y0 (where the mesh stands), to(p, a), i (the road sample where it comes out) }
+function driveStrip(h, p0, p1, a, w, along, road) {
+  const { to, y0 } = h;
+  const pos = [], idx = [], N = Math.max(1, Math.round(Math.abs(p1 - p0)));
+  for (let k = 0; k <= N; k++) { const p = p0 + (p1 - p0) * k / N; for (const e of [-0.5, 0, 0.5]) { const [x, z] = along ? to(a + e * w, p) : to(p, a + e * w); pos.push(x - h.x, groundY(x, z) - y0 + (e ? 0.06 : 0.1), z - h.z); } }
+  if (road) for (let k = 1; k <= 10; k++) for (const e of [-0.5, 0, 0.5]) { // over the verge up to the tarmac, wider at its mouth, lying just above the verge
+    const wide = a + e * (w + 2.4 * smooth01((k - 4) / 6)); let end = p1; while (end < p1 + 9 && roadDist(...to(end, wide)) > W / 2 - 0.12) end += 0.05;
+    const [x, z] = to(p1 + (end - p1) * k / 10, wide), j = nearest(x, z, h.i, 30), s = S[j], t = S[(j + 1) % M], o = S[(j + M - 1) % M], off = (x - s.x) * s.tx + (z - s.z) * s.tz, next = off > 0 ? t : o, sy = s.y + (next.y - s.y) * Math.min(1, Math.abs(off) / (Math.hypot(next.x - s.x, next.z - s.z) || 1)), by = smooth01((W / 2 + 5.5 - roadDist(x, z)) / 2);
+    pos.push(x - h.x, (groundY(x, z) + (e ? 0.07 : 0.1)) * (1 - by) + (sy + VERGE_UP + 0.02) * by - y0, z - h.z);
+  }
+  for (let k = 0; k < pos.length / 9 - 1; k++) for (const e of [0, 1]) { const A = k * 3 + e, B = A + 3; idx.push(A, B, A + 1, A + 1, B, B + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.reverse()); g.computeVertexNormals(); } // its upper side up
+  return g;
+}
+
 // Builds the yards. Gives the fruit trees ([x, z, kind, scale, turn]) and the letterboxes ([x, z, y, turn]), which
 // buildWorld() plants and puts up with its other trees and posts.
 function* placeHomes(list, keep, add) {
@@ -62,20 +79,7 @@ function* placeHomes(list, keep, add) {
     const put = (g, col, p, a, up = 0, turn = 0, into = things) => { const [x, z] = to(p, a); g.rotateY(turn); if (r < 0) g.rotateY(Math.PI); g.rotateY(h.rot); g.translate(x - h.x, groundY(x, z) - y0 + up, z - h.z); into.push([g, col]); };
     const box = (w, t, l, col, p, a, up, turn) => put(new THREE.BoxGeometry(w, t, l), col, p, a, up + t / 2, turn);
     const rod = (rad, len, col, p, a, up) => put(new THREE.CylinderGeometry(rad, rad, len, 7), col, p, a, up + len / 2);
-    // a strip on the ground from p0 to p1 (or, `along`, from a to a), w wide, that follows the land; `road`: it goes on to the road
-    const strip = (p0, p1, a, w, col, along, road) => {
-      const pos = [], idx = [], N = Math.max(1, Math.round(Math.abs(p1 - p0)));
-      for (let k = 0; k <= N; k++) { const p = p0 + (p1 - p0) * k / N; for (const e of [-0.5, 0, 0.5]) { const [x, z] = along ? to(a + e * w, p) : to(p, a + e * w); pos.push(x - h.x, groundY(x, z) - y0 + (e ? 0.06 : 0.1), z - h.z); } }
-      if (road) for (let k = 1; k <= 10; k++) for (const e of [-0.5, 0, 0.5]) { // over the verge up to the tarmac, wider at its mouth, lying just above the verge
-        const wide = a + e * (w + 2.4 * smooth01((k - 4) / 6)); let end = p1; while (end < p1 + 9 && roadDist(...to(end, wide)) > W / 2 - 0.12) end += 0.05;
-        const [x, z] = to(p1 + (end - p1) * k / 10, wide), j = nearest(x, z, h.i, 30), s = S[j], t = S[(j + 1) % M], o = S[(j + M - 1) % M], off = (x - s.x) * s.tx + (z - s.z) * s.tz, next = off > 0 ? t : o, sy = s.y + (next.y - s.y) * Math.min(1, Math.abs(off) / (Math.hypot(next.x - s.x, next.z - s.z) || 1)), by = smooth01((W / 2 + 5.5 - roadDist(x, z)) / 2);
-        pos.push(x - h.x, (groundY(x, z) + (e ? 0.07 : 0.1)) * (1 - by) + (sy + VERGE_UP + 0.02) * by - y0, z - h.z);
-      }
-      for (let k = 0; k < pos.length / 9 - 1; k++) for (const e of [0, 1]) { const A = k * 3 + e, B = A + 3; idx.push(A, B, A + 1, A + 1, B, B + 1); }
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.reverse()); g.computeVertexNormals(); } // its upper side up
-      ground.push([g, col]);
-    };
+    const at = { x: h.x, z: h.z, i: h.i, to, y0 }, strip = (p0, p1, a, w, col, along, road) => ground.push([driveStrip(at, p0, p1, a, w, along, road), col]);
     const path = cold ? 0xc9ced6 : 0xb8ab93;
     let car = null;
     if (h.drive) {

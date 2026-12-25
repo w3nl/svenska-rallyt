@@ -142,6 +142,7 @@ function placeVillages(list, step, free, keep, add) {
       const rot = Math.atan2(-s.nx * side, -s.nz * side) + (r() - 0.5) * 0.12, c = cols[Math.floor(r() * cols.length)], k = 0.9 + r() * 0.25;
       all.push([x, groundY(x, z), z, rot, k, c, r() < 0.8]);
       obstacles.push({ x, z, r: 5.2 * k, kind: "house", hx: 3.4 * k, hz: 3.1 * k, rot }); keep.push({ x, z, r: 6 });
+      life.fronts.push({ x, z, y: groundY(x, z), rot, b: 3.05 * k, k, door: 0, shop: !row, i: i % M, side });
     }
   }
   if (!all.length) return;

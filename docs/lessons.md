@@ -301,3 +301,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   Stop the strip at the bridge and lay what belongs there, on the road's slope (level pieces make steps on a steep bridge).
 - **Beside the road means beside every bend of it.** A yard laid out as a rectangle beside one point of the road got a fence, a snowbank and
   a crowd through it where the road bent. Ask how far each corner is from the road (`roadDist()`), and let what runs along the road ask the yard.
+- **One material for instances with and without a colour each crashes three.js r128** (`isInterleavedBufferAttribute` of null, only from the
+  camera's place where both were drawn). It keeps the shader of the first one. Give every instanced mesh that shares a material colours
+  (`setColorAt()`), and single meshes a material of their own.
