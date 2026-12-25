@@ -2,13 +2,13 @@
 
 What is still open, what is being worked on, and what is built. Keep it that way: when something is built, move its line from *Open* to *Built* in the same pull request. The lessons from building this game are in `docs/lessons.md`. *(from Timmy)* marks an idea or lesson that comes from `w3nl/timmy`.
 
-Last checked against the code: 24 December 2026. *(next)* marks what we would do first.
+Last checked against the code: 25 December 2026. *(next)* marks what we would do first.
 
 ## Open
 
 ### Driving
 
-- **A ghost car of your best run** *(next)*: a see-through car that drives your best time on every track; later also share it with a friend. Record positions (some 10 a second), not the inputs: moose, the train and the waves go by a clock and opponents by chance, so the same inputs do not give the same race twice. *(from Timmy)*
+- **Share your ghost**: send a friend the ghost of your best race to drive against (a code or a link), or race the ghosts of the others in a room.
 - **A co-driver with pace notes** *(next)*: calls "left 3, over the bridge, jump!" some seconds ahead, as an arrow in view and with a voice (the browser's own speech) in three languages, on or off in the settings. Bends (`filmRoad()`), tunnels, bridges, jumps, ice and crossings are all in the level's data already. It makes the game a real rally and helps most on the dark stages (Torsby, Bohuslän, Falun).
 - **More from the opponents**: hear the engine of the one beside you, dents where you hit them, a driver with a character of their own (one bold, one tidy), opponents that fill up a room with few players (the host drives them and sends their positions).
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
@@ -18,10 +18,7 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
 
 - **The big rear-wheel-drive saloon** of the eighties with the red-block turbo: long, square and upright, a tall flat grille, rectangular lamps, lots of torque from low revs, sliding wide on its rear wheels. Its estate sister from the early nineties is built (*Svan*). A Swedish animal's name and no badges, like every car (`AGENTS.md`).
 
-- **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk* and *Grönfink* after photos. Left to try some day:
-  - *Falk* and *Grönfink*: the hollow round the rear number plate in the bumper.
-  - *Hermelin* and *Järv*: from high up a thin strip of paint shows under the rear window.
-  - Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
+- **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk*, *Grönfink*, *Mård*, *Järv* and *Björn* after photos. Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
 
 ### Tracks
 
@@ -56,6 +53,7 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
 - **More points for a better place and for driving on hard**: `beat` and `extra` in `DIFFICULTY`, `racePoints()` in `js/garage.js`.
 - **A championship**: three or four stages against the same opponents, points per place, damage that stays and a service in between: `js/cup.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
+- **A ghost car of your best race**, with the seconds ahead or behind in the HUD: `js/ghost.js`. *(from Timmy)*
 - **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.
 
 - **Natural collisions** with each thing's own weight, bounce and spin: `js/collide.js`.
