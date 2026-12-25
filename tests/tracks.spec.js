@@ -807,10 +807,93 @@ test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake
   expect(d.near).toBeGreaterThan(2);
 });
 
+test("Gränna: a summer morning stage from a castle on the hill down to lake Vättern, with balloons and a town of candy canes", async ({ page }) => {
+  test.setTimeout(150000);
+  await backTo(page, "Gränna");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Luchtballonnen boven het Vättern en een stadje vol zuurstokken"],
+    ["sv", "Luftballonger över Vättern och polkagrisarnas stad"],
+    ["en", "Hot-air balloons over lake Vättern and a town of candy canes"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const lake = waterAt(Math.max(...S.map((s) => s.x)) + 300, 0), sky = life.balloons.filter((b) => !b.tied), field = life.balloons.filter((b) => b.tied);
+    // the balloons hang where the clock says, the same for everyone, and drift with the wind; never into the land or the water
+    const where = (now) => { stepBalloons(now); return sky.map((b) => b.g.position.clone()); };
+    const p = where(5000), later = where(5010), again = where(5000), wn = windNow(-1);
+    const way = later.map((q, i) => [q.x - p[i].x, q.z - p[i].z]).filter(([x, z]) => Math.hypot(x, z) < 200); // but for one that starts again
+    let low = 1e9; for (let t = 0; t < 3000; t += 60) for (const q of where(t)) low = Math.min(low, q.y - Math.max(lake, groundY(q.x, q.z)));
+    // what stands by the road stands clear of it: the walls, the balloons in the meadow and every cane and post
+    const gap = (kinds) => Math.min(...obstacles.filter((o) => kinds.includes(o.kind)).flatMap((o) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    // the ferry between the pier and the island, by the clock
+    let afloat = true; const xs = []; for (let q = 0; q < 700; q += 2) { stepCity(q); const g = life.ferry.g.position; xs.push(g.x); if (waterAt(g.x, g.z) !== lake) afloat = false; }
+    // from how much of the road the lake is in sight, between the trees
+    const trees = obstacles.filter((o) => o.kind === "tree"); let seen = 0, looked = 0;
+    for (let i = 0; i < M; i += 20) {
+      const s = S[i]; looked++;
+      for (let a = -6; a <= 6; a++) {
+        const c = Math.cos(a / 10), q = Math.sin(a / 10); let top = -9, hit = 0;
+        for (let d = 14; d < 900 && !hit; d += 9) { const x = s.x + c * d, z = s.z + q * d, e = (Math.max(groundY(x, z), waterAt(x, z) ?? -99) - s.y - 2) / d; if (waterAt(x, z) === lake && e >= top) hit = d; top = Math.max(top, e); }
+        if (hit && !trees.some((o) => { const x = o.x - s.x, z = o.z - s.z, f = x * c + z * q; return f > 4 && f < hit && Math.abs(x * q - z * c) < 1.5; })) { seen++; break; }
+      }
+    }
+    return {
+      stage: T.stage, len: T.len, up: S[0].y - lake, down: S[T.fin].y - lake, sky: sky.length, field: field.length, clock: p.every((q, i) => q.equals(again[i])),
+      wind: way.every(([x, z]) => x * wn.x + z * wn.z > 0), drift: way.length, low, house: gap(["house"]), post: gap(["post"]), meadow: Math.min(...field.map((b) => roadDist(b.x, b.z))),
+      missing: ["hall", "balloonLying", "candyGate", "candyCanes", "candyStalls", "pennants", "isle", "isleHouses", "pier", "pierLight"].filter((n) => !world.getObjectByName(n)),
+      pears: (life.trees.find((o) => o.kind === "pear") || {}).n || 0, afloat, crossing: Math.max(...xs) - Math.min(...xs),
+      boats: life.boats.length, sail: life.boats.every((b) => waterAt(b.g.position.x, b.g.position.z) === lake), seen: seen / looked
+    };
+  });
+  expect(r).toMatchObject({ stage: true, clock: true, wind: true, missing: [], afloat: true, sail: true, field: 3 });
+  expect(r.len).toBeGreaterThan(9000);
+  expect(r.up).toBeGreaterThan(75);
+  expect(r.down).toBeLessThan(15);
+  expect(r.sky).toBeGreaterThan(20);
+  expect(r.drift).toBeGreaterThan(20);
+  expect(r.low).toBeGreaterThan(10);
+  expect(r.house).toBeGreaterThan(9);
+  expect(r.post).toBeGreaterThan(5);
+  expect(r.meadow).toBeGreaterThan(25);
+  expect(r.pears).toBeGreaterThan(60);
+  expect(r.crossing).toBeGreaterThan(300);
+  expect(r.boats).toBeGreaterThan(5);
+  expect(r.seen).toBeGreaterThan(0.25);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60); windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const drive = (n, v) => run(n, () => { const q = S[Math.min(M - 1, st.idx + 6)], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); const now = Math.hypot(st.vx, st.vz); input.gas = now < v ? 1 : 0; input.brake = now > v + 3 ? 1 : 0; });
+    // the jumps
+    const jumps = T.jumps.map((u) => {
+      const c = Math.round(u * M), s = S[c - 25]; let air = 0;
+      place(c - 25); st.vx = s.tx * 30; st.vz = s.tz * 30;
+      for (let k = 0; k < 240; k++) { drive(1, 60); if (st.air) air += 1 / 60; }
+      return air > 0.5 && st.idx > c + 10;
+    });
+    // down the ladder of hairpins, and through the town between the gates and the stalls: on the road, and undamaged
+    const way = (a, b, v) => { place(Math.round(a * M)); const hp = carHealth(); let off = 0; for (let k = 0; k < 60 * 180 && st.idx < b * M; k++) { drive(1, v); off = Math.max(off, roadDist(st.x, st.z)); } return { there: st.idx >= b * M, off, whole: carHealth() === hp }; };
+    const pins = way(0.34, 0.5, 11), town = way(0.825, 0.88, 22);
+    // straight at a balloon in the meadow: its basket stops the car
+    const b = life.balloons.find((q) => q.tied), dx = b.x, dz = b.z; let near = 1e9, i = 0; S.forEach((s, k) => { const q = Math.hypot(s.x - dx, s.z - dz); if (q < near) { near = q; i = k; } });
+    place(i); st.h = Math.atan2(dx - st.x, dz - st.z); st.vx = Math.sin(st.h) * 20; st.vz = Math.cos(st.h) * 20; let close = 1e9;
+    run(150, () => { input.steer = 0; input.gas = 1; close = Math.min(close, Math.hypot(st.x - dx, st.z - dz)); });
+    input.gas = input.steer = input.brake = 0;
+    return { jumps, pins, town, close };
+  });
+  expect(d).toMatchObject({ jumps: [true, true], pins: { there: true, whole: true }, town: { there: true, whole: true } });
+  expect(d.pins.off).toBeLessThan(7);
+  expect(d.town.off).toBeLessThan(5);
+  expect(d.close).toBeGreaterThan(1.5);
+});
+
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
   test.setTimeout(120000);
-  await page.click("#lPrev");
-  await expect(page.locator("#lName")).toHaveText("Arjeplog");
+  await backTo(page, "Arjeplog");
   await trackBuilt(page);
   for (const [lang, text] of [
     ["nl", "Isväg over het meer, sprongen en een bevroren waterval"],

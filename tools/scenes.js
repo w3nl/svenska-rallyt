@@ -26,6 +26,7 @@ const SHOTS = {
   kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"], when: 0.6 },
   oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Svala", "Falk", "Gulsparv"], when: 0.72 },
   roslagen: { at: 0.012, cam: "chase", cars: ["Gulsparv", "Älg", "Varg"], when: 0.5 },
+  granna: { at: 0.639, cam: "front", cars: ["Svala", "Räv"], when: 0.5 },
   arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
 };
 

@@ -2,7 +2,7 @@
 
 What is still open, what is being worked on, and what is built. Keep it that way: when something is built, move its line from *Open* to *Built* in the same pull request. The lessons from building this game are in `docs/lessons.md`. *(from Timmy)* marks an idea or lesson that comes from `w3nl/timmy`.
 
-Last checked against the code: 24 December 2026. *(next)* marks what we would do first.
+Last checked against the code: 25 December 2026. *(next)* marks what we would do first.
 
 ## Open
 
@@ -24,6 +24,14 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
   - Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
 
 ### Tracks
+
+New levels, each with something no other level has:
+
+- **Riksgränsen under the midnight sun** *(next)*: a stage at midnight in June, by the Norwegian border. The sun stands low and red over the fells, melting snow still lies in the shade, and the road runs between cut walls of snow higher than the car (as `banks`, but metres high), past black lakes with floating ice, through snow galleries and beside the railway. New: the high snow walls, a sun that hardly moves, meltwater over the road.
+- **The Göta canal**: a summer lap beside the canal at Berg. A staircase of locks to climb beside, white passenger boats and yachts, an aqueduct with boats sailing over the road, a towpath under old trees, and small bridges that swing open by the race clock: be there in time, or wait. New: water above the road, bridges that open.
+- **The Bay of Bothnia between Luleå and Haparanda**: a winter stage in the blue hour, out over the frozen sea. An ice road from island to island, pressure ridges that lift the ice into ramps, an icebreaker cutting an open channel beside the road, and fishing huts and red cottages on the shores. New: the icebreaker by the race clock, the open channel, the ridges.
+
+And for the levels there are:
 
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
@@ -67,7 +75,7 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
 
 ### Tracks
 
-- **Point-to-point stages** besides the laps (`stage`): Stekenjokk, Roslagen, Göteborg, Österlen, Arjeplog, Dalsland.
+- **Point-to-point stages** besides the laps (`stage`): Stekenjokk, Roslagen, Göteborg, Österlen, Arjeplog, Dalsland, Gränna.
 - **Towns** (`js/city.js`): Trollhättan (steel bridges, a canal lock, a waterfall, the car factory), Göteborg (the harbour, the suspension bridge, the sea) and Stockholm (Christmas Eve: the town hall, the quays, strings of lights and a Christmas market).
 - **Coasts**: Gotland (sea stacks, mills), Höga Kusten, Roslagen (skerries, boathouses, a lighthouse).
 - **The far south in May**: Österlen (`js/country.js`), with rape fields to drive through.
@@ -78,6 +86,7 @@ Last checked against the code: 24 December 2026. *(next)* marks what we would do
 - **Bohuslän in an autumn storm**, a point-to-point stage at night: waves that break over the causeway by the race clock and shove the car (`surf`), a jump over a drawbridge (`bascule`), fishing villages (`village`), rain sideways and the lighthouse's beam (`js/coast.js`).
 - **Kiruna in the winter sun**, a point-to-point stage: bright March snow, a long ore train that races you beside the road by the race clock (`rail`), a jump over the railway, the terraced iron mountain (`ore`) and the red wooden church (`chapel`).
 - **Öland on a spring morning**, a point-to-point stage: from Kalmar over the long, high bridge across the sound (`sound`), wind pulling at the car, past the castle's ruin and over the bare limestone heath (`alvar`) between rows of windmills, orchids and flocks of `sheep`, to the tall white lighthouse on the southern tip (`js/island.js`).
+- **Gränna on a summer morning**, a point-to-point stage along lake Vättern: from the shell of a castle on the edge of the hill, down a ladder of hairpins with hot-air balloons over the lake (`balloons`), past pear `orchards` and the meadow the balloons rise from, through a town of candy canes (`candy`) to the harbour and its ferry to the long island (`isle`): `js/vattern.js`.
 - **Tunnels** with an echo: `tunnels`, `tunnelEcho()`. **Waterfalls**, also a frozen one: `falls`.
 - **Rain and a misty, overcast dusk**: `rain`, `overcast`.
 - **Real Swedish forest and wildlife**: deep woods, moose and reindeer that cross behind a warning sign and run from a car: `forest`, `crosser()`, `stepFlight()`.
