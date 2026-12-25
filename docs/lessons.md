@@ -273,8 +273,19 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   `d`, and still bumps with real masses. Judge it by driving every level with an autopilot and looking at times, standstills and overlaps.
 - **Follow by braking distance, not by a share of the gap.** Opponents drove at `gap × 0.9` behind something slow, which asks for
   more braking the faster they come, so they ran into a parked car. `sqrt(2 · braking · gap)` always stops in time.
+- **A body of overlapping balls looks like a balloon animal.** Up close every ball's edge showed as a crease. One skin through a few rings
+  (`trunk()` in `js/animals.js`) costs no more triangles and looks like a back. Judge an animal from the side, a few metres away.
+- **Animals hide under the trees.** Placed clear of trunks only, half of them stood inside a spruce's lowest branches. Keep some 2.5 m from
+  every trunk, for where they are put and for where they walk to.
 - **Count the finish where something moves, not where it drives.** An opponent pushed over the line by a bump was never counted, as only
   its driving looked for the crossing. `rivalCross()` now runs after every move, and a push back over the line gives no lap for free.
 - **Dark by height above the road, not above the sea.** The land's colour got darker with its height, which was only right for hills beside a
   road near sea level. Gränna's road runs over 80 m up, and its grass turned black. Levels with a high road now go by the height above the
   road, as those with mountains did. Look at a new level at `high` quality with all textures loaded: a black colour looks like a texture still missing.
+- **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the
+  statement that moved them had ended up behind a `//`. Nothing failed, so test that what should move does move
+  (`tests/animals.spec.js`, *what lives keeps moving*).
+- **A divisor that is nearly always above zero.** Boats got a speed in metres a second by dividing by the radius of their round,
+  and the three that lie at anchor in Gränna have a radius of 0: their place became `NaN` and they were gone, with no error.
+- **`life.animals[0]` is not "the moose".** Tests took the first animal of a level, which became a cow in a field once there were
+  more animals. Pick what a test is about by what it is (`o.m`, `g.name`), not by its place in a list.
