@@ -1180,7 +1180,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     }
     expect(x.dry, x.k).toBe(true);
     expect(x.down, x.k).toBe(true);
-    if (x.bridges.length && !["oland", "kiruna"].includes(x.k)) { // (no river there)
+    if (x.bridges.length && !["oland", "kiruna", "gotakanal"].includes(x.k)) { // (no river there; the canal has a test of its own)
       expect(x.points, x.k).toBeGreaterThan(0); // somewhere to measure the valley
       expect(x.valley, x.k).toBeGreaterThan(3);
     }
@@ -1403,7 +1403,7 @@ for (const part of [0, 1]) test(`a bridge has no verge: planks or slabs with a k
   await seed(page);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 2 === part).map((k) => {
     setLevel(k, true);
-    const on = []; for (let i = 0; i < M - 1; i++) if (bridgeK[i] && bridgeK[i + 1]) on.push(i);
+    const on = []; for (let i = 0; i < M - 1; i++) if (bridgeK[i] && bridgeK[i + 1] && !(CANAL && CANAL.gap[i])) on.push(i); // (a lifting bridge is one leaf of planks: js/canal.js)
     if (!on.length) return null;
     const list = []; world.traverse((o) => { if (o.name === "bridgeSides") list.push(o); });
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), ax = new THREE.Vector3(); let n = 0, off = 0, high = 0, step = 0; const near = new Set();
