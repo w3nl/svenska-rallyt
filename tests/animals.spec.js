@@ -91,6 +91,9 @@ test("animals in a field stay in it when they walk on while they run, and a coat
       if (!inPen(a.pen, o.x + o.fx, o.z + o.fz)) beyond++;
       stepAnimals(1e6 + k * 40 + 3); if (!free(a)) out++; o.fx = o.fz = 0;
     }
+    // calm again, but still going outwards at the fence: the steps between two pictures keep it in as well
+    st.x = st.z = 1e5; st.vx = st.vz = 0;
+    for (const a of penned) { const o = a.o, p = a.pen; stepAnimals(1e6); o.x = p.x; o.z = p.z; o.fx = 0; o.fz = 0; [o.x, o.z] = intoPen(p, p.x + 999, p.z); o.fx = 1; o.calm = 0; o.fvx = 6; o.fvz = 0; for (let i = 0; i < 6; i++) { stepFlight(1 / 60); if (!free(a)) out++; } o.fx = o.fz = o.fvx = o.fvz = 0; }
     const bad = []; // beyond the trunk every vertex has the colour it was given
     for (const [kind, d] of [["lynx", WILD.lynx], ["fallow", WILD.fallow], ["cow", FARM.cow]]) {
       const q = d.make(1), n = q.body[0][0].index.count, plain = mergeGeo(q.body).attributes.color, c = beastShape(kind, d, 1).body.attributes.color;

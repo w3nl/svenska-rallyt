@@ -308,6 +308,7 @@ function stepFlight(dt) {
     const sx = o.fvx * dt, sz = o.fvz * dt;
     if (!animalOk(o.x + sx, o.z + sz, a.minD, a.pen) && !(o.calm <= 0 && (o.fx || o.fz))) { o.fvx = o.fvz = 0; continue; }
     o.fx += sx; o.fz += sz; o.x += sx; o.z += sz;
+    if (a.pen) [o.x, o.z] = intoPen(a.pen, o.x, o.z); // on its way back too
     o.run = (o.run || 0) + Math.hypot(sx, sz);
   }
 }
