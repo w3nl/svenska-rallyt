@@ -3807,7 +3807,7 @@ function makeCar(def, label, extraljus = false) {
     const z = rz(0.3), dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 }); beam(dk, 0, 0.235, z + 0.12, 0, 0.225, z - 0.05, 0.045); beam(dk, 0, 0.225, z - 0.05, 0, 0.3, z - 0.1, 0.04); beam(dk, 0, 0.3, z - 0.1, 0, 0.37, z - 0.1, 0.035);
     add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, 0.405, z - 0.1);
   } else if (P.tail === "saloon") for (const k of [-1, 1]) for (const d of [-0.042, 0.042]) { // two round pipes side by side at each end
-    const z = rz(0.3), ex = add(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 18), chrome, k * Wd * 0.32 + d, 0.232, z + 0.03), h = add(new THREE.CircleGeometry(0.031, 18), black, 0, 0, 0); ex.rotation.x = Math.PI / 2; h.position.copy(ex.position).z -= 0.112; h.rotation.y = Math.PI;
+    const z = rz(0.36), ex = add(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 18), chrome, k * Wd * 0.32 + d, 0.232, z + 0.03), h = add(new THREE.CircleGeometry(0.031, 18), black, 0, 0, 0); ex.rotation.x = Math.PI / 2; h.position.copy(ex.position).z -= 0.112; h.rotation.y = Math.PI;
   } else if (!kit && !P.horns) for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 18), chrome, k * Wd * 0.25, P.tail === "c30" ? 0.29 : 0.27, (P.tail === "c30" && !P.clad ? rz(0.5) : rz(0.32)) + (P.tail === "c30" ? 0.075 : now ? 0.13 : 0.06)); if (now) { const h = add(new THREE.CircleGeometry(0.036, 18), black, 0, 0, 0); h.position.copy(ex.position).z -= 0.152; h.rotation.y = Math.PI; } ex.rotation.x = Math.PI / 2; }
   if (P.horns) {
     // the sporty estate's tail: a grey metal bar across the tailgate from lamp to lamp, the plate in a hollow under it, a
