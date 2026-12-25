@@ -2850,7 +2850,7 @@ function honeycomb() {
   return new THREE.CanvasTexture(c);
 }
 
-// Damage you can see on your own car (st.dmg and st.dents from collide.js): every dent pushes the body and roof in
+// Damage you can see on a car, yours (st.dmg and st.dents from collide.js) or another player's (wearGhost() in net.js): every dent pushes the body and roof in
 // round the point that was hit, along the hit, deepest in the middle and never more than DENT_MAX in all; badly bent,
 // a lamp the dents come near breaks (LAMP_BREAK), the windows crack and break (st.dmg.glass, collide.js) and a flat tyre
 // (st.dmg.tyre) sinks onto its rim. repair: true puts the car back as it was built.
