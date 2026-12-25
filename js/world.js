@@ -4273,7 +4273,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.beacon) life.beacon.rotation.y += dt * 0.9;
   const now = Date.now() / 1000, wa = Math.atan2(wn.x, wn.z);
   for (const b of (life.boats || [])) {
-    const a = (now * (b.canoe ? 1.1 : 2.3) / b.r) % (Math.PI * 2) + b.ph; // metres a second, however big its round
+    const a = (b.r ? (now * (b.canoe ? 1.1 : 2.3) / b.r) % (Math.PI * 2) : 0) + b.ph; // metres a second, however big its round (0: it lies at anchor)
     b.g.position.set(b.x + Math.cos(a) * b.r, b.y + Math.sin(now * 1.3 + b.ph) * 0.12, b.z + Math.sin(a) * b.r);
     b.g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
     const off = Math.atan2(Math.sin(wa - b.g.rotation.y), Math.cos(wa - b.g.rotation.y));
