@@ -15,12 +15,11 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 
 ### Cars
 
-- **Six more cars to race.** Ten were thought up in December 2026; *Kungsfiskare*, *Igelkott*, *Grävling* and *Groda* are built. The owner would rather have the cars with an engine first (*Hare*, *Myskoxe*) and the electric ones later. As always a name of its own (each suggested here is still free), no badges, and as close to the real car as we can.
+- **More cars to race.** Ten were thought up in December 2026; *Kungsfiskare*, *Igelkott*, *Grävling*, *Groda* and *Hare* are built. The owner would rather have the cars with an engine first (*Myskoxe*) and the electric ones later. As always a name of its own (each suggested here is still free), no badges, and as close to the real car as we can.
   - *Ripa* (ptarmigan), **the electric fastback** of today: white, four doors, a high tail, lamps like a hammer on its side and one red light from side to side. All its pull from standstill, four-wheel drive, but heavy. Needs an engine type without gears and with a sound of its own (a rising hum, the tyres and the wind louder), and a HUD without a gear; the next two can use it too.
   - *Trollslända* (dragonfly), **the electric roadster**: low, wide and open, in pale blue, with sharp folds and air openings in the bonnet. Fast and almost silent, so you hear the birds and the gravel.
   - *Korp* (raven), **the big hybrid coupé**: black, long bonnet, short tail, a carbon roof and C-shaped tail lights. A petrol engine on the front wheels and electric motors on the rear ones: four-wheel drive, 600 hp.
   - *Trana* (crane), **the supercar for four**: the big sister of *Kungsfiskare*, longer, with doors that swing up like wings (a nice moment in the menu), a three-cylinder with two turbos and electric motors on all wheels.
-  - *Hare* (hare), **the small hatchback built in the Netherlands** in the seventies and eighties: angular, big rubber bumpers, rear-wheel drive with its gearbox at the back. The first ones had a belt drive without gears, so they went as fast backwards as forwards: a joke worth building in.
   - *Myskoxe* (musk ox), **the army's cross-country car** of the seventies: a square box on tall wheels, green, with portal axles and four or even six driven wheels. Hardly faster than a moped, but it climbs over everything and stays upright in the rough: grass, snow and slopes hardly slow it down.
 
 - **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk*, *Grönfink*, *Mård*, *Järv* and *Björn* after photos. Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
@@ -73,6 +72,7 @@ And for the levels there are:
 - **The two round old ones** with wings that stand free: *Igelkott* and, with the same nose, the working estate *Grävling* with a ladder and milk churns on its roof: `prow` in `CARS`, `oldKit()` in `js/world.js`. Slow, but they dent less (`soft`).
 - **The first little one**: *Groda*, a dark green drop with half covered wheels and a two-stroke that pops and smokes blue: `two` in `ENGINES`, `oilSmoke()` in `js/main.js`.
 - **The big rear-wheel-drive saloon** of the eighties: *Vildsvin*, long and square with a nearly upright rear window; under gas in a bend its tail comes round (`slide`): `oldKit()` in `js/world.js`.
+- **The small hatchback built in the Netherlands**: *Hare*, in black and white rallycross dress with yellow lamps. A belt instead of gears, so its revs stay up and it goes as fast backwards as forwards (`cvt`): `beltRevs()` in `js/main.js`.
 - **Gear changes you can hear**, a turbo's whistle, tyre noise per surface: `js/audio.js`.
 - **Lights at night**: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`.
 - **Height on the road and real jumps**: `rise` and `jumps` in `LEVELS`.

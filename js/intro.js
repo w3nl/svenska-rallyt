@@ -20,7 +20,7 @@ const HOME_CARS = {
   trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin", "Groda"],
   goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver", "Igelkott", "Grävling", "Vildsvin"]
 };
-const AWAY_CARS = ["Kungsfiskare"]; // built in a town that is no level: never filmed in the two above
+const AWAY_CARS = ["Kungsfiskare", "Hare"]; // built in a town that is no level, or abroad: never filmed in the two above
 const INTRO_SHOTS = [
   { lv: "smaland", at: 0.31, secs: 4.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },
   { lv: "dalarna", at: "bridge", lead: 2.2, secs: 3.8, cam: "front", cars: ["Järv", "Björn"], cap: "intro2" },

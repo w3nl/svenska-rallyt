@@ -90,7 +90,7 @@ function carInfo() {
   C = myTunedCar(); // with what you bought for it in the garage (garage.js), unless you are in a room
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "") + (C.awd ? " · " + t("awd") : "");
+  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "");
   lampsInfo(); walletInfo(); difficultyInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
@@ -895,7 +895,7 @@ function stepCar(dt) {
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
   if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * pullK * gas * dt; // gas while rolling backwards brakes first
-  if (brk && !air) vf -= vf > 1 ? 38 * (C.brake || 1) * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
+  if (brk && !air) vf -= vf > 1 ? 38 * (C.brake || 1) * brk * dt : C.cvt ? eng.a * pullK * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0); // (a belt drive just turns round: it pulls backwards as it does forwards)
   if (hand && !air) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + (air ? 0 : OFF_DRAG[surf])) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk && !air) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
@@ -1063,11 +1063,18 @@ const ENGINES = {
 function gearing(c) {
   const e = ENGINES[c.engine] || ENGINES.i4, g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
   const final = (e.red * 0.97 / 60) * 2 * Math.PI * r / ((c.kmh / 3.6) * g[g.length - 1]);
-  return { e, g, r, final };
+  return { e, g, r, final, belt: c.cvt ? c.kmh / 3.6 : 0 };
+}
+// a belt drive (cvt) has no gears: under gas the revs go straight to where the engine pulls and stay there while the belt
+// catches up, and without gas they follow the speed
+function beltRevs(gr, v, gas) {
+  const k = Math.min(1, Math.abs(v) / gr.belt), red = gr.e.red, low = Math.max(gr.e.idle, red * 0.6 * k);
+  return low + (red * (0.74 + 0.23 * k) - low) * gas;
 }
 function gearRpm(gr, gear, v) { return Math.abs(v) / (2 * Math.PI * gr.r) * 60 * gr.g[gear - 1] * gr.final; }
 // the revs of a car seen from outside (an opponent, another player, the intro's film cars), in the gear a driver would pick
 function roadRevs(gr, v) {
+  if (gr.belt) return beltRevs(gr, v, Math.abs(v) > 0.5 ? 0.85 : 0);
   let gear = 1; while (gear < gr.g.length && gearRpm(gr, gear, v) > gr.e.red * 0.9) gear++;
   return Math.max(gr.e.idle, gearRpm(gr, gear, v));
 }
@@ -1081,6 +1088,9 @@ function driveTrain(dt) {
   if (!live) {
     st.gear = 1;
     target = e.idle + gas * (e.red * 0.8 - e.idle); // standing still: free revs
+  } else if (gr.belt) {
+    st.gear = 1; st.shiftT = 0;
+    target = beltRevs(gr, v, st.air && gas > 0.3 ? 1 : Math.max(gas, v < 0.5 ? input.brake : 0)); // (the brake drives it backwards)
   } else {
     const at = gearRpm(gr, st.gear, v), up = gas > 0.3 ? e.red * 0.93 : e.red * 0.6;
     if (st.shiftT <= 0 && st.gear < top && at > up) { st.gear++; st.shiftT = 0.18; }
@@ -1334,7 +1344,7 @@ function render(alpha, real) {
   const eng = ENGINES[CARS[carI].engine] || ENGINES.i4, rev = st.rpm || eng.idle, g = st.gear || 1;
   const rpm = Math.max(0, Math.min(1, (rev - eng.idle) / (eng.red - eng.idle))), dots = Math.round(rpm * 7);
   say("spd", kmh + " " + t("kmh"));
-  say("gear", g + " " + "●".repeat(dots) + "○".repeat(7 - dots));
+  say("gear", (C.cvt ? (st.vf < -0.5 ? "R" : "D") : g) + " " + "●".repeat(dots) + "○".repeat(7 - dots));
   // the wrong way, and how bent the car is (both looked up with opt(): new in this release)
   opt("wrongWay", (el) => (el.hidden = !(mode === "race" && st.running && st.wrongT > WRONG_TIME)));
   if (typeof drawCodriver === "function") drawCodriver();
