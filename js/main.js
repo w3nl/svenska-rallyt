@@ -72,6 +72,13 @@ function wearPuffs(p, h, def, dmg, v, dt) {
     puff(p.x + fx * bz, p.z + fz * bz, 0.25 + dmg.f * 0.45, grey * 0x10101, p.y + 0.4);
   }
 }
+// The blue smoke of a two-stroke, which burns its oil, for yours, the opponents' and the other players' cars: a wisp when
+// it idles, puffs when it pulls (gas 0…1)
+function oilSmoke(p, h, def, gas, dt) {
+  const e = ENGINES[def.engine]; if (!e || !e.two || Math.random() > (0.05 + 0.2 * gas) * dt * 60) return;
+  const z = -def.len / 2, x = -def.wid * 0.27; // (+x is the car's left)
+  puff(p.x + Math.sin(h) * z + Math.cos(h) * x, p.z + Math.cos(h) * z - Math.sin(h) * x, 0.22 + 0.3 * gas, 0x9fb2d6, p.y - 0.25);
+}
 // the share of a car's lamps of one kind that still work (none at all gives `none`)
 function beamShare(list, none) { return list.length ? list.filter((m) => !m.userData.m0).length / list.length : none; }
 function carHealth() {
@@ -969,7 +976,7 @@ function stepCar(dt) {
     const rate = [T.gravel ? DIRT_GRAVEL : T.winter ? DIRT_SNOW : T.rain ? DIRT_SNOW : DIRT_ROAD, DIRT_VERGE, DIRT_OFF, DIRT_SNOW][surf];
     st.dirt = Math.min(1, (st.dirt || 0) + rate * Math.min(1.5, speed / 25) * (1 + Math.min(1, Math.abs(vl) / 6)) * dt);
   }
-  wearPuffs(st, st.h, C, dm, vf, dt);
+  wearPuffs(st, st.h, C, dm, vf, dt); if (!st.sunk) oilSmoke(st, st.h, C, gas, dt);
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
     const petals = surf === 2 && cropAt(st.x, st.z) === "rape" ? 0xf6dc2c : undefined; // through a field of rape: petals instead of dust
     for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, petals, st.y + (petals ? 0.8 : 0));
@@ -1032,6 +1039,7 @@ function stepCar(dt) {
 // smooth the second harmonic, turbo (whistle and a hiss when you lift off), idle and red line in rpm. Kept in main.js
 // beside render(), which needs it (a main.js next to an older cached data.js still works: a car without `engine` is an i4).
 const ENGINES = {
+  i2s: { cyl: 2, two: true, lope: 0.7, smooth: 0.9, turbo: false, idle: 900, red: 4600 }, // a two-stroke: every cylinder fires every turn
   v4: { cyl: 4, lope: 0.9, smooth: 0.3, turbo: false, idle: 850, red: 5500 },
   i4: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: false, idle: 800, red: 6000 },
   i4t: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: true, idle: 850, red: 6200 },
