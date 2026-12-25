@@ -500,7 +500,7 @@ const waterMat = (c, o = {}) => mat(c, Object.assign({ roughness: 0.12, shine: t
 // One shader for the sky you see and for what shiny things reflect of it: from the fog's colour at the horizon up to
 // `top`, a glow round the sun, and high thin clouds that drift with the wind.
 const SKY_FN = `
-uniform vec3 uHor; uniform vec3 uTop; uniform vec3 uGlow; uniform float uGlowK; uniform vec3 uSunDir; uniform vec3 uCloudC; uniform float uCloud; uniform float uTime; uniform sampler2D uNoise;
+uniform vec3 uHor; uniform vec3 uTop; uniform vec3 uGlow; uniform float uGlowK; uniform vec3 uSunDir; uniform vec3 uCloudC; uniform float uCloud; uniform float uTime; uniform float uHaze; uniform sampler2D uNoise;
 varying vec3 vDir;
 vec3 skyAt( vec3 d ) {
   float up = max( d.y, 0.0 ), hs = max( 0.0, dot( normalize( vec3( d.x, 0.0, d.z ) + vec3( 1e-4 ) ), normalize( vec3( uSunDir.x, 0.0, uSunDir.z ) + vec3( 1e-4 ) ) ) );
@@ -510,7 +510,7 @@ vec3 skyAt( vec3 d ) {
   vec2 p = d.xz / ( up + 0.16 ) * 0.09 + vec2( uTime * 0.0011, uTime * 0.0007 );
   float n = texture2D( uNoise, p ).r * 0.62 + texture2D( uNoise, p * 3.7 + 0.3 ).g * 0.38;
   float k = smoothstep( 0.62 - 0.3 * uCloud, 0.86 - 0.24 * uCloud, n ) * smoothstep( 0.02, 0.22, up ) * min( 1.0, uCloud * 1.3 );
-  return mix( c, uCloudC * ( 0.86 + 0.2 * n ), k * 0.8 );
+  return mix( mix( c, uCloudC * ( 0.86 + 0.2 * n ), k * 0.8 ), hor, uHaze * ( 1.0 - 0.3 * smoothstep( 0.3, 1.0, up ) ) ); // in a bank of fog no more than a lighter grey overhead
 }
 `;
 const SKY_VERT = "varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = ( projectionMatrix * modelViewMatrix * vec4( position, 1.0 ) ).xyww; gl_Position.z *= 0.999999; }"; // as far away as can be: only where nothing else is
@@ -524,7 +524,7 @@ function skyColours() {
   const S = LOOK.uSunDir.value.set(...(T.sunAt || [-40, 70, -30])).normalize();
   LOOK.uGlow.value.copy(hex(glow)); LOOK.uGlowK.value = T.stars ? 0.5 : T.lamps || T.dome ? 0.75 : T.overcast ? 0.2 : 0.35;
   skyU = { uHor: { value: hex(T.sky) }, uTop: { value: hex(top) }, uGlow: LOOK.uGlow, uGlowK: LOOK.uGlowK, uSunDir: { value: S }, uCloudC: { value: hex(cloud) },
-    uCloud: { value: T.overcast ? 1 : T.clouds || 0 }, uTime: LOOK.uTime, uNoise: LOOK.uNoise };
+    uCloud: { value: T.overcast ? 1 : T.clouds || 0 }, uTime: LOOK.uTime, uHaze: { value: typeof fogNow === "undefined" ? 0 : fogNow.haze }, uNoise: LOOK.uNoise };
 }
 function skyDome() {
   const m = new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VERT, side: THREE.BackSide, fog: false, depthWrite: false,

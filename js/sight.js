@@ -70,7 +70,7 @@ function stepSight() {
   const P = sightFr.planes, k = SIGHT_FAR[SETTINGS.quality] || 320, fog = scene.fog.far;
   for (const f of FIELDS) {
     if (s.order.length < f.n) { s.order = new Uint32Array(f.n * 2); s.zone = new Uint8Array(f.n * 2); s.at = new Uint8Array(f.n * 2); }
-    const { zone, at, order, heads } = s, c = f.c, far = f.far || Math.min(fog, 1e9);
+    const { zone, at, order, heads } = s, c = f.c, far = Math.min(f.far || 1e9, fog);
     heads.fill(0);
     for (let i = 0; i < f.n; i++) {
       const j = i * 4, x = c[j], y = c[j + 1], z = c[j + 2], r = c[j + 3]; zone[i] = 0;

@@ -77,6 +77,7 @@ const STR = {
   co_ice: { nl: "ijs", en: "ice", sv: "is" },
   co_jump: { nl: "sprong!", en: "jump!", sv: "hopp!" },
   co_animals: { nl: "pas op, dieren", en: "caution, animals", sv: "se upp, djur" },
+  co_fog: { nl: "dichte mist", en: "thick fog", sv: "tät dimma" },
   co_ford: { nl: "water op de weg", en: "water on the road", sv: "vatten på vägen" },
   co_waves: { nl: "golven", en: "waves", sv: "vågor" },
   co_finish: { nl: "finish", en: "finish", sv: "mål" },

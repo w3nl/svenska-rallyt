@@ -631,6 +631,27 @@ LEVELS.haparanda = {
   channel: { line: [[-1100, -650, 0], [290, -570, 240], [270, -60, 140], [-70, -137, 200], [-430, -88, 200], [-1500, -190, 0]], from: 250 }, ridges: true, jumps: [0.312, 0.45, 0.617, 0.892],
   village: [[0.006, 0.03, 1], [0.006, 0.03, -1], [0.55, 0.575, -1]], torches: [[0.59, 0.61], [0.625, 0.685]]
 };
+// Fårö in the mist, an early morning in August: a point-to-point stage up the island north of Gotland. From the yellow ferry
+// past stone walls and sheep houses, along a fishing place of grey huts, through a field of limestone stacks (raukar) that loom
+// up beside the road, over a crest and through the pines to the lighthouse, where the fog lifts and the sun breaks through.
+// How far you can see goes by the place on the road (fogs), so you drive by the co-driver's notes.
+LEVELS.faro = {
+  name: "Fårö", season: "sommar", seed: 433, houses: ["kalk"], stage: true, samples: 3000,
+  desc: { nl: "Rijd in de mist op je bijrijder, tussen de raukar", en: "Trust your co-driver in the mist, among the sea stacks", sv: "Lita på kartläsaren i dimman, bland raukarna" },
+  elk: false, wild: { rabbit: 7, roe: 2 }, seals: 4, swans: 3,
+  sky: 0xccd3d3, fog: [180, 900], hemi: [0xf4f6f4, 0x7d8468, 0.56], sun: [0xffe6b8, 0.72], sunAt: [-80, 30, 40], lamps: 0.55, dome: [0x6ea3d6, 0xfff0cf], clouds: 0.25, cloudCol: 0xfff1e6, mist: 0xe2e8e8,
+  ground: 0x86985a, berm: 0xcfc8b4, road: 0x66676a, dust: 0xdfd8c6,
+  route: [[560, -1560, 0], [580, -1330, 70], [380, -1230, 50], [180, -1380, 50], [-60, -1290, 55], [-180, -1080, 50], [30, -960, 45], [270, -1030, 50],
+    [470, -930, 55], [600, -730, 60], [600, -420, 70], [430, -310, 45], [240, -420, 45], [20, -330, 50], [-110, -140, 50], [90, -10, 45], [330, -90, 45], [520, 20, 50],
+    [640, 190, 50], [560, 330, 35], [660, 450, 35], [560, 580, 40], [640, 720, 45], [500, 860, 50], [270, 800, 45], [90, 930, 50], [-130, 860, 50], [-260, 1040, 50],
+    [-90, 1190, 45], [150, 1120, 50], [360, 1220, 50], [560, 1130, 55], [680, 1300, 60], [640, 1560, 60], [600, 1830, 0]],
+  rise: (u) => 5 + 2.4 * Math.sin(u * Math.PI * 8 + 1) + 1.1 * Math.sin(u * Math.PI * 24),
+  hills: 9, pines: 0.95, sea: "west", shore: true, seaview: true, seaCol: 0x5f8593, coast: 40, lighthouse: true, stonewall: true, forest: 0.5, crossing: 0, wind: [250, 3],
+  groves: [[0.09, 0.17], [0.36, 0.44], [0.72, 0.86]],
+  fogs: [[0, 240], [0.032, 210], [0.055, 115], [0.09, 75], [0.16, 80], [0.2, 170], [0.26, 90], [0.31, 150], [0.36, 72], [0.43, 78], [0.48, 150], [0.53, 105], [0.62, 95], [0.66, 170], [0.71, 70], [0.8, 74], [0.85, 160], [0.88, 85], [0.91, 90], [0.955, 420], [0.98, 900], [1, 900]],
+  stacks: [[0.5, 0.63]], huts: [[0.285, 0.318, -1]], roadFerry: [0.031, -1], lambs: [[0.07, 1], [0.225, 1], [0.455, -1], [0.69, 1]], sheep: [[0.085, 1, 8], [0.205, 1, 9], [0.47, -1, 8], [0.7, 1, 8]],
+  walls: [[0.045, 0.1, -1], [0.18, 0.23, -1], [0.33, 0.36, 1], [0.44, 0.485, 1], [0.665, 0.71, -1], [0.87, 0.9, 1]], jumps: [0.4]
+};
 const OLD_LEVEL = { sommar: "smaland", vinter: "varmland", fjall: "jamtland", host: "dalarna" };
 
 // Cars in the spirit of classic Swedish cars, recognisable by their real characteristic features (shape, lamps,
