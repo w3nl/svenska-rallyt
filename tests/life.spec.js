@@ -126,7 +126,7 @@ test("every player builds the same world, whatever their quality, and sees the a
 test("a moose or a reindeer runs away from a car that comes near, never onto the road, and walks back once it is calm", async ({ page }) => {
   const r = await page.evaluate(() => {
     const out = {};
-    const pick = { smaland: (a) => !a.o.m && !a.cross, jamtland: (a) => a.o.m < 300 && !a.cross }; // a moose in Småland, a reindeer in Jämtland
+    const pick = { smaland: (a) => !a.o.m && !a.cross, jamtland: (a) => a.o.m === 120 && !a.cross }; // a moose in Småland, a reindeer in Jämtland
     for (const lv of ["smaland", "jamtland"]) {
       setLevel(lv, true); stepAnimals(1e6);
       const a = life.animals.find(pick[lv]), o = a.o, home = [o.x, o.z];
@@ -153,7 +153,7 @@ test("a moose or a reindeer runs away from a car that comes near, never onto the
     }
     // a car standing still frightens nobody
     setLevel("smaland", true); stepAnimals(1e6);
-    const o = life.animals[0].o; st.x = o.x + 6; st.z = o.z; st.vx = st.vz = 0;
+    const o = life.animals.find(pick.smaland).o; st.x = o.x + 6; st.z = o.z; st.vx = st.vz = 0;
     for (let i = 0; i < 120; i++) stepFlight(1 / 60);
     out.still = Math.hypot(o.fx || 0, o.fz || 0);
     // a shy reindeer runs from a car 45 m off, a moose stays put

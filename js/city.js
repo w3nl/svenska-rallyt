@@ -1,6 +1,6 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: a town by the water (city, harbour and river.quay in LEVELS; Göteborg): rows of old wooden houses
-// on a stone ground floor (landshövdingehus) and brick blocks with lit windows, street lamps, a tram at its stop,
+// on a stone ground floor (landshövdingehus) and brick blocks with lit windows, street lamps, a tram that rides through the street,
 // stone quays along the river with cranes, containers and a four-masted barque, a ferry that sails up and down, and
 // the big suspension bridge (river.cable). buildWorld() in world.js calls these; they use its rnd(), and only a level
 // that has these fields draws from it here. Nothing that is an obstacle depends on a setting.
@@ -155,8 +155,12 @@ function placeYule(env, add) {
       const [x, z] = to(h.position.x, h.position.z); obstacles.push({ x, z, r: 2.2, kind: "house", hx: 1.9, hz: 1.4, rot: p.rot + a });
       for (let q = 0; q < 7; q++) { const [bx, bz] = to(h.position.x - Math.sin(a) * 1.85 + Math.cos(a) * (q - 3) * 0.62, h.position.z - Math.cos(a) * 1.85 - Math.sin(a) * (q - 3) * 0.62); bulbs.push([bx, p.y + h.position.y + 2.62, bz, 0.8]); }
     }
-    fuse(g); for (const [x, z] of [to(0, 0)]) keep.push({ x, z, r: 18 });
+    fuse(g); keep.push({ x: p.x, z: p.z, r: 19 });
+    marketFolk(p, to, own, add);
+    ringFence(p.x, p.z, 17.6, 30, 1, add, (x, y, z, k) => bulbs.push([x, y, z, k]));
+    strawGoat(...to(0, 21.6), p.rot + Math.PI / 2, keep, add); // beside the road, before the market
   }
+  if (T.rink) iceRink(beside(T.rink, 22), keep, own, add, (x, y, z) => bulbs.push([x, y, z, 1]));
   // big moose made of lights, on the quay beside the road
   if (T.deers) for (const k of [-1, 0, 1]) {
     const p = beside(T.deers, 12 + (k ? 0 : 3)), c = Math.cos(p.rot), s = Math.sin(p.rot), ox = k * 9.5, X = p.x + c * ox, Z = p.z - s * ox, y0 = groundY(X, Z), Q = 1.35;
@@ -201,6 +205,70 @@ function placeYule(env, add) {
     fuse(g);
     for (const [q, hx, hz] of [[0, 6.6, 14.1], [18, 4.6, 4.6]]) { const px = x + Math.sin(rot) * q, pz = z + Math.cos(rot) * q; obstacles.push({ x: px, z: pz, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot }); keep.push({ x: px, z: pz, r: Math.max(hx, hz) + 2 }); }
   }
+}
+// Who is on the Christmas market (life.folk, drawn with the crowds): people who stroll round the tree in three lanes, some
+// with a child or a dog, others at the stalls, and somebody behind each. All inside the fence round the market.
+function marketFolk(p, to, own, add) {
+  const who = (x, z, face, o) => life.folk.push(Object.assign({ x, z, face, flag: false, h: 0.92 + own() * 0.18, y: groundY(x, z) }, o));
+  [[7.2, 0.62, 7], [8.5, -0.7, 9], [9.8, 0.78, 10]].forEach(([R, v, n], lane) => {
+    for (let k = 0; k < n; k++) {
+      const a = (k + own() * 0.35) / n * Math.PI * 2, child = k % 4 === 1, o = { lane: lane * 2.1, amble: true };
+      const walk = { go: ringWalk(p.x, p.z, R, v, a, o) };
+      if (k === 3) { const dog = beastGroup("dog" + lane, DOGS[lane], 0, 0, 1); add(dog.g); dog.g.name = "dog"; walk.dog = dog; }
+      who(p.x, p.z, 0, walk);
+      if (child) who(p.x, p.z, 0, { h: 0.42, go: ringWalk(p.x, p.z, R - 0.62, v * (R - 0.62) / R, a + 0.02, o) }); // hand in hand
+    }
+  });
+  for (let k = 0; k < 8; k++) { // the stalls (placeYule())
+    const a = (0.32 + k / 7 * 1.36) * Math.PI, at = (r, q) => to(Math.sin(a) * r + Math.cos(a) * q, Math.cos(a) * r - Math.sin(a) * q);
+    who(...at(14.1, 0.3), p.rot + a + Math.PI, { arms: k % 3 ? 0 : 0.7 });
+    for (let q = 0; q < 1 + k % 3; q++) who(...at(11.35 + (q % 2) * 0.2, (q - (k % 3) / 2) * 0.85), p.rot + a + (own() - 0.5) * 0.5, { h: q === 1 && k % 2 ? 0.45 : 0.95 + own() * 0.12 });
+  }
+  for (const f of life.folk) f.calm = !f.go || f.calm;
+}
+// three dogs, each for a lane: a spitz the colour of a fox, a grey elkhound and a black and white one
+const DOGS = [[0xc07a3c, 0xf0dcc0, 0xb06c34, 0xf0dcc0], [0x74726e, 0xc4c0b8, 0x9a968e, 0x504e4a], [0x24221f, 0xf4f0ea, 0x24221f, 0xf4f0ea]].map((c) => ({ size: 0.85, make: () => hound(...c) }));
+// a round fence of N rails with a string of lights on its posts: no car gets in (kind "rail")
+function ringFence(cx, cz, R, N, high, add, bulb) {
+  const wood = mat(0x6b4a34, { tex: "wood", along: true }), rail = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.12, 1), wood, N * 2)), post = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 8), wood, N));
+  const at = (i) => { const a = i / N * Math.PI * 2, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R; return [x, groundY(x, z), z]; };
+  for (let i = 0; i < N; i++) {
+    const a = at(i), b = at(i + 1), L = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.atan2(b[0] - a[0], b[2] - a[2]), x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2;
+    [0.55, 1].forEach((up, j) => { dummy.position.set(x, (a[1] + b[1]) / 2 + up * high, z); dummy.rotation.set(0, h, 0); dummy.scale.set(1, 1, L + 0.1); dummy.updateMatrix(); rail.setMatrixAt(i * 2 + j, dummy.matrix); });
+    dummy.position.set(a[0], a[1] + 1.35, a[2]); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
+    for (let j = 0; j < 6; j++) { const f = j / 6; bulb(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f + 2.75 - 1.8 * f * (1 - f), a[2] + (b[2] - a[2]) * f, 0.9); }
+    obstacles.push({ x, z, r: L / 2 + 0.4, kind: "rail", hx: 0.15, hz: L / 2 + 0.1, rot: h });
+  }
+  rail.castShadow = post.castShadow = true;
+}
+// the Christmas goat of straw, tied with red ribbons, as tall as a cottage; its head to +z
+function strawGoat(x, z, rot, keep, add) {
+  const g = new THREE.Group(), straw = [], red = [], leg = (a, b, r0, r1) => { const v = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), q = new THREE.CylinderGeometry(r1, r0, v.length(), 12); q.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), v.clone().normalize()))); q.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return q; };
+  const band = (px, py, pz, r, tilt = 0) => { const q = new THREE.CylinderGeometry(r, r, 0.16, 16); q.rotateX(tilt); q.translate(px, py, pz); red.push(q); };
+  straw.push(leg([0, 2.2, -1.35], [0, 2.3, 1.25], 0.55, 0.58), leg([0, 2.3, 1.05], [0, 3.6, 1.75], 0.46, 0.34), leg([0, 3.65, 1.5], [0, 3.35, 2.6], 0.34, 0.2), leg([0, 3.3, 2.3], [0, 2.75, 2.35], 0.16, 0.05), leg([0, 2.4, -1.3], [0, 3, -1.75], 0.2, 0.1));
+  for (const k of [-1, 1]) {
+    for (const q of [-1, 1]) { straw.push(leg([k * 0.42, -0.1, q * 1.1], [k * 0.3, 2.1, q * 1], 0.2, 0.27)); band(k * 0.41, 0.35, q * 1.09, 0.24); band(k * 0.34, 1.5, q * 1.03, 0.27); }
+    let p = [k * 0.16, 3.8, 1.65]; for (const n of [[0.3, 4.5, 1.35], [0.44, 4.95, 0.75], [0.52, 4.95, 0.1], [0.55, 4.55, -0.35]]) { const e = [k * n[0], n[1], n[2]]; straw.push(leg(p, e, 0.13, 0.11)); p = e; }
+  }
+  for (const q of [-0.9, 0, 0.9]) band(0, 2.25, q, 0.61, Math.PI / 2); band(0, 3, 1.42, 0.45, 0.5); band(0, 3.45, 2.25, 0.29, Math.PI / 2 + 0.27);
+  for (const [list, m] of [[straw, mat(0xd9b45e, { tex: "straw", tm: 0.8, tn: 1.6, round: true })], [red, mat(0xc4231c)]]) { const o = new THREE.Mesh(mergeGeo(list), m); o.castShadow = o.receiveShadow = true; g.add(o); }
+  g.name = "strawGoat"; g.position.set(x, groundY(x, z), z); g.rotation.y = rot; add(g);
+  obstacles.push({ x, z, r: 2, kind: "straw", hx: 0.65, hz: 1.7, rot }); keep.push({ x, z, r: 3.5 });
+}
+// an ice rink in town: skaters gliding round, a lit fence, and people who watch from its edge
+const RINK_R = 12;
+function iceRink(p, keep, own, add, bulb) {
+  let y = -1e9; for (let k = 0; k < 16; k++) y = Math.max(y, groundY(p.x + Math.cos(k * 0.3927) * RINK_R, p.z + Math.sin(k * 0.3927) * RINK_R)); y += 0.06;
+  const g = add(new THREE.Group()); g.name = "iceRink"; g.position.set(p.x, y, p.z);
+  const ice = new THREE.Mesh(new THREE.CircleGeometry(RINK_R, 64), mat(0xc4dce8, { map: iceMapFor(RINK_R), roughness: 0.18, shine: true })); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true; g.add(ice);
+  const edge = new THREE.Mesh(new THREE.CylinderGeometry(RINK_R + 0.1, RINK_R + 0.1, 1.55, 64, 1, true), mat(0xf3f6fa, { side: THREE.DoubleSide })); edge.position.y = -0.1; edge.receiveShadow = true; g.add(edge);
+  const top = new THREE.Mesh(new THREE.TorusGeometry(RINK_R + 0.1, 0.09, 8, 64), mat(0xa3271f)); top.rotation.x = Math.PI / 2; top.position.y = 0.68; g.add(top);
+  keep.push({ x: p.x, z: p.z, r: RINK_R + 4 });
+  [[3.4, 1.5, 3], [5.6, 2.3, 4], [7.8, 3.1, 5], [9.9, 3.8, 5]].forEach(([R, v, n], lane) => {
+    for (let k = 0; k < n; k++) life.folk.push({ x: p.x, z: p.z, face: 0, flag: false, h: lane === 0 || k === 2 ? 0.48 : 0.92 + own() * 0.18, y, arms: lane === 0 ? 0.9 : k % 2 ? 0.45 : 0, go: ringWalk(p.x, p.z, R, v, (k + own() * 0.4) / n * Math.PI * 2, { y, skate: true }) });
+  });
+  for (let k = 0; k < 9; k++) { const a = k * 0.7 + own() * 0.3, x = p.x + Math.cos(a) * (RINK_R + 1.1), z = p.z + Math.sin(a) * (RINK_R + 1.1); life.folk.push({ x, z, face: Math.atan2(p.x - x, p.z - z), flag: false, h: 0.9 + own() * 0.2, y: groundY(x, z), calm: true }); }
+  ringFence(p.x, p.z, RINK_R + 2.3, 26, 1, add, bulb);
 }
 // lamp posts at [x, y, z, turn], their arm along the turn (+z)
 function streetLamps(add, list, pools = true) { // pools: a flat pool of light under each (the mine lays its own on the slope)
@@ -331,21 +399,7 @@ function placeHarbour(env, add, done, fits) {
     for (let z = -26; z <= 28; z += 13) for (let x = -2; x <= 2; x++) for (let k = 0, n = 1 + Math.floor(rnd() * 4); k < n; k++) list.push([p.x + c * x * 2.6 + s * z, Y + 7.45 + k * 2.6, p.z - s * x * 2.6 + c * z, g.rotation.y, cols[Math.floor(rnd() * cols.length)]]);
     crowdOf(add, new THREE.BoxGeometry(2.44, 2.56, 12.2), mat(0xffffff, { tex: "boards", roughness: 0.7 }), list);
   }
-  // a tram at its stop beside the road (tram [lap fraction, side]): two cars in light blue and white on their rails
-  if (H.tram) {
-    const s = S[Math.round(H.tram[0] * M) % M], o = (W / 2 + 7.6) * H.tram[1], x = s.x + s.nx * o, z = s.z + s.nz * o, rot = Math.atan2(s.tx, s.tz), g = group(x, groundY(x, z), z, rot, "tram");
-    const blue = mat(0x6fa9cf, { roughness: 0.35, shine: true }), white = mat(0xf2f0e8, { roughness: 0.35, shine: true }), dark = mat(0x2a2e33), pane = lit(0xffdca6, 0.95);
-    for (const k of [-0.72, 0.72]) box(g, 0.12, 0.14, 46, k, 0.05, 0, dark); box(g, 3.4, 0.1, 46, 0, 0, 0, mat(0x77736c, { tex: "asphalt" }));
-    for (const c of [-7.6, 7.6]) {
-      const b = (bw, bh, bl, y, m) => { const q = new THREE.Mesh(roundBox(bw, bh, bl, 0.18), m); q.position.set(0, y, c); q.castShadow = true; g.add(q); };
-      b(2.5, 1.25, 14.4, 1.25, blue); b(2.44, 1.05, 14.3, 2.3, pane); b(2.5, 0.5, 14.4, 2.98, white); box(g, 2.2, 0.5, 12.5, 0, 0.45, c, dark);
-      for (let q = -6.6; q <= 6.7; q += 1.65) box(g, 2.52, 1.1, 0.2, 0, 2.3, c + q, white);
-      box(g, 1.5, 0.3, 3, 0, 3.4, c, dark);
-      for (const e of [-1, 1]) for (const q of [-0.8, 0.8]) box(g, 0.24, 0.2, 0.06, q, 1.1, c + e * 7.22, e > 0 ? glowLamp() : red);
-    }
-    fuse(g);
-    solid(x, z, 1.4, 15, rot);
-  }
+  if (H.tram) placeTram(H.tram, add);
   // the ferry: up and down the river between two places (ferry [t0, t1]), by the clock (stepCity()), the same for everyone
   if (H.ferry) {
     const g = ferryModel(); g.position.y = Y; add(g);
@@ -414,6 +468,70 @@ function ferryModel() {
   for (let z = -11; z < 7; z += 1.8) for (const k of [-1, 1]) box(g, 0.1, 1.1, 0.24, k * 3.24, 3.6, z, white);
   box(g, 1.6, 1.8, 2.2, 0, 7.4, -5.5, blue); box(g, 0.1, 2.4, 0.1, 0, 7.9, 1.6, white); box(g, 0.3, 0.3, 0.3, 0, 9.1, 1.6, glowLamp());
   g.name = "ferry"; return fuse(g);
+}
+// The tram (tram [from, to, stop, side], lap fractions): two cars in light blue and white that ride up and down a track of
+// their own between the road and the houses, with overhead wire and a stop with a shelter on the way. Where it is goes by
+// tramTime(): the race clock in a race, else the time of day, so everyone sees it in the same place. Its cars are `train`
+// obstacles (js/rail.js): one that hits you shoves you along. Keep the line within the town and off the bridges.
+const TRAM_OFF = 7.6, TRAM_MS = 8, TRAM_WAIT = 9, TRAM_CAR = 14.8; // metres from the road's edge, average speed, seconds at a stop, length of a car
+function placeTram([from, to, stop, side], add) {
+  const o = (W / 2 + TRAM_OFF) * side, way = [];
+  for (let i = Math.round(from * M); i <= Math.round(to * M); i++) { const s = S[i % M], x = s.x + s.nx * o, z = s.z + s.nz * o, q = way[way.length - 1]; way.push({ x, z, y: groundY(x, z), nx: s.nx, nz: s.nz, s: q ? q.s + Math.hypot(x - q.x, z - q.z) : 0 }); }
+  // a bed with two rails, each a strip along the way with its sides down into the ground (a, b: from the middle, up: its top)
+  const strip = (a, b, up, m) => {
+    const pos = [], idx = []; way.forEach((q, i) => { for (const [d, y] of [[a, up - 0.6], [a, up], [b, up], [b, up - 0.6]]) pos.push(q.x + q.nx * d, q.y + y, q.z + q.nz * d); if (i) for (let k = 0; k < 3; k++) { const e = i * 4 + k, f = e - 4; idx.push(f, f + 1, e, e, f + 1, e + 1); } });
+    let g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals(); m.side = THREE.DoubleSide;
+    const e = add(new THREE.Mesh(g, m)); e.receiveShadow = true; e.name = "tramLine";
+  };
+  const lit = (c, k = 1) => mat(c, { emissive: c, emissiveIntensity: T.lamps ? k : 0 }), steel = mat(0x5a5f66, { roughness: 0.35 });
+  strip(-1.6, 1.6, 0.08, mat(T.winter ? 0xdfe6ee : 0x77736c, { tex: T.winter ? "snow" : "asphalt", tm: 3, round: true })); for (const k of [-0.72, 0.72]) strip(k - 0.05, k + 0.05, 0.13, steel);
+  // the wire over it, on masts on the houses' side
+  const dark = mat(0x2a2e33), L = way[way.length - 1].s, masts = [], arms = [], n = Math.round(L / 32);
+  for (let i = 0; i <= n; i++) { const q = tramPos(way, 1 + (L - 2) * i / n), rot = Math.atan2(q.nx * side, q.nz * side), x = q.x + q.nx * side * 2.5, z = q.z + q.nz * side * 2.5; masts.push([x, q.y + 3, z, rot]); arms.push([x - q.nx * side * 1.25, q.y + 5.75, z - q.nz * side * 1.25, rot]); obstacles.push({ x, z, r: 0.15, kind: "post" }); }
+  crowdOf(add, new THREE.CylinderGeometry(0.08, 0.12, 6.4, 7), dark, masts).name = "tramMasts"; crowdOf(add, new THREE.BoxGeometry(0.07, 0.07, 2.6), dark, arms);
+  const wire = new THREE.BufferGeometry().setFromPoints(way.map((q) => new THREE.Vector3(q.x, q.y + 5.65, q.z))); add(new THREE.Line(wire, new THREE.LineBasicMaterial({ color: 0x202428 })));
+  // the stop: a platform and a glass shelter with a bench
+  const at = way[Math.round((stop - from) * M)].s, p = tramPos(way, at), g = new THREE.Group(), rot = Math.atan2(p.nx * side, p.nz * side); // +z to the houses
+  g.position.set(p.x, p.y, p.z); g.rotation.y = rot; g.name = "tramStop";
+  const put = (w, h, l, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); }, stone = mat(0xa7a29a, { tex: "rock", tm: 2, round: true }), pane = mat(0xa8c4d0, { roughness: 0.1, transparent: true, opacity: 0.35 });
+  put(30, 0.6, 1.9, 0, 0, 2.7, stone); for (const x of [-2.4, 2.4]) put(0.1, 2.4, 1.1, x, 1.5, 3.1, dark); put(5.2, 0.12, 1.5, 0, 2.75, 3, dark); put(4.8, 1.9, 0.05, 0, 1.6, 3.6, pane); put(3, 0.1, 0.45, 0, 0.8, 3.3, mat(0x8a6038, { tex: "wood", along: true }));
+  put(0.1, 2.8, 0.1, 5, 1.7, 3.1, dark); put(0.7, 0.7, 0.08, 5, 3, 3.1, lit(0x3f7fc0, 0.8)); add(g);
+  obstacles.push({ x: p.x + p.nx * side * 3.1, z: p.z + p.nz * side * 3.1, r: 2.6, kind: "house", hx: 2.5, hz: 0.6, rot });
+  // the two cars
+  const cars = [1, -1].map((e) => { const c = tramCar(e); add(c); const ob = { x: p.x, z: p.z, r: Math.hypot(1.3, TRAM_CAR / 2), kind: "train", hx: 1.3, hz: TRAM_CAR / 2, rot: 0, vx: 0, vz: 0 }; obstacles.push(ob); return { g: c, o: ob, d: e * (TRAM_CAR + 0.4) / 2 }; });
+  // the timetable: from stop to stop and back, waiting at each
+  const ends = [TRAM_CAR + 3, at, L - TRAM_CAR - 3], legs = []; let time = 0;
+  for (const [a, b] of [[0, 1], [1, 2], [2, 1], [1, 0]]) { const d = Math.abs(ends[b] - ends[a]) / TRAM_MS; legs.push({ a: ends[a], b: ends[b], t: time, d }); time += d + TRAM_WAIT; }
+  life.tram = { way, cars, legs, time, now: null }; stepTram(0); // (from the start of its round: a world is the same however and whenever it is built)
+}
+// one car, its driver's end to +z when e is 1
+function tramCar(e) {
+  const lit = (c, k = 1) => mat(c, { emissive: c, emissiveIntensity: T.lamps ? k : 0 }), g = new THREE.Group(), blue = mat(0x6fa9cf, { roughness: 0.35, shine: true }), white = mat(0xf2f0e8, { roughness: 0.35, shine: true }), dark = mat(0x2a2e33), pane = lit(0xffdca6, 0.95), l = TRAM_CAR - 0.4;
+  const b = (bw, bh, bl, y, m) => { const q = new THREE.Mesh(roundBox(bw, bh, bl, 0.18), m); q.position.y = y; q.castShadow = true; g.add(q); };
+  const box = (w, h, d, x, y, z, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); };
+  b(2.5, 1.25, l, 1.25, blue); b(2.44, 1.05, l - 0.1, 2.3, pane); b(2.5, 0.5, l, 2.98, white); box(2.2, 0.5, 12.5, 0, 0.45, 0, dark);
+  for (let q = -6.6; q <= 6.7; q += 1.65) box(2.52, 1.1, 0.2, 0, 2.3, q, white);
+  box(1.5, 0.3, 3, 0, 3.4, 0, dark); box(1.5, 0.2, 0.8, 0, 1.3, -e * (l / 2 + 0.2), dark); // (and the coupling between them)
+  if (e > 0) { for (const k of [-1, 1]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, 0.06), dark); a.position.set(0, 4.35, k * 0.42); a.rotation.x = k * 0.75; g.add(a); } box(1.5, 0.07, 0.25, 0, 5.05, 0, dark); box(0.06, 1.25, 0.06, 0, 4.5, 0, dark); } // the pantograph up to the wire
+  for (const q of [-0.8, 0.8]) box(0.24, 0.2, 0.06, q, 1.1, e * (l / 2 + 0.02), glowLamp());
+  g.name = "tram"; return fuse(g);
+}
+// the place s metres along the tram's way
+function tramPos(way, s) {
+  let a = 0, b = way.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (way[m].s <= s) a = m; else b = m; }
+  const p = way[a], q = way[b], f = Math.max(0, Math.min(1, (s - p.s) / (q.s - p.s))), l = Math.hypot(q.x - p.x, q.z - p.z), k = (c) => p[c] + (q[c] - p[c]) * f;
+  return { x: k("x"), y: k("y"), z: k("z"), nx: k("nx"), nz: k("nz"), tx: (q.x - p.x) / l, tz: (q.z - p.z) / l, up: (q.y - p.y) / l };
+}
+function tramTime() { const r = typeof raceSec === "function" ? raceSec() : null; return r != null ? r : Date.now() / 1000; }
+// puts the tram and its obstacles where they are now: from stepLife(), and in a race before every fixed step
+function stepTram(sec = tramTime()) {
+  const Z = life.tram, t = ((sec % Z.time) + Z.time) % Z.time; if (t === Z.now) return; Z.now = t;
+  const g = Z.legs.filter((q) => q.t <= t).pop(), k = Math.min(1, (t - g.t) / g.d), s = g.a + (g.b - g.a) * k * k * (3 - 2 * k), v = k < 1 ? (g.b - g.a) / g.d * 6 * k * (1 - k) : 0;
+  for (const c of Z.cars) {
+    const q = tramPos(Z.way, s + c.d), rot = Math.atan2(q.tx, q.tz);
+    c.g.position.set(q.x, q.y + 0.1, q.z); c.g.rotation.set(-Math.atan(q.up), rot, 0, "YXZ");
+    c.o.x = q.x; c.o.z = q.z; c.o.rot = rot; c.o.vx = q.tx * v; c.o.vz = q.tz * v;
+  }
 }
 // what moves in the harbour (from stepLife()): the ferry sails up the river, turns, and comes back
 function stepCity(now) {

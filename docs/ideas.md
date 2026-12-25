@@ -43,6 +43,7 @@ And for the levels there are:
 
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
+- **Homes instead of lone houses**: what stands round a house. A footpath to the door, a gravel drive with a car beside the house (one of our own cars), a garden with a hedge or fence, flower beds, apple trees and a flagpole, a swing, a wood stack, a letterbox by the road, washing on the line; in winter a cleared path, a snow shovel and light in the windows. For the cottages (`house()`), the farms and the edge of the villages; drawn as instances, in a few plans that differ per region. *(the owner's idea)*
 - **Puddles** that splash and pull at the wheel in the rain.
 
 ### Racing together
@@ -99,6 +100,8 @@ And for the levels there are:
 - **Gränna on a summer morning**, a point-to-point stage along lake Vättern: from the shell of a castle on the edge of the hill, down a ladder of hairpins with hot-air balloons over the lake (`balloons`), past pear `orchards` and the meadow the balloons rise from, through a town of candy canes (`candy`) to the harbour and its ferry to the long island (`isle`): `js/vattern.js`.
 - **Tunnels** with an echo: `tunnels`, `tunnelEcho()`. **Waterfalls**, also a frozen one: `falls`.
 - **Rain and a misty, overcast dusk**: `rain`, `overcast`.
+- **More animals**: foxes, hares, rabbits, deer, boar, lynxes, wolves, bears, cranes, cows, horses and goats in their fields, swans, seals and gulls: `js/animals.js`.
+- **People who go about**: a busy Christmas market with a straw goat, skaters on an ice rink, dancers round the midsummer pole: `ringWalk()`, `marketFolk()`, `iceRink()`.
 - **Real Swedish forest and wildlife**: deep woods, moose and reindeer that cross behind a warning sign and run from a car: `forest`, `crosser()`, `stepFlight()`.
 
 ### Racing together

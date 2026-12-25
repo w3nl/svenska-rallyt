@@ -1162,6 +1162,7 @@ function step() {
     return;
   }
   if (life.train && raceSec() != null) trainBoxes(trainTime()); // the train where it is at this very step, so it hits what it runs into
+  if (life.tram && raceSec() != null) stepTram();
   stepRivals(STEP);
   stepCar(STEP); if (typeof stepGhost === "function") stepGhost();
   driveTrain(STEP);

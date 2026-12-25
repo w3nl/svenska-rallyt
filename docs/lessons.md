@@ -273,6 +273,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   `d`, and still bumps with real masses. Judge it by driving every level with an autopilot and looking at times, standstills and overlaps.
 - **Follow by braking distance, not by a share of the gap.** Opponents drove at `gap × 0.9` behind something slow, which asks for
   more braking the faster they come, so they ran into a parked car. `sqrt(2 · braking · gap)` always stops in time.
+- **A body of overlapping balls looks like a balloon animal.** Up close every ball's edge showed as a crease. One skin through a few rings
+  (`trunk()` in `js/animals.js`) costs no more triangles and looks like a back. Judge an animal from the side, a few metres away.
+- **Animals hide under the trees.** Placed clear of trunks only, half of them stood inside a spruce's lowest branches. Keep some 2.5 m from
+  every trunk, for where they are put and for where they walk to.
 - **Count the finish where something moves, not where it drives.** An opponent pushed over the line by a bump was never counted, as only
   its driving looked for the crossing. `rivalCross()` now runs after every move, and a push back over the line gives no lap for free.
 - **Dark by height above the road, not above the sea.** The land's colour got darker with its height, which was only right for hills beside a
@@ -281,5 +285,15 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Read notes from the road, do not write them by hand.** The co-driver's notes come from the curvature and the level's own lists, so a new or
   changed level has them at once, and a test checks on every level that each bend really goes to the side it is called.
 - **Speech is a guest.** `speechSynthesis` is missing in Android's WebView, may have no voice for the language, talks only after a tap in some
-  browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and words queue up here and
-  not in the browser: what is behind you by the time the voice is free is not said any more.
+  browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and nothing
+  waits in a queue: what to say is worked out once the voice is free, so what is behind you by then is not said any more.
+- **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the
+  statement that moved them had ended up behind a `//`. Nothing failed, so test that what should move does move
+  (`tests/animals.spec.js`, *what lives keeps moving*).
+- **A divisor that is nearly always above zero.** Boats got a speed in metres a second by dividing by the radius of their round,
+  and the three that lie at anchor in Gränna have a radius of 0: their place became `NaN` and they were gone, with no error.
+- **`life.animals[0]` is not "the moose".** Tests took the first animal of a level, which became a cow in a field once there were
+  more animals. Pick what a test is about by what it is (`o.m`, `g.name`), not by its place in a list.
+- **An instanced mesh's `count` is what is in the picture, not how many there are.** `sight.js` refills it with only what the camera sees, so
+  the Bohuslän test counted 1 or 26 of the villages' houses, just as the camera stood, after passing by luck for days. Read
+  `userData.all` for the whole number.

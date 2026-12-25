@@ -98,7 +98,7 @@ test("a moose is heavy but gives: the car is wrecked, the moose staggers aside a
   // an animal on a level walks back to where its walk has it
   const back = await page.evaluate(() => {
     setLevel("jamtland", true);
-    const a = life.animals[0], o = a.o; stepAnimals(1000); const x0 = o.x;
+    const a = life.animals.find((x) => x.o.m === 120), o = a.o; stepAnimals(1000); const x0 = o.x;
     o.sx = 3; o.sz = 0; o.svx = 0; o.svz = 0; o.stagger = 1; stepAnimals(1000);
     const pushed = o.x - x0;
     run(60 * 12); stepAnimals(1000);

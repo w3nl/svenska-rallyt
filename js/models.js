@@ -55,10 +55,11 @@ function figurePicture(name) {
   return sharp(figureTex[name]); // loadFigures() brought it in
 }
 // Each instance has its pose in `iPose`: how far its left and its right arm are lifted (radians from hanging down,
-// + sideways and up), how high it hops, and a number that gives its clothes a shade of their own.
-const POSE_HEAD = "attribute float arm; attribute vec4 iPose; uniform vec2 uShoulder;\nfloat poseA() { return arm > 0.0 ? arm * iPose.y : arm * iPose.x; }\n";
+// + sideways and up), how high it hops, and a number that gives its clothes a shade of their own; and in `iStep` how far
+// its legs are apart as it walks (radians, + the left one in front; the arms swing against them).
+const POSE_HEAD = "attribute float arm; attribute vec4 iPose; attribute float iStep; uniform vec2 uShoulder;\nfloat poseA() { return arm > 0.0 ? arm * iPose.y : arm * iPose.x; }\n";
 const POSE_NORMAL = "\n{ float a = poseA(), c = cos( a ), s = sin( a ); objectNormal.xy = mat2( c, s, -s, c ) * objectNormal.xy; }\n";
-const POSE_POINT = "\n{ float a = poseA(), c = cos( a ), s = sin( a ); vec2 q = vec2( arm < 0.0 ? -uShoulder.x : uShoulder.x, uShoulder.y ); transformed.xy = q + mat2( c, s, -s, c ) * ( transformed.xy - q ); transformed.y += iPose.z; }\n";
+const POSE_POINT = "\n{ float a = poseA(), c = cos( a ), s = sin( a ); vec2 q = vec2( arm < 0.0 ? -uShoulder.x : uShoulder.x, uShoulder.y ); transformed.xy = q + mat2( c, s, -s, c ) * ( transformed.xy - q );\n  if ( iStep != 0.0 ) { float hip = uShoulder.y * 0.62, k = arm != 0.0 ? - 0.7 * sign( arm ) : clamp( position.x * 16.0, -1.0, 1.0 ) * smoothstep( hip + 0.03, hip - 0.16, position.y ), b = iStep * k, top = arm != 0.0 ? uShoulder.y : hip, cb = cos( b ), sb = sin( b ); vec2 l = vec2( transformed.y - top, transformed.z ); transformed.yz = vec2( top + l.x * cb + l.y * sb, l.y * cb - l.x * sb ); }\n  transformed.y += iPose.z; }\n";
 function posed(m, shoulder, picture) {
   const own = m.onBeforeCompile;
   m.onBeforeCompile = function (sh) {
@@ -78,6 +79,7 @@ function figureCrowd(list, add) {
     const who = list.map((p, i) => i).filter((i) => (i * 5 + (i >> 3)) % figures.length === k); if (!who.length) return;
     const g = new THREE.InstancedBufferGeometry(); for (const a in f.geo[lod].attributes) g.setAttribute(a, f.geo[lod].attributes[a]); g.setIndex(f.geo[lod].index);
     const pose = new THREE.InstancedBufferAttribute(new Float32Array(who.length * 4), 4); pose.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iPose", pose);
+    const walk = new THREE.InstancedBufferAttribute(new Float32Array(who.length), 1); walk.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iStep", walk);
     const m = new THREE.InstancedMesh(g, posed(mat(0xffffff, { map: figurePicture(f.name), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 }), f.shoulder, true), who.length);
     m.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), f.shoulder, false);
     who.forEach((i, j) => {
