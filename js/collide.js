@@ -25,6 +25,7 @@ const MATERIAL = {
   pole: { e: 0.1, mu: 0.3, m: 18, fx: "wood", dmg: 0.3 }, // road posts and snow poles: they fall over (bridge railings are "post")
   fence: { e: 0.1, mu: 0.4, m: 70, fx: "wood", dmg: 0.5 }, // a piece of the wooden fence: it breaks out and falls
   train: { e: 0.1, mu: 0.3, m: Infinity, fx: "metal", dmg: 1 }, // the ore train (js/rail.js): nothing stops it, you are pushed aside
+  parked: { e: 0.15, mu: 0.35, m: Infinity, fx: "metal", dmg: 0.6 }, // the car on a drive (js/homes.js), handbrake on
   car: { e: 0.3, mu: 0.3, m: 1100, fx: "metal", dmg: 0.6 }
 };
 const FX_COLOUR = { wood: 0xc9a77c, stone: 0xb9b2a6, wall: 0xb7a48c, thud: 0xc9b48f, snow: 0xffffff, splash: 0xd6ecf7, hay: 0xe9d68a, metal: 0xd9d2c4 };

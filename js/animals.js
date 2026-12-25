@@ -207,10 +207,10 @@ function* placeWild(env) {
   const open = (x, z, gap) => obstacles.every((o) => (o.x - x) ** 2 + (o.z - z) ** 2 > ((o.kind === "tree" ? gap : 3) + (o.hx ? Math.max(o.hx, o.hz) : Math.min(o.r, 6))) ** 2);
   for (const kind in T.wild) {
     const d = WILD[kind], [a, b] = d.off;
-    for (let c = 0, tries = 0; c < T.wild[kind] && tries < 60 * T.wild[kind]; tries++) {
+    for (let c = 0, tries = 0; c < T.wild[kind] && tries < 60 * T.wild[kind] + 200; tries++) {
       if (tries % 8 === 0) yield;
-      // spread over the road: each group has a stretch of its own to look for a place in
-      const i = Math.floor((c + r()) / T.wild[kind] * M) % M, s = S[i], side = r() < 0.5 ? -1 : 1, off = (W / 2 + a + r() * (b - a)) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
+      // spread over the road: each group has a stretch of its own to look for a place in, and when that is full the whole road
+      const i = Math.floor((tries < 60 * T.wild[kind] ? (c + r()) / T.wild[kind] : r()) * M) % M, s = S[i], side = r() < 0.5 ? -1 : 1, off = (W / 2 + a + r() * (b - a)) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
       if (wet[i] || corr[i] || cityK[i] || iceK[i] || dam[i] || T.stage && i > T.fin + sm(10)) continue;
       if (roadDist(x, z) < W / 2 + a || !free(x, z, 2) || inPit(x, z) || !open(x, z, tries < 40 * T.wild[kind] ? 2.6 : 1)) continue;
       const many = d.herd[0] + Math.floor(r() * (d.herd[1] - d.herd[0] + 1));
