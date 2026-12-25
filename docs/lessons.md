@@ -270,3 +270,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   more braking the faster they come, so they ran into a parked car. `sqrt(2 · braking · gap)` always stops in time.
 - **Count the finish where something moves, not where it drives.** An opponent pushed over the line by a bump was never counted, as only
   its driving looked for the crossing. `rivalCross()` now runs after every move, and a push back over the line gives no lap for free.
+- **Read notes from the road, do not write them by hand.** The co-driver's notes come from the curvature and the level's own lists, so a new or
+  changed level has them at once, and a test checks on every level that each bend really goes to the side it is called.
+- **Speech is a guest.** `speechSynthesis` is missing in Android's WebView, may have no voice for the language, talks only after a tap in some
+  browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and words queue up here and
+  not in the browser: what is behind you by the time the voice is free is not said any more.

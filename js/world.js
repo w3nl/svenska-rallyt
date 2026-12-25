@@ -1008,6 +1008,7 @@ function* worldSteps(key) {
       const side = rnd() < 0.5 ? -1 : 1, D = W / 2 + 13;
       const ax = s.x + s.nx * D * side, az = s.z + s.nz * D * side, bx = s.x - s.nx * D * side, bz = s.z - s.nz * D * side;
       if (!ok || trackDist(ax, az) < D - 2 || trackDist(bx, bz) < D - 2 || !free(ax, az, 2) || !free(bx, bz, 2)) continue;
+      (T.crossAt = T.crossAt || []).push(i); // for the co-driver's notes (codriver.js)
       const herd = T.reindeer ? 2 + Math.floor(rnd() * 2) : 1;
       for (let k = 0; k < herd; k++) {
         const ox = (k - (herd - 1) / 2) * 2.4 * s.tx, oz = (k - (herd - 1) / 2) * 2.4 * s.tz;

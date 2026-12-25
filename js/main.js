@@ -574,6 +574,7 @@ function beginRace(lv, order, id, ago = 0) {
   resetDebris(); // snowmen and hay bales back where they stood
   repairCar(); if (st.cup) cupDress(st.cup);
   if (typeof placeGhost === "function") placeGhost(); // your best race on this track (ghost.js)
+  if (typeof placeCodriver === "function") placeCodriver(); // the pace notes (codriver.js)
   st.hp0 = carHealth(); // the damage you started with costs no points again
   NET.results = {}; NET.res = id || ""; NET.mine = null;
   for (const id in NET.peers) { NET.peers[id].cur = null; NET.peers[id].shown = false; NET.peers[id].kick = null; }
@@ -1292,6 +1293,7 @@ function render(alpha, real) {
   say("gear", g + " " + "●".repeat(dots) + "○".repeat(7 - dots));
   // the wrong way, and how bent the car is (both looked up with opt(): new in this release)
   opt("wrongWay", (el) => (el.hidden = !(mode === "race" && st.running && st.wrongT > WRONG_TIME)));
+  if (typeof drawCodriver === "function") drawCodriver();
   const hp = carHealth();
   // shown as the settings say: a few seconds after each new hit (DMG_SHOW_TIME), always while damaged, or never
   if (hp < (st.hpSeen == null ? 1 : st.hpSeen) - 0.005) st.hpAt = performance.now();

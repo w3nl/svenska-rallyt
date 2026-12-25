@@ -9,8 +9,8 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 ### Driving
 
 - **Share your ghost**: send a friend the ghost of your best race to drive against (a code or a link), or race the ghosts of the others in a room.
-- **A co-driver with pace notes** *(next)*: calls "left 3, over the bridge, jump!" some seconds ahead, as an arrow in view and with a voice (the browser's own speech) in three languages, on or off in the settings. Bends (`filmRoad()`), tunnels, bridges, jumps, ice and crossings are all in the level's data already. It makes the game a real rally and helps most on the dark stages (Torsby, Bohuslän, Falun).
-- **More from the opponents**: hear the engine of the one beside you, dents where you hit them, a driver with a character of their own (one bold, one tidy), opponents that fill up a room with few players (the host drives them and sends their positions).
+- **More from the co-driver**: his voice in the Android app (the WebView has no speech of its own, so there you see only the arrow: a small bridge to Android's text-to-speech), distances on long straights ("left 3, 200"), "tightens" and "don't cut", and a comment after a hard hit.
+- **More from the opponents** *(next)*: hear the engine of the one beside you, dents where you hit them, a driver with a character of their own (one bold, one tidy), opponents that fill up a room with few players (the host drives them and sends their positions).
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 - **A setting for less shaking and flashing.** *(from Timmy)*
 
@@ -91,6 +91,7 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 - **The first prize**: the spotlights on the bumper, `extraljus()`.
 - **An intro film, promo videos and a loading picture per track**: `js/intro.js`, `tools/promo-video.js`, `js/loading.js`.
 - **The Android app**: `android/`, `docs/android.md`.
+- **A co-driver with pace notes** (`js/codriver.js`): bends from 1 to 6, hairpins, jumps, tunnels, bridges, ice, waves and animals, read from the road itself, on a card and by voice in three languages.
 - **Statistics** (`js/stats.js`): kilometres, time, races, top speed, and the best time per track and car. On the device only.
 
 ### Lessons from Timmy, in use
