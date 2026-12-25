@@ -133,9 +133,9 @@ test("photo textures and 3D models come in on their own time, and stand where th
   const r = await page.evaluate(() => {
     const where = () => JSON.stringify([obstacles.map((o) => [o.kind, o.x, o.z, o.r]), life.people.list.map((p) => [p.x, p.z]), life.animals.map((a) => a.o.r)]);
     const F = figures, B = beasts; stepAnimals(1e6); const now = where();
-    figures = beasts = null; buildWorld(level); stepAnimals(1e6); const simple = [where(), !!life.people.legs, life.animals[0].g.children.some((c) => c.name === "beast")];
+    figures = beasts = null; buildWorld(level); stepAnimals(1e6); const simple = [where(), !!life.people.legs, life.animals.find((x) => !x.o.m).g.children.some((c) => c.name === "beast")];
     figures = F; beasts = B; buildWorld(level); stepAnimals(1e6);
-    const count = life.people.figures.reduce((n, m) => n + m.count, 0), a = life.animals[0], box = new THREE.Box3().setFromObject(a.g);
+    const count = life.people.figures.reduce((n, m) => n + m.count, 0), a = life.animals.find((x) => !x.o.m), box = new THREE.Box3().setFromObject(a.g);
     return { same: now === simple[0] && now === where(), simple: simple.slice(1), all: count === life.people.list.length, beast: a.head.children.length === 1 && a.legs.every((l) => l.children[0].name === "beast"),
       foot: Math.abs(box.min.y - a.g.position.y), tall: box.max.y - box.min.y, people: F.map((f) => f.height) };
   });

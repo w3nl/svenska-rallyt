@@ -283,3 +283,7 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the
   statement that moved them had ended up behind a `//`. Nothing failed, so test that what should move does move
   (`tests/animals.spec.js`, *what lives keeps moving*).
+- **A divisor that is nearly always above zero.** Boats got a speed in metres a second by dividing by the radius of their round,
+  and the three that lie at anchor in Gränna have a radius of 0: their place became `NaN` and they were gone, with no error.
+- **`life.animals[0]` is not "the moose".** Tests took the first animal of a level, which became a cow in a field once there were
+  more animals. Pick what a test is about by what it is (`o.m`, `g.name`), not by its place in a list.

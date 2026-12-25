@@ -502,7 +502,7 @@ function placeTram([from, to, stop, side], add) {
   // the timetable: from stop to stop and back, waiting at each
   const ends = [TRAM_CAR + 3, at, L - TRAM_CAR - 3], legs = []; let time = 0;
   for (const [a, b] of [[0, 1], [1, 2], [2, 1], [1, 0]]) { const d = Math.abs(ends[b] - ends[a]) / TRAM_MS; legs.push({ a: ends[a], b: ends[b], t: time, d }); time += d + TRAM_WAIT; }
-  life.tram = { way, cars, legs, time, now: null }; stepTram();
+  life.tram = { way, cars, legs, time, now: null }; stepTram(0); // (from the start of its round: a world is the same however and whenever it is built)
 }
 // one car, its driver's end to +z when e is 1
 function tramCar(e) {
@@ -524,8 +524,8 @@ function tramPos(way, s) {
 }
 function tramTime() { const r = typeof raceSec === "function" ? raceSec() : null; return r != null ? r : Date.now() / 1000; }
 // puts the tram and its obstacles where they are now: from stepLife(), and in a race before every fixed step
-function stepTram() {
-  const Z = life.tram, t = ((tramTime() % Z.time) + Z.time) % Z.time; if (t === Z.now) return; Z.now = t;
+function stepTram(sec = tramTime()) {
+  const Z = life.tram, t = ((sec % Z.time) + Z.time) % Z.time; if (t === Z.now) return; Z.now = t;
   const g = Z.legs.filter((q) => q.t <= t).pop(), k = Math.min(1, (t - g.t) / g.d), s = g.a + (g.b - g.a) * k * k * (3 - 2 * k), v = k < 1 ? (g.b - g.a) / g.d * 6 * k * (1 - k) : 0;
   for (const c of Z.cars) {
     const q = tramPos(Z.way, s + c.d), rot = Math.atan2(q.tx, q.tz);
