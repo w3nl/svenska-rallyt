@@ -798,3 +798,76 @@ test("going back while a room is still being joined calls the join off, and the 
   });
   expect(r).toEqual({ opened: 1, back: ["", false, "solo", true, 1], then: ["ABCDE", true, 2] });
 });
+
+test("the others see your damage and dirt: dents, lamps, glass, a flat tyre and mud; whole and clean again in the next race", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    NET.send.pos = (d) => sent.push(["pos", d]); NET.send.wear = (d) => sent.push(["wear", JSON.parse(JSON.stringify(d))]);
+    T.wind = [0, 0];
+    peer("g", { name: "Bo", car: carI });
+    remoteStart(level, ["g", "me"], "1:g");
+    // your side: two hard hits (the front, then the left front wheel), and mud
+    const hit = (lz, lx, dv) => {
+      const f = [Math.sin(st.h), Math.cos(st.h)], s = [f[1], -f[0]];
+      damage(dv, 1, { px: st.x + f[0] * lz + s[0] * lx, pz: st.z + f[1] * lz + s[1] * lx, nx: -f[0], nz: -f[1] }, { a: C.len / 2, b: C.wid / 2 });
+    };
+    hit(C.len / 2, 0.5, 25); run(10);
+    hit(C.shape.wf, C.wid / 2, 25); hit(C.len / 2, 0.5, 25); st.dirt = 0.7; run(10);
+    const wears = sent.filter((m) => m[0] === "wear").map((m) => m[1]), pos = sent.filter((m) => m[0] === "pos").pop()[1];
+    // the other side: the same car, from the messages alone
+    const p = NET.peers.g, s = S[40], bent = (car) => car.shell.map((m) => Array.from(m.geometry.attributes.position.array));
+    const off = (a, b) => Math.max(...a.map((q, i) => q.reduce((w, v, k) => Math.max(w, Math.abs(v - b[i][k])), 0)));
+    const look = (car) => ({ broken: car.body.children.filter((c) => c.material === car.brokenM).length, glass: car.glassM.userData.stage || 0, wheels: car.wheels.map((w) => +w.position.y.toFixed(3)) });
+    const whole = bent(p.mesh);
+    p.cur = { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), v: 0, s: 0, l: 1, i: 40, f: false, r: "1:g", lv: level, d: pos.d / 100, t: performance.now() };
+    const still = () => { p.cur && (p.cur.t = performance.now()); };
+    for (const w of wears) { p.wear = readWear(w); frames(2, 1 / 30, still); } // as they came, one after the other
+    const step = { same: off(bent(p.mesh), bent(me)), moved: off(bent(p.mesh), whole), mine: look(me), theirs: look(p.mesh), sag: p.mesh.body.rotation.z, mud: p.mesh.grime[0].material.userData.u.uAmt.value, shown: p.mesh.grime[0].material.visible };
+    ghostMesh(p); frames(2, 1 / 30, still); // built again halfway (their hello changed): all of it at once
+    const rebuilt = off(bent(p.mesh), bent(me));
+    remoteStart(level, ["g", "me"], "2:g"); frames(2);
+    const next = { off: off(bent(p.mesh), whole), look: look(p.mesh), sag: p.mesh.body.rotation.z, shown: p.mesh.grime[0].material.visible, wear: NET.wear };
+    return { n: wears.length, dents: wears.map((w) => w.d.length), race: wears[0].r, dirt: pos.d, step, rebuilt, next };
+  });
+  expect(r.dents).toEqual([1, 3]); // the whole list every time, with the next position after a hit
+  expect(r.race).toBe("1:g");
+  expect(r.dirt).toBeGreaterThanOrEqual(70);
+  expect(r.step.moved).toBeGreaterThan(0.1);
+  expect(r.step.same).toBeLessThan(0.005); // bent as on your own screen
+  expect(r.step.theirs).toEqual(r.step.mine);
+  expect(r.step.theirs.broken).toBeGreaterThan(0);
+  expect(r.step.theirs.glass).toBeGreaterThan(0);
+  expect(r.step.sag).toBeLessThan(0); // down on the flat tyre, front left
+  expect(r.step.mud).toBeCloseTo(r.dirt / 100, 5);
+  expect(r.step.shown).toBe(true);
+  expect(r.rebuilt).toBeLessThan(0.005);
+  expect(r.next).toMatchObject({ sag: 0, shown: false, wear: null });
+  expect(r.next.off).toBeLessThan(1e-6);
+  expect(r.next.look.broken + r.next.look.glass).toBe(0);
+});
+
+test("damage and dirt over the wire: a newcomer gets yours, odd messages are ignored, and a finished car keeps its mud", async ({ page }) => {
+  await page.route(/vendor\/trystero\.min\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: "export const joinRoom = (...a) => window.__lib.joinRoom(...a);" }));
+  const r = await page.evaluate(async () => {
+    netLeave();
+    const on = {}, act = {};
+    window.__lib = { joinRoom: () => ({
+      makeAction: (name) => (act[name] = { sent: [], async send(d, o) { this.sent.push([d, o]); }, onMessage(fn) { this.fn = fn; } }),
+      onPeerJoin: (fn) => (on.join = fn), onPeerLeave() {}, leave: async () => {}, getSelf: async () => ({ peerId: "me", userId: "u" })
+    }) };
+    await netJoin("abcde", true);
+    on.join({ peerId: "Q", userId: "V" });
+    const whole = act.wear.sent.length; // nothing to tell yet
+    act.hello.fn({ name: "Bo", car: 1, level, v: GAME_VERSION }, { peerId: "Q" });
+    remoteStart(level, ["Q", "me"], "1:Q");
+    st.dmg.f = 0.5; shareWear([{ lx: 0, lz: 2, nx: 0, nz: -1, d: 0.5 }], st.dmg);
+    on.join({ peerId: "R", userId: "W" });
+    const mine = act.wear.sent.pop();
+    const wear = (o) => { NET.peers.Q.wear = null; act.wear.fn(Object.assign({}, mine[0], o), { peerId: "Q" }); return !!NET.peers.Q.wear; };
+    const dent = mine[0].d[0], odd = [wear({ r: "x" }), wear({ m: [1] }), wear({ m: mine[0].m.map(() => NaN) }), wear({ d: Array(WEAR_MAX + 1).fill(dent) }), wear({ d: [[0, 2, 0, "a", 1]] }), wear({ d: [[0, 1e9, 0, -1, 1]] }), wear({ d: 5 })];
+    const good = wear({});
+    const pos = (o) => { act.pos.fn(Object.assign({ x: 0, z: 0, h: 0, v: 0, s: 0, l: 1, i: 0, f: false, r: "1:Q", lv: level }, o), { peerId: "Q" }); return NET.peers.Q.cur.d; };
+    const mud = [pos({}), pos({ d: 40 }), pos({ d: "a" }), pos({ d: -5 }), pos({ d: 60 }), pos({ d: 0, f: true })];
+    return { whole, to: mine[1], m: mine[0].m[0], odd, good, mud };
+  });
+  expect(r).toEqual({ whole: 0, to: { target: "R" }, m: 0.5, odd: Array(7).fill(false), good: true, mud: [0, 0.4, 0, 0, 0.6, 0.6] });
+});

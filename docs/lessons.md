@@ -40,6 +40,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   round that, and it needs an address over TLS on port 443, because strict networks block UDP (`docs/turn.md`).
 - **A message sent once can be lost.** A connection that breaks and comes back is a new channel: what was sent in between
   is gone. So whatever the others must know (the race's start, your finish) is told again to who comes back.
+- **Send a state whole, not each change.** A car's damage goes over as the whole list of dents (`wear`), so a lost message
+  or someone who joins late needs nothing special. It is kept apart from `st`: winning the spotlights builds your own car
+  again at the finish, whole and clean, while the others should still see the wreck that came in.
 - **Old positions are worthless.** The data channel delivers everything in order, so on a slow line positions queue up and
   the cars lag. `sendPos()` skips who is behind (`POS_BACKLOG`).
 
