@@ -1123,9 +1123,9 @@ const inTunnel = (i) => typeof tunnelK !== "undefined" && tunnelK[i] === 1;
 const TUN_CAM_AHEAD = 45, TUN_CAM_AFTER = 20;
 let tunCam = 0, tunEcho = 0;
 function tunnelNear(i) {
-  if (typeof tunnelK === "undefined" || !T || !(T.tunnels || T.galleries)) return false;
+  if (typeof tunnelK === "undefined" || !T || !(T.tunnels || T.galleries || T.canal)) return false;
   const m = T.len / M, a = Math.round(TUN_CAM_AFTER / m), b = Math.round(TUN_CAM_AHEAD / m);
-  for (let k = -a; k <= b; k++) { const j = i + k; if ((T.stage ? j >= 0 && j < M : true) && tunnelK[(j + M) % M]) return true; }
+  for (let k = -a; k <= b; k++) { const j = i + k; if ((T.stage ? j >= 0 && j < M : true) && (tunnelK[(j + M) % M] || (T.canal && CANAL.cross.some((c) => c.kind === "under" && c.i === (j + M) % M)))) return true; } // (also under the canal)
   return false;
 }
 
@@ -1387,14 +1387,14 @@ function mapFit(cv) {
   });
   // the water under the road: the river (its line, as wide as it is) and the lakes; and the bridges over it
   const water = new Path2D(), lakeP = new Path2D(), brid = new Path2D();
-  if (typeof riverLine !== "undefined" && riverLine) riverLine.pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
+  if (typeof riverLine !== "undefined" && (riverLine || T.canal)) (riverLine || CANAL).pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
   if (!T.winter) for (const l of lakes) { const [a, b] = mapView.f(l.x, l.z); lakeP.moveTo(a + l.r * k * dpr, b); lakeP.arc(a, b, l.r * k * dpr, 0, Math.PI * 2); }
   if (typeof bridgeK !== "undefined") S.forEach((s, i) => {
     if (!bridgeK[i] || !bridgeK[(i + 1) % M]) return;
     const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
     brid.moveTo(a, b); brid.lineTo(c, e);
   });
-  const riverW = typeof riverLine !== "undefined" && riverLine ? Math.max(1.5, riverLine.w * 2 * k) : 0;
+  const riverW = typeof riverLine !== "undefined" && riverLine ? Math.max(1.5, riverLine.w * 2 * k) : T.canal ? 2 : 0;
   // a frozen big lake (icelake): pale ice, one little square per point of its grid
   const iceP = new Path2D();
   if (typeof iceMap !== "undefined" && iceMap) { const c = iceMap.cell * k * dpr; for (const [x, z] of iceMap.pts) { const [a, b] = mapView.f(x, z); iceP.rect(a - c / 2, b - c / 2, c + 0.5, c + 0.5); } }

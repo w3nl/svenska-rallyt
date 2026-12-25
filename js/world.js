@@ -140,7 +140,7 @@ function* worldSteps(key) {
   const snowWalls = []; // round the ice fishers
   clearSight();
   life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], work: [], far: [], props: {}, nets: [] };
-  RAIL = null; surfSpots = []; meltSpots = [];
+  RAIL = null; surfSpots = []; meltSpots = []; CANAL = null;
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -317,7 +317,7 @@ function* worldSteps(key) {
   // sea: "west" puts all of it on the west side (+x) instead; everything below works with E·x, which grows inland
   const E = T.sea === "west" ? -1 : 1;
   // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
-  const minX = Math.min(...S.map((s) => E * s.x)), seaY = T.river && T.river.quay ? 0 : Math.min(...S.map((s) => s.y)) - 4; // (a harbour's river lies at the sea's level)
+  const minX = Math.min(...S.map((s) => E * s.x)), seaY = T.river && T.river.quay ? 0 : T.canal ? T.canal.low : Math.min(...S.map((s) => s.y)) - 4; // (a harbour's river lies at the sea's level)
   // (coast: how far past the road's easternmost point the water begins, 120 m unless the level says)
   // shore: the coast follows the road instead of a straight line, so that bays reach in wherever the road turns
   // inland (the road's easternmost point within 160 m north or south, eased, never closer to the road than before)
@@ -441,9 +441,10 @@ function* worldSteps(key) {
   if (T.pit) keep.push({ x: T.pit.x, z: T.pit.z, r: T.pit.r + 16 }, { x: T.pit.yard.x, z: T.pit.yard.z, r: T.pit.yard.r + 60 });
   let crop = null; // the fields (country, js/country.js), once what stands in the open land has its place
   const clear = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
-    (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02) && !railNear(x, z, 9 + pad);
+    (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02) && !railNear(x, z, 9 + pad) && !canalNear(x, z, CANAL_W + 9 + pad);
   const free = (x, z, pad) => clear(x, z, pad) && !(crop && crop.at(x, z));
   if (T.rail) railLay(trackDist); // the railway (js/rail.js)
+  if (T.canal) { canalLay(step); for (const c of CANAL.cross) for (let i = -sm(34); i <= sm(34); i++) shut[(c.i + i + M) % M] = 1; } // the canal (js/canal.js)
   if (T.ore) keep.push({ x: T.ore.x, z: T.ore.z, r: T.ore.r + 8 });
   if (T.chapel) keep.push(...chapelKeep());
   // groves [[from, to], …]: the forest only along these stretches of the road; inGrove(i) for road sample i
@@ -459,6 +460,10 @@ function* worldSteps(key) {
   }
   if (RAIL && RAIL.cross) for (let i = RAIL.cross.i - sm(60); i <= RAIL.cross.i + sm(60); i++) { // the road's bridge over the railway
     const s = S[i]; if ([-1, 0, 1].some((k) => railD(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < RAIL_SPAN)) wet[i] = 1;
+  }
+  if (CANAL) for (const c of CANAL.cross) { // its bridges
+    if (c.kind === "lift") for (let i = c.i0; i <= c.i1; i++) wet[i] = 1;
+    if (c.kind === "over") for (let i = c.i - sm(CANAL_NARROW + 5); i <= c.i + sm(CANAL_NARROW + 5); i++) wet[i] = 1;
   }
   if (over) for (let i = over[0]; i <= over[1]; i++) { wet[i] = 1; shelterK[i] = -SOUND_GUST; } // high over the water it blows harder
 
@@ -491,7 +496,7 @@ function* worldSteps(key) {
       const mine = kind === "berm" && inPit(s.x, s.z), c = mine ? PIT_VERGE : c1, bare = mine ? 1 : wet[i]; // (no grass on a bridge or in the mine)
       col.push(c.r, c.g, c.b, c.r, c.g, c.b); st3.push(a, i * step, bare, b, i * step, bare);
     });
-    for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; if (kind === "berm" && wet[i] && wet[j]) continue; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+    for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; if ((kind === "berm" && wet[i] && wet[j]) || (CANAL && CANAL.gap[i] && CANAL.gap[j])) continue; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     if (T.fair && yb < y) { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, Math.sign(n.getY(i)), 0); } // in full sun the snow beside the verge would show its slope as a grey stripe
@@ -578,6 +583,7 @@ function* worldSteps(key) {
     if (T.sea && offshore(x, z) > 0 && groundY(x, z) < seaY - 0.3) return seaY;
     if (open && lakeK(x, z) > 0 && groundY(x, z) < iceY - 0.3) return iceY;
     if (river && riverAt(x, z) < river.w + 0.5) return ry;
+    if (CANAL) return canalWater(x, z);
     return null;
   };
 
@@ -607,6 +613,7 @@ function* worldSteps(key) {
     let h = (T.stonewall ? 9 : 14 + 4 * Math.sin(x * 0.017 - z * 0.014)) * (T.treeline ? 1 : smooth(-0.75, -0.2, n));
     if (T.country) h = 4.5 * smooth(0.3, 0.8, n); // the open south: mostly a fence, now and then a low bank of rock
     if (river) h *= smooth(river.w + 20, river.w + 130, riverAt(x, z)); // the river's valley stays open
+    if (CANAL) h *= smooth(CANAL_W + 22, CANAL_W + 110, canalD(x, z)); // and the canal's
     if (T.sea) h *= 1 - smooth(-75, -20, offshore(x, z)); // down before the beach, where the boathouses stand
     return h;
   };
@@ -644,6 +651,7 @@ function* worldSteps(key) {
     if (T.ore) h = oreLand(x, z, h, nb);
     if (snowy) h += cutLand(x, z, d, ni, mesh);
     if (RAIL) h = railLand(x, z, h, mesh);
+    if (CANAL) h = canalLand(x, z, h, mesh, d, ni);
     if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
     else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
     if (T.sea) h += (seaY - 7 - h) * smooth(-slope, 40, offshore(x, z));
@@ -908,6 +916,7 @@ function* worldSteps(key) {
     if (T.lift) placeLift(keep, add);
     if (T.cairn) placeCairn(keep, add);
   }
+  if (CANAL) yield* placeCanal({ keep, sm, step, landCol, offshore, wet }, add); // the canal (js/canal.js)
   if (T.pit) yield* placeMine(keep, sm, add); // the copper mine (js/mine.js)
   if (RAIL) { if (RAIL.cross) bridges(wet, true, groundY, -2); yield* placeRail(add); } // the railway and its ore train (js/rail.js)
   if (T.ore) placeOre(keep, add);
@@ -998,6 +1007,7 @@ function* worldSteps(key) {
   }
   cropAt = crop ? crop.at : () => null;
   if (T.orchards) planted = planted.concat(placeOrchards(lakeSide));
+  if (CANAL) planted = planted.concat(canalTrees({ keep, crowdAt }));
   planted = planted.concat(yards.trees);
 
   if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr: shut, dam }, add); // cows and horses behind a fence (js/animals.js)
@@ -1758,7 +1768,7 @@ function plantTrees(list, add) {
       T.winter ? [[crownGeo([[0, 6.6, 0, 1.2, 2.2, 12, 3.2]], 8), crownGeo([[0, 6.6, 0, 1, 1.8, 5, 4]], 8)], leafMat("twigs", 0xffffff, { sway: 0.03 }), needleCols, leafShadow("twigs")]
         : [[crownGeo([[0, 8.4, 0, 1.25, 2.4, 24, 1.5], [0.9, 6.6, 0.5, 1.25, 1.5, 16, 1.4], [-0.8, 6.2, -0.6, 1.2, 1.4, 15, 1.4], [-0.3, 7.2, 1, 1, 1.4, 11, 1.4], [0.3, 5.1, -0.9, 1, 1, 8, 1.3]], 7), crownGeo([[0, 8.3, 0, 1.2, 2.2, 7, 2.2], [0.8, 6.4, 0.4, 1.1, 1.3, 4, 2.1], [-0.8, 5.9, -0.5, 1.1, 1.2, 4, 2]], 8)], leafMat("birch", 0xffffff, { sway: 0.035 }), leafCols, leafShadow("birch")]] }
   };
-  if (T.country || T.beech) { // the south's trees: beeches with a wide crown in their first green, pollard willows, and apple trees in blossom
+  if (T.country || T.beech || T.canal) { // the south's trees: beeches with a wide crown in their first green, pollard willows, and apple trees in blossom
     const fresh = [0xa9cf4e, 0x98c244, 0xb9d862, 0x8db83e].map((c) => new THREE.Color(c)), silver = [0xb2c878, 0xa3bb6c, 0xc0d088].map((c) => new THREE.Color(c)), bloom = [0xffffff, 0xfff0f4, 0xffe4ec].map((c) => new THREE.Color(c));
     KINDS.beech = { sy: 1, parts: [[[boughs(trunk(0.14, 0.42, 9, 11), 0.13, [[3.6, 0.5, 2, 2.2], [4.2, 2.7, 2.1, 2.3], [4.8, 4.7, 2, 2.3], [5.8, 1.5, 1.7, 2.1], [6.6, 3.7, 1.5, 1.9]]), trunk(0.16, 0.42, 8.5, 5)], mat(0xa8a49a, { tex: "bark", tn: 0.35 }), wood],
       [[crownGeo([[0, 9.2, 0, 2.6, 2.7, 34, 2.1], [2, 6.8, 0.8, 1.9, 1.7, 17, 1.9], [-1.8, 6.6, -1.2, 1.9, 1.7, 17, 1.9], [-0.7, 7, 2, 1.8, 1.7, 15, 1.9], [0.7, 6.4, -2, 1.7, 1.5, 13, 1.8]], 17), crownGeo([[0, 9.1, 0, 2.4, 2.5, 9, 3.2], [1.9, 6.7, 0.7, 1.8, 1.5, 4, 3], [-1.7, 6.5, -1.1, 1.8, 1.5, 4, 3], [-0.6, 6.8, 1.8, 1.7, 1.5, 4, 2.9]], 18)], leafMat("birch", 0xffffff, { sway: 0.025 }), fresh, leafShadow("birch")]] };
@@ -4419,6 +4429,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.tram) stepTram();
   if (life.balloons) stepBalloons(now);
   if (life.lift) stepLift(now);
+  if (CANAL) stepCanal(canalTime());
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);
   if (life.fires) stepFires(t);

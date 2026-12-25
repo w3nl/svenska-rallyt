@@ -28,6 +28,7 @@ it, and change both.
 | `torsby` | Torsby | `wolf` `lynx` `fox` `hare` `roe` | yes | wolf [12] and lynx [13] |
 | `arjeplog` | Arjeplog | `fox` `arcticfox` `hare` `lynx` | yes | the Arjeplog and Vindel fells have most arctic foxes of the north [9]; no wolf: they only pass through Norrbotten [11] |
 | `granna` | Gränna | `roe` `fallow` `fox` `hare` `boar` `lynx` `swan` | yes | as in Småland: fallow deer [15], boar [16], lynx [13]; no seals in a lake |
+| `gotakanal` | Göta kanal | `roe` `fox` `hare` `boar` `crane` `swan` | yes | northern Götaland: boar [16]; no lynx or fallow deer looked up there |
 | `riksgransen` | Riksgränsen | `arcticfox` `fox` `hare` | yes | in the same municipality as Abisko: arctic foxes in its fells, few [9] |
 
 Red foxes, mountain hares (`hare`), roe deer (but for the far north, so not in Abisko, Kiruna, Riksgränsen or Arjeplog), cranes and mute swans (`swan`)

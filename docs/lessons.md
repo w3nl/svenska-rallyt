@@ -308,3 +308,5 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   stream) had to be named in each place that puts down fences, homes, crowds, trees and animals. They now ask `shut` in `buildWorld()`; add to that.
 - **A low sun hangs in front of the fells.** The sun was drawn 600 m away, so at 11° it shone through a mountain behind it. For a sun low
   enough to touch the land, draw it just within the camera's reach (900 m).
+- **Nothing on the road may make a racer wait.** The canal's lifting bridges first opened by the race clock: the same for everyone, but who came
+  just too late lost half a minute to who was just through. Now they stay down in a race. What moves by the clock may cost a little speed, never a stop.
