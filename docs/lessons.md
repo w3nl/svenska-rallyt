@@ -268,5 +268,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   `d`, and still bumps with real masses. Judge it by driving every level with an autopilot and looking at times, standstills and overlaps.
 - **Follow by braking distance, not by a share of the gap.** Opponents drove at `gap × 0.9` behind something slow, which asks for
   more braking the faster they come, so they ran into a parked car. `sqrt(2 · braking · gap)` always stops in time.
+- **A body of overlapping balls looks like a balloon animal.** Up close every ball's edge showed as a crease. One skin through a few rings
+  (`trunk()` in `js/animals.js`) costs no more triangles and looks like a back. Judge an animal from the side, a few metres away.
+- **Animals hide under the trees.** Placed clear of trunks only, half of them stood inside a spruce's lowest branches. Keep some 2.5 m from
+  every trunk, for where they are put and for where they walk to.
 - **Count the finish where something moves, not where it drives.** An opponent pushed over the line by a bump was never counted, as only
   its driving looked for the crossing. `rivalCross()` now runs after every move, and a push back over the line gives no lap for free.

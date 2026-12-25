@@ -291,7 +291,7 @@ function stepFlight(dt) {
       const sp = FLEE_SPEED * (shy > 1 ? 1.25 : 1), base = Math.atan2(o.fdx, o.fdz), look = Math.max(1, sp * 0.5);
       for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) {
         const h = base + turn, ux = Math.sin(h), uz = Math.cos(h), nx = o.x + ux * look, nz = o.z + uz * look;
-        if (Math.hypot(o.fx + ux * look, o.fz + uz * look) > FLEE_MAX || !animalOk(nx, nz, a.minD)) continue;
+        if (Math.hypot(o.fx + ux * look, o.fz + uz * look) > FLEE_MAX || !animalOk(nx, nz, a.minD, a.pen)) continue;
         vx = ux * sp; vz = uz * sp; break;
       }
     } else if (o.fx || o.fz) {
@@ -306,7 +306,7 @@ function stepFlight(dt) {
     if (Math.abs(o.fvx) + Math.abs(o.fvz) < 1e-3 && !vx && !vz) { o.fvx = o.fvz = 0; continue; }
     // the step itself must keep it off the road and dry too (a turn of the run can point it back)
     const sx = o.fvx * dt, sz = o.fvz * dt;
-    if (!animalOk(o.x + sx, o.z + sz, a.minD) && !(o.calm <= 0 && (o.fx || o.fz))) { o.fvx = o.fvz = 0; continue; }
+    if (!animalOk(o.x + sx, o.z + sz, a.minD, a.pen) && !(o.calm <= 0 && (o.fx || o.fz))) { o.fvx = o.fvz = 0; continue; }
     o.fx += sx; o.fz += sz; o.x += sx; o.z += sz;
     o.run = (o.run || 0) + Math.hypot(sx, sz);
   }

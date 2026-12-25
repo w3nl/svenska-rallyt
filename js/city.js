@@ -155,8 +155,12 @@ function placeYule(env, add) {
       const [x, z] = to(h.position.x, h.position.z); obstacles.push({ x, z, r: 2.2, kind: "house", hx: 1.9, hz: 1.4, rot: p.rot + a });
       for (let q = 0; q < 7; q++) { const [bx, bz] = to(h.position.x - Math.sin(a) * 1.85 + Math.cos(a) * (q - 3) * 0.62, h.position.z - Math.cos(a) * 1.85 - Math.sin(a) * (q - 3) * 0.62); bulbs.push([bx, p.y + h.position.y + 2.62, bz, 0.8]); }
     }
-    fuse(g); for (const [x, z] of [to(0, 0)]) keep.push({ x, z, r: 18 });
+    fuse(g); keep.push({ x: p.x, z: p.z, r: 19 });
+    marketFolk(p, to, own, add);
+    ringFence(p.x, p.z, 17.6, 30, 1, add, (x, y, z, k) => bulbs.push([x, y, z, k]));
+    strawGoat(...to(0, 21.6), p.rot + Math.PI / 2, keep, add); // beside the road, before the market
   }
+  if (T.rink) iceRink(beside(T.rink, 22), keep, own, add, (x, y, z) => bulbs.push([x, y, z, 1]));
   // big moose made of lights, on the quay beside the road
   if (T.deers) for (const k of [-1, 0, 1]) {
     const p = beside(T.deers, 12 + (k ? 0 : 3)), c = Math.cos(p.rot), s = Math.sin(p.rot), ox = k * 9.5, X = p.x + c * ox, Z = p.z - s * ox, y0 = groundY(X, Z), Q = 1.35;
@@ -201,6 +205,70 @@ function placeYule(env, add) {
     fuse(g);
     for (const [q, hx, hz] of [[0, 6.6, 14.1], [18, 4.6, 4.6]]) { const px = x + Math.sin(rot) * q, pz = z + Math.cos(rot) * q; obstacles.push({ x: px, z: pz, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot }); keep.push({ x: px, z: pz, r: Math.max(hx, hz) + 2 }); }
   }
+}
+// Who is on the Christmas market (life.folk, drawn with the crowds): people who stroll round the tree in three lanes, some
+// with a child or a dog, others at the stalls, and somebody behind each. All inside the fence round the market.
+function marketFolk(p, to, own, add) {
+  const who = (x, z, face, o) => life.folk.push(Object.assign({ x, z, face, flag: false, h: 0.92 + own() * 0.18, y: groundY(x, z) }, o));
+  [[7.2, 0.62, 7], [8.5, -0.7, 9], [9.8, 0.78, 10]].forEach(([R, v, n], lane) => {
+    for (let k = 0; k < n; k++) {
+      const a = (k + own() * 0.35) / n * Math.PI * 2, child = k % 4 === 1, o = { lane: lane * 2.1, amble: true };
+      const walk = { go: ringWalk(p.x, p.z, R, v, a, o) };
+      if (k === 3) { const dog = beastGroup("dog" + lane, DOGS[lane], 0, 0, 1); add(dog.g); dog.g.name = "dog"; walk.dog = dog; }
+      who(p.x, p.z, 0, walk);
+      if (child) who(p.x, p.z, 0, { h: 0.42, go: ringWalk(p.x, p.z, R - 0.62, v * (R - 0.62) / R, a + 0.02, o) }); // hand in hand
+    }
+  });
+  for (let k = 0; k < 8; k++) { // the stalls (placeYule())
+    const a = (0.32 + k / 7 * 1.36) * Math.PI, at = (r, q) => to(Math.sin(a) * r + Math.cos(a) * q, Math.cos(a) * r - Math.sin(a) * q);
+    who(...at(14.1, 0.3), p.rot + a + Math.PI, { arms: k % 3 ? 0 : 0.7 });
+    for (let q = 0; q < 1 + k % 3; q++) who(...at(11.35 + (q % 2) * 0.2, (q - (k % 3) / 2) * 0.85), p.rot + a + (own() - 0.5) * 0.5, { h: q === 1 && k % 2 ? 0.45 : 0.95 + own() * 0.12 });
+  }
+  for (const f of life.folk) f.calm = !f.go || f.calm;
+}
+// three dogs, each for a lane: a spitz the colour of a fox, a grey elkhound and a black and white one
+const DOGS = [[0xc07a3c, 0xf0dcc0, 0xb06c34, 0xf0dcc0], [0x74726e, 0xc4c0b8, 0x9a968e, 0x504e4a], [0x24221f, 0xf4f0ea, 0x24221f, 0xf4f0ea]].map((c) => ({ size: 0.85, make: () => canine(...c, 1.2, 0.13, 0.11) }));
+// a round fence of N rails with a string of lights on its posts: no car gets in (kind "rail")
+function ringFence(cx, cz, R, N, high, add, bulb) {
+  const wood = mat(0x6b4a34, { tex: "wood", along: true }), rail = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.12, 1), wood, N * 2)), post = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 8), wood, N));
+  const at = (i) => { const a = i / N * Math.PI * 2, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R; return [x, groundY(x, z), z]; };
+  for (let i = 0; i < N; i++) {
+    const a = at(i), b = at(i + 1), L = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.atan2(b[0] - a[0], b[2] - a[2]), x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2;
+    [0.55, 1].forEach((up, j) => { dummy.position.set(x, (a[1] + b[1]) / 2 + up * high, z); dummy.rotation.set(0, h, 0); dummy.scale.set(1, 1, L + 0.1); dummy.updateMatrix(); rail.setMatrixAt(i * 2 + j, dummy.matrix); });
+    dummy.position.set(a[0], a[1] + 1.35, a[2]); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix);
+    for (let j = 0; j < 6; j++) { const f = j / 6; bulb(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f + 2.75 - 1.8 * f * (1 - f), a[2] + (b[2] - a[2]) * f, 0.9); }
+    obstacles.push({ x, z, r: L / 2 + 0.4, kind: "rail", hx: 0.15, hz: L / 2 + 0.1, rot: h });
+  }
+  rail.castShadow = post.castShadow = true;
+}
+// the Christmas goat of straw, tied with red ribbons, as tall as a cottage; its head to +z
+function strawGoat(x, z, rot, keep, add) {
+  const g = new THREE.Group(), straw = [], red = [], leg = (a, b, r0, r1) => { const v = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), q = new THREE.CylinderGeometry(r1, r0, v.length(), 12); q.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), v.clone().normalize()))); q.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return q; };
+  const band = (px, py, pz, r, tilt = 0) => { const q = new THREE.CylinderGeometry(r, r, 0.16, 16); q.rotateX(tilt); q.translate(px, py, pz); red.push(q); };
+  straw.push(leg([0, 2.2, -1.35], [0, 2.3, 1.25], 0.55, 0.58), leg([0, 2.3, 1.05], [0, 3.6, 1.75], 0.46, 0.34), leg([0, 3.65, 1.5], [0, 3.35, 2.6], 0.34, 0.2), leg([0, 3.3, 2.3], [0, 2.75, 2.35], 0.16, 0.05), leg([0, 2.4, -1.3], [0, 3, -1.75], 0.2, 0.1));
+  for (const k of [-1, 1]) {
+    for (const q of [-1, 1]) { straw.push(leg([k * 0.42, -0.1, q * 1.1], [k * 0.3, 2.1, q * 1], 0.2, 0.27)); band(k * 0.41, 0.35, q * 1.09, 0.24); band(k * 0.34, 1.5, q * 1.03, 0.27); }
+    let p = [k * 0.16, 3.8, 1.65]; for (const n of [[0.3, 4.5, 1.35], [0.44, 4.95, 0.75], [0.52, 4.95, 0.1], [0.55, 4.55, -0.35]]) { const e = [k * n[0], n[1], n[2]]; straw.push(leg(p, e, 0.13, 0.11)); p = e; }
+  }
+  for (const q of [-0.9, 0, 0.9]) band(0, 2.25, q, 0.61, Math.PI / 2); band(0, 3, 1.42, 0.45, 0.5); band(0, 3.45, 2.25, 0.29, Math.PI / 2 + 0.27);
+  for (const [list, m] of [[straw, mat(0xd9b45e, { tex: "straw", tm: 0.8, tn: 1.6, round: true })], [red, mat(0xc4231c)]]) { const o = new THREE.Mesh(mergeGeo(list), m); o.castShadow = o.receiveShadow = true; g.add(o); }
+  g.name = "strawGoat"; g.position.set(x, groundY(x, z), z); g.rotation.y = rot; add(g);
+  obstacles.push({ x, z, r: 2, kind: "straw", hx: 0.65, hz: 1.7, rot }); keep.push({ x, z, r: 3.5 });
+}
+// an ice rink in town: skaters gliding round, a lit fence, and people who watch from its edge
+const RINK_R = 12;
+function iceRink(p, keep, own, add, bulb) {
+  let y = -1e9; for (let k = 0; k < 16; k++) y = Math.max(y, groundY(p.x + Math.cos(k * 0.3927) * RINK_R, p.z + Math.sin(k * 0.3927) * RINK_R)); y += 0.06;
+  const g = add(new THREE.Group()); g.name = "iceRink"; g.position.set(p.x, y, p.z);
+  const ice = new THREE.Mesh(new THREE.CircleGeometry(RINK_R, 64), mat(0xc4dce8, { map: iceMapFor(RINK_R), roughness: 0.18, shine: true })); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true; g.add(ice);
+  const edge = new THREE.Mesh(new THREE.CylinderGeometry(RINK_R + 0.1, RINK_R + 0.1, 1.55, 64, 1, true), mat(0xf3f6fa, { side: THREE.DoubleSide })); edge.position.y = -0.1; edge.receiveShadow = true; g.add(edge);
+  const top = new THREE.Mesh(new THREE.TorusGeometry(RINK_R + 0.1, 0.09, 8, 64), mat(0xa3271f)); top.rotation.x = Math.PI / 2; top.position.y = 0.68; g.add(top);
+  keep.push({ x: p.x, z: p.z, r: RINK_R + 4 });
+  [[3.4, 1.5, 3], [5.6, 2.3, 4], [7.8, 3.1, 5], [9.9, 3.8, 5]].forEach(([R, v, n], lane) => {
+    for (let k = 0; k < n; k++) life.folk.push({ x: p.x, z: p.z, face: 0, flag: false, h: lane === 0 || k === 2 ? 0.48 : 0.92 + own() * 0.18, y, arms: lane === 0 ? 0.9 : k % 2 ? 0.45 : 0, go: ringWalk(p.x, p.z, R, v, (k + own() * 0.4) / n * Math.PI * 2, { y, skate: true }) });
+  });
+  for (let k = 0; k < 9; k++) { const a = k * 0.7 + own() * 0.3, x = p.x + Math.cos(a) * (RINK_R + 1.1), z = p.z + Math.sin(a) * (RINK_R + 1.1); life.folk.push({ x, z, face: Math.atan2(p.x - x, p.z - z), flag: false, h: 0.9 + own() * 0.2, y: groundY(x, z), calm: true }); }
+  ringFence(p.x, p.z, RINK_R + 2.3, 26, 1, add, bulb);
 }
 // lamp posts at [x, y, z, turn], their arm along the turn (+z)
 function streetLamps(add, list, pools = true) { // pools: a flat pool of light under each (the mine lays its own on the slope)

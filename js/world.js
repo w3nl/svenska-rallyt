@@ -139,7 +139,7 @@ function* worldSteps(key) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [], train: null };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, mist: [], train: null, folk: [], swim: [], seals: [] };
   RAIL = null; surfSpots = [];
   const add = (o) => { world.add(o); return o; };
 
@@ -942,6 +942,7 @@ function* worldSteps(key) {
   }
   cropAt = crop ? crop.at : () => null;
 
+  if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr, dam }, add); // cows and horses behind a fence (js/animals.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -998,7 +999,7 @@ function* worldSteps(key) {
   // on one side, now and then it walks over the road to the other side and later back (crosser(), by the clock like
   // every animal), and a warning sign before it on the right, a crossing every few hundred metres of road
   {
-    const want = Math.round((T.crossing ?? 1) * 1.5 * fill), face = mat(0xffffff, { map: animalSign(!!T.reindeer), transparent: true, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide });
+    const want = T.elk === false ? 0 : Math.round((T.crossing ?? 1) * 1.5 * fill), face = mat(0xffffff, { map: animalSign(!!T.reindeer), transparent: true, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide });
     for (let n = 0, c = 0; n < want * 30 && c < want; n++) {
       const i = Math.floor(((c + 0.2 + rnd() * 0.6) / want) * M), s = S[i];
       if (i < sm(120) || i > M - sm(120) || (T.stage && i > T.fin - sm(60))) continue;
@@ -1096,7 +1097,7 @@ function* worldSteps(key) {
 
   // moose near the road
   yield;
-  for (let n = 0, c = 0; n < 300 * fill && c < Math.round(6 * fill); n++) {
+  if (T.elk !== false) for (let n = 0, c = 0; n < 300 * fill && c < Math.round(6 * fill); n++) {
     const [x, z] = spot(), d = trackDist(x, z);
     if (d < W / 2 + 9 || d > 40 || !free(x, z, 3) || cityK[ni]) continue;
     if (T.alvar && !inGrove(ni)) { c++; continue; } // the heath is the sheep's
@@ -1304,6 +1305,7 @@ function* worldSteps(key) {
       }
       if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
     }
+    for (const [u, side] of T.crowds || []) spots.push([Math.round(u * M), side]); // onlookers in the streets
     const people = [];
     // Every crowd stands in a pen nobody can drive into: a row of small square straw bales along the road (kind
     // "straw": it swallows a car's speed), a row of bales across at both ends and a wooden rail fence at the back
@@ -1338,8 +1340,9 @@ function* worldSteps(key) {
         }
       }
     }
-    // the dancers round the midsummer pole, in a pen of their own (placeParty())
-    if (party) for (const p of party) { people.push(p); obstacles.push({ x: p.x, z: p.z, r: 0.4, kind: "person" }); }
+    // the dancers round the midsummer pole, in a pen of their own (placeParty()); the farmers, and the people on the Christmas market
+    // and the ice rink (life.folk), behind fences of their own
+    for (const p of [...(party || []), ...life.folk]) { people.push(p); obstacles.push(p.o = { x: p.x, z: p.z, r: 0.4, kind: "person" }); }
     // the straw bales: small square ones, end to end along each piece, a little uneven
     {
       const n = bales.reduce((c, b) => c + Math.max(1, Math.round(b[3] / 1.05)), 0);
@@ -1372,7 +1375,7 @@ function* worldSteps(key) {
     if (T.fires) placeFires(spots.flatMap(([at, side]) => (side ? [[at, side]] : [[at, 1], [at, -1]])), PEN1 + 4, span, add);
     if (T.torches) placeTorches(T.torches, step, add);
     const flags = people.filter((p) => p.flag);
-    people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; });
+    people.forEach((p, i) => { p.wave = i % 3 !== 0; p.ph = (i * 2.399) % 6.283; if (p.go) moveFolk(p, 0); });
     life.people = { list: people, grp: null };
     drawCrowd(life.people); posePeople(0, 1e9, 1e9);
     flags.forEach((p) => {
@@ -1559,6 +1562,8 @@ function* worldSteps(key) {
   buildBirdsAndClouds(add);
   yield 0.95;
   obstacles.push(...snowWalls); // after all others, so theirs keep the numbers they had (a knock is shared by number)
+  if (T.swans || T.seals) yield* placeSwimmers(add);
+  if (T.wild) yield* placeWild({ sm, wet, corr, dam, free });
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
 }
@@ -1898,7 +1903,7 @@ function placeSamiCamp(free, keep, add) {
   keep.push({ x: fx, z: fz, r: FR + 3 });
   for (let j = 0; j < 4; j++) {
     const a = j * 1.6, rx = fx + Math.cos(a) * 4, rz = fz + Math.sin(a) * 4;
-    walker(reindeer(rx, rz, a, groundY(rx, rz), j), 6, 0, 1.2);
+    walker(Object.assign(reindeer(rx, rz, a, groundY(rx, rz), j), { pen: { x: fx, z: fz, r: FR - 1 } }), 6, 0, 1.2);
   }
 }
 // the smoke from the kåtor: soft puffs that rise, drift with the wind, swell and fade (stepLife())
@@ -2455,7 +2460,7 @@ function placeParty([u, side], keep, add) {
   }
   post.castShadow = rail.castShadow = true;
   const list = [];
-  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + 0.2, px = x + Math.cos(a) * 4.6, pz = z + Math.sin(a) * 4.6; list.push({ x: px, z: pz, face: Math.atan2(x - px, z - pz), flag: false, h: 0.9 + r() * 0.2, y: groundY(px, pz) }); }
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + 0.2, px = x + Math.cos(a) * 4.6, pz = z + Math.sin(a) * 4.6; list.push({ x: px, z: pz, face: Math.atan2(x - px, z - pz), flag: false, h: 0.9 + r() * 0.2, y: groundY(px, pz), arms: 0.95, go: ringWalk(x, z, 4.6, 0.55, a, { faceIn: true, hop: 0.07 }) }); } // they dance round it, hand in hand
   return list;
 }
 // Evening mist (mist in LEVELS): long soft veils that lie low over the big lake, the small lakes and the river and
@@ -4009,6 +4014,21 @@ function drawCrowd(L) {
   L.arms = new THREE.InstancedMesh(PEOPLE.arm(), L.torso.material, n * 2); L.arms.castShadow = true; L.arms.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(L.arms); // from the shoulder down
   L.list.forEach((p, i) => { const c = JACKETS[i % JACKETS.length]; L.torso.setColorAt(i, c); L.arms.setColorAt(2 * i, c); L.arms.setColorAt(2 * i + 1, c); L.heads.setColorAt(i, SKINS[(i * 7) % SKINS.length]); });
 }
+// The people who go somewhere (p.go): where at time `now`, in seconds of the day, so everyone in a room sees the same.
+// A round of R metres about (cx, cz) at v m/s (below 0: the other way), from angle a on. o.amble: it slows down and stops now and then;
+// o.faceIn: it looks at the middle, dancing; o.skate: it glides with long strokes (y: the ice's height); o.dog leads a dog.
+function ringWalk(cx, cz, R, v, a, o = {}) {
+  const w = v / R, k = o.amble ? 0.92 * Math.abs(w) / 0.23 : 0;
+  return (now, p) => {
+    const q = (a + now * w + k * Math.sin(now * 0.23 + (o.lane || 0)) * Math.sign(w)) % (Math.PI * 2), sp = Math.abs(w + k * 0.23 * Math.cos(now * 0.23 + (o.lane || 0)) * Math.sign(w)) * R;
+    p.x = cx + Math.cos(q) * R; p.z = cz + Math.sin(q) * R; p.y = o.y != null ? o.y : groundY(p.x, p.z);
+    p.face = o.faceIn ? Math.atan2(cx - p.x, cz - p.z) : Math.atan2(-Math.sin(q) * Math.sign(w), Math.cos(q) * Math.sign(w));
+    p.swing = Math.min(1, sp / 0.8) * Math.sin(q * R * (o.skate ? 1.1 : 4.2) + a) * (o.faceIn ? 0.15 : o.skate ? 0.5 : 0.45);
+    p.lift = o.hop ? Math.abs(Math.sin(now * 3.4)) * o.hop : 0;
+    if (p.dog) { const d = p.dog, s = Math.sin(p.face), c = Math.cos(p.face), x = p.x + s * 0.9 - c * 0.45, z = p.z + c * 0.9 + s * 0.45; d.g.position.set(x, groundY(x, z), z); d.g.rotation.y = p.face; d.legs.forEach((l, i) => (l.rotation.x = Math.min(1, sp / 0.5) * 0.45 * Math.sin(q * R * 6 + (i === 0 || i === 3 ? 0 : Math.PI)))); }
+  };
+}
+function moveFolk(p, now) { p.go(now, p); if (p.o) { p.o.x = p.x; p.o.z = p.z; } }
 const CAR_SHADE = 0.42, PEOPLE_FAR = 330; // a part of a car smaller than this (radius, m) throws no shadow; how far away the crowds are drawn
 // the spectators: right arm waving now and then, and when a car comes close both arms up and a little hop
 function posePeople(t, cx, cz) {
@@ -4016,17 +4036,22 @@ function posePeople(t, cx, cz) {
   const px = camera.position.x, pz = camera.position.z;
   L.grp.visible = L.list.some((p) => Math.hypot(p.x - px, p.z - pz) < PEOPLE_FAR || Math.hypot(p.x - cx, p.z - cz) < PEOPLE_FAR);
   if (!L.grp.visible) return; // no crowd near: they stand still, and are not drawn
-  let moved = false;
+  let moved = false, walked = false;
+  const now = Date.now() / 1000;
   L.list.forEach((p, i) => {
-    const d = Math.hypot(p.x - cx, p.z - cz), cheer = Math.max(0, Math.min(1, (55 - d) / 20));
-    const hop = (p.hop = cheer * Math.max(0, Math.sin(t * 9 + p.ph)) * 0.22);
-    const idle = p.flag ? 2.7 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
+    const d = Math.hypot(p.x - cx, p.z - cz), quiet = p.go || p.calm, cheer = quiet ? 0 : Math.max(0, Math.min(1, (55 - d) / 20));
+    const go = p.go && Math.hypot(p.x - px, p.z - pz) < 200;
+    if (go) { moveFolk(p, now); walked = true; }
+    const hop = (p.hop = go ? p.lift : cheer * Math.max(0, Math.sin(t * 9 + p.ph)) * 0.22);
+    // those with something else to do (on the market, on the ice, in the field) wave with one arm as you pass, if at all
+    const idle = p.arms ? p.arms : quiet ? (p.wave && d < 50 && p.calm ? 2.6 + 0.35 * Math.sin(t * 6 + p.ph) : 0.12) : p.flag ? 2.7 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
     const right = (p.right = idle + (2.75 + 0.35 * Math.sin(t * 11 + p.ph) - idle) * cheer);
-    const left = (p.left = 0.12 + (2.75 + 0.35 * Math.sin(t * 11 + p.ph + 1.3) - 0.12) * cheer);
+    const left = (p.left = (p.arms || 0.12) + (2.75 + 0.35 * Math.sin(t * 11 + p.ph + 1.3) - 0.12) * cheer);
     const put = (m, y, sy, s) => { dummy.position.set(p.x, y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.set(s, sy, s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
-    const hopping = hop > 0 || p.hopped;
+    const hopping = hop > 0 || p.hopped || go;
     if (!L.legs) {
       const f = p.fig; f.m.geometry.attributes.iPose.setXYZ(f.j, left - 0.12, right - 0.12, hop / f.size);
+      if (go) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(f.size); dummy.updateMatrix(); f.m.setMatrixAt(f.j, dummy.matrix); f.m.geometry.attributes.iStep.setX(f.j, p.swing); }
       if (hopping) { const s = T.winter ? 1.06 : 0.001, [hx, hy, hz] = f.top, c = Math.cos(p.face), n = Math.sin(p.face); put(L.hats, p.y + (hy + 0.015) * f.size + hop, s, s); L.hats.instanceMatrix.array[i * 16 + 12] += (hx * c + hz * n) * f.size; L.hats.instanceMatrix.array[i * 16 + 14] += (hz * c - hx * n) * f.size; }
     } else {
       const sx = Math.cos(p.face), sz = -Math.sin(p.face), sy = p.y + 1.5 * p.h + hop;
@@ -4041,7 +4066,7 @@ function posePeople(t, cx, cz) {
     }
     if (hopping) { p.hopped = hop > 0; moved = true; if (p.g) p.g.position.y = p.y + hop; }
   });
-  if (L.legs) L.arms.instanceMatrix.needsUpdate = true; else for (const m of L.figures) m.geometry.attributes.iPose.needsUpdate = true;
+  if (L.legs) L.arms.instanceMatrix.needsUpdate = true; else for (const m of L.figures) { m.geometry.attributes.iPose.needsUpdate = true; if (walked) m.instanceMatrix.needsUpdate = m.geometry.attributes.iStep.needsUpdate = true; }
   if (moved) (L.legs ? [L.legs, L.torso, L.heads, L.hats] : [L.hats]).forEach((m) => (m.instanceMatrix.needsUpdate = true));
 }
 
@@ -4062,7 +4087,7 @@ function walker(a, R, minD, speed) {
     const L = Math.hypot(x1 - x0, z1 - z0);
     for (let s = 0; ;) {
       const f = L ? s / L : 1, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f, d = roadDist(px, pz) - minD;
-      if (d < 0 || waterAt(px, pz) != null) return false;
+      if (d < 0 || waterAt(px, pz) != null || (a.pen && !inPen(a.pen, px, pz)) || (a.trees && s && a.trees.some((o) => (o.x - px) ** 2 + (o.z - pz) ** 2 < 0.8))) return false;
       if (s >= L) return true;
       s = Math.min(L, s + Math.max(0.005, Math.min(1, d)));
     }
@@ -4080,7 +4105,7 @@ function walker(a, R, minD, speed) {
     let tx = null, tz = 0;
     for (let tries = 0; tries < 12 && tx == null; tries++) {
       const an = r() * 6.283, rr = 2 + r() * (R - 2), cx = hx + Math.cos(an) * rr, cz = hz + Math.sin(an) * rr;
-      if (clear(x, z, cx, cz) && clear(cx, cz, hx, hz)) { tx = cx; tz = cz; } // and from there it can always walk home
+      if ((!a.trees || a.trees.every((o) => (o.x - cx) ** 2 + (o.z - cz) ** 2 > 5)) && clear(x, z, cx, cz) && clear(cx, cz, hx, hz)) { tx = cx; tz = cz; } // and from there it can always walk home
     }
     if (tx != null) leg(tx, tz, wait);
   }
@@ -4092,7 +4117,7 @@ function walker(a, R, minD, speed) {
   Object.assign(a, { hx, hz, R, minD, speed, plan, cycle, off: r() * cycle });
   life.animals.push(a);
 }
-const animalOk = (x, z, minD) => roadDist(x, z) >= minD && waterAt(x, z) == null;
+const animalOk = (x, z, minD, pen) => (!pen || inPen(pen, x, z)) && roadDist(x, z) >= minD && waterAt(x, z) == null;
 // An animal that crosses the road (a moose, or a reindeer of a little herd): it waits in the forest at (ax, az), walks
 // to the middle of the road, stands there a moment, walks on to (bx, bz), waits, and comes back the same way. Its
 // round is planned from the level's seed and where it crosses, and placed by the clock like every walker, so every
@@ -4135,11 +4160,13 @@ function stepAnimals(time) {
     const o = a.o, sx = o.sx || 0, sz = o.sz || 0, sg = o.stagger || 0, rv = Math.hypot(o.fvx || 0, o.fvz || 0);
     x += sx + (o.fx || 0); z += sz + (o.fz || 0);
     if (rv > 0.3) { h = Math.atan2(o.fvx, o.fvz); head = rv > 3 ? -0.2 : 0; walked = 0.6 + (o.run || 0) * (rv > 3 ? 0.9 : 1); }
-    g.position.set(x, groundY(x, z), z); g.rotation.y = h; o.x = x; o.z = z;
+    o.x = x; o.z = z;
+    if (a.small && !g.visible) { g.position.x = x; g.position.z = z; g.rotation.y = h; continue; } // too far away to see: only where it is
+    g.position.set(x, groundY(x, z) + (a.hop && walked ? Math.abs(Math.sin(walked * 2.2)) * a.hop : 0), z); g.rotation.y = h;
     g.rotation.z = sg ? Math.sin(time * 9) * 0.25 * sg : 0;
-    a.head.rotation.x = head;
-    const stride = rv > 3 ? 0.75 : 0.4; // a gallop takes longer strides
-    a.legs.forEach((leg, i) => (leg.rotation.x = walked ? Math.sin(walked * 2.2 + (i === 0 || i === 3 ? 0 : Math.PI)) * stride : 0));
+    a.head.rotation.x = head > 0 && a.dip ? head * a.dip : head;
+    const stride = rv > 3 ? 0.75 : 0.4, pace = a.small && a.dip ? 2.2 / Math.max(0.6, g.scale.x) : 2.2; // a gallop takes longer strides
+    a.legs.forEach((leg, i) => (leg.rotation.x = walked ? Math.sin(walked * pace + (i === 0 || i === 3 ? 0 : Math.PI)) * stride : 0));
   }
 }
 
@@ -4149,12 +4176,13 @@ function buildBirdsAndClouds(add) {
   if (!T.stars) {
     const bm = mat(0x2b2b30), bodyG = new THREE.BoxGeometry(0.16, 0.12, 0.5), wingG = new THREE.BoxGeometry(0.7, 0.03, 0.24);
     const wl = wingG.clone(); wl.translate(-0.35, 0, 0); const wr = wingG.clone(); wr.translate(0.35, 0, 0);
-    for (let f = 0; f < 2 + q; f++) {
-      const s = S[Math.floor(Math.random() * M)], flock = { x: s.x + (Math.random() - 0.5) * 120, z: s.z + (Math.random() - 0.5) * 120, R: 30 + Math.random() * 40, w: (0.18 + Math.random() * 0.12) * (Math.random() < 0.5 ? -1 : 1), a: Math.random() * 6.28, birds: [] };
-      flock.y = s.y + 28 + Math.random() * 25;
+    const sea = T.sea || T.harbour ? 3 + q : 0, G = sea && gullShapes(), gm = sea && mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide }); // gulls by the sea (js/animals.js)
+    for (let f = 0; f < 2 + q + sea; f++) {
+      const gull = f >= 2 + q, s = S[Math.floor(Math.random() * M)], flock = { x: s.x + (Math.random() - 0.5) * 120, z: s.z + (Math.random() - 0.5) * 120, R: 30 + Math.random() * 40, w: (0.18 + Math.random() * 0.12) * (Math.random() < 0.5 ? -1 : 1), a: Math.random() * 6.28, birds: [] };
+      flock.y = s.y + (gull ? 9 + Math.random() * 12 : 28 + Math.random() * 25); if (gull) flock.R = 14 + Math.random() * 20;
       for (let i = 0, n = 4 + Math.floor(Math.random() * 4); i < n; i++) {
-        const g = new THREE.Group(), l = new THREE.Mesh(wl, bm), r = new THREE.Mesh(wr, bm);
-        g.add(new THREE.Mesh(bodyG, bm), l, r); add(g);
+        const g = new THREE.Group(), l = new THREE.Mesh(gull ? G.l : wl, gull ? gm : bm), r = new THREE.Mesh(gull ? G.r : wr, gull ? gm : bm);
+        g.add(new THREE.Mesh(gull ? G.body : bodyG, gull ? gm : bm), l, r); if (gull) { g.name = "gull"; g.scale.setScalar(1.25); } add(g);
         flock.birds.push({ g, l, r, off: [(Math.random() - 0.5) * 8, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 8], ph: Math.random() * 6.28 });
       }
       life.birds.push(flock);
@@ -4205,12 +4233,13 @@ function stepLife(dt, t, cx, cz) {
   stepFlags(t, wn.x, wn.z, wn.ms);
   posePeople(t, cx, cz);
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
+  if (life.swim.length) stepSwimmers(Date.now() / 1000);
   for (const fl of life.birds) {
     fl.a += fl.w * dt;
     const bx = fl.x + Math.cos(fl.a) * fl.R, bz = fl.z + Math.sin(fl.a) * fl.R, head = Math.atan2(-Math.sin(fl.a) * fl.w, Math.cos(fl.a) * fl.w);
     for (const b of fl.birds) {
       b.g.position.set(bx + b.off[0], fl.y + b.off[1] + Math.sin(t * 0.8 + b.ph) * 1.2, bz + b.off[2]); b.g.rotation.y = head;
-      const flap = Math.sin(t * 9 + b.ph) * 0.6; b.l.rotation.z = flap; b.r.rotation.z = -flap;
+      const flap = b.g.name === "gull" ? Math.sin(t * 5 + b.ph) * 0.35 * (0.5 + 0.5 * Math.sin(t * 0.7 + b.ph)) - 0.08 : Math.sin(t * 9 + b.ph) * 0.6; // a gull glides in between b.l.rotation.z = flap; b.r.rotation.z = -flap;
     }
   }
   for (const c of life.clouds) {
