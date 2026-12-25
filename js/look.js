@@ -1046,6 +1046,22 @@ function rimGeo(R, w, spokes, col, dark, style, fill = 0.66) {
       s.rotateX(style === "six" ? i * Math.PI / 3 : Math.floor(i / 2) * Math.PI * 2 / 5 + (i % 2 ? 0.19 : -0.19)); list.push([s, col]);
     }
     lathe([[0.001, h * 0.95], [r * 0.2, h * 0.92], [r * 0.28, h * 0.7], [r * 0.28, h * 0.4]], col);
+  } else if (style === "ball") {
+    // the rally wheel of the seventies: a flat bright face with five big five-sided holes round the outside and five small
+    // ones between them round the hub, so it looks like a football
+    lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark); lathe([[0.001, h * 0.78], [r * 0.4, h * 0.76], [r * 0.94, h * 0.6]], col);
+    const hole = (n, d, a) => { const g = new THREE.CylinderGeometry(n, n, 0.012, 5); g.rotateZ(Math.PI / 2); g.rotateX(a); g.translate(h * (0.785 - 0.2 * Math.max(0, d - 0.4)), Math.cos(a) * d * r, -Math.sin(a) * -d * r); list.push([g, dark]); };
+    for (let i = 0; i < 5; i++) { hole(r * 0.235, 0.66, i * Math.PI * 2 / 5); hole(r * 0.1, 0.42, (i + 0.5) * Math.PI * 2 / 5); }
+    lathe([[0.001, h * 0.98], [r * 0.15, h * 0.96], [r * 0.19, h * 0.76]], col); lathe([[r * 0.88, h * 0.62], [r * 0.95, h * 0.94], [r * 1.0, h * 0.9]], col);
+  } else if (style === "seven" || style === "blade") {
+    // seven: seven slim spokes, pointed towards the rim; blade: five broad ones, wider towards the rim, hollowed in the middle
+    const sv = style === "seven", n = sv ? 7 : 5; lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
+    for (let i = 0; i < n; i++) for (const [c, wd, up, from] of sv ? [[col, 0.3, 0.66, 0]] : [[col, 0.36, 0.66, 0], [new THREE.Color(col).multiplyScalar(0.3).getHex(), 0.17, 0.675, 0.42]]) {
+      const s = roundBox(0.05, r * (0.94 - from), r * wd, 0.016), q = s.attributes.position;
+      for (let j = 0; j < q.count; j++) { const k = q.getY(j) / (r * (0.94 - from)) + 0.5; q.setZ(j, q.getZ(j) * (sv ? 1.25 - 0.6 * k : 0.72 + 0.5 * k)); }
+      s.computeVertexNormals(); s.translate(h * up, r * (0.48 + from / 2), 0); s.rotateX(i * Math.PI * 2 / n); list.push([s, c]);
+    }
+    lathe([[r * 0.88, h * 0.6], [r * 0.95, h * 0.94], [r * 1.0, h * 0.9]], col); lathe([[0.001, h * 0.95], [r * 0.2, h * 0.92], [r * 0.29, h * 0.7], [r * 0.29, h * 0.4]], col);
   } else if (style === "slots") {
     // a flat face with a ring of narrow slots
     lathe([[0.001, h * 0.96], [r * 0.3, h * 0.92], [r * 0.4, h * 0.72], [r * 0.93, h * 0.68]], col);

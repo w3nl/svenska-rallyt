@@ -2779,6 +2779,10 @@ function lampPicture(kind) {
     g.addColorStop(0, "#eef3f6"); g.addColorStop(0.5, "#b9c3ca"); g.addColorStop(1, "#e6ecf0"); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
     const q = x.createRadialGradient(128, 64, 6, 128, 64, 130); q.addColorStop(0, "#ffffff"); q.addColorStop(0.3, "#8e99a2"); q.addColorStop(0.6, "#d3dbe0"); q.addColorStop(1, "#5d676f"); x.fillStyle = q; x.fillRect(10, 8, 236, 112);
     x.strokeStyle = "#ffffff70"; x.lineWidth = 2; for (let u = 16; u < 244; u += 9) { x.beginPath(); x.moveTo(u, 10); x.lineTo(u, 118); x.stroke(); }
+  } else if (kind === "glassy") { // a broad clear lamp: bright steps round its reflectors, which are parts of their own
+    g.addColorStop(0, "#dfe5e9"); g.addColorStop(0.45, "#a3adb5"); g.addColorStop(0.8, "#7d878f"); g.addColorStop(1, "#d3dade"); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+    x.strokeStyle = "#f4f7f9"; x.lineWidth = 2; for (let v = 12; v < 128; v += 26) { x.beginPath(); x.moveTo(0, v); x.lineTo(256, v - 8); x.stroke(); }
+    x.strokeStyle = "#5f6971"; x.lineWidth = 3; x.beginPath(); x.moveTo(98, 0); x.lineTo(104, 128); x.stroke();
   } else if (kind === "slats") { // level slats in a grille
     x.fillStyle = "#3a3d42"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#c4c9ce"; for (let v = 8; v < 128; v += 24) x.fillRect(0, v, 256, 6);
   } else if (kind === "rungs") { // thin level chrome bars, a broader one across the middle
@@ -3351,7 +3355,7 @@ function makeCar(def, label, extraljus = false) {
   group.add(body); body.position.y = def.shape.lift || 0; // a tall car: its body stands higher over the wheels
   const glass = mat(0x24323f, { roughness: 0.06, shine: true, transparent: true, opacity: 0.6 });
   const chrome = mat(0xe4e7ea, { roughness: 0.14, metalness: 0.95, shine: true }), black = mat(0x18191c, { roughness: 0.55, shine: true }), rubber = mat(0x2a2b2e, { roughness: 0.8 });
-  const lampM = mat(0xf4f1e2, { map: lensTex(), emissive: 0xffe08a, emissiveIntensity: 0.12, roughness: 0.1, shine: true }), tailM = mat(0xd21c1c, { emissive: 0xaa0000, roughness: 0.12, shine: true }), amber = mat(0xffa531, { emissive: 0x884400, roughness: 0.12, shine: true });
+  const lampM = mat(0xf4f1e2, { map: lensTex(), emissive: 0xffe08a, emissiveIntensity: 0.12, roughness: 0.1, shine: true }), tailM = mat(0xd21c1c, { emissive: 0xaa0000, roughness: 0.12, shine: true }), amber = def.shape.grille === "slot" || def.shape.lamps === "broad" ? mat(0xe8650f, { emissive: 0xc24a00, emissiveIntensity: 0.5, roughness: 0.15, shine: true }) : mat(0xffa531, { emissive: 0x884400, roughness: 0.12, shine: true });
   const P = def.shape, Wd = def.wid, R = P.r || 0.42, round = !!P.round;
   const kit = P.kit, now = (round || !!kit) && P.bumper === "none", neat = now || !!P.win || !!P.wins; // now: a car of today, its lamps and openings set in its skin; neat: its side windows cut out of one panel (win)
   // its roofline has no corners: every point cut off once, the ends kept
@@ -3490,6 +3494,13 @@ function makeCar(def, label, extraljus = false) {
     return g.map((q) => { const e = new THREE.Mesh(q, m); e.position.copy(q.userData.at); body.add(e); return e; });
   };
   const swell = (P, d) => { const c = P.reduce((a, q) => a.map((v, i) => v + q[i] / P.length), [0, 0, 0]); return P.map((q) => { const l = Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) || 1; return q.map((v, i) => v + (v - c[i]) / l * d); }); };
+  // onTop: an outline of [x, z] points as seen from above, laid on the bonnet
+  const onTop = (pts, m, lift) => {
+    const sh = new THREE.Shape(); roundCorners(pts, 0.1).forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z)));
+    const g = fineGeo(new THREE.ShapeGeometry(sh, 6), 0.06), p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 3) { const v = [0, 1, 2].map((k) => { const x = p.getX(i + k), z = p.getY(i + k); return [x, shape(x, topAt(z), z)[1] + lift, z]; }), up = (v[1][2] - v[0][2]) * (v[2][0] - v[0][0]) - (v[1][0] - v[0][0]) * (v[2][2] - v[0][2]) > 0; (up ? v : [v[0], v[2], v[1]]).forEach((q, k) => p.setXYZ(i + k, ...q)); }
+    const o = new THREE.Mesh(creaseNormals(g, 40), m); body.add(o); return o;
+  };
   const mirrored = (P) => P.concat(P.slice().reverse().map(([x, z, y]) => [-x, z, y])); // half an outline, from top middle to bottom middle
   const lampHouse = (kind) => mat(0xffffff, { map: lampPicture(kind), roughness: 0.08, metalness: 0.15, shine: true });
   const honey = (n, m) => { const q = honeycomb(); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.repeat.set(n, m); return mat(0xffffff, { map: q, roughness: 0.5 }); };
@@ -3516,8 +3527,8 @@ function makeCar(def, label, extraljus = false) {
   } else if (P.lamps === "rect") for (const k of [-1, 1]) { box(0.42, 0.28, 0.06, chrome, k * Wd * 0.33, ly, zf - 0.01); box(0.36, 0.22, 0.06, lampM, k * Wd * 0.33, ly, zf + 0.01); box(0.12, 0.22, 0.06, amber, k * Wd * 0.45, ly, zf - 0.02); }
   else if (P.lamps === "wide") for (const k of [-1, 1]) { box(0.5, 0.17, 0.06, lampM, k * Wd * 0.3, ly, zf); box(0.13, 0.17, 0.06, amber, k * Wd * 0.44, ly, zf - 0.03); }
   else if (P.lamps === "c30") {
-    // big headlights that sweep back over the corner onto the wings
-    const L = [[0.4, 2.1, 0.668], [0.47, 2.06, 0.765], [0.68, 1.88, 0.845], [0.85, 1.55, 0.895], [0.885, 1.44, 0.868], [0.87, 1.58, 0.765], [0.74, 1.88, 0.69]];
+    // broad headlights, blunt beside the grille and rising to a rounded end round the corner, clear of the wheel arch
+    const L = [[0.42, 2.1, 0.66], [0.445, 2.08, 0.755], [0.6, 1.99, 0.826], [0.77, 1.91, 0.872], [0.835, 1.86, 0.868], [0.85, 1.85, 0.82], [0.835, 1.89, 0.745], [0.74, 1.98, 0.69], [0.56, 2.07, 0.656]];
     const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), coat = lacquer(def.col);
     if (!P.clad) { // the sporty one: a lip in front, flared sills and a deeper foot to the rear bumper, all in the body colour
       K.strip(K.nose, [[-0.005, 0.345], [0.012, 0.335], [0.022, 0.3], [0.055, 0.268], [0.055, 0.25], [-0.02, 0.245]], coat); K.strip(K.tail, [[-0.005, 0.41], [0.016, 0.4], [0.028, 0.35], [0.03, 0.275], [-0.03, 0.25]], coat);
@@ -3525,26 +3536,44 @@ function makeCar(def, label, extraljus = false) {
     }
     const o = { both: true, neat: 1 };
     part("lampRim", 0.7, swell(L, 0.01), black, { ...o, lift: 0.006 }); part("lamp", 0.7, L, lampHouse("bright"), { ...o, lift: 0.013 });
-    for (const [i, x, y, r] of [[0, 0.605, 0.742, 0.048], [1, 0.728, 0.768, 0.054]]) { // a reflector and a projector, each in a bright ring
+    for (const [i, x, y, r] of [[0, 0.585, 0.735, 0.052], [1, 0.71, 0.768, 0.06]]) { // a reflector and a projector, each in a bright ring
       part("ring" + i, 0.7, disc(x, y, r), mat(0xe6eaed, { roughness: 0.12, metalness: 0.7, shine: true }), { ...o, lift: 0.018 }); part("well" + i, 0.7, disc(x, y, r - 0.008), black, { ...o, lift: 0.022 });
       part("beam" + i, 0.7, disc(x, y, r - 0.017), lampM, { ...o, lift: 0.027 });
     }
   }
   else if (P.lamps === "trio") {
-    // big lamps whose slanting inner end stands right beside the grille, running back round the corner to a point above
-    // the wheel arch: a dark house with two projectors in bright rings
-    const L = Nl([[0.425, 0.662], [0.515, 0.812], [0.64, 0.842]]).concat([[0.8, 2.08, 0.868], [0.87, 1.78, 0.878], [0.88, 1.7, 0.862], [0.88, 1.9, 0.775], [0.84, 2.1, 0.705]].map(([x, z, y]) => (P.low != null ? [x * Wd / 1.8, z + half - 2.37, y - low] : [x, z, y])), Nl([[0.66, 0.655]]));
+    // big lamps whose slanting inner end stands right beside the grille, running back round the corner to a point well
+    // before the wheel arch: a dark house with two projectors in bright rings
+    const L = Nl([[0.425, 0.662], [0.515, 0.812], [0.64, 0.842]]).concat([[0.77, 2.18, 0.856], [0.845, 2.03, 0.86], [0.86, 1.97, 0.845], [0.86, 2.05, 0.775], [0.82, 2.16, 0.705]].map(([x, z, y]) => (P.low != null ? [x * Wd / 1.8, z + half - 2.37, y - low] : [x, z, y])), Nl([[0.66, 0.655]]));
     part("lampRim", 0.62, swell(L, 0.009), black, { both: true, neat: 1, lift: 0.005, round: 0.08 }); part("lamp", 0.62, L, lampHouse("smoke"), { both: true, neat: 1, lift: 0.012, round: 0.08 });
     for (const [i, x, y, r] of [[0, 0.575, 0.738, 0.054], [1, 0.705, 0.752, 0.046]]) {
       part("ring" + i, 0.62, disc(x, y - low, r), mat(0xdfe4e8, { roughness: 0.15, metalness: 0.7, shine: true }), { both: true, neat: 1, lift: 0.017 }); part("well" + i, 0.62, disc(x, y - low, r - 0.008), black, { both: true, neat: 1, lift: 0.021 });
       part("beam" + i, 0.62, disc(x, y - low, r - 0.017), lampM, { both: true, neat: 1, lift: 0.026 });
     }
   }
+  else if (P.lamps === "broad") {
+    // broad clear lamps with a level foot, from beside the grille round the corner to the wing: a round reflector for
+    // each beam behind smooth glass, and an amber turn signal at the outer end
+    const o = { both: true, neat: 1 }, end = (P0) => P0.map(([x, z, y]) => [x * Wd / 1.8, z + half - 2.42, y]);
+    const L = N([[0.435, 0.665], [0.42, 0.79], [0.58, 0.815]]).concat(end([[0.76, 2.24, 0.82], [0.845, 2.1, 0.808], [0.86, 2.05, 0.78], [0.86, 2.08, 0.705], [0.81, 2.2, 0.672]]), N([[0.62, 0.66]]));
+    part("lampRim", 0.62, swell(L, 0.009), black, { ...o, lift: 0.005, round: 0.1 }); part("lamp", 0.62, L, lampHouse("glassy"), { ...o, lift: 0.012, round: 0.1 });
+    part("lampA", 0.9, end([[0.82, 2.2, 0.69], [0.812, 2.18, 0.802], [0.845, 2.1, 0.797], [0.856, 2.06, 0.775], [0.856, 2.09, 0.715]]), amber, { ...o, lift: 0.019, round: 0.1 });
+    for (const [i, x, y, r] of [[0, 0.545, 0.735, 0.056], [1, 0.695, 0.737, 0.056]]) { part("ring" + i, 0.62, disc(x, y, r), mat(0xe6eaed, { roughness: 0.12, metalness: 0.7, shine: true }), { ...o, lift: 0.017 }); part("well" + i, 0.62, disc(x, y, r - 0.007), mat(0x6d757c, { roughness: 0.2, metalness: 0.5, shine: true }), { ...o, lift: 0.021 }); part("beam" + i, 0.62, disc(x, y, r - 0.018), lampM, { ...o, lift: 0.026 }); }
+  }
   else if (P.lamps === "popup") {
     // pop-up lights: by day lids flush in the bonnet, a dark seam round each; with the headlights on they stand up,
     // each lamp in a housing of its own. Turn signals at both ends of the nose
     const lz = zf - 0.36, slope = Math.atan2(topAt(lz + 0.12) - topAt(lz - 0.12), 0.24), y = topAt(lz) + 0.018, ups = [];
-    for (const k of [-1, 1]) {
+    if (P.grille === "slot") for (const k of [-1, 1]) {
+      // the lid straight behind and round in front; raised it is a wedge with a big round lamp in its front
+      const lid = (d) => [[-0.14, 1.34], [0.13, 1.34], [0.14, 1.56], [0.09, 1.66], [0, 1.7], [-0.09, 1.66], [-0.14, 1.56]].map(([x, z]) => [k * Wd * 0.315 + x * (1 + d / 0.14), z + (z > 1.5 ? d : -d)]);
+      const x = k * Wd * 0.315, seam = onTop(lid(0.009), black, 0.006), top = onTop(lid(0), paint, 0.01), y1 = topAt(1.62) + 0.075;
+      const up = new THREE.BoxGeometry(0.28, 0.2, 0.34, 1, 1, 1), q = up.attributes.position; for (let i = 0; i < q.count; i++) if (q.getZ(i) < 0 && q.getY(i) > 0) q.setY(i, -0.03);
+      const can = add(new THREE.CylinderGeometry(0.094, 0.094, 0.03, 28), chrome, x, y1, 1.665), glassL = add(new THREE.CylinderGeometry(0.084, 0.084, 0.03, 28), lampM, x, y1, 1.673); can.rotation.x = glassL.rotation.x = Math.PI / 2;
+      ups.push(add(creaseNormals(up.toNonIndexed(), 30), paint, x, y1 + 0.01, 1.495), can, glassL);
+      seam.onBeforeRender = top.onBeforeRender = () => { const on = !!T.lamps || headLight.intensity > 0; for (const m of ups) m.visible = on; };
+    }
+    else for (const k of [-1, 1]) {
       const x = k * Wd * 0.29, at = (a) => shape(a, topAt(lz), lz)[1], roll = Math.atan2(at(x + 0.12) - at(x - 0.12), 0.24), seam = box(0.36, 0.016, 0.24, black, x, y + 0.001, lz), lid = box(0.345, 0.02, 0.225, paint, x, y + 0.004, lz);
       for (const m of [seam, lid]) { m.rotation.x = -slope; m.rotation.z = roll; }
       const h = box(0.35, 0.15, 0.2, paint, x, y + 0.055, lz), lamp = box(0.29, 0.105, 0.02, lampM, x, y + 0.062, lz + 0.102); ups.push(h, box(0.32, 0.13, 0.012, black, x, y + 0.06, lz + 0.098), lamp);
@@ -3557,7 +3586,7 @@ function makeCar(def, label, extraljus = false) {
   const gy = P.grille === "slim" ? 0.555 : P.grille === "oval" ? ly - 0.12 : ly - (P.grille === "modern" ? 0.12 : 0.02);
   const gh = { split: 0.2, slim: 0.05, slats: 0.16, box: 0.3, oval: 0.2, modern: 0.14, chrome: 0.26, wide: 0.2, wing: 0.2 }[P.grille] || 0.2;
   const gz = fz(gy);
-  if (P.grille !== "c30" && P.grille !== "slot" && P.grille !== "nose" && P.grille !== "split" && P.grille !== "trio" && !kit) box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
+  if (P.grille !== "c30" && P.grille !== "slot" && P.grille !== "nose" && P.grille !== "split" && P.grille !== "trio" && P.grille !== "three" && !kit) box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
   if (P.grille === "box" || P.grille === "chrome" || P.grille === "oval" || P.grille === "wide") {
     box(gw + 0.06, 0.035, 0.07, chrome, 0, gy + gh / 2, gz); box(gw + 0.06, 0.035, 0.07, chrome, 0, gy - gh / 2, gz);
     const bars = P.grille === "chrome" ? 7 : 3;
@@ -3583,11 +3612,16 @@ function makeCar(def, label, extraljus = false) {
     }
   }
   if (P.grille === "slot") {
-    // the whole tip of a pointed nose open, leaning back at its foot: black, with slats, a round lamp on each side
-    // behind them and a round turn signal in each corner
-    const y = 0.585, z = fz(y) - 0.035, lean = (o) => { o.rotation.x = 0.35; return o; }, w = Wd * 0.8;
-    lean(box(w, 0.135, 0.07, black, 0, y, z)); for (let i = -1; i <= 1; i++) lean(box(w * 0.5, 0.012, 0.03, mat(0x4a4d52, { roughness: 0.4, metalness: 0.5 }), 0, y + i * 0.034, z + 0.035 + i * 0.012));
-    for (const k of [-1, 1]) for (const [x, rr, m] of [[0.31, 0.056, mat(0xf2f4f6, { map: lensTex(), roughness: 0.08, shine: true })], [0.415, 0.04, amber]]) { const c = add(new THREE.CylinderGeometry(rr, rr, 0.03, 24), m, k * w * x * 1.05, y, z + 0.032); c.rotation.x = Math.PI / 2 + 0.35; }
+    // the whole tip of a pointed nose open from corner to corner: black, a grille of level bars in a thin bright frame in
+    // the middle, a round lamp on each side of it and a round turn signal at each end; under it a black bumper bar
+    const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), o = { neat: 1 }, clear = mat(0xf2f4f6, { map: lensTex(), roughness: 0.08, shine: true }), rim = mat(0xdfe4e8, { roughness: 0.15, metalness: 0.7, shine: true });
+    part("mouth", 0, mirrored(N([[0.86, 0.645], [0.8, 0.515]])), black, { ...o, lift: 0.008, round: 0.06 });
+    part("frame", 0, mirrored(N([[0.33, 0.638], [0.37, 0.522]])), rim, { ...o, lift: 0.014, round: 0.04 }); part("grille", 0, mirrored(N([[0.32, 0.631], [0.358, 0.529]])), mat(0xffffff, { map: lampPicture("louvre"), roughness: 0.4 }), { ...o, lift: 0.02, round: 0.04 });
+    for (const [n, x, r, m] of [["drive", 0.49, 0.058, clear], ["turn", 0.735, 0.046, amber]]) { part(n + 0, 0, disc(x, 0.582, r), rim, { ...o, both: true, lift: 0.018 }); part(n, 0, disc(x, 0.582, r - 0.008), m, { ...o, both: true, lift: 0.028 }); }
+    K.strip(K.round(1, half - 0.2, 0.5), [[-0.02, 0.515], [0.03, 0.51], [0.05, 0.495], [0.05, 0.455], [0.03, 0.44], [-0.05, 0.435]], rubber);
+    const mark = (n, z, y, m) => { const q = (w, h) => [[0.8, z - w, y - h], [0.8, z + w, y - h], [0.8, z + w, y + h], [0.8, z - w, y + h]]; part(n + 0, Math.PI / 2, q(0.075, 0.03), rim, { ...o, both: true, lift: 0.008, round: 0.08 }); part(n, Math.PI / 2, q(0.066, 0.021), m, { ...o, both: true, lift: 0.014, round: 0.08 }); };
+    mark("markF", 1.66, 0.575, amber); mark("markR", -1.75, 0.66, tailM); // the small lamps on the wings
+    part("crease", Math.PI / 2, [[0.8, 1.55, 0.722], [0.8, -1.86, 0.742], [0.8, -1.86, 0.735], [0.8, 1.55, 0.715]], black, { ...o, both: true, lift: 0.004, round: 0.02 }); // the line where the upper and lower body meet
   } else if (P.grille === "nose") {
     // a tall oval grille standing in the nose in a wide chrome frame, with two low slots with chrome bars beside it
     const z0 = fz(0.6) - 0.01, egg = (r, h, d, m, z) => { // wide at the shoulders, narrower at its foot
@@ -3608,9 +3642,27 @@ function makeCar(def, label, extraljus = false) {
     if (P.clad !== 2 && !kit) { // (else the sturdy bumper below has its own) a wide low intake, and a fog lamp in a bright bracket at each corner
       part("intake", 0, mirrored(N([[0.4, 0.45], [0.47, 0.43], [0.4, 0.31], [0.36, 0.3]])), slats, { neat: 1, lift: 0.008, round: 0.1 });
       const F = N([[0.53, 0.345], [0.58, 0.42], [0.8, 0.45], [0.82, 0.4], [0.76, 0.33]]);
-      if (!P.skirt) part("fogF", 0.62, swell(F, 0.014), fr, { both: true, neat: 1, lift: 0.006, round: 0.08 }); part("fogB", 0.62, F, black, { both: true, neat: 1, lift: 0.012, round: 0.08 });
-      part("fog0", 0.62, disc(0.68, 0.385, 0.036), fr, { both: true, neat: 1, lift: 0.017 }); part("fog", 0.62, disc(0.68, 0.385, 0.029), lampHouse("square"), { both: true, neat: 1, lift: 0.022 });
+      if (P.horns) { // a broad bright bracket, down the inner side of the lamp and out under it
+        part("fogB", 0.62, N([[0.5, 0.485], [0.56, 0.325], [0.84, 0.33], [0.84, 0.445], [0.74, 0.478]]), black, { both: true, neat: 1, lift: 0.008, round: 0.06 });
+        part("fogF", 0.62, N([[0.505, 0.478], [0.572, 0.33], [0.83, 0.335], [0.84, 0.362], [0.64, 0.372], [0.59, 0.478]]), mat(0xc9cdd1, { roughness: 0.3, metalness: 0.45, shine: true }), { both: true, neat: 1, lift: 0.018, round: 0.05 });
+      }
+      if (!P.skirt) part("fogF", 0.62, swell(F, 0.014), fr, { both: true, neat: 1, lift: 0.006, round: 0.08 }); if (!P.horns) part("fogB", 0.62, F, black, { both: true, neat: 1, lift: 0.012, round: 0.08 });
+      if (P.horns) { part("fog0", 0.62, disc(0.7, 0.415, 0.038), fr, { both: true, neat: 1, lift: 0.014 }); part("fog", 0.62, disc(0.7, 0.415, 0.03), lampHouse("square"), { both: true, neat: 1, lift: 0.02 }); }
+      else part("fog0", 0.62, disc(0.68, 0.385, 0.036), fr, { both: true, neat: 1, lift: 0.017 }), part("fog", 0.62, disc(0.68, 0.385, 0.029), lampHouse("square"), { both: true, neat: 1, lift: 0.022 });
     }
+  }
+  if (P.grille === "three") {
+    // three low openings between broad lamps, each in a slim bright frame: a wide one with level slats and a bright wing
+    // across it, and a small upright one leaning against it on each side. Below: a black strip round the bumper,
+    // a wide mesh intake with an oblong fog lamp on each side, and a deep lip
+    const fr = mat(0xd6dade, { roughness: 0.18, metalness: 0.75, shine: true }), dark2 = mat(0xffffff, { map: lampPicture("louvre"), roughness: 0.4 }), o = { neat: 1, round: 0.12 };
+    part("mid0", 0, mirrored(N([[0.232, 0.806], [0.246, 0.79], [0.2, 0.664], [0.165, 0.648]])), fr, { ...o, lift: 0.014 }); part("mid", 0, mirrored(N([[0.22, 0.793], [0.229, 0.782], [0.186, 0.674], [0.158, 0.662]])), dark2, { ...o, lift: 0.02 });
+    part("wing", 0, mirrored(N([[0.07, 0.738], [0.19, 0.728], [0.07, 0.722]])), fr, { ...o, lift: 0.027, round: 0.05 });
+    part("side0", 0, N([[0.268, 0.803], [0.39, 0.797], [0.395, 0.672], [0.262, 0.657], [0.232, 0.668]]), fr, { ...o, both: true, lift: 0.012 }); part("side", 0, N([[0.283, 0.79], [0.376, 0.785], [0.381, 0.684], [0.263, 0.671], [0.25, 0.677]]), dark2, { ...o, both: true, lift: 0.018 });
+    const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), rib = mat(0x25272b, { roughness: 0.62, shine: true });
+    K.strip(K.nose, [[0, 0.585], [0.014, 0.58], [0.018, 0.56], [0.014, 0.538], [0, 0.532]], rib); K.strip(K.nose, [[-0.02, 0.335], [0.004, 0.322], [0.016, 0.3], [0.02, 0.265], [0.01, 0.247], [-0.03, 0.24]], lacquer(def.col));
+    part("intake", 0, mirrored(N([[0.44, 0.452], [0.47, 0.43], [0.4, 0.35], [0.34, 0.338]])), honey(3, 0.9), { ...o, lift: 0.008 });
+    const F = N([[0.55, 0.375], [0.545, 0.448], [0.76, 0.455], [0.77, 0.39]]); part("fogB", 0.62, swell(F, 0.012), black, { ...o, both: true, lift: 0.007 }); part("fog", 0.62, N([[0.6, 0.38], [0.597, 0.444], [0.755, 0.45], [0.762, 0.394]]), lampHouse("square"), { ...o, both: true, lift: 0.014 });
   }
   if (P.grille === "modern") box(Wd * 0.62, 0.16, 0.06, black, 0, 0.42, fz(0.42) - 0.01); // the lower air intake
   if (P.grille === "wing") {
@@ -3671,21 +3723,22 @@ function makeCar(def, label, extraljus = false) {
     box(w * 0.5, 0.1, 0.06, tailM, x + k * w * 0.24, ty + 0.055, tz(ty)); box(w * 0.24, 0.1, 0.06, amber, x - k * w * 0.14, ty + 0.055, tz(ty)); box(w * 0.2, 0.1, 0.06, mat(0xe8eef2, { roughness: 0.12, shine: true }), x - k * w * 0.38, ty + 0.055, tz(ty));
   }
   else if (P.tail === "flat") { // a tail cut off flat: a black panel right across it, with oblong lamps in chrome frames, clear at the inner end
-    box(Wd * 0.88, 0.2, 0.04, black, 0, ly0 + 0.2, rz(ly0 + 0.2) + 0.005);
-    for (const k of [-1, 1]) { const x = k * Wd * 0.3, y = ly0 + 0.2, z = rz(y) - 0.02; box(0.4, 0.125, 0.03, chrome, x, y, z); box(0.26, 0.1, 0.03, tailM, x + k * 0.055, y, z - 0.008); box(0.1, 0.1, 0.03, mat(0xeef1f3, { roughness: 0.1, shine: true }), x - k * 0.135, y, z - 0.008); }
+    const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), y = ly0 + 0.205, o = { neat: 1, both: true, round: 0.05 }, q = (x0, x1, h) => [[x0, -half, y - h], [x0, -half, y + h], [x1, -half, y + h], [x1, -half, y - h]];
+    part("panel", Math.PI, mirrored([[0.6, -half, y + 0.115], [0.665, -half, y + 0.07], [0.655, -half, y - 0.12]]), black, { neat: 1, lift: 0.008, round: 0.12 });
+    part("tail0", Math.PI, q(0.272, 0.635, 0.062), chrome, { ...o, lift: 0.016 }); part("tail", Math.PI, q(0.352, 0.535, 0.05), tailM, { ...o, lift: 0.024 });
+    part("tailA", Math.PI, q(0.539, 0.623, 0.05), amber, { ...o, lift: 0.024 }); part("tailW", Math.PI, q(0.283, 0.348, 0.05), mat(0xeef1f3, { roughness: 0.1, shine: true }), { ...o, lift: 0.024 });
+    K.strip(K.round(-1, half - 0.26, 0.5), [[-0.02, 0.545], [0.03, 0.54], [0.052, 0.52], [0.052, 0.47], [0.03, 0.45], [-0.02, 0.445]], rubber);
   }
   else if (P.tail === "saloon") {
-    // a saloon's lamps: broad ones round the corners up to the boot lid, red with a clear and an amber piece in them, a
-    // bright bar over the plate between them, and a bumper with a seam, a black strip, reflectors and a dark foot
-    const z0 = 2.42 - half, ribs = lampPicture("ribs"), o = { both: true, neat: 1, round: 0.07 }, L = [[0.41, -2.4, ly - 0.02], [0.375, -2.4, ly + 0.19], [0.78, -2.25, ly + 0.2], [0.885, -1.98, ly + 0.185], [0.885, -2.0, ly + 0.05], [0.8, -2.24, ly - 0.02]].map(([x, z, y]) => [x * Wd / 1.8, z + z0, y]); tailM.map = ribs;
-    const row = (x1, y1, y2, x2) => (x2 ? [[x1, -2.4, y1], [x1, -2.4, y2], [x2, -2.4, y2], [x2, -2.4, y1]] : [[x1, -2.4, y1], [x1, -2.4, y2], [0.79, -2.24, y2], [0.87, -2.03, y2], [0.87, -2.03, y1], [0.79, -2.24, y1]]).map(([x, z, y]) => [x * Wd / 1.8, z + z0, y]);
-    part("tail0", 2.62, swell(L, 0.012), black, { ...o, lift: 0.008 }); part("tail", 2.62, L, tailM, { ...o, lift: 0.016 });
-    part("tailW", 2.62, row(0.42, ly + 0.075, ly + 0.12, 0.585), mat(0xeef2f4, { map: ribs, roughness: 0.12, shine: true }), { ...o, lift: 0.023, round: 0.04 }); const turn = mat(0xf07a10, { map: ribs, roughness: 0.12, shine: true }); lamps.push(turn); part("tailA", 2.62, row(0.6, ly + 0.075, ly + 0.12), turn, { ...o, lift: 0.023, round: 0.04 });
+    // a saloon's lamps: red ones round the corners, their inner end slanting down to the middle, with clear ribbed pieces
+    // low in them; a bright bar over the plate between them, and a bumper with a seam, a black strip and a deep foot
+    const z0 = 2.42 - half, ribs = lampPicture("ribs"), o = { both: true, neat: 1, round: 0.07 }, at = (P0) => P0.map(([x, z, y]) => [x * Wd / 1.8, z + z0, ly + y]), L = at([[0.36, -2.4, 0.0], [0.44, -2.4, 0.2], [0.78, -2.25, 0.195], [0.885, -1.98, 0.15], [0.885, -1.94, 0.045], [0.8, -2.24, 0.0]]); tailM.map = ribs;
+    part("tail0", 2.62, swell(L, 0.01), black, { ...o, lift: 0.008 }); part("tail", 2.62, L, tailM, { ...o, lift: 0.016 });
+    const clearR = mat(0xf1dede, { map: ribs, roughness: 0.12, shine: true }); for (const [n, x1, x2] of [["tailW", 0.412, 0.55], ["tailV", 0.565, 0.7]]) part(n, 2.62, at([[x1 - 0.022, -2.4, 0.035], [x1 + 0.008, -2.4, 0.1], [x2 + 0.008, -2.38, 0.1], [x2 - 0.022, -2.38, 0.035]]), clearR, { ...o, lift: 0.023, round: 0.05 });
     part("barR", Math.PI, mirrored([[0.33, -2.4, ly + 0.2], [0.33, -2.4, ly + 0.175]]), chrome, { neat: 1, lift: 0.018, round: 0.03 }); part("lid", Math.PI, mirrored([[0.4, -2.4, ly - 0.055], [0.4, -2.4, ly - 0.061]]), black, { neat: 1, lift: 0.004, round: 0.02 });
     const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), rib = mat(0x25272b, { roughness: 0.62, shine: true }), coat = lacquer(def.col);
-    K.strip(K.tail, [[0, 0.6], [0.02, 0.595], [0.03, 0.57], [0.03, 0.44], [0.022, 0.4], [0, 0.39]], coat); K.strip(K.tail, [[0.029, 0.55], [0.037, 0.546], [0.037, 0.522], [0.029, 0.518]], rib); K.strip(K.tail, [[0, 0.4], [0.02, 0.39], [0.03, 0.34], [0.02, 0.27], [-0.03, 0.25]], rib);
-    part("reflector", 2.8, [[0.5, -2.4, 0.44], [0.5, -2.4, 0.475], [0.74, -2.3, 0.475], [0.74, -2.3, 0.44]].map(([x, z, y]) => [x, z + z0, y]), tailM, { both: true, neat: 1, round: 0.05, lift: 0.004 });
-    for (const k of [-1, 1]) { K.strip(K.along(k, K.S0, K.S1, 0.35), [[-0.01, 0.36], [0.008, 0.35], [0.02, 0.3], [-0.03, 0.27]], coat); K.strip(K.along(k, K.S0 + 0.04, K.S1 - 0.04, 0.55), [[0, 0.57], [0.01, 0.566], [0.012, 0.55], [0.01, 0.536], [0, 0.532]], rib); }
+    K.strip(K.tail, [[0, 0.6], [0.02, 0.595], [0.03, 0.57], [0.03, 0.4], [0.036, 0.36], [0.042, 0.3], [0.03, 0.255], [-0.03, 0.24]], coat); K.strip(K.tail, [[0.028, 0.572], [0.042, 0.568], [0.045, 0.55], [0.042, 0.528], [0.028, 0.522]], rib);
+    for (const k of [-1, 1]) { K.strip(K.along(k, K.S0, K.S1, 0.35), [[-0.01, 0.38], [0.008, 0.36], [0.03, 0.3], [0.02, 0.255], [-0.04, 0.245]], coat); K.strip(K.along(k, K.S0 + 0.04, K.S1 - 0.04, 0.55), [[0, 0.57], [0.01, 0.566], [0.012, 0.55], [0.01, 0.536], [0, 0.532]], rib); }
   }
   else if (P.tail === "band") { box(Wd * 0.92, 0.18, 0.06, tailM, 0, ty, tz(ty)); box(Wd * 0.3, 0.2, 0.065, black, 0, ty, tz(ty) - 0.005); }
   else if (P.tail === "c30") {
@@ -3694,6 +3747,9 @@ function makeCar(def, label, extraljus = false) {
     // clear lamp in it; the glass ends in a deep round foot, on the green car in a dark grey band, and red reflectors low in the bumper
     const L = [[0.535, -1.56, 1.375], [0.6, -1.56, 1.37], [0.68, -1.72, 1.2], [0.735, -1.8, 1.07], [0.845, -1.72, 1.0], [0.9, -1.62, 0.955], [0.885, -1.75, 0.83], [0.74, -2.0, 0.775], [0.5, -2.12, 0.765], [0.565, -2.05, 0.9], [0.59, -1.9, 1.05], [0.565, -1.7, 1.24]];
     const o = { both: true, over: 0.05, neat: 1, round: 0.12 }, gloss = mat(0x0b0c0e, { roughness: 0.1, shine: true }), up = P.clad ? 0.04 : 0; tailM.map = lampPicture("ribs");
+    // the hollow round the number plate: in the shade at the top, its lower edge catching the light
+    const shade = (k) => mat(new THREE.Color(def.col).multiplyScalar(k).getHex(), { roughness: 0.5, shine: true });
+    part("hollow0", Math.PI, mirrored([[0.5, -2.1, 0.698], [0.44, -2.1, 0.545], [0.38, -2.1, 0.53]]), lacquer(def.col), { neat: 1, round: 0.12, lift: 0.01 }); part("hollow", Math.PI, mirrored([[0.488, -2.1, 0.692], [0.425, -2.1, 0.558], [0.37, -2.1, 0.545]]), shade(0.72), { neat: 1, round: 0.12, lift: 0.016 });
     part("band", Math.PI, mirrored([[0.5, -2.1, 0.87], [0.56, -2.1, 0.83], [0.49, -2.1, 0.74], [0.36, -2.1, 0.7]]), P.clad ? mat(0x4b4f56, { roughness: 0.6, shine: true }) : lacquer(def.col), { over: 0.05, neat: 1, round: 0.14, lift: 0.004 });
     part("glassFoot", Math.PI, mirrored([[0.52, -2.05, 0.98], [0.5, -2.05, 0.82 + up], [0.32, -2.05, 0.785 + up]]), gloss, { over: 0.05, neat: 1, lift: 0.006, round: 0.12 });
     part("glassEdge", Math.PI, mirrored([[0.545, -1.6, 1.385], [0.605, -1.8, 1.2], [0.615, -1.95, 1.05], [0.61, -2.05, 0.93], [0.5, -2.05, 0.8 + up], [0.32, -2.05, 0.765 + up]]), gloss, { over: 0.05, neat: 1, lift: 0.01, round: 0.12, hole: mirrored([[0.47, -1.6, 1.335], [0.515, -1.8, 1.18], [0.51, -1.95, 1.05], [0.42, -2.05, 1.0], [0.28, -2.05, 0.985]]) });
@@ -3725,7 +3781,7 @@ function makeCar(def, label, extraljus = false) {
       } else {
       part("tail0", 2.6, swell(L, 0.014), black, { both: true, neat: 1, over: 0.04, lift: 0.008, round: 0.12 }); part("tail", 2.6, L, P.ice ? lampHouse("ice") : tailM, { both: true, neat: 1, over: 0.04, lift: 0.016, round: 0.12 });
       part("tailRed", 2.6, [[0.65, -2.28, 0.75], [0.655, -2.28, 0.865], [0.855, -2.1, 0.87], [0.86, -2.1, 0.76]], tailM, { both: true, neat: 1, over: 0.04, lift: 0.022, round: 0.12 });
-      part("glassEdge", Math.PI, mirrored([[0.57, -2.0, 1.4], [0.59, -2.1, 1.3], [0.63, -2.2, 1.1], [0.62, -2.25, 1.055]]), black, { lift: 0.009, round: 0.1, over: 0.05, neat: 1, hole: mirrored([[0.5, -2.0, 1.37], [0.52, -2.1, 1.3], [0.555, -2.2, 1.155], [0.545, -2.25, 1.133]]) });
+      part("glassEdge", Math.PI, mirrored([[0.57, -2.0, 1.4], [0.59, -2.1, 1.3], [0.63, -2.2, 1.1], [0.62, -2.28, 1.0]]), black, { lift: 0.009, round: 0.1, over: 0.05, neat: 1, hole: mirrored([[0.5, -2.0, 1.37], [0.52, -2.1, 1.3], [0.555, -2.2, 1.17], [0.545, -2.25, 1.15]]) });
       part("sillR", Math.PI, mirrored([[0.6, -2.3, 0.545], [0.6, -2.3, 0.525]]), black, { round: 0.05 });
       }
       part("reflector", 2.8, [[0.5, -2.3, 0.415], [0.5, -2.3, 0.45], [0.74, -2.2, 0.465], [0.73, -2.2, 0.43]], tailM, { both: true, round: 0.12, lift: P.clad === 2 ? 0.024 : 0.012 });
@@ -3738,9 +3794,9 @@ function makeCar(def, label, extraljus = false) {
     }
   }
   else for (const k of [-1, 1]) box(0.46, 0.16, 0.06, tailM, k * Wd * 0.3, ty, tz(ty));
-  for (const [z, dir] of [[fz(now ? 0.51 : 0.56) + (P.bumper === "black" && P.lamps === "popup" ? 0.09 : P.grille === "slot" ? -0.1 : 0), 1], [rz(P.tail === "saloon" ? ly + 0.085 : 0.62), -1]]) {
+  for (const [z, dir] of [[fz(now ? 0.51 : 0.56) + (P.bumper === "black" && P.lamps === "popup" ? 0.09 : P.grille === "slot" ? 0.03 : 0), 1], [rz(P.tail === "saloon" ? ly + 0.085 : 0.62), -1]]) {
     if (kit) break; // its plates sit in its bumpers
-    const py = dir < 0 && P.ice === 2 ? 0.83 : dir > 0 ? (now ? 0.51 : P.grille === "slot" ? 0.4 : P.lamps === "popup" ? 0.42 : P.grille === "nose" ? 0.33 : 0.56) : P.tail === "saloon" ? ly + 0.085 : 0.62;
+    const py = dir < 0 && P.ice === 2 ? (P.horns ? 0.838 : 0.83) : dir > 0 ? (now ? 0.51 : P.grille === "slot" ? 0.475 : P.lamps === "popup" ? 0.42 : P.grille === "nose" ? 0.33 : 0.56) : P.tail === "saloon" ? ly + 0.085 : 0.62;
     if (now && dir < 0 && P.tail !== "saloon") { // flat on the slope of the tailgate, clear of it
       const a = rz(py - 0.065), b = rz(py + 0.065), lean = Math.atan2(b - a, 0.13), zm = Math.min((a + b) / 2, rz(py)); for (const [w, h, d, x, m] of [[0.54, 0.13, 0.014, 0, black], [0.52, 0.11, 0.02, 0, mat(0xf6f6f2, { roughness: 0.4 })], [0.045, 0.11, 0.022, -0.235, mat(0x1f4fa3)]]) box(w, h, d, m, x, py, zm - 0.02).rotation.x = lean;
       continue;
@@ -3750,13 +3806,24 @@ function makeCar(def, label, extraljus = false) {
   if (def.extra.split(" ").includes("tow")) { // a tow bar (its exhaust ends out of sight under the bumper)
     const z = rz(0.3), dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 }); beam(dk, 0, 0.235, z + 0.12, 0, 0.225, z - 0.05, 0.045); beam(dk, 0, 0.225, z - 0.05, 0, 0.3, z - 0.1, 0.04); beam(dk, 0, 0.3, z - 0.1, 0, 0.37, z - 0.1, 0.035);
     add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, 0.405, z - 0.1);
-  } else if (!kit) for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 18), chrome, k * Wd * 0.25, P.tail === "saloon" ? 0.245 : P.tail === "c30" ? 0.29 : 0.27, (P.tail === "c30" && !P.clad ? rz(0.5) : rz(0.32)) + (P.tail === "saloon" ? 0.07 : P.tail === "c30" ? 0.075 : now ? 0.13 : 0.06)); if (now && P.tail !== "saloon") { const h = add(new THREE.CircleGeometry(0.036, 18), black, 0, 0, 0); h.position.copy(ex.position).z -= 0.152; h.rotation.y = Math.PI; } ex.rotation.x = Math.PI / 2; }
+  } else if (P.tail === "saloon") for (const k of [-1, 1]) for (const d of [-0.042, 0.042]) { // two round pipes side by side at each end
+    const z = rz(0.3), ex = add(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 18), chrome, k * Wd * 0.32 + d, 0.232, z + 0.03), h = add(new THREE.CircleGeometry(0.031, 18), black, 0, 0, 0); ex.rotation.x = Math.PI / 2; h.position.copy(ex.position).z -= 0.112; h.rotation.y = Math.PI;
+  } else if (!kit && !P.horns) for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 18), chrome, k * Wd * 0.25, P.tail === "c30" ? 0.29 : 0.27, (P.tail === "c30" && !P.clad ? rz(0.5) : rz(0.32)) + (P.tail === "c30" ? 0.075 : now ? 0.13 : 0.06)); if (now) { const h = add(new THREE.CircleGeometry(0.036, 18), black, 0, 0, 0); h.position.copy(ex.position).z -= 0.152; h.rotation.y = Math.PI; } ex.rotation.x = Math.PI / 2; }
+  if (P.horns) {
+    // the sporty estate's tail: a grey metal bar across the tailgate from lamp to lamp, the plate in a hollow under it, a
+    // dark grey foot with a mesh in the bumper and a square pipe at each end of it
+    const metal = mat(0x7f8488, { roughness: 0.34, metalness: 0.5, shine: true }), grey = mat(0x3d4044, { roughness: 0.6, shine: true }), alu = mat(0xc9cdd1, { roughness: 0.22, metalness: 0.6, shine: true }), o = { neat: 1, round: 0.08 };
+    part("bar", Math.PI, mirrored([[0.61, -2.3, 1.0], [0.61, -2.3, 0.925]]), metal, { ...o, lift: 0.012, round: 0.05 });
+    part("hollowR", Math.PI, mirrored([[0.36, -2.3, 0.918], [0.31, -2.3, 0.765], [0.24, -2.3, 0.745]]), black, { ...o, lift: 0.006 });
+    part("foot0", Math.PI, mirrored([[0.5, -2.3, 0.4], [0.62, -2.3, 0.385], [0.62, -2.3, 0.31]]), grey, { ...o, lift: 0.016 }); part("foot", Math.PI, mirrored([[0.36, -2.3, 0.375], [0.33, -2.3, 0.325]]), honey(2.4, 0.5), { ...o, lift: 0.022 });
+    for (const k of [-1, 1]) { const z = rz(0.33) - 0.005; for (const [w, h, d, m, dz] of [[0.18, 0.085, 0.2, alu, 0.07], [0.145, 0.055, 0.02, black, -0.024]]) box(w, h, d, m, k * 0.545, 0.312, z + dz); }
+  }
   if (P.skirt) { // a lip under the nose and flared sills in the body colour, a lamp on each front wing and the round fuel flap
     const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), coat = lacquer(def.col);
     K.strip(K.nose, [[-0.012, 0.35], [0.002, 0.31], [0.014, 0.275], [0.012, 0.252], [-0.03, 0.245]], coat);
     for (const k of [-1, 1]) K.strip(K.along(k, K.S0, K.S1, 0.35), [[-0.012, 0.4], [0.008, 0.36], [0.026, 0.3], [0.016, 0.255], [-0.04, 0.245]], coat);
     const o = { neat: 1, round: 0.05 }, ring = (r) => Array.from({ length: 16 }, (_, i) => [-0.9, -1.42 + Math.cos(i * Math.PI / 8) * r, 0.845 + Math.sin(i * Math.PI / 8) * r]);
-    part("wrapF", Math.PI / 2, [[0.9, 2.02, 0.728], [0.9, 1.85, 0.69], [0.9, 1.85, 0.682], [0.9, 2.02, 0.72]], black, { ...o, both: true, lift: 0.004 });
+    part("wrapF", Math.PI / 2, [[0.9, 2.16, 0.71], [0.9, 1.85, 0.69], [0.9, 1.85, 0.682], [0.9, 2.16, 0.702]], black, { ...o, both: true, lift: 0.004 });
     part("repeat", Math.PI / 2, [[0.9, 0.98, 0.75], [0.9, 0.915, 0.75], [0.9, 0.915, 0.72], [0.9, 0.98, 0.72]], lampHouse("square"), { ...o, both: true, lift: 0.008, round: 0.3 });
     part("flapR", -Math.PI / 2, ring(0.083), black, { ...o, lift: 0.003 }); part("flap", -Math.PI / 2, ring(0.077), coat, { ...o, lift: 0.006 });
   }
@@ -3767,7 +3834,7 @@ function makeCar(def, label, extraljus = false) {
     // side: "rub" a black strip along the doors, "sweep" a chrome line that runs back along the side and swings up into
     // the tail fin; sill: black below the doors
     if (P.side === "lines") { // two thin black stripes low along the side, and a black sill under them
-      const a = P.wr + R + 0.12, b = P.wf - R - 0.12; for (const [y, h] of [[0.43, 0.035], [0.375, 0.02], [0.3, 0.07]]) box(0.016, h, b - a, black, k * (halfAt(y) + 0.004), y, (a + b) / 2);
+      const a = P.wr + R + 0.12, b = P.wf - R - 0.12; for (const [y, h] of [[0.452, 0.045], [0.405, 0.016], [0.315, 0.09]]) box(0.016, h, b - a, black, k * (halfAt(y) + 0.004), y, (a + b) / 2);
       const v = add(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 24), black, k * (gx(belt + 0.13) + 0.005), belt + 0.13, P.win[P.win.length - 3][0] - 0.12), c = add(new THREE.TorusGeometry(0.052, 0.01, 8, 24), chrome, v.position.x + k * 0.012, v.position.y, v.position.z); v.rotation.z = Math.PI / 2; c.rotation.y = Math.PI / 2; // the round vent behind the window
     }
     if (P.side === "rub") for (const [a, b] of [[P.wf + R + 0.1, half - 0.16], [P.wr + R + 0.1, P.wf - R - 0.1], [-half + 0.16, P.wr - R - 0.1]]) if (b - a > 0.1) box(0.035, 0.07, b - a, black, k * (halfAt(0.52) * (Math.abs(a + b) / 2 > half * 0.7 ? 0.965 : 1) + 0.008), 0.52, (a + b) / 2);
@@ -3783,8 +3850,8 @@ function makeCar(def, label, extraljus = false) {
       if (P.clad === 2) box(0.035, 0.028, sl - 0.04, chrome, k * (Wd / 2 + 0.002), 0.432, (P.wf + P.wr) / 2); // a bright strip on top of it
     }
     if (kit) { /* carKit() */ }
-    else if (now) { // door handles in the body colour in a dark recess, and shaped mirrors on a black foot, with a small clear lamp
-      for (const z of four ? [doorR, doorE + 0.12] : [doorR]) { box(0.012, 0.05, 0.13, black, k * (halfAt(belt - 0.13) + 0.003), belt - 0.13, z + 0.15); box(0.03, 0.026, 0.17, roofM, k * (halfAt(belt - 0.13) + 0.018), belt - 0.127, z + 0.15); }
+    else if (now || P.grille === "slot") { // door handles in the body colour (or black: `knobs`) in a dark recess, and shaped mirrors on a black foot, with a small clear lamp
+      for (const z of four ? [doorR, doorE + 0.12] : [doorR]) { box(0.012, 0.05, 0.13, black, k * (halfAt(belt - 0.13) + 0.003), belt - 0.13, z + 0.15); box(0.03, 0.026, 0.17, P.knobs ? black : roofM, k * (halfAt(belt - 0.13) + 0.018), belt - 0.127, z + 0.15); }
       const mz = cab[0][0] - 0.34, mx = halfAt(belt) + 0.1, cap = add(new THREE.SphereGeometry(1, 20, 14), def.mirror != null ? mat(def.mirror, { roughness: 0.2, shine: true }) : def.trim != null ? trimM : roofM, k * mx, belt + 0.12, mz); cap.scale.set(0.125, 0.075, 0.085); cap.rotation.y = k * -0.15;
       box(0.16, 0.035, 0.07, black, k * (mx - 0.06), belt + 0.045, mz); box(0.19, 0.115, 0.012, black, k * mx, belt + 0.12, mz - 0.062); box(0.09, 0.024, 0.03, mat(0xe8edf0, { roughness: 0.1, shine: true }), k * (mx + 0.03), belt + 0.075, mz + 0.055);
     } else {
@@ -3839,6 +3906,7 @@ function makeCar(def, label, extraljus = false) {
   }
   if (ex2.includes("scoop")) { // a black hump on the bonnet over the engine, open at the back
     const z = cabF + 0.62, y = topAt(z), s = Math.atan2(topAt(z + 0.25) - topAt(z - 0.25), 0.5), h = box(0.56, 0.06, 0.62, paint, 0, y + 0.012, z), b = box(0.44, 0.03, 0.46, black, 0, y + 0.04, z + 0.01); h.rotation.x = b.rotation.x = -s;
+    for (let i = -3; i <= 3; i++) box(0.012, 0.012, 0.42, rubber, i * 0.05, y + 0.058, z + 0.01).rotation.x = -s; // its ribs
     box(0.5, 0.012, 0.05, black, 0, topAt(cabF + 0.12) + 0.006, cabF + 0.12); // the slot before the windscreen
   }
   if (ex2.includes("lights3")) for (const x of [-0.52, 0, 0.52]) { // three small ones on the bumper, chrome from behind
@@ -3896,7 +3964,7 @@ function makeCar(def, label, extraljus = false) {
   if (ex2.includes("fogs")) for (const k of [-1, 1]) { const f = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 24), lampM, k * Wd * 0.34, 0.37, fz(0.37) + 0.0); f.rotation.x = Math.PI / 2; }
   if (ex2.includes("lip")) box(Wd * (now ? 0.8 : 0.94), now ? 0.025 : 0.04, 0.16, black, 0, now ? 0.27 : 0.33, fz(0.34) - (now ? 0.06 : 0.04)); // a front splitter
   // wheels: tyre and rim (look.js); they turn in their arches, dark inside
-  const slim = !!kit && kit !== "cross" && !P.old, tyreG = tyreGeo(R, 0.24, slim), tyreM = mat(0x1b1b1e, { roughness: 0.85 }), rimG = rimGeo(R, 0.24, !!def.spokes, def.spokes || def.hub || 0xc9ccd0, def.spokes || P.rim === "aero" || P.rim === "slots" || P.rim === "mesh" ? 0x1a1b1d : P.rim === "cap" ? def.col : 0x3a3c40, P.rim, slim ? 0.75 : 0.66);
+  const slim = P.slim || (!!kit && kit !== "cross" && !P.old), tyreG = tyreGeo(R, 0.24, slim), tyreM = mat(0x1b1b1e, { roughness: 0.85 }), rimG = rimGeo(R, 0.24, !!def.spokes, def.spokes || def.hub || 0xc9ccd0, def.spokes || P.rim === "aero" || P.rim === "slots" || P.rim === "mesh" ? 0x1a1b1d : P.rim === "cap" ? def.col : 0x3a3c40, P.rim, slim ? 0.75 : 0.66);
   const rimM = mat(0xffffff, { vertexColors: true, roughness: 0.3, metalness: 0.65, shine: true, side: THREE.DoubleSide }), well = mat(0x0c0c0e);
   for (const z of [P.wf, P.wr]) { const wr = Math.min(R + 0.03, profileTop(P.body, z) - R - 0.06), o = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, Wd - 0.5, 20), well); o.rotation.z = Math.PI / 2; o.position.set(0, R + 0.02, z); body.add(o); }
   // the soft shadow right under the car, so that it stands on the road at any picture quality

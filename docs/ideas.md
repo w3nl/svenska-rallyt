@@ -18,10 +18,7 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 
 - **The big rear-wheel-drive saloon** of the eighties with the red-block turbo: long, square and upright, a tall flat grille, rectangular lamps, lots of torque from low revs, sliding wide on its rear wheels. Its estate sister from the early nineties is built (*Svan*). A Swedish animal's name and no badges, like every car (`AGENTS.md`).
 
-- **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk* and *Grönfink* after photos. Left to try some day:
-  - *Falk* and *Grönfink*: the hollow round the rear number plate in the bumper.
-  - *Hermelin* and *Järv*: from high up a thin strip of paint shows under the rear window.
-  - Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
+- **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk*, *Grönfink*, *Mård*, *Järv* and *Björn* after photos. Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
 
 ### Tracks
 

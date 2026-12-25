@@ -301,7 +301,7 @@ test("on the redrawn cars the turn signals break too, and the keel on Uggla's bo
   const r = await page.evaluate(() => {
     const res = {};
     for (const name of ["Uggla", "Varg", "Älg", "Hjort", "Räv", "Lodjur", "Örn", "Björn"]) {
-      const c = makeCar(CARS.find((d) => d.name === name), ""), orange = c.lamps[3], own = c.body.children.filter((m) => m.material === orange);
+      const c = makeCar(CARS.find((d) => d.name === name), ""), orange = c.lamps[name !== "Björn" ? 3 : 2], own = c.body.children.filter((m) => m.material === orange);
       const all = own.length, moved = (m) => { const p = m.geometry.attributes.position.array, o = m.userData.orig; let d = 0; for (let i = 0; i < p.length; i++) d = Math.max(d, Math.abs(p[i] - o[i])); return d; };
       const other = makeCar(CARS.find((d) => d.name === name), ""), dents = [];
       for (const x of [-0.7, 0, 0.7]) for (const z of [2, -2]) dents.push({ lx: x, lz: z, nx: 0, nz: -Math.sign(z), d: 0.5 });
