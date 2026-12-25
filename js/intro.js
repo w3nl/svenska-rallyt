@@ -18,7 +18,7 @@
 // few milliseconds per picture (introLoads()), and the photo fades into the film again: it never stands still on black.
 const HOME_CARS = {
   trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin", "Groda"],
-  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver", "Igelkott", "Grävling"]
+  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver", "Igelkott", "Grävling", "Vildsvin"]
 };
 const AWAY_CARS = ["Kungsfiskare"]; // built in a town that is no level: never filmed in the two above
 const INTRO_SHOTS = [

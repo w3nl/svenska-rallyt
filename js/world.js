@@ -3070,12 +3070,12 @@ function kitCabin({ def, P, cab, belt, shell, shape, topAt, gx, seatZ }, own, op
 }
 
 // The classics (shape.old), drawn the same way: "brick" (a square estate of the eighties with a loaded roof rack),
-// "hatch" and "sport" (two turbos with a sloping tailgate, of the eighties and the seventies), "wedge" (a pointed coupé with a glass tailgate), "lynx" (a small round fastback), "owl" (a round two-door of
+// "long" (a square saloon of the eighties with an upright rear window), "hatch" and "sport" (two turbos with a sloping tailgate, of the eighties and the seventies), "wedge" (a pointed coupé with a glass tailgate), "lynx" (a small round fastback), "owl" (a round two-door of
 // the early sixties), "fox" (a sports coupé of the sixties), "hump" and "van" (the round two-door of the forties and the estate made of it, with free wings: shape.prow) and "frog" (the first little one, a drop with half covered wheels: shape.spats). Called by makeCar(), whose tools it gets.
 function oldKit(q) {
   const { lamps, shell, def, kit, P, Wd, R, cab, belt, cabW, body, shape, add, box, beam, part, N, disc, bend, mirrored, swell, lacquer, paint, black, chrome, amber, lampM, tailM, lampHouse, fz, rz, topAt, gx, halfAt, doorR, doorE } = q;
   const { own, X, round, along, strip, nose, tail, F, B, S0, S1 } = kitTools(q); kitCabin(q, own, false);
-  const brick = kit === "brick", hatch = kit === "hatch", sport = kit === "sport", owl = kit === "owl", lynx = kit === "lynx", wedge = kit === "wedge", van = kit === "van", bulb = van || kit === "hump", frog = kit === "frog", early = bulb || frog || owl || lynx || kit === "fox";
+  const brick = kit === "brick", long = kit === "long", hatch = kit === "hatch", sport = kit === "sport", owl = kit === "owl", lynx = kit === "lynx", wedge = kit === "wedge", van = kit === "van", bulb = van || kit === "hump", frog = kit === "frog", early = bulb || frog || owl || lynx || kit === "fox";
   const coat = lacquer(def.col), rib = mat(0x25272b, { roughness: 0.62, shine: true }), alu = mat(0xb9bec3, { roughness: 0.3, metalness: 0.75, shine: true }), bright = mat(0xd3d7db, { roughness: 0.16, metalness: 0.9, shine: true }), ribs = lampPicture("ribs");
   const orange = mat(0xf07a10, { map: ribs, roughness: 0.12, shine: true }), clear = mat(0xeef2f4, { map: ribs, roughness: 0.12, shine: true }); tailM.map = ribs; lamps.push(orange); // breaks like the other lamps
   // points on the tail as [x, y], as N() has them for the nose
@@ -3199,17 +3199,17 @@ function oldKit(q) {
   } else {
     // heavy bumpers: a bright one with a black band in it on the estate, black rubber on the other two, over a dark chin
     const sec = brick ? [[0, 0.565], [0.085, 0.56], [0.105, 0.54], [0.105, 0.43], [0.085, 0.41], [0, 0.405]] : [[0, 0.555], [0.06, 0.55], [0.085, 0.53], [0.09, 0.43], [0.07, 0.395], [0, 0.385]];
-    for (const p of [nose, tail]) { strip(p, sec, brick ? alu : rib); if (brick) strip(p, [[0.1, 0.52], [0.118, 0.515], [0.118, 0.455], [0.1, 0.45]], rib); else strip(p, [[0.086, 0.51], [0.093, 0.506], [0.094, 0.494], [0.088, 0.49]], sport ? bright : black); }
+    for (const p of [nose, tail]) { strip(p, sec, brick ? alu : rib); if (brick) strip(p, [[0.1, 0.52], [0.118, 0.515], [0.118, 0.455], [0.1, 0.45]], rib); else strip(p, [[0.086, 0.51], [0.093, 0.506], [0.094, 0.494], [0.088, 0.49]], sport || long ? bright : black); }
     if (!brick) strip(nose, [[0, 0.4], [0.01, 0.335], [0.014, 0.26], [0.03, 0.205], [0.025, 0.185], [-0.02, 0.18]], rib); // the air dam
     for (const k of [-1, 1]) {
       if (sport) for (const [y, h] of [[0.52, 0.032], [0.468, 0.012]]) strip(along(k, S0, S1, y), [[0, y + h / 2], [0.005, y + h / 2], [0.005, y - h / 2], [0, y - h / 2]], mat(def.stripe, { roughness: 0.3, metalness: 0.4, shine: true })); // silver stripes
       else { const y = 0.52; for (const [a, b] of [[S0, S1], [F, fz(y) - 0.2], [rz(y) + 0.2, -B]]) if (b - a > 0.1) strip(along(k, a, b, y), [[0, y + 0.03], [0.014, y + 0.027], [0.02, y + 0.012], [0.02, y - 0.012], [0.014, y - 0.027], [0, y - 0.03]], rib); }
-      strip(along(k, S0, S1, 0.35), [[-0.01, 0.34], [0.006, 0.33], [0.014, 0.25], [-0.04, 0.2]], brick ? coat : rib);
+      strip(along(k, S0, S1, 0.35), [[-0.01, 0.34], [0.006, 0.33], [0.014, 0.25], [-0.04, 0.2]], brick || long ? coat : rib);
     }
     const c = X * (hatch ? 0.965 : 0.96);
     if (!wedge) { // (the wedge has pop-up lights, from makeCar())
     // the lamps: big and upright, an amber turn signal round the corner
-    const lo = brick ? 0.605 : 0.588, hi = brick ? 0.785 : 0.722, a = brick ? 0.42 : 0.4, e = fz(0.65);
+    const lo = brick ? 0.605 : long ? 0.6 : 0.588, hi = brick ? 0.785 : long ? 0.765 : 0.722, a = brick ? 0.42 : 0.4, e = fz(0.65);
     const L = N([[a, hi], [0.725, hi], [0.725, lo], [a, lo]]), A = N([[0.745, hi], [0.745, lo]]).concat([[c, e - 0.2, lo + 0.012], [c, e - 0.2, hi - 0.006]]);
     part("lampRim", 0.3, swell(L, 0.012), brick ? bright : black, { ...o, lift: 0.008, round: 0.05 }); part("lamp", 0.3, L, lampHouse("square"), { ...o, lift: 0.016, round: 0.05 });
     part("beam", 0.3, N([[a + 0.02, hi - 0.018], [0.705, hi - 0.018], [0.705, lo + 0.018], [a + 0.02, lo + 0.018]]), lampM, { ...o, lift: 0.022, round: 0.1 });
@@ -3217,6 +3217,9 @@ function oldKit(q) {
     }
     if (brick) { // a tall square grille in a chrome frame
       part("frame", 0, mirrored(N([[0.385, 0.8], [0.385, 0.592]])), bright, { neat: 1, lift: 0.024, round: 0.03 }); part("grille", 0, mirrored(N([[0.362, 0.78], [0.362, 0.612]])), mat(0xffffff, { map: lampPicture("grid"), roughness: 0.3, metalness: 0.4, shine: true }), { neat: 1, lift: 0.032, round: 0.02 });
+    } else if (long) { // a wide, flat one of black squares in a chrome frame, up to the lamps; two oblong fog lamps in the air dam
+      part("frame", 0, mirrored(N([[0.38, 0.81], [0.38, 0.588]])), bright, { neat: 1, lift: 0.024, round: 0.03 }); part("grille", 0, mirrored(N([[0.364, 0.795], [0.364, 0.603]])), mat(0x74797e, { map: lampPicture("grid"), roughness: 0.5, shine: true }), { neat: 1, lift: 0.032, round: 0.02 });
+      const G = N([[0.46, 0.335], [0.66, 0.335], [0.66, 0.255], [0.46, 0.255]]); part("fog0", 0.2, swell(G, 0.012), black, { ...o, lift: 0.034, round: 0.08 }); part("fog", 0.2, G, lampHouse("clear"), { ...o, lift: 0.042, round: 0.08 });
     } else if (wedge) { // only a low slot under the edge of the bonnet, with a turn signal running round each corner
       const e2 = fz(0.6);
       part("slot", 0, mirrored(N([[0.44, 0.632], [0.44, 0.578]])), black, { neat: 1, lift: 0.008, round: 0.03 }); part("slotS", 0, mirrored(N([[0.425, 0.624], [0.425, 0.586]])), mat(0xffffff, { map: lampPicture("louvre"), roughness: 0.4 }), { neat: 1, lift: 0.014, round: 0.03 });
@@ -3236,6 +3239,15 @@ function oldKit(q) {
       gate(0.975, 1.4, 0.075, 1.345);
       part("grip", Math.PI, mirrored(T([[0.3, 0.845], [0.3, 0.825]])), bright, { neat: 1, lift: 0.02, round: 0.1 }); plate(0.725, rz(0.72) - 0.016, -1);
       beam(black, 0.02, 1.0, rz(0.9) - 0.03, 0.42, 1.045, rz(0.9) - 0.012, 0.014); // the rear wiper
+    } else if (long) {
+      // big square tail lights round the corners: red above, below it amber outside and clear inside; the plate between
+      // them in the boot lid, whose edges you see, and over it a rear window that stands nearly upright
+      const y1 = 0.59, y2 = 0.835, ym = 0.71, a2 = 0.43, T0 = T([[a2, y1], [a2, y2]]).concat([[c, E + 0.2, y2], [c, E + 0.2, y1]]), row = (n, x1, x2, u, v, m) => part(n, 2.62, x2 ? T([[x1, u], [x1, v], [x2, v], [x2, u]]) : T([[x1, u], [x1, v]]).concat([[c, E + 0.185, v], [c, E + 0.185, u]]), m, { ...o, lift: 0.022, round: 0.04 });
+      part("tail0", 2.62, swell(T0, 0.012), black, { ...o, lift: 0.01, round: 0.04 });
+      row("tail", a2 + 0.012, 0, ym + 0.006, y2 - 0.008, tailM); row("tailA", 0.64, 0, y1 + 0.008, ym - 0.006, orange); row("tailW", a2 + 0.012, 0.625, y1 + 0.008, ym - 0.006, clear);
+      part("lid", Math.PI, mirrored(T([[0.415, 0.935], [0.415, 0.6]])), black, { neat: 1, lift: 0.004, round: 0.03, hole: mirrored(T([[0.408, 0.93], [0.408, 0.607]])) });
+      part("grip", Math.PI, mirrored(T([[0.3, 0.8], [0.3, 0.782]])), bright, { neat: 1, lift: 0.02, round: 0.1 }); plate(0.69, rz(0.69) - 0.018, -1);
+      gate(0.965, 1.375, 0.035, 1.335, black, false, 0.08);
     } else {
       // wide tail lights in a dark panel round the corners: red below, amber and clear above it
       const y1 = 0.6, y2 = sport ? 0.75 : wedge ? 0.755 : 0.785, ym = y1 + (y2 - y1) * 0.5, a2 = sport ? 0.42 : wedge ? 0.34 : 0.38, T0 = T([[a2, y1], [a2, y2]]).concat([[c, E + 0.17, y2], [c, E + 0.17, y1]]), row = (n, x1, x2, u, v, m) => part(n, 2.62, x2 ? T([[x1, u], [x1, v], [x2, v], [x2, u]]) : T([[x1, u], [x1, v]]).concat([[c, E + 0.155, v], [c, E + 0.155, u]]), m, { ...o, lift: 0.022, round: 0.05 });

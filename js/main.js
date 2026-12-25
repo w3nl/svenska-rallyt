@@ -858,6 +858,7 @@ function carEngine(c) {
 const OFF_DRAG = [0, 0.03, 0.07, 0];
 // four-wheel drive (awd in CARS): the share it wins back of the drive a loose surface costs, and how much better it holds
 // its line under full gas where there is hardly any grip (nothing extra on dry tarmac, whose grip is AWD_DRY)
+// (slide in CARS is the opposite: a strong rear-wheel drive that loses this share of its grip at full gas and full lock)
 const AWD_PULL = 0.4, AWD_GRIP = 0.3, AWD_DRY = 7;
 const SURF_PUSH = 26; // how hard a breaking wave pushes, m/s²
 function stepCar(dt) {
@@ -943,7 +944,7 @@ function stepCar(dt) {
   st.w *= Math.exp(-(1 + gripBase * 0.5) * dt);
   const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
   vf = st.vx * fx2 + st.vz * fz2; vl = st.vx * rx2 + st.vz * rz2;
-  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase * (ford ? 0.5 : 1) * (C.awd ? 1 + AWD_GRIP * gas * Math.max(0, 1 - T.grip[surf] / AWD_DRY) : 1), before = Math.hypot(vf, vl);
+  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase * (ford ? 0.5 : 1) * (C.awd ? 1 + AWD_GRIP * gas * Math.max(0, 1 - T.grip[surf] / AWD_DRY) : 1) * (1 - (C.slide || 0) * gas * Math.abs(st.steer)), before = Math.hypot(vf, vl);
   vl *= Math.exp(-grip * dt);
   // of the speed the sideways damping took away, give back a share as forward speed (never more than before)
   const after = Math.hypot(vf, vl), keep = after + (before - after) * Math.min(0.85, grip / 8);
