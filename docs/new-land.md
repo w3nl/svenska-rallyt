@@ -132,7 +132,8 @@ Put `LANDS` in with only Sweden, and let the code in the table above read from i
 touches `js/world.js` is open, because this one touches many places in it.
 
 *Done when:* for every level the list of `obstacles` (kind, place, size, in order) is exactly the same as before, checked
-by comparing the two versions; the loading pictures look the same; all tests pass. Then `NET_PROTO` can stay.
+by comparing the two versions, and so are the places and sizes of everything that moves (animals, the train) at a
+number of fixed times, also far into their rounds; the weights and other collision numbers are the same; the loading pictures look the same; all tests pass. Then `NET_PROTO` can stay.
 
 ### Step 2: a trial of one level and two cars
 
