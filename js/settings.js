@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 94;
+const GAME_VERSION = 95;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -17,7 +17,7 @@ const SETTINGS_DEFAULT = {
   quality: "auto", autoQuality: true, smooth: true,
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
   fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false,
-  difficulty: "normal", rivalCount: 3, // DIFFICULTY, and how many opponents (rivals.js)
+  difficulty: "normal", rivalCount: 3, roomFill: 0, // DIFFICULTY, and how many opponents (rivals.js); roomFill: a room you host is filled up to this many cars (fill.js)
   ghost: true, // your best race drives along (ghost.js)
   codriver: "voice" // the pace notes: CODRIVER in codriver.js
 };
@@ -74,9 +74,10 @@ const DIFFICULTY = {
   normal: { bend: 0.63, pull: 0.83, slip: 0.6, hurt: 1, slow: 1, beat: 0.08, extra: 0 },
   hard: { bend: 0.95, pull: 1, slip: 0.15, hurt: 1.5, slow: 1.2, beat: 0.12, extra: 0.25 }
 };
-const RIVAL_COUNTS = [0, 1, 3, 5, 7];
+const RIVAL_COUNTS = [0, 1, 3, 5, 7], ROOM_FILL = [0, 4, 6, 8];
 if (!Object.prototype.hasOwnProperty.call(DIFFICULTY, SETTINGS.difficulty)) SETTINGS.difficulty = "normal";
 if (!RIVAL_COUNTS.includes(SETTINGS.rivalCount)) SETTINGS.rivalCount = 3;
+if (!ROOM_FILL.includes(SETTINGS.roomFill)) SETTINGS.roomFill = 0;
 // the easier of two: a race pays for the easiest it was driven on, so switching to hard before the finish gains nothing
 function easier(a, b) { const all = Object.keys(DIFFICULTY); return all[Math.min(all.indexOf(a), all.indexOf(b))]; }
 function hardness() { return DIFFICULTY[netOn() ? "normal" : myDifficulty()]; }

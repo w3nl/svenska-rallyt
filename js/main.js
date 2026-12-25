@@ -34,7 +34,7 @@ function buildMyCar() {
 }
 // a car as good as new: no damage (st.dmg, collide.js), no dents, lamps on; on every race start and back in the menu
 function repairCar() {
-  st.dmg = { f: 0, r: 0, l: 0, rt: 0, glass: 0, tyre: [0, 0, 0, 0] }; st.dents = []; st.wrongT = 0; st.hpSeen = 1; st.hpAt = 0;
+  st.dmg = newDamage(); st.dents = []; st.wrongT = 0; st.hpSeen = 1; st.hpAt = 0;
   st.dirt = 0; // and clean: no mud or snow (grimeCar())
   if (typeof dentCar === "function") dentCar(me, [], null, true);
 }
@@ -321,6 +321,7 @@ async function goRace() {
 $("go").onclick = goRace;
 opt("lampsBtn", (b) => (b.onclick = toggleLamps));
 $("diffBtn").onclick = nextDifficulty;
+$("fillBtn").onclick = nextFill;
 opt("introBtn", (b) => (b.onclick = () => { if (typeof openIntro === "function") openIntro(null); }));
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
@@ -430,6 +431,7 @@ function onNetChange() {
   opt("versionNote", (el) => (el.textContent = odd.length ? t("versionWarn", { names: odd.map((p) => p.name || t("player")).join(", "), v: GAME_VERSION }) : ""));
   if (on && NET.code) showRoomLink();
   $("hostNote").textContent = !on ? "" : L ? t("hostNote", { name: L.name || t("player") }) : peerCount() ? t("youStart") : "";
+  fillInfo(L);
   const ready = canStart();
   $("go").disabled = !ready;
   $("go").textContent = busy ? t("raceBusy") : L ? t("waitHost", { name: L.name || t("player") })
@@ -438,7 +440,7 @@ function onNetChange() {
   if (mode === "menu") {
     // a start that came while a spectator had settings or controls open: watch it now, if it is still the newest
     const pend = NET.pend; NET.pend = null;
-    if (pend && on && spectator() && pend.id === NET.top) { watchRace(pend.id, pend.lv, pend.order); return; }
+    if (pend && on && spectator() && pend.id === NET.top) { watchRace(pend.id, pend.lv, pend.order, pend.bots); return; }
     followLeader(); menuPlace();
   }
   $("watchBtn").hidden = !busy;
@@ -520,35 +522,36 @@ function startRace(broadcast) {
   ensureWorld();
   if (!canStart()) return;
   // only the racers stand on the grid; spectators (the starter too, if they watch) follow the race from the side
-  const order = netOn() ? racerOrder() : ["me"];
+  // (in front of them the opponents that fill up the room: fill.js)
+  const racers = netOn() ? racerOrder() : ["me"], bots = netOn() ? makeBots(racers) : null, order = bots ? botIds(bots).concat(racers) : racers;
   const id = Math.min(NET.epoch + 1, EPOCH_MAX) + ":" + (NET.selfId || "me");
   seeRace(id);
-  if (broadcast && netOn()) netSend("start", { level, order, id });
-  if (spectator()) watchRace(id, level, order); else beginRace(level, order, id);
+  if (broadcast && netOn()) netSend("start", bots ? { level, order, id, bots } : { level, order, id });
+  if (spectator()) watchRace(id, level, order, bots); else beginRace(level, order, id, 0, bots);
 }
-function remoteStart(lv, order, id) {
+function remoteStart(lv, order, id, bots = null) {
   seeRace(id);
   if (id !== NET.top || id === NET.race || id === NET.watch) return; // not the newest race we know of, or already in it
   // a spectator watches every race the room starts (from the menu, the last result, or still watching the race
   // before it); someone watching who is not on the new grid follows the new race too
   const off = spectator() || !order.includes(NET.selfId);
-  if (off && mode === "watch") { watchRace(id, lv, order); return; }
+  if (off && mode === "watch") { watchRace(id, lv, order, bots); return; }
   if (spectator()) {
-    if (mode === "menu" || mode === "result") watchRace(id, lv, order);
+    if (mode === "menu" || mode === "result") watchRace(id, lv, order, bots);
     else { // settings or controls open: keep its results now, and watch it once back in the menu (onNetChange)
-      NET.pend = { id, lv, order }; NET.res = id; NET.mine = null; NET.results = {}; NET.order = order;
+      NET.pend = { id, lv, order, bots }; NET.res = id; NET.mine = null; NET.results = {}; NET.order = order;
     }
     return;
   }
   if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
-  beginRace(lv, order, id);
+  beginRace(lv, order, id, 0, bots);
 }
 // Race `id` started `ago` seconds ago with you on its grid, but its start never reached you (the connection was gone
 // just then): get in after all, with the clock running as for everyone. Only once per race, so nobody who left the
 // race is pulled back into it.
-function missedStart(lv, order, id, ago) {
+function missedStart(lv, order, id, ago, bots = null) {
   if (id !== NET.top || id === NET.began || mode === "watch" || spectator() || !order.includes(NET.selfId)) return;
-  beginRace(lv, order, id, ago);
+  beginRace(lv, order, id, ago, bots);
 }
 
 // ---------- watching a race you are not in ----------
@@ -563,17 +566,19 @@ function startWatch() {
   // the racers' level, as they send it with every position of this race, so their cars drive on the right road
   const racers = Object.values(NET.peers).filter((p) => p.racing === r);
   const racer = racers.find((p) => p.cur && p.cur.r === r && p.cur.lv);
-  watchRace(r, racer ? racer.cur.lv : level, racers.map((p) => p.id).sort());
+  watchRace(r, racer ? racer.cur.lv : level, racers.map((p) => p.id).sort(), (racers.find((p) => p.bots) || {}).bots);
 }
 // watch race `id` on level `lv`; order: its grid (the racers), so the countdown shows them in their slots
-function watchRace(id, lv, order) {
+function watchRace(id, lv, order, bots = null) {
   if (lv !== level) setLevel(lv, true); else ensureWorld();
   // the same race again (a finished racer, or a spectator back to watching): keep its grid and the results so far
   const same = NET.res === id;
+  if (!same || !NET.bots) setBots(bots);
   NET.watch = id; NET.race = "";
   if (!same || !NET.order.length) NET.order = order;
   if (!same) { NET.res = id; NET.mine = null; NET.results = {}; resetDebris(); } // a new race: what was knocked over stands again
   for (const k in NET.peers) if (NET.peers[k].cur && NET.peers[k].cur.r !== id) { NET.peers[k].cur = null; NET.peers[k].shown = false; }
+  placeRivals(); // the opponents that fill up the room
   watchI = 0; watchLost = 0; mode = "watch"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
@@ -589,12 +594,13 @@ function watchInfo() {
   const p = list[((watchI % list.length) + list.length) % list.length];
   return { p, n: list.length };
 }
-function beginRace(lv, order, id, ago = 0) {
+function beginRace(lv, order, id, ago = 0, bots = null) {
   NET.race = NET.began = id || ""; NET.startAt = performance.now() - ago * 1000; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true); else ensureWorld();
   st.cup = netOn() ? null : cupNext; cupNext = null; st.cupDents = []; st.cupRows = st.cupGot = null; // a stage of the championship (cup.js)
-  placeRivals(); // on your own: the opponents (rivals.js), with you behind them on the grid
-  const slot = RIVALS.length ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
+  setBots(bots, ago);
+  placeRivals(); // the opponents (rivals.js), with you behind them on the grid; in a room those that fill it up (fill.js)
+  const slot = RIVALS.length && !netOn() ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false, diff: "" });
   C = myTunedCar(); // on your own with what you bought for it, in a room as it comes
@@ -642,7 +648,7 @@ function finish() {
   st.endDirt = st.dirt; // the others go on seeing the car as it came in, also when winLamps() builds yours again, clean
   st.total = total; NET.mine = { total, best };
   // before winLamps(), which builds the car again, whole and clean
-  const beaten = RIVALS.length ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
+  const beaten = RIVALS.length && !netOn() ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
   st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
   if (typeof ghostFinish === "function") ghostFinish(total);
   if (st.cup) cupFinish();
@@ -682,11 +688,11 @@ function standings() {
 function resultList(rows) {
   return `<ol class="standings">${rows.map((r, i) => r.driving
     ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${T.stage ? t("stillStage", { km: lapText(1, r.i) }) : t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
-    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc(r.car)}</small>` : ""} ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
+    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc([r.car, driverLine(r.name)].filter(Boolean).join(" · "))}</small>` : ""} ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
 }
 function showResult() {
   showPanel("result");
-  const mine = !!NET.mine, place = mine && RIVALS.length ? resultRows().findIndex((r) => r.me) + 1 : 0;
+  const mine = !!NET.mine, place = mine && RIVALS.length && !netOn() ? resultRows().findIndex((r) => r.me) + 1 : 0;
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
@@ -1059,6 +1065,11 @@ function gearing(c) {
   return { e, g, r, final };
 }
 function gearRpm(gr, gear, v) { return Math.abs(v) / (2 * Math.PI * gr.r) * 60 * gr.g[gear - 1] * gr.final; }
+// the revs of a car seen from outside (an opponent, another player, the intro's film cars), in the gear a driver would pick
+function roadRevs(gr, v) {
+  let gear = 1; while (gear < gr.g.length && gearRpm(gr, gear, v) > gr.e.red * 0.9) gear++;
+  return Math.max(gr.e.idle, gearRpm(gr, gear, v));
+}
 function driveTrain(dt) {
   const gr = gearing(C), e = gr.e, top = gr.g.length, v = st.vf || 0;
   const live = mode === "race" && st.running && !st.sunk && !st.finished;
@@ -1193,6 +1204,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
+      shareBots();
       sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100) });
     }
   }
@@ -1227,7 +1239,7 @@ function render(alpha, real) {
     // the camera was set by introFrame()
   } else if (mode === "watch") {
     // the world follows the level of the car you watch, also when its first position arrives after Watch was pressed
-    if (w && w.p.cur.lv && w.p.cur.lv !== level) setLevel(w.p.cur.lv, true);
+    if (w && w.p.cur.lv && w.p.cur.lv !== level) { setLevel(w.p.cur.lv, true); placeRivals(); }
     if (w) watchLost = 0;
     if (freeCam) {
       flyCam(dt);
@@ -1341,7 +1353,7 @@ function render(alpha, real) {
   say("lap", lapText(st.lap, st.idx));
   say("time", fmt(st.running ? now - st.lapStart : 0));
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
-  $("posBox").hidden = !racers.length && !RIVALS.length;
+  $("posBox").hidden = mode === "watch" || (!racers.length && !RIVALS.length);
   if (racers.length || RIVALS.length) {
     const mine = progress(st.lap, st.idx, st.finished);
     const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length + rivalsAhead(mine);
@@ -1350,6 +1362,7 @@ function render(alpha, real) {
   drawMap(cx, cz, w);
   if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
   else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
+  nearEngines(mode === "race" || mode === "watch", w && w.p); // the cars beside you (rivals.js)
   // the tyres on what they roll over (tyreVoice() in audio.js, new in this release: an older cached audio.js has none)
   if (typeof tyreVoice === "function") {
     const sp = Math.hypot(st.vx || 0, st.vz || 0), slip = (st.vx || 0) * Math.cos(st.h) - (st.vz || 0) * Math.sin(st.h);
