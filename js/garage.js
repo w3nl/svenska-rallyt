@@ -22,10 +22,10 @@ const UPGRADES = {
   tyres: { price: [800, 2000, 4000], fast: true, tune: (c, n) => { c.grip *= 1 + 0.05 * n; } },
   brakes: { price: [600, 1500], fast: true, tune: (c, n) => { c.brake = 1 + 0.15 * n; } },
   studs: { price: [1500], fast: true, tune: (c, n, winter) => { if (winter) c.grip *= 1.15; } },
-  armour: { price: [1000, 2500], fast: true, tune: (c, n) => { c.soft = 1 - 0.2 * n; } },
+  armour: { price: [1000, 2500], fast: true, tune: (c, n) => { c.soft = (c.soft || 1) * (1 - 0.2 * n); } },
   spoiler: { price: [1200], look: true, fits: (c) => !/wing/.test(c.extra), tune: (c) => { addExtra(c, c.shape.open ? "bootwing" : "wing"); } },
   rims: { price: [500], look: true, tune: (c) => { c.hub = GOLD; if (c.spokes) c.spokes = GOLD; } },
-  rack: { price: [400], look: true, place: "roof", fits: (c) => !c.shape.open && !hasExtra(c, "rack") && c.shape.kit !== "brick", tune: (c) => addExtra(c, "rack") },
+  rack: { price: [400], look: true, place: "roof", fits: (c) => !c.shape.open && !hasExtra(c, "rack") && !["brick", "van"].includes(c.shape.kit), tune: (c) => addExtra(c, "rack") },
   roofbox: { price: [600], look: true, place: "roof", fits: (c) => UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "roofbox") },
   flaps: { price: [200], look: true, fits: (c) => !hasExtra(c, "flaps"), tune: (c) => addExtra(c, "flaps") }
 };
