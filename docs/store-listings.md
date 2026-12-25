@@ -229,7 +229,7 @@ The sound is the game's own (engines, countdown, bumps): the page's Web Audio pl
 It writes, per language (`en`, `nl`, `sv`):
 
 - `docs/store-assets/video/rallyt-promo-<lang>.mp4`: 2560×1440 (2K) at 60 fps, well over a minute (the script stops if the scenes add up to more than `PROMO_MAX`), with sound; and `rallyt-promo-<lang>-silent.mp4`, the same picture without sound (copied, not encoded again), for places that play it muted.
-- `rallyt-short-<lang>.mp4` and `-silent.mp4` with `npm run short`: 1080×1920 at 60 fps, under a minute (the script stops if the scenes add up to a minute or more), captions a quarter up from the bottom, above what YouTube lays over a Short; its scenes are `SHORT_SCENES` (without the menu, which covers the car on an upright screen).
+- `rallyt-short-<lang>.mp4` and `-silent.mp4` with `npm run short`: 1080×1920 at 60 fps, under a minute (the script stops if the scenes add up to a minute or more), captions a quarter up from the bottom (in a race a little lower, below your car), above what YouTube lays over a Short; its scenes are `SHORT_SCENES` (without the menu, which covers the car on an upright screen).
 
 It needs ffmpeg, and Playwright's Chromium as for `npm test` (`PW_CHROMIUM=/path/to/chrome` uses one you already have). Chromium draws in software here (SwiftShader), so one page takes roughly a second per 2K frame and uses little more than one core; with the scenes side by side a computer with many cores goes many times faster (on 4 threads, 3 at a time took the short from 251 to 114 s; more than the threads gains nothing). The script says how far it is and how long it expects still to take after every scene.
 

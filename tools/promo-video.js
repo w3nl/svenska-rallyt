@@ -118,7 +118,7 @@ function pageSetup() {
       #promoCard small{font-size:26px;font-weight:500;color:#d6e4f2}
       #promoCard .url{margin-top:10px;padding:10px 28px;border-radius:14px;background:#fecc02;color:#0b1d33;font-size:34px;font-weight:800}
       #promo.race #promoCap{bottom:66px}
-      #promo.tall.race #promoCap{bottom:25%}
+      #promo.tall.race #promoCap{bottom:17%}
       #promo.menu #promoCap{left:828px;width:max-content;max-width:800px;box-sizing:border-box;white-space:normal;text-align:center;font-size:32px;line-height:1.2} /* beside the menu */
       #promoTap{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#ffffff80;border:3px solid #fff;box-shadow:0 0 12px #0008;box-sizing:border-box;opacity:0}
       #promoFade{position:absolute;inset:0;background:#000;opacity:0}
