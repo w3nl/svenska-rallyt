@@ -36,6 +36,7 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 
 ### The game around it
 
+- **Other countries** to rally in, picked in the menu: Germany first, then Italy, France, the United Kingdom, Japan, the USA. The plan is in `docs/new-land.md`.
 - **More upgrades as prizes**: a roof rack, studded tyres, mud flaps, won by finishing stages or beating a time.
 - **Save codes**: copy your best times to another device.
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
