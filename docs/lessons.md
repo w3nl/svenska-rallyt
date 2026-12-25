@@ -270,6 +270,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   more braking the faster they come, so they ran into a parked car. `sqrt(2 · braking · gap)` always stops in time.
 - **Count the finish where something moves, not where it drives.** An opponent pushed over the line by a bump was never counted, as only
   its driving looked for the crossing. `rivalCross()` now runs after every move, and a push back over the line gives no lap for free.
+- **Dark by height above the road, not above the sea.** The land's colour got darker with its height, which was only right for hills beside a
+  road near sea level. Gränna's road runs over 80 m up, and its grass turned black. Levels with a high road now go by the height above the
+  road, as those with mountains did. Look at a new level at `high` quality with all textures loaded: a black colour looks like a texture still missing.
 - **Read notes from the road, do not write them by hand.** The co-driver's notes come from the curvature and the level's own lists, so a new or
   changed level has them at once, and a test checks on every level that each bend really goes to the side it is called.
 - **Speech is a guest.** `speechSynthesis` is missing in Android's WebView, may have no voice for the language, talks only after a tap in some

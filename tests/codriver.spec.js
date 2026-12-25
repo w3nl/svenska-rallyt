@@ -31,11 +31,13 @@ const tools = () => {
   };
 };
 
-test("every level has notes that fit its road: bends to the right side, and its jumps, tunnels, ice and finish", async ({ page }) => {
+// a third of the levels each, so that they are built side by side
+for (const part of [0, 1, 2]) test(`every level has notes that fit its road: bends to the right side, and its jumps, tunnels, ice and finish (${part + 1} of 3)`, async ({ page }) => {
   test.setTimeout(150_000);
   await seed(page);
   const levels = await page.evaluate(() => { requestAnimationFrame = () => 0; renderer.render = () => {}; return Object.keys(LEVELS); });
-  for (const lv of levels) {
+  expect(levels.length).toBeGreaterThan(20);
+  for (const lv of levels.filter((_, i) => i % 3 === part)) {
     const r = await page.evaluate((lv) => {
       setLevel(lv, true); placeCodriver();
       const bends = coNotes.filter((n) => n.kind === "bend"), many = (k) => coNotes.filter((n) => n.kind === k).length;

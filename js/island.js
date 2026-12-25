@@ -111,21 +111,24 @@ function* placeSheep(clear, keep) {
   }
 }
 
+// a ruin's wall, len metres long and D thick, with rows of windows (some broken out to the top) and a crumbled top edge (r: its random)
+function ruinWall(r, D, len, high, rows) {
+  const sh = new THREE.Shape(), n = Math.round(len / 5.6), w = len / n;
+  sh.moveTo(-len / 2, -2); sh.lineTo(len / 2, -2);
+  for (let i = n * 2; i >= 0; i--) sh.lineTo(-len / 2 + i * w / 2, high - (i === 0 || i === n * 2 ? 0 : r() * 1.5));
+  for (let f = 0; f < rows; f++) for (let i = 0; i < n; i++) {
+    const wx = -len / 2 + (i + 0.5) * w, wy = 2.4 + f * 4.6, ww = 0.85, wh = f ? 2.7 : 2;
+    const h = new THREE.Path(); h.moveTo(wx - ww, wy); h.lineTo(wx - ww, wy + wh); h.absarc(wx, wy + wh, ww, Math.PI, 0, true); h.lineTo(wx + ww, wy); h.closePath(); sh.holes.push(h);
+  }
+  return new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false, curveSegments: 5 });
+}
+
 // The ruin of the island's great castle (ruin [x, z, turn]): four tall wings of grey limestone round a courtyard, a round
 // tower at every corner, no roof, and the sky in its empty windows. Walls from outside to outside L metres.
 function placeRuin(keep, add) {
   const [x, z, turn] = T.ruin, L = 46, H = 17, D = 2, g = new THREE.Group(), r = ownRnd(33), c = Math.cos(turn), s = Math.sin(turn);
   let y = 1e9; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) y = Math.min(y, groundY(x + (a * c + b * s) * L / 2, z + (b * c - a * s) * L / 2));
-  const wall = (len, high, rows) => { // a wall with rows of windows (some broken out to the top) and a crumbled top edge
-    const sh = new THREE.Shape(), n = Math.round(len / 5.6), w = len / n;
-    sh.moveTo(-len / 2, -2); sh.lineTo(len / 2, -2);
-    for (let i = n * 2; i >= 0; i--) sh.lineTo(-len / 2 + i * w / 2, high - (i === 0 || i === n * 2 ? 0 : r() * 1.5));
-    for (let f = 0; f < rows; f++) for (let i = 0; i < n; i++) {
-      const wx = -len / 2 + (i + 0.5) * w, wy = 2.4 + f * 4.6, ww = 0.85, wh = f ? 2.7 : 2;
-      const h = new THREE.Path(); h.moveTo(wx - ww, wy); h.lineTo(wx - ww, wy + wh); h.absarc(wx, wy + wh, ww, Math.PI, 0, true); h.lineTo(wx + ww, wy); h.closePath(); sh.holes.push(h);
-    }
-    return new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false, curveSegments: 5 });
-  };
+  const wall = (len, high, rows) => ruinWall(r, D, len, high, rows);
   const list = [], R = L / 2;
   for (let k = 0; k < 4; k++) {
     const a = k * Math.PI / 2, out = wall(L, H, 3); out.translate(0, 0, R - D); out.rotateY(a); list.push(out);
