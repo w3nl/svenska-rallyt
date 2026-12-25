@@ -194,7 +194,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin"]);
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
 });
 
@@ -310,7 +310,7 @@ test("the classics' tail lights lie on the body, the heads stay under the roof a
     let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; });
     return { name: def.name, tails: tail.length, near: tail.every(near), heads: heads.length === 2 && heads.every((q) => q.max.y < roof.max.y - 0.01), window: hit.object.material.transparent === true, ok };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin"]);
   for (const c of r) { expect(c, c.name).toMatchObject({ near: true, heads: true, window: true, ok: true }); expect(c.tails).toBeGreaterThanOrEqual(2); }
 });
 
@@ -343,4 +343,25 @@ test("the game starts with every car as the one you chose last", async ({ page }
   await seed(page);
   // your own car is built before the first level is there
   expect(await page.evaluate(() => { const was = T; T = undefined; const bad = []; for (const c of CARS) try { makeCar(c); } catch (e) { bad.push(c.name + ": " + e.message); } T = was; return bad; })).toEqual([]);
+});
+test("the big saloon: a boot behind an upright rear window, four doors, and a tail that comes round under gas in a bend", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Vildsvin"), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const every = car.body.children.filter((m) => m.isMesh), down = (z) => new THREE.Raycaster(new THREE.Vector3(0.3, 3, z), new THREE.Vector3(0, -1, 0)).intersectObjects(every, false)[0].point.y;
+    const back = [1.05, 1.12, 1.2, 1.29].map((y) => new THREE.Raycaster(new THREE.Vector3(0.2, y, -5), new THREE.Vector3(0, 0, 1)).intersectObjects(every, false)[0]);
+    let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && !p.array.every((v) => Number.isFinite(v) && Math.abs(v) < 4)) ok = false; });
+    // the same bend at the same speed: how far the car slides sideways, with the gas down and without
+    heightAt = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 }); waterAt = () => null; collideStep = () => null;
+    const slip = (slide, gas, steer) => {
+      startRace(true); C = Object.assign({}, def, { slide }); run(200);
+      const s = S[30]; Object.assign(st, { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), vx: s.tx * 20, vz: s.tz * 20, air: 0, steer: 0, w: 0, idx: 30, running: true });
+      let most = 0; for (let i = 0; i < 40; i++) { input.gas = gas; input.steer = steer; input.brake = 0; stepCar(1 / 60); most = Math.max(most, Math.abs(st.vx * Math.cos(st.h) - st.vz * Math.sin(st.h))); } return most;
+    };
+    return { ok, roof: down(-0.5), boot: down(-1.9), glass: back.every((h) => h.object.material.transparent), lean: back[3].point.z - back[0].point.z, doors: def.shape.doors, home: HOME_CARS.goteborg.includes(def.name),
+      gas: slip(def.slide, 1, 1), plain: slip(0, 1, 1), off: slip(def.slide, 0, 1), offPlain: slip(0, 0, 1), straight: slip(def.slide, 1, 0) };
+  });
+  expect(r).toMatchObject({ ok: true, glass: true, doors: 4, home: true });
+  expect(r.roof - r.boot).toBeGreaterThan(0.35); expect(r.lean).toBeLessThan(0.2);
+  expect(r.gas).toBeGreaterThan(r.plain * 1.15); expect(r.off).toBeCloseTo(r.offPlain, 6); expect(r.straight).toBeLessThan(0.1);
 });

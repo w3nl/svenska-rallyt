@@ -15,9 +15,7 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 
 ### Cars
 
-- **The big rear-wheel-drive saloon** of the eighties with the red-block turbo: long, square and upright, a tall flat grille, rectangular lamps, lots of torque from low revs, sliding wide on its rear wheels. Its estate sister from the early nineties is built (*Svan*). A Swedish animal's name and no badges, like every car (`AGENTS.md`).
-
-- **Six more cars to race.** Ten were thought up in December 2026; *Kungsfiskare*, *Igelkott*, *Grävling* and *Groda* are built. The owner would rather have the cars with an engine first (*Hare*, *Myskoxe*, the big saloon above) and the electric ones later. As always a name of its own (each suggested here is still free), no badges, and as close to the real car as we can.
+- **Six more cars to race.** Ten were thought up in December 2026; *Kungsfiskare*, *Igelkott*, *Grävling* and *Groda* are built. The owner would rather have the cars with an engine first (*Hare*, *Myskoxe*) and the electric ones later. As always a name of its own (each suggested here is still free), no badges, and as close to the real car as we can.
   - *Ripa* (ptarmigan), **the electric fastback** of today: white, four doors, a high tail, lamps like a hammer on its side and one red light from side to side. All its pull from standstill, four-wheel drive, but heavy. Needs an engine type without gears and with a sound of its own (a rising hum, the tyres and the wind louder), and a HUD without a gear; the next two can use it too.
   - *Trollslända* (dragonfly), **the electric roadster**: low, wide and open, in pale blue, with sharp folds and air openings in the bonnet. Fast and almost silent, so you hear the birds and the gravel.
   - *Korp* (raven), **the big hybrid coupé**: black, long bonnet, short tail, a carbon roof and C-shaped tail lights. A petrol engine on the front wheels and electric motors on the rear ones: four-wheel drive, 600 hp.
@@ -76,6 +74,7 @@ And for the levels there are:
 - **A supercar**: *Kungsfiskare*, low and wide with a twin-turbo V8 behind the seats, 320 km/h: `midKit()` in `js/world.js`.
 - **The two round old ones** with wings that stand free: *Igelkott* and, with the same nose, the working estate *Grävling* with a ladder and milk churns on its roof: `prow` in `CARS`, `oldKit()` in `js/world.js`. Slow, but they dent less (`soft`).
 - **The first little one**: *Groda*, a dark green drop with half covered wheels and a two-stroke that pops and smokes blue: `two` in `ENGINES`, `oilSmoke()` in `js/main.js`.
+- **The big rear-wheel-drive saloon** of the eighties: *Vildsvin*, long and square with a nearly upright rear window; under gas in a bend its tail comes round (`slide`): `oldKit()` in `js/world.js`.
 - **Gear changes you can hear**, a turbo's whistle, tyre noise per surface: `js/audio.js`.
 - **Lights at night**: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`.
 - **Height on the road and real jumps**: `rise` and `jumps` in `LEVELS`.
