@@ -215,6 +215,23 @@ test("tail lights that climb beside the rear window lie in one smooth curve, who
   for (const c of r) { expect(c, c.name).toMatchObject({ even: true, clad: true, seams: 0 }); expect(c.rough, c.name).toBeLessThan(0.01); expect(c.area[0], c.name).toBeGreaterThan(0.02); }
 });
 
+test("the cream estate has straight sides: no shoulder under the windows, and tail lights of one width up its rear corners", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const look = (name) => {
+      const def = CARS.find((c) => c.name === name), car = makeCar(def); car.group.updateMatrixWorld(true);
+      // from the side, just under the windows and in the painted frame between them: how far the glasshouse stands back
+      const at = (y, z) => new THREE.Raycaster(new THREE.Vector3(3, y + (def.shape.lift || 0), z), new THREE.Vector3(-1, 0, 0)).intersectObjects(car.body.children, false)[0].point.x;
+      const size = (m) => m.geometry.attributes.position.count, red = car.body.children.filter((m) => m.material === car.tailM && m.geometry.userData.smooth && m.position.x > 0.3).sort((a, b) => size(b) - size(a))[0], p = red.geometry.attributes.position;
+      const wide = (y) => { const x = []; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) + red.position.y - y) < 0.04) x.push(p.getX(i) * Math.cos(0.52) + p.getZ(i) * Math.sin(0.52)); /* seen from the corner they lie on */ return Math.max(...x) - Math.min(...x); };
+      return { step: at(0.84, -1.12) - at(1.0, -1.12), low: wide(0.75), high: wide(1.2) };
+    };
+    return { cream: look("Gulsparv"), tall: look("Bäver") };
+  });
+  expect(r.cream.step).toBeLessThan(0.05); expect(r.cream.step).toBeLessThan(r.tall.step - 0.02);
+  expect(r.cream.high / r.cream.low, JSON.stringify(r)).toBeGreaterThan(0.75); expect(r.tall.high / r.tall.low).toBeLessThan(0.75);
+});
+
 test("the supercar: a twin-turbo V8 behind two seats, the fastest car, low, with four round tail lights and a wing of its own", async ({ page }) => {
   await seed(page);
   const r = await page.evaluate(() => {

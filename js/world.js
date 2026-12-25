@@ -3315,7 +3315,7 @@ function carKit(q) {
     // square bumpers: a broad black band on top that goes on along the doors, the body colour below it, a lip at its foot
     const band = [[0, 0.63], [0.036, 0.628], [0.05, 0.612], [0.052, 0.54], [0.04, 0.522], [0, 0.52]];
     strip(nose, band, rib); strip(tail, band, rib);
-    strip(nose, [[0, 0.523], [0.036, 0.52], [0.045, 0.5], [0.042, 0.36], [0.046, 0.29], [0.075, 0.25], [0.082, 0.225], [0.07, 0.205], [-0.02, 0.195]], coat); strip(tail, [[0, 0.523], [0.036, 0.52], [0.045, 0.5], [0.042, 0.3], [0.03, 0.22], [-0.02, 0.205]], coat); strip(tail, [[0.03, 0.315], [0.044, 0.305], [0.042, 0.25], [0.03, 0.205], [-0.02, 0.19]], rib);
+    strip(nose, [[0, 0.523], [0.036, 0.52], [0.045, 0.5], [0.042, 0.36], [0.046, 0.29], [0.075, 0.25], [0.082, 0.225], [0.07, 0.205], [-0.02, 0.195]], coat); strip(tail, [[0, 0.523], [0.036, 0.52], [0.045, 0.5], [0.042, 0.3], [0.03, 0.22], [-0.02, 0.205]], coat);
     for (const k of [-1, 1]) { strip(along(k, S0, S1, 0.57), [[0, 0.62], [0.012, 0.615], [0.02, 0.6], [0.02, 0.545], [0.012, 0.53], [0, 0.525]], rib); strip(along(k, S0, S1, 0.4), [[-0.01, 0.32], [0.008, 0.305], [0.016, 0.25], [0.008, 0.205], [-0.05, 0.19]], coat); }
   }
 
@@ -3430,19 +3430,32 @@ function carKit(q) {
     const ring = (r) => Array.from({ length: 8 }, (_, i) => [0.68 + Math.cos(i * Math.PI / 4) * r, 2.15, 0.35 + Math.sin(i * Math.PI / 4) * r]);
     part("fog0", 0.4, ring(0.052), black, { both: true, lift: 0.005 }); part("fog", 0.4, ring(0.041), lampHouse("clear"), { both: true, lift: 0.011 });
     }
+    if (!cross) {
+      // straight tail lights that are the car's rear corners themselves, from the bumper to the roof: red, amber beside the
+      // window, clear at its foot and red again; the window's black edge runs right up to them
+      const T0 = [[0.665, -2.1, 1.325], [0.752, -2.06, 1.325], [0.825, -2.215, 0.92], [0.845, -2.22, 0.685], [0.725, -2.27, 0.685], [0.735, -2.27, 0.92]], o = { both: true, over: 0.05, round: 0.04 };
+      const side = (y, k) => { const [a, b, c] = k ? [T0[1], T0[2], T0[3]] : [T0[0], T0[5], T0[4]], [p, q] = y > 0.92 ? [a, b] : [b, c], f = (p[2] - y) / (p[2] - q[2]); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, y]; }; // on the inner or outer edge at this height
+      const row = (n, y0, y1, from, m) => { const C = (y) => { const a = side(y, 0), b = side(y, 1), at = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, y]; return [at(from), at(0.93)]; }, [a, b] = C(y0), [c, d] = C(y1); part(n, 2.62, [a, c, d, b], m, { ...o, lift: 0.024 }); };
+      part("glassEdge", Math.PI, mirrored([[0.675, -2.1, 1.335], [0.752, -2.25, 0.96], [0.76, -2.25, 0.893]]), black, { lift: 0.007, round: 0.03, hole: mirrored([[0.6, -2.1, 1.29], [0.665, -2.25, 1.0]]) });
+      part("tail0", 2.62, swell(T0, 0.008), black, { ...o, lift: 0.01 }); part("tail", 2.62, T0, tailM, { ...o, lift: 0.018 });
+      row("tailA", 1.03, 1.17, 0.07, mat(0xe2571a, { map: lampPicture("ribs"), emissive: 0x6a1c00, roughness: 0.12, shine: true })); row("tailW", 0.835, 0.925, 0.07, mat(0xe6d9d8, { map: lampPicture("ribs"), roughness: 0.12, shine: true }));
+      // the square fuel flap, on the car's right
+      own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(roundCorners([[-1.62, 0.69], [-1.62, 0.83], [-1.78, 0.83], [-1.78, 0.69]], 0.12, 2).map(([z, y]) => new THREE.Vector3(shape(-X, y, z)[0], y, z)), true), 48, 0.0025, 4, true), black);
+    } else {
     // tall tail lights from the bumper up the rear corners to the roof, amber and clear in the lower part
     const T0 = [[0.585, -2.1, 1.31], [0.65, -2.1, 1.305], [0.735, -2.2, 1.0], [0.84, -2.2, 0.93], [0.845, -2.2, 0.695], [0.66, -2.28, 0.69], [0.66, -2.28, 0.98]], o = { both: true, over: 0.05, round: 0.07 };
     part("post", 2.62, [[0.52, -2.1, 1.345], [0.7, -2.1, 1.345], [0.79, -2.2, 1.0], [0.85, -2.2, 0.93], [0.62, -2.28, 0.9], [0.6, -2.28, 1.0]], coat, { ...o, lift: 0.004 }); // the painted corner posts they stand in
     part("tail0", 2.62, swell(T0, 0.01), black, { ...o, lift: 0.01 }); part("tail", 2.62, T0, tailM, { ...o, lift: 0.018 });
     part("tailA", 2.62, [[0.672, -2.28, 0.805], [0.672, -2.28, 0.865], [0.835, -2.2, 0.865], [0.835, -2.2, 0.805]], amber, { ...o, lift: 0.024 }); part("tailW", 2.62, [[0.672, -2.28, 0.735], [0.672, -2.28, 0.795], [0.835, -2.2, 0.795], [0.835, -2.2, 0.735]], mat(0xeef2f4, { map: lampPicture("ribs"), roughness: 0.12, shine: true }), { ...o, lift: 0.024 });
     part("glassEdge", Math.PI, mirrored([[0.6, -2.1, 1.335], [0.7, -2.25, 1.0], [0.7, -2.25, 0.9]]), black, { lift: 0.007, round: 0.06, hole: mirrored([[0.515, -2.1, 1.285], [0.575, -2.25, 1.0]]) });
+    }
     part("plate0", Math.PI, mirrored([[0.36, -2.3, 0.83], [0.36, -2.3, 0.69]]), coat, { lift: 0.012, round: 0.05 }); part("grip", Math.PI, mirrored([[0.34, -2.3, 0.84], [0.34, -2.3, 0.822]]), black, { lift: 0.02, round: 0.05 });
     { const y0 = 0.99, a = [0.02, y0, -2.3], b = [0.4, y0 + 0.03, -2.275]; beam(black, ...a, ...b, 0.016); box(0.07, 0.05, 0.04, black, 0.02, y0 - 0.01, -2.295); } // the rear wiper
   }
 
   if (!classic && !newer) { // the rear bumper: a seam along it and red reflectors
     const y = cross ? 0.44 : 0.4, z = cab[cab.length - 1][0]; part("bumperS", Math.PI, mirrored([[0.6, z, y + 0.05], [0.6, z, y + 0.044]]), black, { lift: 0.003, round: 0.02 });
-    part("reflector", 2.8, [[0.5, -2.3, y - 0.02], [0.5, -2.3, y + 0.015], [0.72, -2.3, y + 0.015], [0.72, -2.3, y - 0.02]], tailM, { both: true, lift: 0.005, round: 0.06 });
+    if (cross || wagon || open) part("reflector", 2.8, [[0.5, -2.3, y - 0.02], [0.5, -2.3, y + 0.015], [0.72, -2.3, y + 0.015], [0.72, -2.3, y - 0.02]], tailM, { both: true, lift: 0.005, round: 0.06 });
   }
   if (open) { const y = classic ? 0.8 : 0.86, g = new THREE.TorusGeometry(classic ? 0.06 : 0.075, 0.003, 4, 28); g.rotateY(Math.PI / 2); own(g, black).position.set(-shape(X, y, -1.62)[0], y, -1.62); } // the round fuel flap
 
@@ -3452,7 +3465,7 @@ function carKit(q) {
   for (const k of newer ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.042, 0.042, classic ? 0.2 : 0.3, 20, 1, true), mat(0xc9cdd1, { roughness: 0.2, metalness: 0.9, shine: true, side: THREE.DoubleSide }), k * Wd * 0.27, classic ? 0.155 : 0.225, rz(0.4) + (classic ? 0.01 : 0.06)), i = add(new THREE.CircleGeometry(0.04, 16), black, k * Wd * 0.27, classic ? 0.155 : 0.225, rz(0.4) - 0.07); ex.rotation.x = Math.PI / 2; i.rotation.y = Math.PI; }
   for (const k of [-1, 1]) {
     const mz = cab[0][0] - 0.3, mx = halfAt(belt) + (open ? 0.1 : 0.12), my = belt + 0.1, cap = add(roundBox(0.21, 0.125, 0.12, classic ? 0.03 : 0.05), classic ? rib : coat, k * mx, my, mz); cap.rotation.y = k * -0.22; box(0.12, 0.04, 0.07, black, k * (mx - 0.09), my - 0.065, mz); const gl = box(0.17, 0.09, 0.01, mat(0x9fb0bb, { roughness: 0.04, metalness: 0.9, shine: true }), k * (mx - 0.012), my, mz - 0.06); gl.rotation.y = k * -0.22;
-    for (const z of open ? [doorR] : [doorR, doorE + 0.13]) { const hy = open ? 0.865 : 0.85, hx = shape(X, hy, z)[0]; if (open) { const e = add(ball(0.012, 0.03, 0.085, 0, 0, 0, 16), newer ? coat : black, k * (hx + 0.002), hy, z + 0.17); e.rotation.z = k * 0.1; } else { box(0.014, 0.05, 0.16, black, k * (hx + 0.002), hy, z + 0.15); box(0.026, 0.026, 0.15, wagon ? rib : coat, k * (hx + 0.012), hy + 0.008, z + 0.15); } }
+    for (const z of open ? [doorR] : [doorR, doorE + 0.13]) { const hy = open ? 0.865 : 0.85, hx = shape(X, hy, z)[0]; if (open) { const e = add(ball(0.012, 0.03, 0.085, 0, 0, 0, 16), newer ? coat : black, k * (hx + 0.002), hy, z + 0.17); e.rotation.z = k * 0.1; } else { box(0.014, 0.05, 0.16, black, k * (hx + 0.002), hy, z + 0.15); box(0.026, 0.026, 0.15, cross ? coat : rib, k * (hx + 0.012), hy + 0.008, z + 0.15); } }
     box(0.012, 0.035, 0.06, amber, k * (shape(X, 0.69, P.wf - R - 0.17)[0] + 0.003), 0.69, P.wf - R - 0.17 + (open ? 0.05 : 0.02));
   }
 }
@@ -3524,7 +3537,8 @@ function makeCar(def, label, extraljus = false) {
   const halfAt = (y) => Wd / 2 * (1 - bodyPinch(y));
 
   // the glasshouse, the roof on top and the pillars round the windows
-  const cabW = halfAt(belt) * 2 - 0.12, cabPinch = round ? 0.22 : 0.12;
+  // (flush: [how much narrower than the body, how far drawn in towards the roof], for a car with straight sides and no shoulders)
+  const cabW = halfAt(belt) * 2 - (P.flush ? P.flush[0] : 0.12), cabPinch = P.flush ? P.flush[1] : round ? 0.22 : 0.12;
   const cp = (y) => cabPinch * smooth((y - belt) / (roofY - belt));
   // an open car (shape open: a convertible with its hood down) has only its windscreen; cab still gives the
   // outline the seats, mirrors and extras are placed by
