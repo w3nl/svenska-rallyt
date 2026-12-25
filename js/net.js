@@ -11,7 +11,11 @@
 //                                  sent on joining, to every newcomer, when you change car, track or role and when
 //                                  you go back to the menu. While racing also the race's grid and how many seconds ago
 //                                  it started, so who lost the connection just as it started still gets in (missedStart())
-//   pos   {x, z, h, v, s, l, i, f, r, lv} 15 times a second while racing: position, lap, finished, race and its level
+//   pos   {x, z, h, v, s, l, i, f, r, lv, d} 15 times a second while racing: position, lap, finished, race and its level,
+//                                  and how dirty the car is (d, 0 to 100 percent)
+//   wear  {r, m, d}                your car's damage in race r, whole every time: m [front, rear, left, right, glass, the four
+//                                  tyres] and every dent d [[lx, lz, nx, nz, depth], ...] in the order they came; sent after a
+//                                  hit and to who joins (each player once their line is free), so everyone sees your car as bent as you do
 //   start {level, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
 //   done  {total, best, r}         finished all laps of race r (pos also carries r); sent again to who comes back after a lost connection
 //   knock {i, x, z, vx, vz, w, r, lv} you knocked obstacle number i (standing at x, z) over in race r on level lv:
@@ -40,7 +44,7 @@ const RELAYS = [
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
 const NET_PROTO = 25; // 24: before the pastures, the Christmas market and the ice rink got fences (other obstacles); 23: the land beside a jump lies as high as the road again; 22: four-wheel drive pulls and holds better on loose ground, two more cars; 21: Trollhättan has a town and a factory: other obstacles; 20: off the road cars go faster than in 19 (OFF_DRAG) and the land has an edge (edgeAt()); 19: forests and wildlife crossings: other obstacles (knocks are shared by number), the car turns round its rear axle
 
-const NET = { room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "", began: "", startAt: 0, tries: 0 };
+const NET = { wear: null, room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "", began: "", startAt: 0, tries: 0 };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
 // A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
@@ -50,6 +54,8 @@ const LATE_START = 30;
 // A player this many bytes behind (a slow line) skips positions until they have caught up: old positions waiting in
 // line would only make the cars lag and jump.
 const POS_BACKLOG = 3000;
+// At most this many dents are sent, so the message stays small: with more, the lightest one is left out.
+const WEAR_MAX = 60;
 
 function netStatus(text) { NET.status = text; if (typeof onNetChange === "function") onNetChange(); }
 
@@ -110,6 +116,27 @@ function sendPos(d) {
   let peers = {}; try { peers = NET.room.getPeers(); } catch (_) {}
   const ids = Object.keys(peers), free = ids.filter((id) => backlog(id, peers) <= POS_BACKLOG);
   if (free.length === ids.length) netSend("pos", d); else for (const id of free) NET.send.pos(d, id);
+  // your damage as it is now, to who keeps up and does not have it yet: who is behind gets only the latest, later on
+  if (NET.wear) for (const id of free) if (!NET.wear.got.has(id)) { NET.wear.got.add(id); NET.send.wear(myWear(), id); }
+}
+// A hit bent your car in a race of the room: keep it for the others (beginRace() empties it). A copy of its own, because
+// the car on your screen can be built again, whole, while the race is still on for the others (winLamps()).
+function shareWear(dents, dmg) {
+  if (!NET.room || !NET.race) return;
+  const w = NET.wear || (NET.wear = { dents: [], got: new Set() }), r = (n) => Math.round(n * 1000) / 1000;
+  for (const d of dents) {
+    w.dents.push([d.lx, d.lz, d.nx, d.nz, d.d].map(r));
+    if (w.dents.length > WEAR_MAX) w.dents.splice(w.dents.reduce((a, x, i) => (x[4] <= w.dents[a][4] ? i : a), 0), 1);
+  }
+  w.dmg = [dmg.f, dmg.r, dmg.l, dmg.rt, dmg.glass, ...dmg.tyre].map(r); w.got.clear();
+}
+function myWear() { return { r: NET.race, m: NET.wear.dmg, d: NET.wear.dents.slice() }; } // (a copy: it may be sent only after the next hit)
+// another player's damage as it came in, checked: { r, dmg, dents } as st.dmg and st.dents, or null when it makes no sense
+function readWear(d) {
+  const nums = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every((v) => typeof v === "number" && v >= lo && v <= hi);
+  if (!d || !raceKey(d.r) || !nums(d.m, 9, 0, 1000) || !Array.isArray(d.d) || d.d.length > WEAR_MAX || !d.d.every((x) => nums(x, 5, -10, 10) && x[4] >= 0)) return null;
+  const [f, r, l, rt, glass, ...tyre] = d.m, one = (v) => Math.min(1, v), dir = (v) => Math.max(-1, Math.min(1, v));
+  return { r: d.r, dmg: { f: one(f), r: one(r), l: one(l), rt: one(rt), glass, tyre }, dents: d.d.map(([lx, lz, nx, nz, k]) => ({ lx, lz, nx: dir(nx), nz: dir(nz), d: one(k) })) };
 }
 
 
@@ -223,7 +250,7 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     NET.send[name] = (data, to) => Promise.resolve(a.send(data, to ? { target: to } : undefined)).catch(() => {});
     return (fn) => a.onMessage((d, from) => fn(d, from && from.peerId));
   };
-  const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done"), getKnock = act("knock");
+  const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done"), getKnock = act("knock"), getWear = act("wear");
 
   room.onPeerJoin(({ peerId: id }) => {
     NET.peers[id] = NET.peers[id] || { id, cur: null };
@@ -231,6 +258,7 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     NET.send.hello(myHello(), id); netStatus("");
     // back after a lost connection: your finish may have been lost with it (someone new ignores it)
     if (NET.mine && NET.res) NET.send.done({ ...NET.mine, r: NET.res }, id);
+    if (NET.wear) NET.wear.got.delete(id); // and how bent your car is, with the next position
     setTimeout(() => netStatus(""), SYNC_WAIT + 50);
   });
   // someone who was in the room leaves: say so for a few seconds (searchNote() in main.js)
@@ -272,13 +300,14 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.f ? "" : r; p.seenAt = performance.now();
-    p.cur = { x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, lv: Object.prototype.hasOwnProperty.call(LEVELS, d.lv) ? d.lv : "", t: performance.now() };
+    p.cur = { d: fin(d.d, 100) ? Math.max(0, d.d) / 100 : 0, x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, lv: Object.prototype.hasOwnProperty.call(LEVELS, d.lv) ? d.lv : "", t: performance.now() };
   });
   getStart((d) => {
     if (!d || !Object.prototype.hasOwnProperty.call(LEVELS, d.level) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
     remoteStart(d.level, d.order.map(String), d.id);
   });
   getKnock(onKnock);
+  getWear((d, id) => { const p = NET.peers[id], w = p && readWear(d); if (w) p.wear = w; });
   getDone((d, id) => {
     const r = String(d.r || "");
     const p = NET.peers[id]; if (!p || !d || !r || r !== NET.res) return; // results of the race we drove or watched last
@@ -344,12 +373,27 @@ function ghostMesh(p) {
   scene.add(p.mesh.group);
 }
 
+// Bends another player's car as theirs is in race `race`; whole again in the menu ("") and in the next race. Their
+// list normally only grows during a race, so only the new dents are pressed in; when one was left out (WEAR_MAX), or the
+// car was built again (ghostMesh()), it gets them all.
+function wearGhost(p, race) {
+  const m = p.mesh, w = race && p.wear && p.wear.r === race ? p.wear : null, was = m.worn || null;
+  if (w === was) return;
+  const same = (a, b) => b && a.lx === b.lx && a.lz === b.lz && a.nx === b.nx && a.nz === b.nz && a.d === b.d;
+  const done = w && was && was.r === w.r && was.dents.every((d, i) => same(d, w.dents[i])) ? was.dents.length : 0;
+  if (was && !done) dentCar(m, [], null, true);
+  if (w) dentCar(m, w.dents.slice(done), w.dmg);
+  const sag = tyreSag(w && w.dmg); m.body.rotation.x = sag.x; m.body.rotation.z = sag.z;
+  m.worn = w;
+}
+
 // Draws the other cars: a little ahead of their last known position, eased so they never jump.
 function stepGhosts(dt) {
   const now = performance.now();
   for (const id in NET.peers) {
     const p = NET.peers[id], g = p.mesh && p.mesh.group;
     if (!g) continue;
+    wearGhost(p, mode === "menu" ? "" : NET.watch || NET.race);
     let c = p.cur;
     const live = !!c && mode !== "menu" && c.r === (mode === "watch" ? NET.watch : NET.race) && now - c.t < 3000;
     // no position from this race yet (the countdown, or a moment after the start): they stand in their grid slot;
@@ -363,6 +407,7 @@ function stepGhosts(dt) {
     const show = !!c;
     g.visible = show;
     if (!show) { p.kick = null; continue; }
+    grimeCar(p.mesh, live ? c.d || 0 : 0);
     const age = live ? Math.min(0.25, (now - c.t) / 1000) : 0;
     let tx = c.x + Math.sin(c.h) * c.v * age, tz = c.z + Math.cos(c.h) * c.v * age;
     // a push from our car: the offset it has moved them so far (it evolves in collide.js, in the fixed step)
@@ -374,6 +419,7 @@ function stepGhosts(dt) {
     let dh = c.h - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.rotation.y += dh * k; tiltCar(g, c.i, k);
     p.mesh.wheels[0].rotation.y = p.mesh.wheels[1].rotation.y = c.s * 0.45;
     p.mesh.wheels.forEach((w) => { w.children[0].rotation.x += c.v * dt / 0.42; });
+    if (live && p.mesh.worn && Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z) < WEAR_FAR) wearPuffs(g.position, g.rotation.y, CARS[p.car], p.mesh.worn.dmg, c.v, dt);
   }
 }
 // where a player stands on the starting grid, standing still

@@ -65,7 +65,7 @@ And for the levels there are:
 - **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.
 
 - **Natural collisions** with each thing's own weight, bounce and spin: `js/collide.js`.
-- **Damage that shows** (dents, broken lamps and glass, flat tyres), mud in summer and snow in winter: `dentCar()`, `grimeCar()` in `js/world.js`.
+- **Damage that shows** (dents, broken lamps and glass, flat tyres), mud in summer and snow in winter: `dentCar()`, `grimeCar()`; in a room on everyone's car (`wearGhost()` in `js/net.js`).
 - **Four-wheel drive** (`awd`) for Järv and the two tall estates, *Bäver* and *Hermelin*: more pull and hold on loose ground.
 - **Gear changes you can hear**, a turbo's whistle, tyre noise per surface: `js/audio.js`.
 - **Lights at night**: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`.
