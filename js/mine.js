@@ -29,7 +29,7 @@ function pitColour(c, x, z, y, n) {
 // heaps that glow and smoke
 function* placeMine(keep, sm, add) {
   const P = T.pit, r = ownRnd(T.seed + 5), lamps = [], stones = [], boulders = [];
-  life.smoke = [];
+  life.smoke = life.smoke || [];
   const box = (g, w, h, l, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); g.add(o); return o; };
   for (let i = 0; i < M; i++) {
     if (i % 200 === 0) yield;

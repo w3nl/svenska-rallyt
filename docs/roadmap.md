@@ -1,0 +1,54 @@
+# Roadmap: improving the game step by step
+
+The order in which we add things from `docs/ideas.md`. That file says what an idea is; this one says when, and in which small steps. Change the order whenever the owner wants something else first.
+
+## How we work
+
+- **One step is one pull request**: something you can see or feel in the game, that stands on its own and can be merged without the next one.
+- **Look, build, look again**: pictures of the same places before and after, in summer, winter and at night, then a round of play on a phone and a computer.
+- **Every step keeps the game quick and fair**: nothing new that depends on `rnd()` or on a setting for its obstacles, small things are hidden in the distance, a test for each new rule.
+- **After each step** the owner plays it and says what comes next; the step moves to *Done* and its idea to *Built* in `docs/ideas.md`.
+
+Size: S is a small change, M a normal pull request, L more than one part of the game at once.
+
+## Round 1: a country where people live
+
+| Step | What | Size |
+|---|---|---|
+| 1 ✓ | **Homes at the cottages**: drive and car, garden, letterbox, wood stack, who lives there (`js/homes.js`) | M |
+| 2 | **Houses that differ**: more colours, a glass porch, an extension, a garage or carport, a playhouse; per region (Gotland's limestone, the north's low timber houses) | M |
+| 3 | **Villages and farms lived in**: gardens, bicycles, nets and lobster pots in Bohuslän, tractors and milk churns on the farms, benches and shop signs in the towns | M |
+| 4 | **People at home who do something**: waving from the porch, raking leaves, clearing snow, a cat on the step; lights that go on at dusk | S |
+
+## Round 2: a road that is used
+
+| Step | What | Size |
+|---|---|---|
+| 5 | **Beside the road**: direction signs, kilometre posts, bus shelters, power lines on poles, side roads that lead somewhere | M |
+| 6 | **Rally day**: service tents, marshals in vests, parked cars and camper vans at the crowds, tape and boards at the stage's start and finish | M |
+| 7 | **Puddles and wet roads** that splash and pull at the wheel, tyre tracks that stay in snow and gravel | M |
+
+## Round 3: driving
+
+| Step | What | Size |
+|---|---|---|
+| 8 | **More from the co-driver**: his voice in the Android app, distances, "tightens" and "don't cut" | M |
+| 9 | **Opponents with a character**, engines you hear beside you, dents where you hit them | M |
+| 10 | **More for the garage**: gears, springs, horn, number roundels | M |
+
+## Round 4: new places and cars
+
+| Step | What | Size |
+|---|---|---|
+| 11 | ***Ripa*, the electric fastback**, with the engine type without gears that two more cars can use | M |
+| 12 | **Riksgränsen under the midnight sun**, a new stage with high walls of snow | L |
+| 13 | **Fill a room with opponents**, and race a friend's ghost | L |
+
+After round 1 one step from each of the other rounds by turns works well too: that way there is something new to drive, to see and to race against every time.
+
+## Done
+
+- **The co-driver**: an arrow and a voice that call the road ahead (`js/codriver.js`).
+- **Animals, the Christmas market, the tram that rides, dogs with their people** (`js/animals.js`, `js/city.js`).
+- **Bridges with planks or paving slabs** instead of a verge.
+- **Step 1**, the homes at the cottages.

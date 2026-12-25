@@ -297,3 +297,7 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **An instanced mesh's `count` is what is in the picture, not how many there are.** `sight.js` refills it with only what the camera sees, so
   the Bohuslän test counted 1 or 26 of the villages' houses, just as the camera stood, after passing by luck for days. Read
   `userData.all` for the whole number.
+- **A strip in another colour is still a verge.** The bridges carried the gravel verge on in brown or grey, and it kept looking like gravel.
+  Stop the strip at the bridge and lay what belongs there, on the road's slope (level pieces make steps on a steep bridge).
+- **Beside the road means beside every bend of it.** A yard laid out as a rectangle beside one point of the road got a fence, a snowbank and
+  a crowd through it where the road bent. Ask how far each corner is from the road (`roadDist()`), and let what runs along the road ask the yard.

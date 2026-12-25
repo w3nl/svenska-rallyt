@@ -858,7 +858,7 @@ function stepCar(dt) {
   // surface: 0 road, 1 verge, 2 terrain, 3 ice
   st.idx = nearest(st.x, st.z, st.idx, 40);
   const s = S[st.idx], lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
-  let surf = lat < W / 2 + 0.3 ? 0 : lat < W / 2 + 3.5 ? 1 : 2;
+  let surf = lat < W / 2 + 0.3 ? 0 : lat < W / 2 + 3.5 ? (bridgeK[st.idx] ? 0 : 1) : 2; // (a bridge has no verge: planks or slabs up to the railing)
   if (T.winter && lakes.some((l) => (l.x - st.x) ** 2 + (l.z - st.z) ** 2 < l.r * l.r)) surf = 3;
   // the frozen big lake: ice everywhere, the ice road over it too (ploughed clear, so a little better than bare ice)
   st.ice = surf < 2 && typeof iceK !== "undefined" && iceK[st.idx] === 1;

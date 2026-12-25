@@ -1,6 +1,6 @@
 # Ideas for Svenska Rallyt
 
-What is still open, what is being worked on, and what is built. Keep it that way: when something is built, move its line from *Open* to *Built* in the same pull request. The lessons from building this game are in `docs/lessons.md`. *(from Timmy)* marks an idea or lesson that comes from `w3nl/timmy`.
+What is still open, what is being worked on, and what is built. The order in which we take things on is in `docs/roadmap.md`. Keep it that way: when something is built, move its line from *Open* to *Built* in the same pull request. The lessons from building this game are in `docs/lessons.md`. *(from Timmy)* marks an idea or lesson that comes from `w3nl/timmy`.
 
 Last checked against the code: 25 December 2026. *(next)* marks what we would do first.
 
@@ -43,7 +43,7 @@ And for the levels there are:
 
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
-- **Homes instead of lone houses**: what stands round a house. A footpath to the door, a gravel drive with a car beside the house (one of our own cars), a garden with a hedge or fence, flower beds, apple trees and a flagpole, a swing, a wood stack, a letterbox by the road, washing on the line; in winter a cleared path, a snow shovel and light in the windows. For the cottages (`house()`), the farms and the edge of the villages; drawn as instances, in a few plans that differ per region. *(the owner's idea)*
+- **More homes**: the farms and villages are still bare (steps 2 to 4 in `docs/roadmap.md`).
 - **Puddles** that splash and pull at the wheel in the rain.
 
 ### Racing together
@@ -102,6 +102,7 @@ And for the levels there are:
 - **Rain and a misty, overcast dusk**: `rain`, `overcast`.
 - **More animals**: foxes, hares, rabbits, deer, boar, lynxes, wolves, bears, cranes, cows, horses and goats in their fields, swans, seals and gulls: `js/animals.js`.
 - **People who go about**: a busy Christmas market with a straw goat, skaters on an ice rink, dancers round the midsummer pole: `ringWalk()`, `marketFolk()`, `iceRink()`.
+- **Homes instead of lone houses**: a drive with one of our own cars, a garden with who lives there, a letterbox, a wood stack, and in winter snow lanterns and smoke from the chimney: `js/homes.js`. *(the owner's idea)*
 - **Real Swedish forest and wildlife**: deep woods, moose and reindeer that cross behind a warning sign and run from a car: `forest`, `crosser()`, `stepFlight()`.
 
 ### Racing together
