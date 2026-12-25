@@ -187,7 +187,8 @@ function collideStep(dt) {
     }
   }
   // the other players' cars: both share the momentum by their masses; each side moves itself half the overlap
-  for (const id in NET.peers) {
+  // (while watching your own car is not there: nobody bumps into it)
+  if (mode !== "watch") for (const id in NET.peers) {
     const p = NET.peers[id], g = p.mesh && p.mesh.group;
     if (!g || !g.visible || !p.cur) continue;
     const oc = CARS[p.car] || CARS[0], ob = carBody(oc);
@@ -205,8 +206,9 @@ function collideStep(dt) {
       p.kick = { vx: k.vx - ct.nx * j / ob.m, vz: k.vz - ct.nz * j / ob.m, ox: k.ox || 0, oz: k.oz || 0, t: performance.now() };
     }
   }
-  // the opponents (rivals.js) in the same way, but these are here: they take their half of it at once
-  for (const r of RIVALS) {
+  // the opponents (rivals.js) in the same way, but these are here: they take their half of it at once (one that another
+  // player drives, too: bumpRival() tells them)
+  if (mode !== "watch") for (const r of RIVALS) {
     const ob = carBody(r.def), dx = r.x - st.x, dz = r.z - st.z, rr = body.a + ob.a + 0.5;
     if (dx * dx + dz * dz > rr * rr || Math.abs(r.y - st.y) > 1.6) continue; // (one may fly over the other on a jump)
     const ct = contactBox(st.x, st.z, st.h, body.a, body.b, r.x, r.z, r.h, ob.a, ob.b);
@@ -215,7 +217,11 @@ function collideStep(dt) {
     st.x += ct.nx * half; st.z += ct.nz * half;
     const ax = ct.px - r.x, az = ct.pz - r.z; // a blow off its middle turns it
     bumpRival(r, -ct.nx * j / ob.m, -ct.nz * j / ob.m, -ct.nx * half, -ct.nz * half, -(az * ct.nx - ax * ct.nz) * j / ob.I);
-    if (j > 0) note(j, "metal", ct, MATERIAL.car);
+    if (j > 0) {
+      note(j, "metal", ct, MATERIAL.car);
+      const mark = hitMark(j / ob.m, MATERIAL.car.dmg, { px: ct.px, pz: ct.pz, nx: -ct.nx, nz: -ct.nz }, r, r.def.soft || 1); // (a sturdy one bends less, as yours does)
+      if (mark) { bendRival(r, mark); if (netOn()) tellDent(r, mark); }
+    }
   }
   stepKicks(dt);
   stepShoves(dt);
@@ -325,26 +331,37 @@ function stepFlight(dt) {
 const DMG_SOFT = 3, DMG_SCALE = 30, DMG_HIT = 0.6, DMG_POWER = 0.45;
 const GLASS_CRACK = 0.25, GLASS_BREAK = 0.6, TYRE_FLAT = 0.3;
 function damage(dv, hard, ct, body) {
-  if (!st.dmg || dv <= DMG_SOFT || !hard) return 0;
-  const d = Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard * (C.soft || 1)) * hardness().hurt; // (the stronger body: garage.js; the difficulty: settings.js)
-  // where on the car: front, rear, left or right, by the point of contact in the car's own frame
-  const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = Math.cos(st.h), rz = -Math.sin(st.h);
-  const dx = ct.px - st.x, dz = ct.pz - st.z, lz = dx * fx + dz * fz, lx = dx * rx + dz * rz;
-  const zone = Math.abs(lz) / body.a > Math.abs(lx) / body.b ? (lz > 0 ? "f" : "r") : (lx > 0 ? "l" : "rt"); // the car's own +x is its left
-  st.dmg[zone] = Math.min(1, st.dmg[zone] + d);
-  // the dent, where it was hit (drawn: dentCar() in world.js), pushed in along the hit
+  const hit = st.dmg ? hitMark(dv, hard, ct, st, C.soft || 1, hardness().hurt) : null; // (the stronger body: garage.js; the difficulty: settings.js)
+  if (!hit) return 0;
   st.dents = st.dents || [];
-  st.dents.push({ lx, lz, nx: ct.nx * rx + ct.nz * rz, nz: ct.nx * fx + ct.nz * fz, d, zone });
+  bend(st.dmg, st.dents, hit, C, body);
+  return hit.d;
+}
+function newDamage() { return { f: 0, r: 0, l: 0, rt: 0, glass: 0, tyre: [0, 0, 0, 0] }; }
+// Where a hit landed on the car standing at `at` (x, z, h) and how deep, in the car's own frame; null when it is too light
+// to leave a mark. ct's normal points into this car.
+function hitMark(dv, hard, ct, at, soft = 1, hurt = 1) {
+  if (dv <= DMG_SOFT || !hard) return null;
+  const fx = Math.sin(at.h), fz = Math.cos(at.h), rx = Math.cos(at.h), rz = -Math.sin(at.h), dx = ct.px - at.x, dz = ct.pz - at.z;
+  return { lx: dx * rx + dz * rz, lz: dx * fx + dz * fz, nx: ct.nx * rx + ct.nz * rz, nz: ct.nx * fx + ct.nz * fz, d: Math.min(DMG_HIT, (dv - DMG_SOFT) / DMG_SCALE * hard * soft) * hurt };
+}
+// adds a hit to a car's damage (as st.dmg) and to its list of dents still to be drawn; yours and an opponent's
+function bend(dmg, dents, hit, def, body = carBody(def)) {
+  const { lx, lz, d } = hit;
+  // where on the car: front, rear, left or right, by the point of contact in the car's own frame
+  const zone = Math.abs(lz) / body.a > Math.abs(lx) / body.b ? (lz > 0 ? "f" : "r") : (lx > 0 ? "l" : "rt"); // the car's own +x is its left
+  dmg[zone] = Math.min(1, dmg[zone] + d);
+  // the dent, where it was hit (drawn: dentCar() in world.js), pushed in along the hit
+  dents.push({ ...hit, zone });
   // every hard hit shakes the glass, a hit on the side most (the side windows are right there)
-  st.dmg.glass = (st.dmg.glass || 0) + d * (zone === "l" || zone === "rt" ? 1 : 0.7);
+  dmg.glass = (dmg.glass || 0) + d * (zone === "l" || zone === "rt" ? 1 : 0.7);
   // the tyres near the hit: a blow on a wheel bursts it
-  const tyre = st.dmg.tyre = st.dmg.tyre || [0, 0, 0, 0];
-  const S2 = C.shape || {}, wx = C.wid / 2 - 0.16;
+  const tyre = dmg.tyre = dmg.tyre || [0, 0, 0, 0];
+  const S2 = def.shape || {}, wx = def.wid / 2 - 0.16;
   [[-wx, S2.wf], [wx, S2.wf], [-wx, S2.wr], [wx, S2.wr]].forEach(([x, z], w) => {
     const r = Math.hypot(lx - x, lz - (z || 0));
     if (r < 1.2) tyre[w] += d * 2.5 * (1 - r / 1.2);
   });
-  return d;
 }
 
 // ---------- things you knock over ----------

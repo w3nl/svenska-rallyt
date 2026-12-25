@@ -16,7 +16,10 @@
 //   wear  {r, m, d}                your car's damage in race r, whole every time: m [front, rear, left, right, glass, the four
 //                                  tyres] and every dent d [[lx, lz, nx, nz, depth], ...] in the order they came; sent after a
 //                                  hit and to who joins (each player once their line is free), so everyone sees your car as bent as you do
-//   start {level, order, id}       someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track
+//   start {level, order, id, bots} someone pressed Start: race `id` ("epoch:starter", see raceKey() in main.js) on that track;
+//                                  bots: the opponents that fill up the grid, if any (fill.js, also in hello while racing)
+//   bots {r, c}                    15 times a second from the one player who drives those opponents: where each of them is
+//   bump {r, i, m, d}              you hit opponent i: the push for who drives it (m), and the dents for everyone (d)
 //   done  {total, best, r}         finished all laps of race r (pos also carries r); sent again to who comes back after a lost connection
 //   knock {i, x, z, vx, vz, w, r, lv} you knocked obstacle number i (standing at x, z) over in race r on level lv:
 //                                  it flies off at vx, vz with your car's spin w, the same on every screen
@@ -42,9 +45,9 @@ const RELAYS = [
 // The version of the messages below. It is part of the room's name, so a tab still running an older game (with
 // other rules for starts and levels) lands in another room and never mixes with this one; reloading fetches the
 // new game. Raise it whenever a message or the rules around it change in a way older games would get wrong.
-const NET_PROTO = 33; // 33: another car (Groda); 32: two more cars (Igelkott, Grävling); 31: verandas at the cottages and tractors that plough (other obstacles); 30: shops, machines and fishing gear in the towns, villages and farms, and lanes to the farms (other obstacles); 29: glass porches, extensions, garages and carports at the cottages (other obstacles); 28: the cottages have gardens, cars and letterboxes (other obstacles); 27: beside the road a bridge has planks or slabs, which grip as the road does; 26: the pastures, the Christmas market and the ice rink have fences and the tram rides (other obstacles); 25: one more car (Kungsfiskare); 23: the land beside a jump lies as high as the road again; 22: four-wheel drive pulls and holds better on loose ground, two more cars; 21: Trollhättan has a town and a factory: other obstacles; 20: off the road cars go faster than in 19 (OFF_DRAG) and the land has an edge (edgeAt()); 19: forests and wildlife crossings: other obstacles (knocks are shared by number), the car turns round its rear axle
+const NET_PROTO = 34; // 34: the host can fill up the grid with opponents, whom one player drives for all (bots, bump); 33: another car (Groda); 32: two more cars (Igelkott, Grävling); 31: verandas at the cottages and tractors that plough (other obstacles); 30: shops, machines and fishing gear in the towns, villages and farms, and lanes to the farms (other obstacles); 29: glass porches, extensions, garages and carports at the cottages (other obstacles); 28: the cottages have gardens, cars and letterboxes (other obstacles); 27: beside the road a bridge has planks or slabs, which grip as the road does; 26: the pastures, the Christmas market and the ice rink have fences and the tram rides (other obstacles); 25: one more car (Kungsfiskare); 23: the land beside a jump lies as high as the road again; 22: four-wheel drive pulls and holds better on loose ground, two more cars; 21: Trollhättan has a town and a factory: other obstacles; 20: off the road cars go faster than in 19 (OFF_DRAG) and the land has an edge (edgeAt()); 19: forests and wildlife crossings: other obstacles (knocks are shared by number), the car turns round its rear axle
 
-const NET = { wear: null, room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "", began: "", startAt: 0, tries: 0 };
+const NET = { wear: null, bots: null, room: null, code: "", host: false, role: "race", order: [], res: "", mine: null, pend: null, selfId: "", peers: {}, send: {}, status: "", results: {}, race: "", top: "", epoch: 0, joinedAt: 0, peerAt: 0, watch: "", began: "", startAt: 0, tries: 0 };
 // After joining a room, or after someone joins, give the hellos a moment before Start for everyone works.
 const SYNC_WAIT = 1500;
 // A player who sent nothing for this long no longer counts as racing (closed the tab, lost the connection).
@@ -67,8 +70,8 @@ function newRoomCode() {
 
 // hello also tells whether you are racing, and which race
 function myHello() {
-  const d = { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION, xl: extraljus(), up: myLooks() };
-  if (d.rr && NET.order.length) { d.grid = NET.order; d.ago = (performance.now() - NET.startAt) / 1000; }
+  const d = { name: playerName(), car: carI, level, r: NET.race, rr: racingNow(), host: NET.host, role: NET.role, v: GAME_VERSION, xl: extraljus(), up: myLooks(), fill: SETTINGS.roomFill };
+  if (d.rr && NET.order.length) { d.grid = NET.order; d.ago = (performance.now() - NET.startAt) / 1000; if (NET.bots) d.bots = botsToSend(NET.bots); }
   return d;
 }
 
@@ -110,12 +113,18 @@ function backlog(id, peers) {
   const c = peers[id] && peers[id].connection && CHANNEL.get(peers[id].connection);
   return c ? c.bufferedAmount : 0;
 }
-// your position to everyone who keeps up; who is behind gets the next one once their line is free
-function sendPos(d) {
-  if (!NET.room || !NET.send.pos) return;
+// something that is soon out of date, to everyone who keeps up; who is behind gets the next one once their line is free.
+// Returns who got it.
+function sendFree(name, d) {
   let peers = {}; try { peers = NET.room.getPeers(); } catch (_) {}
   const ids = Object.keys(peers), free = ids.filter((id) => backlog(id, peers) <= POS_BACKLOG);
-  if (free.length === ids.length) netSend("pos", d); else for (const id of free) NET.send.pos(d, id);
+  if (free.length === ids.length) netSend(name, d); else for (const id of free) NET.send[name](d, id);
+  return free;
+}
+// your position
+function sendPos(d) {
+  if (!NET.room || !NET.send.pos) return;
+  const free = sendFree("pos", d);
   // your damage as it is now, to who keeps up and does not have it yet: who is behind gets only the latest, later on
   if (NET.wear) for (const id of free) if (!NET.wear.got.has(id)) { NET.wear.got.add(id); NET.send.wear(myWear(), id); }
 }
@@ -250,7 +259,7 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     NET.send[name] = (data, to) => Promise.resolve(a.send(data, to ? { target: to } : undefined)).catch(() => {});
     return (fn) => a.onMessage((d, from) => fn(d, from && from.peerId));
   };
-  const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done"), getKnock = act("knock"), getWear = act("wear");
+  const getHello = act("hello"), getPos = act("pos"), getStart = act("start"), getDone = act("done"), getKnock = act("knock"), getWear = act("wear"), getBots = act("bots"), getBump = act("bump");
 
   room.onPeerJoin(({ peerId: id }) => {
     NET.peers[id] = NET.peers[id] || { id, cur: null };
@@ -286,11 +295,14 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     if (p.car !== car || p.name !== name || p.xl !== xl || p.look !== look || !p.mesh) { p.car = car; p.name = name; p.xl = xl; p.up = up; p.look = look; ghostMesh(p); }
     p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true; p.role = d.role === "watch" ? "watch" : "race";
     p.v = Number.isInteger(d.v) && d.v > 0 && d.v < 1e6 ? d.v : 0; // 0: a game from before hello carried its version
+    p.fill = ROOM_FILL.includes(d.fill) ? d.fill : 0;
     p.hello = true; p.seenAt = performance.now();
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.rr === true ? r : "";
-    if (p.racing && p.level && Array.isArray(d.grid) && d.grid.length <= 32 && fin(d.ago, LATE_START) && d.ago >= 0) missedStart(p.level, d.grid.map(String), r, d.ago);
+    const grid = p.racing && Array.isArray(d.grid) && d.grid.length <= 32 ? d.grid.map(String) : null;
+    p.bots = grid && readBots(d.bots, grid);
+    if (grid && p.level && fin(d.ago, LATE_START) && d.ago >= 0) missedStart(p.level, grid, r, d.ago, p.bots);
     followLeader();
     netStatus("");
   });
@@ -304,9 +316,10 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
   });
   getStart((d) => {
     if (!d || !Object.prototype.hasOwnProperty.call(LEVELS, d.level) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
-    remoteStart(d.level, d.order.map(String), d.id);
+    const order = d.order.map(String);
+    remoteStart(d.level, order, d.id, readBots(d.bots, order));
   });
-  getKnock(onKnock);
+  getKnock(onKnock); getBots(onBots); getBump(onBump);
   getWear((d, id) => { const p = NET.peers[id], w = p && readWear(d); if (w) p.wear = w; });
   getDone((d, id) => {
     const r = String(d.r || "");
@@ -324,7 +337,7 @@ function netLeave() {
   const was = NET.room || NET.joining; NET.joining = null; NET.tries++;
   if (was) { try { NET.leaving = Promise.resolve(was.leave()).catch(() => {}); } catch (_) {} }
   for (const id in NET.peers) removePeer(id);
-  NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.pend = null; NET.race = ""; NET.top = ""; NET.epoch = 0;
+  NET.room = null; NET.code = ""; NET.host = false; NET.order = []; NET.bots = null; NET.send = {}; NET.peers = {}; NET.results = {}; NET.res = ""; NET.mine = null; NET.pend = null; NET.race = ""; NET.top = ""; NET.epoch = 0;
   try { history.replaceState(null, "", location.pathname); } catch (_) {}
   netStatus("");
 }

@@ -90,11 +90,11 @@ test("they never run into a parked car and never stay behind it, however they co
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0; const rnd = Math.random, out = [];
     CARS.length = CARS.findIndex((c) => c.name === "Hermelin") + 1; // the cars of then: every car more shifts the random numbers, and these seeds would be other races
-    for (const seed of [4, 11, 101, 202, 208]) { // these went wrong once: crossing over right behind it, and standing too close to steer out
+    for (const seed of [4, 11, 74, 101, 202, 208]) { // these went wrong once: crossing over right behind it, and standing too close to steer out
       let a = seed * 7919 + 1; Math.random = () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296; for (let i = 0; i < 5; i++) Math.random();
       startRace(true); run(60 * 5); const road = rivalRoad(); place(150, 0); let hit = 0;
       RIVALS.forEach((q, k) => { q.s = road.len[90 - k * 5]; q.d = 0; q.v = 18; });
-      run(60 * 16, () => { hit = Math.max(hit, Math.hypot(st.vx, st.vz)); });
+      run(60 * 18, () => { hit = Math.max(hit, Math.hypot(st.vx, st.vz)); });
       out.push([seed, hit < 0.5, RIVALS.every((q) => q.i > 155)]); toMenu();
     }
     // one that stands right behind it backs up and drives round
@@ -107,7 +107,7 @@ test("they never run into a parked car and never stay behind it, however they co
     const across = [tail(2.2) > -0.1, tail(6) < -1];
     Math.random = rnd; return { out, alone, across };
   });
-  expect(r).toEqual({ out: [4, 11, 101, 202, 208].map((s) => [s, true, true]), alone: [true, true, true], across: [true, true] });
+  expect(r).toEqual({ out: [4, 11, 74, 101, 202, 208].map((s) => [s, true, true]), alone: [true, true, true], across: [true, true] });
 });
 
 for (const [level, secs] of [["smaland", 60], ["torsby", 60], ["bohuslan", 60], ["stockholm", 60]])
@@ -237,10 +237,10 @@ test("another difficulty in a paused race goes for the opponents and for your ow
   await seed(page, { settings: on("hard") });
   const r = await page.evaluate(() => {
     startRace(true); run(5 * 60); pause(); openSettings("pauseCard");
-    const look = () => ({ pull: RIVALS[0].pull / RIVALS[0].edge, slip: RIVALS[0].slip, top: Math.max(...RIVALS[0].vb), hurt: hardness().hurt });
+    const look = () => ({ pull: RIVALS[0].pull / RIVALS[0].edge / RIVALS[0].char.pull, slip: RIVALS[0].slip / RIVALS[0].char.slip, top: Math.max(...RIVALS[0].vb), hurt: hardness().hurt });
     const hard = look(); document.querySelector('#setDiff [data-diff="easy"]').click(); return { hard, easy: look(), D: DIFFICULTY };
   });
-  for (const k of ["hard", "easy"]) { expect(r[k].pull).toBeCloseTo(r.D[k].pull, 5); expect(r[k].slip).toBe(r.D[k].slip); expect(r[k].hurt).toBe(r.D[k].hurt); }
+  for (const k of ["hard", "easy"]) { expect(r[k].pull).toBeCloseTo(r.D[k].pull, 5); expect(r[k].slip).toBeCloseTo(r.D[k].slip, 5); expect(r[k].hurt).toBe(r.D[k].hurt); }
 });
 
 test("what you bought in the garage is your advantage: the opponents do not get faster with you", async ({ page }) => {
@@ -251,4 +251,78 @@ test("what you bought in the garage is your advantage: the opponents do not get 
     C = { ...C, kmh: C.kmh + 60, t100: C.t100 / 2, grip: C.grip * 2 }; const after = look(); C = mine; return { before, after, own };
   });
   expect(r.after).toEqual(r.before); expect(r.own).toBe(false);
+});
+
+test("every driver has a character of their own, always the same, and a race gets as many kinds as it can", async ({ page }) => {
+  await seed(page, { settings: on("normal", 7) });
+  const r = await page.evaluate(() => {
+    const kinds = []; for (let k = 0; k < 20; k++) kinds.push(new Set(pickRivals(4).map((f) => DRIVERS[f.name])).size);
+    startRace(true); run(5 * 60);
+    const same = RIVALS.every((q) => q.char === CHARACTERS[DRIVERS[q.name]]), all = RIVAL_NAMES.every((n) => CHARACTERS[DRIVERS[n]]);
+    // the stubborn one shuts the door on who comes up behind, the tidy one keeps its line
+    const road = rivalRoad(), q = RIVALS[0], guard = (kind) => {
+      q.char = CHARACTERS[kind]; q.lane = 0; q.s = road.len[60]; q.i = 60; q.d = 0; q.vd = 0; q.v = 20; q.skid = 0;
+      for (let k = 0; k < 90; k++) driveRival(q, [{ s: q.s - 11, d: 3, v: 21, side: 2.15 }], { ...road, kap: new Float64Array(road.n) }, road.lap, 1 / 60);
+      return q.d;
+    };
+    RIVALS.length = 1; const doors = [guard("stubborn"), guard("tidy")];
+    // the quick one is off first
+    const off = (kind) => { q.char = CHARACTERS[kind]; q.off = RIVAL_OFF; q.v = 0; q.s = road.len[60]; for (let k = 0; k < 120; k++) driveRival(q, [], road, road.lap, 1 / 60); return q.v; };
+    return { kinds, same, all, doors, quick: off("quick") / off("tidy"), line: ["nl", "en", "sv"].map((l) => { setLang(l); return driverLine("Astrid"); }) };
+  });
+  for (const n of r.kinds) expect(n).toBe(4);
+  expect(r.same).toBe(true); expect(r.all).toBe(true);
+  expect(r.doors[0]).toBeGreaterThan(1); expect(Math.abs(r.doors[1])).toBeLessThan(0.3);
+  expect(r.quick).toBeGreaterThan(1.1);
+  expect(r.line).toEqual(["🔥 waaghals", "🔥 daredevil", "🔥 våghals"]);
+});
+
+test("a hit bends them where you hit them, only to look at, and the next race has whole cars", async ({ page }) => {
+  await seed(page, { settings: on("normal", 1) });
+  await startAndGo(page);
+  await page.evaluate(installFrameStepper);
+  const r = await page.evaluate(() => {
+    const q = RIVALS[0], road = rivalRoad(); q.wait = 1e9; q.v = 0; q.d = 0; const eng = JSON.stringify(q.eng);
+    place(60); q.i = 64; q.s = road.len[64]; q.spin = q.yaw = 0; rivalAt(q);
+    const shape = () => q.mesh.shell.map((m) => Array.from(m.geometry.attributes.position.array)), was = shape();
+    st.vx = Math.sin(st.h) * 25; st.vz = Math.cos(st.h) * 25; run(60); frames(2);
+    const is = shape(); let deep = 0; is.forEach((a, k) => a.forEach((v, i) => { deep = Math.max(deep, Math.abs(v - was[k][i])); }));
+    const dmg = { ...q.dmg }, same = JSON.stringify(q.eng) === eng; toMenu(); startRace(true);
+    return { dmg, deep, same, next: RIVALS[0].dmg, own: st.dmg.f };
+  });
+  expect(r.dmg.r).toBeGreaterThan(0.05); expect(r.dmg.f).toBe(0); // from behind
+  expect(r.deep).toBeGreaterThan(0.02); expect(r.same).toBe(true);
+  expect(r.next).toEqual({ f: 0, r: 0, l: 0, rt: 0, glass: 0, tyre: [0, 0, 0, 0] });
+});
+
+test("a sturdy car bends less from the same hit, as an opponent too", async ({ page }) => {
+  await seed(page, { settings: on("normal", 1) });
+  await startAndGo(page);
+  const r = await page.evaluate(() => [1, 0.65].map((soft) => {
+    const q = RIVALS[0], road = rivalRoad(); q.def = { ...q.def, soft }; q.dmg = newDamage(); q.wait = 1e9; q.v = q.vd = 0; q.d = 0;
+    place(60); q.i = 64; q.s = road.len[64]; q.spin = q.yaw = 0; rivalAt(q);
+    st.vx = Math.sin(st.h) * 20; st.vz = Math.cos(st.h) * 20; run(20); return q.dmg.r;
+  }));
+  expect(r[0]).toBeGreaterThan(0.05); expect(r[1] / r[0]).toBeCloseTo(0.65, 1);
+});
+
+test("you hear the engines of the nearest two, each from its own side, and nothing in the menu", async ({ page }) => {
+  await seed(page, { settings: on("normal", 3) });
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    unlockAudio(); render(1, 1 / 60);
+    const m = camera.matrixWorld.elements, put = (q, right, ahead) => { q.x = st.x + m[0] * right - m[8] * ahead; q.z = st.z + m[2] * right - m[10] * ahead; q.y = st.y; q.v = 25; };
+    const [a, b, c] = RIVALS; put(a, 3, 0); put(b, -8, 0); put(c, 30, 0);
+    const near = nearEngines(true).map((x) => [x.id, Math.sign(x.pan), x.level]), loud = CV.map((v) => v.level);
+    // coming towards you it sounds higher than going away
+    a.h = Math.atan2(st.x - a.x, st.z - a.z); const to = nearEngines(true)[0].shift; a.h += Math.PI; const from = nearEngines(true)[0].shift;
+    // who stays near keeps its voice
+    const kept = nearCars.slice(); put(b, -2, 0); nearEngines(true); const again = nearCars.slice();
+    put(a, 200, 0); put(b, 200, 0); put(c, 200, 0); nearEngines(true); const far = CV.map((v) => v.level);
+    toMenu(); render(1, 1 / 60); return { near, loud, to, from, kept, again, far, menu: CV.map((v) => v.level) };
+  });
+  expect(r.near.map((x) => x.slice(0, 2))).toEqual([["rival0", 1], ["rival1", -1]]);
+  expect(r.near[0][2]).toBeGreaterThan(r.near[1][2]); expect(Math.min(...r.loud)).toBeGreaterThan(0);
+  expect(r.to).toBeGreaterThan(1.02); expect(r.from).toBeLessThan(0.99);
+  expect(r.again).toEqual(r.kept); expect(r.far).toEqual([0, 0]); expect(r.menu).toEqual([0, 0]);
 });

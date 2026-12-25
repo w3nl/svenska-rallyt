@@ -162,7 +162,7 @@ function buildCup() {
     body.innerHTML = `<ol id="cupStages">${stages}</ol>` +
       (over ? `<p class="cupEnd">${t("placeOf", { medal: cupMedal(place), n: place, of: table.length })}</p>` + (prize ? `<p class="prize">${t("cupPrize", { n: pts(prize) })}</p>` : "")
         : `<button class="start" id="cupGo">${t("cupGo", { k: k + 1, name: esc(LEVELS[CUPS[run.key].stages[k]].name) })}</button>`) +
-      (k ? `<ol class="standings">${table.map((r, i) => `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${esc(r.car)}</small> ${t("cupPts", { n: r.pts })}</li>`).join("")}</ol>` : "") +
+      (k ? `<ol class="standings">${table.map((r, i) => `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${esc(r.me ? r.car : r.car + " · " + driverLine(r.name))}</small> ${t("cupPts", { n: r.pts })}</li>`).join("")}</ol>` : "") +
       (over ? `<button class="start" id="cupNew">${t("cupNew")}</button>`
         : (k ? `<h3>${t("cupService")}</h3>` + (sum ? `<p class="help">⭐ ${t("wallet", { n: pts(have) })}</p>` + fix.map((x) => row(...x)).join("") + (fix.length > 1 ? row("all", sum) : "") : `<p class="help">${t("cupWhole")}</p>`) : "") +
           `<p class="help">${t("cupNow", { car: esc(run.car), how: t("diff_" + run.diff).toLowerCase() })}</p>` +

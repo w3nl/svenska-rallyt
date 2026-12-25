@@ -310,6 +310,14 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   enough to touch the land, draw it just within the camera's reach (900 m).
 - **Nothing on the road may make a racer wait.** The canal's lifting bridges first opened by the race clock: the same for everyone, but who came
   just too late lost half a minute to who was just through. Now they stay down in a race. What moves by the clock may cost a little speed, never a stop.
+- **A new character changes every race, also the rare one.** With bold drivers one in some 80 stayed behind a parked car, and a braking mistake
+  that had always been there showed up: an opponent already going past on one side still crossed over to the other, right in front of it.
+  Five fixed seeds caught one; some 250 random ones, next to the same run on the version before, showed what was new and what was old.
+- **Several screens, one driver.** Opponents in a room are random, so they cannot be worked out on every screen alike. One player drives them and sends
+  metres along the road, not a place in the world: between two messages the others let them roll on along the road, and never through a bend's inside.
+  Who drives must be able to disappear (menu, hidden tab, lost line), so everyone can take over, by an order they all know.
+- **Work out a blow where it was seen.** Your car stands some metres off on another player's screen. So who hits an opponent works out the push and the dent and
+  sends them; the player who drives it only adds them.
 - **A flat side cut into long, thin triangles shows it as soon as it bends.** Halving the longest edges keeps the thin ones thin, and over
   *Igelkott*'s swelling wings they caught the light as scratches. Cut a side that must bend along a grid (`gridGeo()`), and give slivers
   their neighbour's direction. And look for a stray black band in the picture: `profileZ()` gives ±1e9 for a height outside the profile.

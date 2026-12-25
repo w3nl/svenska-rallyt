@@ -47,23 +47,29 @@ function engineSound(rpm, gear, gas, racing) {
 let EV = null;
 function engineGraph() {
   if (EV || !AC) return EV;
+  if (engOsc) try { engOsc.disconnect(); } catch (_) {} // the old single-note engine goes quiet
+  return (EV = engineParts(engineBus));
+}
+let engNoise = null; // the hiss that every engine's roar is made from
+function engineParts(to) {
   const osc = (type) => { const o = AC.createOscillator(); o.type = type; o.start(); return o; };
   const gain = (v) => { const g = AC.createGain(); g.gain.value = v; return g; };
-  const out = gain(0); out.connect(engineBus);
+  const out = gain(0); out.connect(to);
   const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 1.4; lp.connect(out);
   const fire = osc("sawtooth"), fireG = gain(0.05); fire.connect(fireG).connect(lp);
   const fire2 = osc("square"), fire2G = gain(0); fire2.connect(fire2G).connect(lp);
   const cam = osc("triangle"), camG = gain(0); cam.connect(camG).connect(lp);
   const wob = osc("sine"), wobG = gain(0); wob.connect(wobG).connect(fireG.gain);
-  const n = AC.sampleRate * 2, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-  const ns = AC.createBufferSource(); ns.buffer = buf; ns.loop = true; ns.start();
+  if (!engNoise || engNoise.ctx !== AC) {
+    const n = AC.sampleRate * 2, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    engNoise = { ctx: AC, buf };
+  }
+  const ns = AC.createBufferSource(); ns.buffer = engNoise.buf; ns.loop = true; ns.start();
   const bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.9;
   const nG = gain(0); ns.connect(bp).connect(nG).connect(out);
   const tw = osc("sine"), twG = gain(0); tw.connect(twG).connect(out);
-  if (engOsc) try { engOsc.disconnect(); } catch (_) {} // the old single-note engine goes quiet
-  EV = { out, lp, fire, fireG, fire2, fire2G, cam, camG, wob, wobG, bp, nG, tw, twG, boost: 0, load: 0, t: AC.currentTime };
-  return EV;
+  return { out, lp, fire, fireG, fire2, fire2G, cam, camG, wob, wobG, bp, nG, tw, twG, boost: 0, load: 0, t: AC.currentTime };
 }
 // the firing note in Hz: a cylinder fires every other turn, in a two-stroke every turn
 function engineNote(e, rpm) { return rpm / 60 * e.cyl / (e.two ? 1 : 2); }
@@ -72,6 +78,32 @@ function engineNote(e, rpm) { return rpm / 60 * e.cyl / (e.two ? 1 : 2); }
 function engineVoice(e, rpm, load, level, gear) {
   const v = engineGraph();
   if (!v) return;
+  engineTune(v, e, rpm, load);
+  // a gear change: the box's clunk, and a turbo blowing off the boost it had (the flutter of the classic Swedish turbos)
+  if (gear && v.gear && gear !== v.gear && level >= 1) shiftSound(gear > v.gear, e.turbo ? v.boost : 0);
+  // lifting off at boost without a shift lets it hiss
+  else if (e.turbo && level && v.load > 0.6 && load < 0.1 && v.boost > 0.45 && !(gear && gear !== v.gear)) noise(0.2 * v.boost, 0.4, "highpass", 2800, 0.7);
+  if (gear && gear !== v.gear && e.turbo) v.boost *= 0.35; // the blow-off dumps the boost; it spools up again in the new gear
+  v.gear = gear || 0;
+  v.load = load;
+  v.out.gain.setTargetAtTime(level || 0, AC.currentTime, 0.08);
+}
+// The engine of a car near you (nearEngines() in rivals.js picks which): the same voice as your own, with fewer extras.
+// k: which of the voices, e: its engine (null: silent), pan: −1 left … 1 right.
+const CV = [];
+function nearVoice(k, e, rpm, load, level, pan) {
+  if (!AC) return;
+  let v = CV[k];
+  if (!v || v.ctx !== AC) {
+    if (!e) return;
+    const side = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); side.connect(engineBus);
+    v = CV[k] = Object.assign(engineParts(side), { side, ctx: AC });
+  }
+  if (e) { engineTune(v, e, rpm, load); if (v.side.pan) v.side.pan.setTargetAtTime(pan, AC.currentTime, 0.06); }
+  v.level = e ? level : 0; v.out.gain.setTargetAtTime(v.level, AC.currentTime, 0.08);
+}
+// one engine's voice at these revs and this load
+function engineTune(v, e, rpm, load) {
   const now = AC.currentTime, dt = Math.min(0.1, Math.max(0, now - v.t)), k = 0.03; v.t = now;
   const f = engineNote(e, rpm), half = e.two ? rpm / 60 : rpm / 120, x = Math.max(0, Math.min(1, (rpm - e.idle) / (e.red - e.idle)));
   v.fire.frequency.setTargetAtTime(f, now, k);
@@ -89,14 +121,6 @@ function engineVoice(e, rpm, load, level, gear) {
   v.boost += (want - v.boost) * Math.min(1, dt * (want > v.boost ? 1.6 : 6));
   v.tw.frequency.setTargetAtTime(1800 + v.boost * 4200, now, 0.05);
   v.twG.gain.setTargetAtTime(v.boost * TURBO_WHISTLE, now, 0.05);
-  // a gear change: the box's clunk, and a turbo blowing off the boost it had (the flutter of the classic Swedish turbos)
-  if (gear && v.gear && gear !== v.gear && level >= 1) shiftSound(gear > v.gear, e.turbo ? v.boost : 0);
-  // lifting off at boost without a shift lets it hiss
-  else if (e.turbo && level && v.load > 0.6 && load < 0.1 && v.boost > 0.45 && !(gear && gear !== v.gear)) noise(0.2 * v.boost, 0.4, "highpass", 2800, 0.7);
-  if (gear && gear !== v.gear && e.turbo) v.boost *= 0.35; // the blow-off dumps the boost; it spools up again in the new gear
-  v.gear = gear || 0;
-  v.load = load;
-  v.out.gain.setTargetAtTime(level || 0, now, 0.08);
 }
 
 // how loud the turbo's whistle is at full boost (it was 0.01 and hard to hear over the engine)

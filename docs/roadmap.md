@@ -33,7 +33,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 | Step | What | Size |
 |---|---|---|
 | 8 | **More from the co-driver**: his voice in the Android app, distances, "tightens" and "don't cut" | M |
-| 9 | **Opponents with a character**, engines you hear beside you, dents where you hit them | M |
+| 9 ✓ | **Opponents with a character**, engines you hear beside you, dents where you hit them | M |
 | 10 | **More for the garage**: gears, springs, horn, number roundels | M |
 
 ## Round 4: new places and cars
@@ -42,7 +42,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 |---|---|---|
 | 11 | **More cars with an engine** first: *Hare*, *Myskoxe* and the big rear-wheel-drive saloon ([ideas](ideas.md)); the electric ones, *Ripa* first, later | M |
 | 12 | **Riksgränsen under the midnight sun**, a new stage with high walls of snow | L |
-| 13 | **Fill a room with opponents**, and race a friend's ghost | L |
+| 13 | **Fill a room with opponents** ✓ (`js/fill.js`), and race a friend's ghost | L |
 
 After round 1 one step from each of the other rounds by turns works well too: that way there is something new to drive, to see and to race against every time.
 
@@ -55,3 +55,4 @@ After round 1 one step from each of the other rounds by turns works well too: th
 - **Step 2**, houses that differ per region (`js/houses.js`).
 - **Step 3**, towns, villages and farms lived in (`js/village.js`).
 - **Step 4**, people at home who do something (`js/people.js`).
+- **Step 9**, opponents with a character, dents and engines beside you (`js/rivals.js`), and from step 13 the opponents that fill up a room (`js/fill.js`).
