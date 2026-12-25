@@ -73,7 +73,7 @@ const SCENES = [
   { id: "start", secs: 5, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true, rivals: 5 }, cap: "rivals" },
   { id: "granna", secs: 3.4, film: { lv: "granna", at: 0.639, secs: 4.8, cam: "front", cars: ["Svala", "Räv"] }, cap: "granna" },
   { id: "kiruna", secs: 3.4, film: { lv: "kiruna", at: 0.2, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"] }, cap: "kiruna" },
-  { id: "cars", secs: 4, menu: { lv: "smaland", car: "Bäver", taps: [0.9, 1.4, 1.9, 2.4, 2.9, 3.4].map((s) => [s, "#next"]) }, cap: "cars" },
+  { id: "cars", secs: 4, menu: { lv: "smaland", car: "Hermelin", taps: [0.9, 1.4, 1.9, 2.4, 2.9, 3.4].map((s) => [s, "#next"]) }, cap: "cars" },
   { id: "garage", secs: 4.6, menu: { lv: "smaland", car: "Varg", taps: [[0.5, "#garageBtn"], [1.1, '[data-tab="look"]'], [1.7, '[data-buy="spoiler"]'], [2.3, '[data-buy="rims"]'], [2.9, '[data-tab="paint"]'], [3.4, '[data-paint="6"]'], [3.9, '[data-paint="3"]']] }, cap: "garage" },
   { id: "abisko", secs: 3.2, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
   { id: "bohuslan", secs: 3.6, race: { lv: "bohuslan", car: "Bäver", cam: "chase", at: 0.362, pace: 0.9 }, cap: "bohuslan" },
