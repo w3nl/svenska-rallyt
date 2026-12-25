@@ -342,6 +342,8 @@ async function recordScene(browser, job) {
   fs.rmSync(stampFile(job), { force: true });
   const page = await openGame(browser, lang, secs, from / FPS, errors);
   const cdp = await page.context().newCDPSession(page);
+  // the size again on this connection: without it a newer Chromium gives the frames at the size of the layout, not times SCALE
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: SIZE.w, height: SIZE.h, deviceScaleFactor: SCALE, mobile: false });
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", String(FPS), "-i", "-",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow", "-g", String(FPS / 2), "-bf", "2", job.video],
     { stdio: ["pipe", "inherit", "inherit"] });
@@ -358,7 +360,12 @@ async function recordScene(browser, job) {
         [tm, [f, frames, STEPS_PER_FRAME, true, FADE]]);
       // straight from the browser (Playwright's screenshot does more than a video needs), PNG made for speed
       const shot = await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true });
-      await put(Buffer.from(shot.data, "base64"));
+      const png = Buffer.from(shot.data, "base64");
+      if (f === 0 || f === frames - 1) { // the size it says it is, and the page still draws at that sharpness
+        const w = png.readUInt32BE(16), h = png.readUInt32BE(20), ratio = await page.evaluate(() => devicePixelRatio);
+        if (w !== SIZE.w * SCALE || h !== SIZE.h * SCALE || ratio !== SCALE) throw new Error(`a frame of ${w}×${h} at ratio ${ratio}, not ${SIZE.w * SCALE}×${SIZE.h * SCALE} (${lang}, ${sc.id})`);
+      }
+      await put(png);
     }
     ff.stdin.end();
     await done;
