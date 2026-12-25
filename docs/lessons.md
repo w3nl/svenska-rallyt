@@ -289,3 +289,7 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   and the three that lie at anchor in Gränna have a radius of 0: their place became `NaN` and they were gone, with no error.
 - **`life.animals[0]` is not "the moose".** Tests took the first animal of a level, which became a cow in a field once there were
   more animals. Pick what a test is about by what it is (`o.m`, `g.name`), not by its place in a list.
+- **A mesh's `count` is what is in sight, not how many there are.** `thinWorld()` hands the graphics card only the instances the camera
+  sees, so a test that read `count` found 0 houses whenever the camera happened to look away. Read `userData.all` instead.
+- **A strip in another colour is still a verge.** The bridges carried the gravel verge on in brown or grey, and it kept looking like gravel.
+  Stop the strip at the bridge and lay what belongs there, on the road's slope (level pieces make steps on a steep bridge).

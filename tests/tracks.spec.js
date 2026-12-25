@@ -624,7 +624,7 @@ test("Bohuslän: a stage in an autumn storm, waves over the causeway, the drawbr
     for (let i = 1; i < M; i++) steep = Math.max(steep, Math.abs(S[i].y - S[i - 1].y) / step);
     const J = S[Math.round(T.bascule * M)], houses = obstacles.filter((o) => o.kind === "house"), towers = houses.filter((o) => Math.hypot(o.x - J.x, o.z - J.z) < 9);
     return { len: T.len, wet: wet.filter(Boolean).length / wet.length, steep, towers: towers.map((o) => roadDist(o.x, o.z) - o.hx), gap: Math.min(...houses.filter((o) => !towers.includes(o)).map((o) => roadDist(o.x, o.z) - Math.hypot(o.hx || o.r, o.hz || 0))),
-      homes: world.getObjectByName("villageWalls").count, dry: houses.filter((o) => !towers.includes(o) && o.kind === "house" && waterAt(o.x, o.z) != null).length, boats: life.boats.length,
+      homes: ((m) => m.userData.all || m.count)(world.getObjectByName("villageWalls")), dry: houses.filter((o) => !towers.includes(o) && o.kind === "house" && waterAt(o.x, o.z) != null).length, boats: life.boats.length,
       crowd: obstacles.filter((o) => o.kind === "straw" && Math.hypot(o.x - J.x, o.z - J.z) < 60).length, both: [surfSpots.filter((w) => w.off).length, surfSpots.filter((w) => !w.off).length],
       stuck: houses.filter((o) => o.hx && obstacles.some((q) => q.kind === "straw" && Math.hypot(o.x - q.x, o.z - q.z) < Math.hypot(o.hx, o.hz) + 0.5)).length,
       names: ["bascule", "basculeDeck", "villageWindows", "surf", "lighthouse", "causeway"].filter((n) => !world.getObjectByName(n)) };
@@ -1252,4 +1252,28 @@ test("beeches also grow on a level without the open farmland, and are drawn ther
     return life.trees.filter((k) => k.n > 0).map((k) => k.kind);
   });
   expect(kinds).toContain("beech");
+});
+
+for (const part of [0, 1]) test(`a bridge has no verge: planks or slabs with a kerb up to the railing, on the road's slope, and they drive like the road (levels, part ${part + 1} of 2)`, async ({ page }) => {
+  test.setTimeout(120000);
+  await seed(page);
+  const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 2 === part).map((k) => {
+    setLevel(k, true);
+    const on = []; for (let i = 0; i < M - 1; i++) if (bridgeK[i] && bridgeK[i + 1]) on.push(i);
+    if (!on.length) return null;
+    const list = []; world.traverse((o) => { if (o.name === "bridgeSides") list.push(o); });
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), ax = new THREE.Vector3(); let n = 0, off = 0, high = 0, step = 0; const near = new Set();
+    for (const im of list) for (let i = 0; i < (im.userData.all || im.count); i++) {
+      im.getMatrixAt(i, m); p.setFromMatrixPosition(m); n++; const j = nearest(p.x, p.z, 0, M), s = S[j], q = S[(j + 1) % M];
+      near.add(j); const lat = Math.abs((p.x - s.x) * s.nx + (p.z - s.z) * s.nz); if (lat < W / 2 + 1 || lat > W / 2 + 3) off++;
+      ax.setFromMatrixColumn(m, 0).normalize(); step = Math.max(step, Math.min(...[j, (j + M - 1) % M].map((e) => { const u = S[e], v = S[(e + 1) % M]; return Math.abs(Math.abs(ax.y) - Math.abs(v.y - u.y) / Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z)); }))); // (the nearest sample is at either end of its piece of road)
+      high = Math.max(high, Math.abs(p.y - (s.y + ((p.x - s.x) * s.tx + (p.z - s.z) * s.tz) * (q.y - s.y) / (Math.hypot(q.x - s.x, q.z - s.z)))));
+    }
+    // the car on the planks, and on the verge before the bridge
+    const i = on[on.length >> 1], at = (i) => { const s = S[i]; place(i); st.x = s.x + s.nx * (W / 2 + 1.5); st.z = s.z + s.nz * (W / 2 + 1.5); st.idx = i; stepCar(1 / 60); return st.surf; };
+    let land = on[0]; while (bridgeK[land] || tunnelK[land] || iceK[land]) land = (land + M - 1) % M; land = (land + M - 6) % M;
+    return { k, n, off, high, step, bare: on.filter((i) => !near.has(i) && !near.has(i + 1)).length, surf: at(i), verge: at(land) };
+  }).filter(Boolean), part);
+  expect(r.length).toBeGreaterThan(5);
+  for (const x of r) { expect(x, x.k).toMatchObject({ off: 0, bare: 0, surf: 0 }); expect(x.verge, x.k).not.toBe(0); expect(x.n, x.k).toBeGreaterThan(10); expect(x.step, x.k).toBeLessThan(0.01); expect(x.high, x.k).toBeLessThan(0.3); }
 });

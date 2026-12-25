@@ -467,18 +467,18 @@ function* worldSteps(key) {
   }
 
   // a strip along the road from a to b metres beside it, y metres above the road (yb at b, if given)
-  // (kind: "berm" the verge, "road" or "line": how look.js draws it; onBridge: another colour on the bridges; dash:
+  // (kind: "berm" the verge, which stops at a bridge (bridges() lays its own sides), "road" or "line": how look.js draws it; dash:
   // [on, every] samples, for a dashed line). strip: per point the metres beside and along the road, and 1 on a bridge
   const loose = !!(T.winter || T.gravel), landCol = new THREE.Color(T.ground);
   if (!T.winter) landCol.offsetHSL(0.008, -0.14, -0.1); // the levels' green is a paint's, grass is duller
-  const ribbon = (kind, a, b, y, color, yb = y, onBridge, dash) => {
-    const pos = [], idx = [], col = [], st3 = [], c1 = new THREE.Color(color), c2 = new THREE.Color(onBridge);
+  const ribbon = (kind, a, b, y, color, yb = y, dash) => {
+    const pos = [], idx = [], col = [], st3 = [], c1 = new THREE.Color(color);
     S.forEach((s, i) => {
       pos.push(s.x + s.nx * a, s.y + y, s.z + s.nz * a, s.x + s.nx * b, s.y + yb, s.z + s.nz * b);
-      const mine = kind === "berm" && inPit(s.x, s.z), c = mine ? PIT_VERGE : onBridge !== undefined && wet[i] ? c2 : c1, bare = mine ? 1 : wet[i]; // (no grass on a bridge or in the mine)
+      const mine = kind === "berm" && inPit(s.x, s.z), c = mine ? PIT_VERGE : c1, bare = mine ? 1 : wet[i]; // (no grass on a bridge or in the mine)
       col.push(c.r, c.g, c.b, c.r, c.g, c.b); st3.push(a, i * step, bare, b, i * step, bare);
     });
-    for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+    for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; if (kind === "berm" && wet[i] && wet[j]) continue; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     if (T.fair && yb < y) { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, Math.sign(n.getY(i)), 0); } // in full sun the snow beside the verge would show its slope as a grey stripe
@@ -490,15 +490,15 @@ function* worldSteps(key) {
       look: { uTrack: { value: loose ? new THREE.Color(T.mark) : c1.clone().multiplyScalar(0.7) }, uGroundC: { value: landCol }, uWet: { value: wetK }, uGrassT: { value: surface(T.winter ? "snow" : "grass") }, uHalf: { value: W / 2 }, uLoose: { value: loose ? 1 : 0 } } })));
     m.receiveShadow = true; m.renderOrder = kind === "line" ? 1 : road ? 1.2 : 1.4; // from the top down, so that little is drawn twice
   };
-  ribbon("berm", -W / 2 - 3.5, W / 2 + 3.5, VERGE_UP, T.berm, VERGE_UP, over ? 0xb4b1a8 : river ? (T.river.bridge !== "wood" ? 0xa29d94 : 0x8a6a4c) : undefined);
+  ribbon("berm", -W / 2 - 3.5, W / 2 + 3.5, VERGE_UP, T.berm);
   ribbon("road", -W / 2, W / 2, ROAD_UP, loose ? T.road : new THREE.Color(T.road).multiplyScalar(0.78));
   yield;
   if (!loose) {
     ribbon("line", W / 2 - 0.6, W / 2 - 0.42, 0.1, T.mark); ribbon("line", -W / 2 + 0.42, -W / 2 + 0.6, 0.1, T.mark);
-    ribbon("line", -0.08, 0.08, 0.1, T.mark, 0.1, undefined, [sm(3), sm(12)]); // the dashed centre line: 3 m of line, 9 m gap
+    ribbon("line", -0.08, 0.08, 0.1, T.mark, 0.1, [sm(3), sm(12)]); // the dashed centre line: 3 m of line, 9 m gap
   }
   // on a road that goes up and down, a skirt from the verge down into the land hides any gap
-  if (hilly) for (const k of [-1, 1]) ribbon("berm", k * (W / 2 + 3.5), k * (W / 2 + 5.5), over ? -0.1 : 0.06, landCol, -1, over ? 0xb4b1a8 : river ? (T.river.bridge !== "wood" ? 0x8f8b84 : 0x6b5038) : undefined);
+  if (hilly) for (const k of [-1, 1]) ribbon("berm", k * (W / 2 + 3.5), k * (W / 2 + 5.5), over ? -0.1 : 0.06, landCol, -1);
 
   // the start and finish line with an arch over the road: one on a lap; on a stage the start at sample 0 (a plain
   // white line) and the finish at T.fin (chequered), each with its own arch
@@ -2672,7 +2672,7 @@ function fallsNear(cx, cz) {
   return Math.max(0, 1 - d / (F.roar || FALLS_ROAR)) ** 2;
 }
 
-// A deck and railings over the water, pillars in the river bed and, in the arch style, steel arches with hangers.
+// A deck and railings over the water, beside the road planks (a wooden bridge) or paving slabs, with a kerb, pillars in the river bed and, in the arch style, steel arches with hangers.
 // cable: the number of the bridge along the road (from 0) that hangs from pylons instead (cableBridge() in city.js).
 function bridges(wet, arch, gy, cable = -1, riverAt = null) { // cable -2: only the decks and railings (soundBridge() in js/island.js does the rest)
   const span = new Map(); // per sample: its bridge's number and length
@@ -2689,6 +2689,7 @@ function bridges(wet, arch, gy, cable = -1, riverAt = null) { // cable -2: only 
   };
   const side = (s, o, up = 0) => [s.x + s.nx * o, s.y + up, s.z + s.nz * o];
   const R = W / 2 + 3.4;
+  const own = ownRnd(T.seed + 57), tints = [], piece = arch ? 1.6 : 0.36, base = new THREE.Color(arch ? 0xaaa79f : 0x9a7854), snow = new THREE.Color(0xf2f5fa), X = new V3(), Y = new V3(), Z = new V3(), V = new V3();
   for (let i = 0; i < M; i++) {
     if (!wet[i]) continue;
     const s = S[i], j = (i + 1) % M, t = S[j], last = !wet[j];
@@ -2697,6 +2698,18 @@ function bridges(wet, arch, gy, cable = -1, riverAt = null) { // cable -2: only 
       const ex = (t.x - s.x) * 0.06, ez = (t.z - s.z) * 0.06;
       beam("deck", s.x - ex, s.y - 0.44, s.z - ez, t.x + ex, t.y - 0.44, t.z + ez, W + 7.6, 0.8);
       for (const k of [-1, 1]) for (const up of [0.55, 1.05]) beam("rail", ...side(s, R * k, up), ...side(t, R * k, up), 0.12, 0.14);
+      // the sides: no verge on a bridge, but planks or slabs laid across, each a little different, and a kerb along the road
+      for (const k of [-1, 1]) {
+        beam("kerb", ...side(s, (W / 2 + 0.12) * k, 0.03), ...side(t, (W / 2 + 0.12) * k, 0.03), 0.24, 0.2);
+        const gap = Math.hypot(t.x - s.x, t.z - s.z), n = Math.max(1, Math.round(gap / piece));
+        for (let q = 0; q < n; q++) {
+          const f = (q + 0.5) / n, at = (o) => { const a = side(s, o * k), b = side(t, o * k); return a.map((v, e) => v + (b[e] - v) * f); }, a = at(W / 2 + 0.24), b = at(W / 2 + 3.55), up = VERGE_UP - 0.05 - own() * 0.012;
+          // lying on the road's slope, or a steep bridge would get steps
+          X.set(t.x - s.x, t.y - s.y, t.z - s.z).normalize(); Z.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = Z.length(); Z.divideScalar(len); Y.crossVectors(Z, X).normalize(); if (Y.y < 0) { Y.negate(); Z.negate(); }
+          dummy.matrix.makeBasis(X, Y, Z).scale(V.set(gap / n * (arch ? 0.985 : 0.93), 0.1, len)).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + up, (a[2] + b[2]) / 2); put("side");
+          tints.push(base.clone().multiplyScalar(0.86 + own() * 0.24).lerp(snow, T.winter ? 0.55 + own() * 0.3 : 0));
+        }
+      }
     }
     for (const k of [-1, 1]) {
       const [x, y, z] = side(s, R * k);
@@ -2729,11 +2742,13 @@ function bridges(wet, arch, gy, cable = -1, riverAt = null) { // cable -2: only 
     }
     for (let j = 2; j < n - 2; j += 3) if (hgt(j) > top * 0.8) beam("arch", ...side(at(j), -R - 0.25, hgt(j)), ...side(at(j), R + 0.25, hgt(j)), 0.3, 0.3);
   }
-  const mats = cable === -2 ? { deck: 0xb4b1a8, rail: 0xc3ccd2 } : arch ? { deck: 0x8f8b84, rail: 0x55705f, pillar: 0x8a857d, arch: 0x55705f } : { deck: 0x6b5038, rail: 0x7a5a3c, pillar: 0x4d3a28 };
+  const mats = cable === -2 ? { deck: 0xb4b1a8, rail: 0xc3ccd2, kerb: 0xc2bfb6 } : arch ? { deck: 0x8f8b84, rail: 0x55705f, pillar: 0x8a857d, arch: 0x55705f, kerb: 0xbcb8ae } : { deck: 0x6b5038, rail: 0x7a5a3c, pillar: 0x4d3a28, kerb: 0x6b5038 };
+  mats.side = 0xffffff;
   for (const k in parts) {
     const im = new THREE.InstancedMesh(k === "rail" || (k === "arch") ? roundBox(1, 1, 1, 0.12) : box, mat(mats[k], arch ? { tex: k === "arch" || k === "rail" ? undefined : "asphalt", tm: 3, roughness: k === "arch" || k === "rail" ? 0.55 : 1 } : { tex: "wood", along: true }), parts[k].length);
-    parts[k].forEach((m, i) => im.setMatrixAt(i, m));
-    im.castShadow = true; im.receiveShadow = true; world.add(im);
+    parts[k].forEach((m, i) => { im.setMatrixAt(i, m); if (k === "side") im.setColorAt(i, tints[i]); });
+    if (k === "side") im.name = "bridgeSides";
+    im.castShadow = k !== "side" && k !== "kerb"; im.receiveShadow = true; world.add(im);
   }
 }
 
