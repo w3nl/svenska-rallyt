@@ -194,7 +194,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"]);
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
 });
 
@@ -310,7 +310,7 @@ test("the classics' tail lights lie on the body, the heads stay under the roof a
     let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; });
     return { name: def.name, tails: tail.length, near: tail.every(near), heads: heads.length === 2 && heads.every((q) => q.max.y < roof.max.y - 0.01), window: hit.object.material.transparent === true, ok };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"]);
   for (const c of r) { expect(c, c.name).toMatchObject({ near: true, heads: true, window: true, ok: true }); expect(c.tails).toBeGreaterThanOrEqual(2); }
 });
 
@@ -364,4 +364,29 @@ test("the big saloon: a boot behind an upright rear window, four doors, and a ta
   expect(r).toMatchObject({ ok: true, glass: true, doors: 4, home: true });
   expect(r.roof - r.boot).toBeGreaterThan(0.35); expect(r.lean).toBeLessThan(0.2);
   expect(r.gas).toBeGreaterThan(r.plain * 1.15); expect(r.off).toBeCloseTo(r.offPlain, 6); expect(r.straight).toBeLessThan(0.1);
+});
+test("the small hatchback with a belt drive: yellow lamps, a sloping tailgate you see through, no gears, and as fast backwards as forwards", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Hare"), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const every = car.body.children.filter((m) => m.isMesh), back = [1.1, 1.17, 1.24].map((y) => new THREE.Raycaster(new THREE.Vector3(0.2, y, -5), new THREE.Vector3(0, 0, 1)).intersectObjects(every, false)[0]);
+    let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && !p.array.every((v) => Number.isFinite(v) && Math.abs(v) < 4)) ok = false; });
+    const fallen = every.filter((m) => { const b = new THREE.Box3().setFromObject(m); return b.max.y < 0.2 && b.max.x - b.min.x > 0.8 && m.name !== "under"; }).length; // nothing lies on the road under it
+    heightAt = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 }); waterAt = () => null; collideStep = () => null;
+    // four seconds of full gas, or of the brake from standstill: the speed, the revs and what the HUD says
+    const go = (name, gas, brake) => {
+      setCar(CARS.findIndex((c) => c.name === name)); startRace(true); run(200);
+      const s = S[30]; Object.assign(st, { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), vx: 0, vz: 0, vf: 0, air: 0, steer: 0, w: 0, idx: 30, running: true });
+      const revs = [], gears = new Set(); for (let i = 0; i < 240; i++) { Object.assign(input, { gas, brake, steer: 0, hand: false }); stepCar(1 / 60); driveTrain(1 / 60); revs.push(st.rpm); gears.add(st.gear); }
+      render(1, 1 / 60); return { v: st.vf, revs, gears: gears.size, hud: $("gear").textContent[0], spec: $("spec").textContent };
+    };
+    const f = go("Hare", 1, 0), b = go("Hare", 0, 1), other = go("Varg", 0, 1), red = ENGINES[def.engine].red;
+    const drops = f.revs.slice(30).filter((v, i, a) => i && v < a[i - 1] - 1).length, gr = gearing(def);
+    return { ok, fallen, glass: back.every((h) => h.object.material.transparent), lean: back[2].point.z - back[0].point.z, f: f.v, b: b.v, other: other.v, gears: f.gears, hud: [f.hud, b.hud], spec: f.spec, belt: t("cvt"), drops,
+      early: f.revs[60] / red, late: f.revs[239] / red, top: beltRevs(gr, def.kmh / 3.6, 1) / red, rest: roadRevs(gr, 0), idle: gr.e.idle, away: AWAY_CARS.includes("Hare") };
+  });
+  expect(r).toMatchObject({ ok: true, glass: true, gears: 1, hud: ["D", "R"], drops: 0, away: true, rest: r.idle });
+  expect(r.fallen).toBe(0); expect(r.lean).toBeGreaterThan(0.15); expect(r.spec).toContain(r.belt);
+  expect(r.f).toBeGreaterThan(14); expect(r.b).toBeLessThan(-14); expect(Math.abs(r.f + r.b)).toBeLessThan(0.8); expect(r.other).toBeGreaterThan(-10.5);
+  expect(r.early).toBeGreaterThan(0.7); expect(r.late).toBeLessThan(0.98); expect(r.top).toBeCloseTo(0.97, 2);
 });

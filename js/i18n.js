@@ -133,6 +133,7 @@ const STR = {
   eng_v6t: { nl: "V6 turbo", en: "V6 turbo", sv: "V6 turbo" },
   eng_v8t: { nl: "V8 biturbo", en: "V8 twin-turbo", sv: "V8 biturbo" },
   awd: { nl: "vierwielaandrijving", en: "four-wheel drive", sv: "fyrhjulsdrift" },
+  cvt: { nl: "riem, geen versnellingen", en: "belt drive, no gears", sv: "remdrift, inga växlar" },
   gearsN: { nl: "{n} versnellingen", en: "{n}-speed", sv: "{n}-växlad" },
   spec: { nl: "{kmh} km/u · 0-100 in {t} s", en: "{kmh} km/h · 0-100 in {t} s", sv: "{kmh} km/h · 0–100 på {t} s" },
   start: { nl: "Start", en: "Start", sv: "Starta" },

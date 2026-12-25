@@ -3084,7 +3084,7 @@ function kitCabin({ def, P, cab, belt, shell, shape, topAt, gx, seatZ }, own, op
 function oldKit(q) {
   const { lamps, shell, def, kit, P, Wd, R, cab, belt, cabW, body, shape, add, box, beam, part, N, disc, bend, mirrored, swell, lacquer, paint, black, chrome, amber, lampM, tailM, lampHouse, fz, rz, topAt, gx, halfAt, doorR, doorE } = q;
   const { own, X, round, along, strip, nose, tail, F, B, S0, S1 } = kitTools(q); kitCabin(q, own, false);
-  const brick = kit === "brick", long = kit === "long", hatch = kit === "hatch", sport = kit === "sport", owl = kit === "owl", lynx = kit === "lynx", wedge = kit === "wedge", van = kit === "van", bulb = van || kit === "hump", frog = kit === "frog", early = bulb || frog || owl || lynx || kit === "fox";
+  const brick = kit === "brick", long = kit === "long", small = kit === "small", hatch = kit === "hatch", sport = kit === "sport", owl = kit === "owl", lynx = kit === "lynx", wedge = kit === "wedge", van = kit === "van", bulb = van || kit === "hump", frog = kit === "frog", early = bulb || frog || owl || lynx || kit === "fox";
   const coat = lacquer(def.col), rib = mat(0x25272b, { roughness: 0.62, shine: true }), alu = mat(0xb9bec3, { roughness: 0.3, metalness: 0.75, shine: true }), bright = mat(0xd3d7db, { roughness: 0.16, metalness: 0.9, shine: true }), ribs = lampPicture("ribs");
   const orange = mat(0xf07a10, { map: ribs, roughness: 0.12, shine: true }), clear = mat(0xeef2f4, { map: ribs, roughness: 0.12, shine: true }); tailM.map = ribs; lamps.push(orange); // breaks like the other lamps
   // points on the tail as [x, y], as N() has them for the nose
@@ -3216,11 +3216,12 @@ function oldKit(q) {
       strip(along(k, S0, S1, 0.35), [[-0.01, 0.34], [0.006, 0.33], [0.014, 0.25], [-0.04, 0.2]], brick || long ? coat : rib);
     }
     const c = X * (hatch ? 0.965 : 0.96);
+    if (small) lampM.color.set(0xffd21f); // yellow glass
     if (!wedge) { // (the wedge has pop-up lights, from makeCar())
     // the lamps: big and upright, an amber turn signal round the corner
-    const lo = brick ? 0.605 : long ? 0.6 : 0.588, hi = brick ? 0.785 : long ? 0.765 : 0.722, a = brick ? 0.42 : 0.4, e = fz(0.65);
+    const lo = brick ? 0.605 : long ? 0.6 : 0.588, hi = brick ? 0.785 : long ? 0.765 : small ? 0.74 : 0.722, a = brick ? 0.42 : 0.4, e = fz(0.65);
     const L = N([[a, hi], [0.725, hi], [0.725, lo], [a, lo]]), A = N([[0.745, hi], [0.745, lo]]).concat([[c, e - 0.2, lo + 0.012], [c, e - 0.2, hi - 0.006]]);
-    part("lampRim", 0.3, swell(L, 0.012), brick ? bright : black, { ...o, lift: 0.008, round: 0.05 }); part("lamp", 0.3, L, lampHouse("square"), { ...o, lift: 0.016, round: 0.05 });
+    part("lampRim", 0.3, swell(L, 0.012), brick ? bright : black, { ...o, lift: 0.008, round: 0.05 }); part("lamp", 0.3, L, small ? lampM : lampHouse("square"), { ...o, lift: 0.016, round: 0.05 });
     part("beam", 0.3, N([[a + 0.02, hi - 0.018], [0.705, hi - 0.018], [0.705, lo + 0.018], [a + 0.02, lo + 0.018]]), lampM, { ...o, lift: 0.022, round: 0.1 });
     part("turn0", 0.72, swell(A, 0.01), black, { ...o, lift: 0.007, round: 0.05 }); part("turn", 0.72, A, orange, { ...o, lift: 0.015, round: 0.05 });
     }
@@ -3229,6 +3230,21 @@ function oldKit(q) {
     } else if (long) { // a wide, flat one of black squares in a chrome frame, up to the lamps; two oblong fog lamps in the air dam
       part("frame", 0, mirrored(N([[0.38, 0.81], [0.38, 0.588]])), bright, { neat: 1, lift: 0.024, round: 0.03 }); part("grille", 0, mirrored(N([[0.364, 0.795], [0.364, 0.603]])), mat(0x74797e, { map: lampPicture("grid"), roughness: 0.5, shine: true }), { neat: 1, lift: 0.032, round: 0.02 });
       const G = N([[0.46, 0.335], [0.66, 0.335], [0.66, 0.255], [0.46, 0.255]]); part("fog0", 0.2, swell(G, 0.012), black, { ...o, lift: 0.034, round: 0.08 }); part("fog", 0.2, G, lampHouse("clear"), { ...o, lift: 0.042, round: 0.08 });
+    } else if (small) { // a wide black one of level slats from lamp to lamp, rows of slits in the bonnet, and two stripes along the waist and up the rear pillar
+      part("frame", 0, mirrored(N([[0.385, 0.752], [0.385, 0.583]])), rib, { neat: 1, lift: 0.02, round: 0.03 }); part("grille", 0, mirrored(N([[0.37, 0.74], [0.37, 0.597]])), mat(0x8d9298, { map: lampPicture("louvre"), roughness: 0.5, shine: true }), { neat: 1, lift: 0.028, round: 0.02 });
+      const slit = (x, z) => { const p = shape(x, topAt(z), z), g = box(0.17, 0.014, 0.035, rib, p[0], p[1] + 0.006, z); g.rotation.x = 0.35; };
+      for (const x of [-0.5, -0.19, 0.19, 0.5]) for (let i = 0; i < 6; i++) slit(x, 1.62 - i * 0.075);
+      const blue = mat(0x1f6fc4, { roughness: 0.35, shine: true }), yellow = mat(def.stripe, { roughness: 0.35, shine: true });
+      for (const [n, m, d] of [["Y", yellow, 0], ["B", blue, 0.034]]) {
+        const L = [[1.9, 0.735], [0.9, 0.85], [0, 0.88], [-1.5, 0.915], [-1.95, 0.905]], up = L.map(([z, y]) => [X, z, y - d]), low = L.map(([z, y]) => [X, z, y - d - 0.03]).reverse();
+        part("stripe" + n, Math.PI / 2, up.concat(low), m, { ...o, lift: 0.006, round: 0.01 });
+        for (const k of [-1, 1]) { const at = (z, y) => [k * (gx(y) + 0.012), y, z]; beam(m, ...at(-1.3 - d * 1.3, 0.985), ...at(-0.87 - d * 1.3, 1.33), 0.03); }
+      }
+      for (const k of [-1, 1]) { // behind the stripes the pillar is black, as the tailgate
+        const Q = [[-1.33, 0.98], [-0.9, 1.325], [-0.98, 1.325], [-1.9, 0.98]].map(([z, y]) => [k * (gx(y) + 0.007), y, z]), I = k > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3], g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(I.flatMap((i) => Q[i]), 3)); g.computeVertexNormals(); own(g, coat);
+        const at = (y) => [k * (gx(y) + 0.004), y + 0.006, profileZ(cab, y, false) - 0.006]; beam(coat, ...at(0.985), ...at(1.335), 0.05);
+      }
     } else if (wedge) { // only a low slot under the edge of the bonnet, with a turn signal running round each corner
       const e2 = fz(0.6);
       part("slot", 0, mirrored(N([[0.44, 0.632], [0.44, 0.578]])), black, { neat: 1, lift: 0.008, round: 0.03 }); part("slotS", 0, mirrored(N([[0.425, 0.624], [0.425, 0.586]])), mat(0xffffff, { map: lampPicture("louvre"), roughness: 0.4 }), { neat: 1, lift: 0.014, round: 0.03 });
@@ -3261,11 +3277,12 @@ function oldKit(q) {
       // wide tail lights in a dark panel round the corners: red below, amber and clear above it
       const y1 = 0.6, y2 = sport ? 0.75 : wedge ? 0.755 : 0.785, ym = y1 + (y2 - y1) * 0.5, a2 = sport ? 0.42 : wedge ? 0.34 : 0.38, T0 = T([[a2, y1], [a2, y2]]).concat([[c, E + 0.17, y2], [c, E + 0.17, y1]]), row = (n, x1, x2, u, v, m) => part(n, 2.62, x2 ? T([[x1, u], [x1, v], [x2, v], [x2, u]]) : T([[x1, u], [x1, v]]).concat([[c, E + 0.155, v], [c, E + 0.155, u]]), m, { ...o, lift: 0.022, round: 0.05 });
       part("tail0", 2.62, swell(T0, 0.012), black, { ...o, lift: 0.01, round: 0.04 });
-      row("tail", a2 + 0.012, 0, y1 + 0.008, ym - 0.006, tailM); row("tailA", 0.6, 0, ym + 0.006, y2 - 0.008, orange); row("tailW", a2 + 0.012, 0.585, ym + 0.006, y2 - 0.008, clear);
+      if (small) { row("tail", 0.475, 0.655, y1 + 0.008, y2 - 0.008, tailM); row("tailA", 0.665, 0, y1 + 0.008, y2 - 0.008, orange); row("tailW", a2 + 0.012, 0.465, y1 + 0.008, y2 - 0.008, clear); } // side by side: clear, red, amber round the corner
+      else { row("tail", a2 + 0.012, 0, y1 + 0.008, ym - 0.006, tailM); row("tailA", 0.6, 0, ym + 0.006, y2 - 0.008, orange); row("tailW", a2 + 0.012, 0.585, ym + 0.006, y2 - 0.008, clear); }
       part("panel", Math.PI, mirrored(T([[a2 - 0.02, y2], [a2 - 0.02, y1]])), hatch || wedge ? black : coat, { neat: 1, lift: 0.006, round: 0.03 }); plate((y1 + y2) / 2, rz(0.7) - 0.018, -1);
       // the tailgate: painted round its window, with a spoiler at the window's foot
-      if (wedge) gate(0.93, 1.23, 0.03, 1.21); else gate(1.02, 1.325, 0.08, 1.3);
-      if (!wedge) {
+      if (wedge) gate(0.93, 1.23, 0.03, 1.21); else if (small) gate(0.985, 1.345, 0.05, 1.3, black, false, 0.085); else gate(1.02, 1.325, 0.08, 1.3);
+      if (!wedge && !small) {
       const zs = hatch ? -1.62 : -1.86, y = profileTop(cab, zs) + 0.02, W2 = hatch ? 1.36 : 1.24, len = hatch ? 0.36 : 0.24;
       const wing = panelGeo([[zs + 0.1, y - 0.005], [zs, y + 0.03], [zs - len * 0.7, y + 0.05], [zs - len, y + 0.075], [zs - len - 0.012, y + 0.055], [zs - len * 0.7, y + 0.005], [zs, y - 0.03]], W2, 0.01, 2, (x, yy, z) => { const u = Math.abs(x) / (W2 / 2); return [x, yy - 0.05 * u ** 5, z + (hatch ? 0.2 : 0.09) * u ** 4]; }, 0.12); own(wing, hatch ? rib : coat);
       }
