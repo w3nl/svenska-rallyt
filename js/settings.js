@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 83;
+const GAME_VERSION = 84;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -18,7 +18,8 @@ const SETTINGS_DEFAULT = {
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
   fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false,
   difficulty: "normal", rivalCount: 3, // DIFFICULTY, and how many opponents (rivals.js)
-  ghost: true // your best race drives along (ghost.js)
+  ghost: true, // your best race drives along (ghost.js)
+  codriver: "voice" // the pace notes: CODRIVER in codriver.js
 };
 // What each picture quality means: ratio the most pixels per CSS pixel, over drawing more pixels than the screen has
 // (smoother edges), shadow the shadow map, sharp how finely textures are read at a slant, grass and lupins. How far
@@ -120,6 +121,8 @@ function buildSettings() {
     `<p class="help">${t("rivalsHelp")}</p>` +
     sw("setGhost", "ghost", "ghostCar") +
     `<p class="help">${t("ghostHelp")}</p>` +
+    (typeof CODRIVER === "undefined" ? "" : `<div class="setrow stack"><span>${t("codriver")}</span><div class="seg3" id="setCodriver">${seg("co", CODRIVER.filter((k) => k !== "voice" || CAN_SPEAK), coMode(), (k) => t("co_" + k))}</div></div>` +
+    `<p class="help">${t("codriverHelp")}${CAN_SPEAK && coMode() === "voice" && speechSynthesis.getVoices().length && !coFindVoice() ? " <b>" + t("coNoVoice") + "</b>" : ""}</p>`) +
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +
@@ -165,6 +168,9 @@ function buildSettings() {
   if (st.cup) document.querySelectorAll("#setDiff button").forEach((b) => (b.disabled = true)); // fixed for the whole championship
   document.querySelectorAll("#setDiff button").forEach((b) => (b.onclick = () => { SETTINGS.difficulty = b.dataset.diff; saveSettings(); RIVALS.forEach(rivalSkill); difficultyInfo(); refreshSettings("df:" + b.dataset.diff); }));
   document.querySelectorAll("#setRivalCount button").forEach((b) => (b.onclick = () => { SETTINGS.rivalCount = +b.dataset.rn; saveSettings(); difficultyInfo(); refreshSettings("rn:" + b.dataset.rn); }));
+  document.querySelectorAll("#setCodriver button").forEach((b) => (b.onclick = () => {
+    SETTINGS.codriver = b.dataset.co; saveSettings(); coHush(); if (coMode() === "voice") coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("co:" + b.dataset.co); // so you hear at once how it sounds
+  }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;
   if (CAN_UPDATE) { $("checkUpdate").onclick = () => (updateReady ? location.reload() : checkUpdate()); showUpdate(); }
@@ -178,6 +184,7 @@ function refreshSettings(focusId) {
     : focusId.startsWith("d:") ? document.querySelector(`#setDamage [data-dmg="${focusId.slice(2)}"]`)
     : focusId.startsWith("df:") ? document.querySelector(`#setDiff [data-diff="${focusId.slice(3)}"]`)
     : focusId.startsWith("rn:") ? document.querySelector(`#setRivalCount [data-rn="${focusId.slice(3)}"]`)
+    : focusId.startsWith("co:") ? document.querySelector(`#setCodriver [data-co="${focusId.slice(3)}"]`)
     : focusId.startsWith("l:") ? document.querySelector(`#setLangs [data-setlang="${focusId.slice(2)}"]`) : $(focusId));
   if (el) el.focus();
 }
