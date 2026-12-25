@@ -82,6 +82,26 @@ test("Stockholm: people stroll over the Christmas market and skate on the rink, 
   expect(r.moved).toBeGreaterThan(35);
 });
 
+test("animals in a field stay in it when they walk on while they run, and a coat's pattern stays on the trunk", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    setLevel("smaland", true); let out = 0, beyond = 0;
+    const penned = life.animals.filter((a) => a.pen), free = (a) => { const o = a.o; return inPen(a.pen, o.x, o.z); };
+    for (let k = 0; k < 60; k++) for (const a of penned) { // it ran, its walk goes on
+      stepAnimals(1e6 + k * 40); const o = a.o, h = k * 0.7; o.fx = Math.sin(h) * 6; o.fz = Math.cos(h) * 6;
+      if (!inPen(a.pen, o.x + o.fx, o.z + o.fz)) beyond++;
+      stepAnimals(1e6 + k * 40 + 3); if (!free(a)) out++; o.fx = o.fz = 0;
+    }
+    const bad = []; // beyond the trunk every vertex has the colour it was given
+    for (const [kind, d] of [["lynx", WILD.lynx], ["fallow", WILD.fallow], ["cow", FARM.cow]]) {
+      const q = d.make(1), n = q.body[0][0].index.count, plain = mergeGeo(q.body).attributes.color, c = beastShape(kind, d, 1).body.attributes.color;
+      let differ = 0, painted = 0; for (let i = 0; i < c.count; i++) if (Math.abs(c.getX(i) - plain.getX(i)) > 1e-4) i < n ? painted++ : differ++;
+      if (differ || !painted) bad.push([kind, differ, painted]);
+    }
+    return { out, beyond, bad };
+  });
+  expect(r.beyond).toBeGreaterThan(20); expect(r.out).toBe(0); expect(r.bad).toEqual([]);
+});
+
 test("what lives keeps moving: the tram on its track, the ferry, the boats, the birds and the swans", async ({ page }) => {
   const r = await page.evaluate(() => {
     const now = Date.now, out = {};

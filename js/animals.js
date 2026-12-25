@@ -147,8 +147,8 @@ const FARM = {
 // the shapes of a kind, as { body, head, legs, at, geo } with one geometry each; key: a white hare is not a brown one
 function beastShape(kind, d, n) {
   const key = kind + n + (T.winter ? "w" : T.autumn ? "a" : "");
-  if (!SHAPES[key]) { const q = d.make(n); const body = mergeGeo(q.body);
-    if (q.paint) { const p = body.attributes.position, c = body.attributes.color, k = new THREE.Color(), n = 28 * 28 * 6; for (let i = 0; i < Math.min(n, p.count); i++) { const w = q.paint(p.getX(i), p.getY(i), p.getZ(i)); if (w != null) { k.setHex(w); c.setXYZ(i, k.r, k.g, k.b); } } } // (the trunk only: it comes first)
+  if (!SHAPES[key]) { const q = d.make(n); const first = q.body[0][0].index.count, body = mergeGeo(q.body);
+    if (q.paint) { const p = body.attributes.position, c = body.attributes.color, k = new THREE.Color(); for (let i = 0; i < first; i++) { const w = q.paint(p.getX(i), p.getY(i), p.getZ(i)); if (w != null) { k.setHex(w); c.setXYZ(i, k.r, k.g, k.b); } } } // (the trunk only: it comes first)
     SHAPES[key] = { body, head: mergeGeo(q.head), leg: q.leg, legs: q.legs, at: q.at }; }
   return SHAPES[key];
 }
@@ -197,6 +197,13 @@ function* placeWild(env) {
 // the fence. The lap fraction is where to look first: it goes to the first place further on where the field fits.
 const PEN_X = 15, PEN_Z = 10;
 const inPen = (p, x, z) => { const dx = x - p.x, dz = z - p.z; return p.r ? dx * dx + dz * dz < p.r * p.r : Math.abs(dx * p.c - dz * p.s) < p.hx && Math.abs(dx * p.s + dz * p.c) < p.hz; };
+// the nearest place inside a pen, for an animal whose walk and flight add up to one beyond the fence (stepAnimals())
+function intoPen(p, x, z) {
+  const dx = x - p.x, dz = z - p.z;
+  if (p.r) { const d = Math.hypot(dx, dz), k = d > p.r * 0.999 ? p.r * 0.999 / d : 1; return [p.x + dx * k, p.z + dz * k]; }
+  const a = Math.max(-p.hx * 0.999, Math.min(p.hx * 0.999, dx * p.c - dz * p.s)), b = Math.max(-p.hz * 0.999, Math.min(p.hz * 0.999, dx * p.s + dz * p.c));
+  return [p.x + a * p.c + b * p.s, p.z - a * p.s + b * p.c];
+}
 function* placePastures(env, add) {
   const { clear, keep, sm, wet, corr, dam } = env, rails = [], posts = []; let n = 0;
   for (const [u, side, kind, many] of T.pasture) {

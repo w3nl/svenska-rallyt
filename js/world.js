@@ -4177,6 +4177,7 @@ function stepAnimals(time) {
     const o = a.o, sx = o.sx || 0, sz = o.sz || 0, sg = o.stagger || 0, rv = Math.hypot(o.fvx || 0, o.fvz || 0);
     x += sx + (o.fx || 0); z += sz + (o.fz || 0);
     if (rv > 0.3) { h = Math.atan2(o.fvx, o.fvz); head = rv > 3 ? -0.2 : 0; walked = 0.6 + (o.run || 0) * (rv > 3 ? 0.9 : 1); }
+    if (a.pen) [x, z] = intoPen(a.pen, x, z); // its walk went on while it ran: together they may not carry it through the fence
     o.x = x; o.z = z;
     if (a.small && !g.visible) { g.position.x = x; g.position.z = z; g.rotation.y = h; continue; } // too far away to see: only where it is
     g.position.set(x, groundY(x, z) + (a.hop && walked ? Math.abs(Math.sin(walked * 2.2)) * a.hop : 0), z); g.rotation.y = h;
