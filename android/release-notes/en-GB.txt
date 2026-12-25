@@ -1,5 +1,5 @@
 • Opponents with character, dents and engines you hear, in rooms too
-• Co-driver: an arrow shows the next bend
+• Co-driver: arrows
 • Real wildlife: lynxes, bears, seals
 • Garage: tuning, paint, a roof box
 • New tracks: Haparanda, an icebreaker on the frozen sea; Göta kanal, locks; Riksgränsen, walls of snow
@@ -7,4 +7,5 @@
 • Championship: damage stays
 • Ghost car: race your best run
 • Racing together: see each other's dents
-• Villages with shops and people at home
+• Our cars on drives, at the factory
+• Co-driver beside the road

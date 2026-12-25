@@ -3066,6 +3066,7 @@ function kitCabin({ def, P, cab, belt, shell, shape, topAt, gx, seatZ }, own, op
   for (const x of [-0.34, 0.34]) {
     slab(0.48, 0.16, 0.5, seatC, x, 0.52, seatZ + 0.12); slab(0.48, 0.62, 0.13, seatC, x, 0.83, seatZ - 0.23, -0.2); slab(0.27, 0.56, 0.05, seam, x, 0.84, seatZ - 0.165, -0.2);
     slab(0.27, 0.15, 0.085, seatC, x, belt + 0.255, seatZ - 0.32, -0.1); slab(0.03, 0.12, 0.03, 0x8d9197, x, belt + 0.17, seatZ - 0.3);
+    if (def.parked) continue; // nobody in it
     const suit = x > 0 ? 0x2c4a86 : 0x9a2b2b; put(ball(0.2, 0.27, 0.14, x, belt - 0.08, seatZ - 0.08), suit); put(ball(0.24, 0.085, 0.11, x, belt + 0.09, seatZ - 0.08), suit); // shoulders
     for (const k of [-1, 1]) { const from = new THREE.Vector3(x + k * 0.2, belt + 0.07, seatZ - 0.06), to = x > 0 ? new THREE.Vector3(x + k * 0.13, belt - 0.02, seatZ + 0.36) : new THREE.Vector3(x + k * 0.1, belt - 0.22, seatZ + 0.22), d = to.clone().sub(from), g = limb(0.055, 0.042, d.length() + 0.08), turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(turn)); g.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2); put(g, suit); put(ball(0.05, 0.05, 0.05, to.x, to.y, to.z, 8), 0x1b1c1f); }
     const belts = roundBox(0.05, 0.44, 0.02, 0.008); for (const k of [-1, 1]) { const g = belts.clone(); g.rotateX(-0.06); g.translate(x + k * 0.09, belt - 0.05, seatZ + 0.065); put(g, 0xd23a2e); }
@@ -4115,7 +4116,7 @@ function makeCar(def, label, extraljus = false) {
   // the wipers, at rest along the foot of the windscreen
   if (!kit) { const [z1, y1] = cab[0], [z2, y2] = cab[1], n = 0.06 / Math.hypot(z1 - z2, y2 - y1); for (const x of [-0.42, 0.18]) beam(black, x + 0.5, y1 + (y2 - y1) * n + 0.035, z1 + (z2 - z1) * n + 0.02, x, y1 + (y2 - y1) * n * 3 + 0.03, z1 + (z2 - z1) * n * 3 + 0.02, 0.016); }
   const real = kit || P.cabin, seatZ = top[0][0] - (real ? (open ? 0.42 : 0.5) : 0.45), headY = real ? Math.min(belt + (open ? 0.29 : 0.24), open ? 9 : roofY - 0.19) : open ? belt + 0.42 : belt + (profileTop(cab, seatZ) - belt) * 0.55;
-  [[-0.34, 0xf4f1ea], [0.34, 0xfecc02]].forEach(([x, c]) => {
+  if (!def.parked) [[-0.34, 0xf4f1ea], [0.34, 0xfecc02]].forEach(([x, c]) => { // (nobody sits in a parked one: js/homes.js)
     add(new THREE.SphereGeometry(0.165, 20, 14), mat(c, { roughness: 0.2, shine: true }), x, headY, seatZ);
     add(new THREE.SphereGeometry(0.169, 16, 6, 0.42, Math.PI - 0.84, 1.18, 0.62), black, x, headY, seatZ); // the visor
     if (real) return; // on real seats, from kitCabin()

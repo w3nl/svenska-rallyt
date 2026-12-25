@@ -8,7 +8,7 @@
 // The yard has its own measures: p metres from the middle of the house towards the road, a metres along the road on the
 // side of the front door (js/houses.js: house() is 8 × 6 m, its door at a = 3, its gables at p = ±4).
 
-const HOME_DRIVE = 8.4, HOME_CARS4 = ["Älg", "Gulsparv", "Varg", "Svan"]; // where the drive lies; who is parked there
+const HOME_DRIVE = 8.4, HOME_KINDS = 3; // where the drive lies; so many of our cars are parked by turns on one level
 const HOME_NEAR = 85, HOME_SMALL = 240; // up to so many metres the real car is drawn, and the small things
 const homeCarGeo = {}; // the parked cars as one shape each, kept for every level
 
@@ -33,10 +33,27 @@ function inYard(h, x, z) {
   return (h.garden && p > -6 && p < h.front + 0.3 && a > -14 && a < -2.5) || (h.drive && p > -4 && p < 13 && Math.abs(a - HOME_DRIVE) < 3);
 }
 
-// a car of ours as one shape with its colours, for one that only stands there
+// How often a car that is not an everyday one stands on a drive, next to 1 for those that are not named here: sports cars,
+// open ones and very old ones are a rare sight (and then one of its kind on a level), a supercar never stands in the woods.
+const HOME_RARE = { Kungsfiskare: 0, Falk: 0.15, Mård: 0.15, Räv: 0.15, Groda: 0.15, Igelkott: 0.15, Grävling: 0.15, Tjäder: 0.2, Svala: 0.2, Rödhake: 0.2, Hjort: 0.25, Örn: 0.25, Järv: 0.25 };
+const homeShare = (d) => (d.name in HOME_RARE ? HOME_RARE[d.name] : 1);
+// Which of our cars are parked on this level, two everyday ones first: other ones on every level (in a car town those built there), and no open one
+// but on a summer's day. By the level's seed alone, so everyone in a room bumps into the same car.
+function homeKinds() {
+  const own = ownRnd(T.seed * 17 + 5), from = HOME_CARS[Object.keys(LEVELS).find((k) => LEVELS[k].seed === T.seed)], cold = T.winter || T.autumn || T.lamps || T.rain;
+  const pool = CARS.filter((d) => homeShare(d) > 0 && (!from || from.includes(d.name)) && !(cold && d.shape.open)), out = [];
+  for (let k = 0; k < 3; k++) own(); // (the first numbers from a small seed are all near 0)
+  while (out.length < HOME_KINDS && pool.length) {
+    const share = pool.map((d) => (out.length > 1 || homeShare(d) === 1 ? homeShare(d) : 0)); let left = own() * share.reduce((s, v) => s + v, 0), i = 0;
+    while (i < pool.length - 1 && (left -= share[i]) >= 0) i++;
+    out.push(pool.splice(i, 1)[0]);
+  }
+  return out;
+}
+// a car of ours as one shape with its colours, for one that only stands there: nobody in it, and without the rally's lamps and flaps
 function parkedCar(name) {
   if (homeCarGeo[name]) return homeCarGeo[name];
-  const car = makeCar(CARS.find((d) => d.name === name)), parts = [], tint = []; car.group.updateMatrixWorld(true);
+  const def = CARS.find((d) => d.name === name), car = makeCar({ ...def, parked: true, extra: def.extra.split(" ").filter((e) => !/^(lights\d?|searchlight|flaps)$/.test(e)).join(" ") }), parts = [], tint = []; car.group.updateMatrixWorld(true);
   car.group.traverse((o) => {
     if (!o.isMesh || !o.visible || !o.geometry.attributes.normal || !o.material.color) return;
     if (o.material.transparent && o.material.onBeforeCompile !== THREE.MeshStandardMaterial.prototype.onBeforeCompile) return; // (the dirt over the body)
@@ -45,6 +62,54 @@ function parkedCar(name) {
   });
   const g = mergeGeo(parts); g.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3)); parts.forEach((p) => p.dispose()); disposeTree(car.group);
   return (homeCarGeo[name] = g);
+}
+// The same car in some 1000 triangles instead of 50 000, from its own outline, windows and wheels in `shape`: for one
+// further away, at low quality, and for whole rows of them. Gives [what is painted, the rest], so that a row can have
+// a colour each. (Its measures are those of makeCar() in world.js.)
+function lightCar(def) {
+  const P = def.shape, w = def.wid, R = P.r || 0.42, up = P.lift || 0, half = Math.max(...P.body.map((q) => Math.abs(q[0]))), bev = 0.06, yb = P.body[P.body.length - 1][1], cab = P.cab, belt = cab[0][1], last = cab[cab.length - 1], roofY = Math.max(...cab.map((q) => q[1]));
+  const paint = [], rest = [], put = (g, col) => (col == null ? paint.push(g.translate(0, up, 0)) : rest.push([g.translate(0, up, 0), col])), box = (a, b, c, x, y, z, col) => put(new THREE.BoxGeometry(a, b, c).translate(x, y, z), col);
+  const fz = (y) => profileZ(P.body, y, true) + bev, rz = (y) => profileZ(P.body, y, false) - bev, ly = P.lamps === "popup" ? 0.5 : P.ly;
+  // the body with its wheel arches, narrower towards both ends and above the waist
+  const floor = []; for (const wz of [P.wr, P.wf]) { const r = R + 0.06, h = P.spats || Math.min(r, profileTop(P.body, wz) - R - 0.1); floor.push([wz - r, yb]); for (let k = 0; k <= 6; k++) { const a = Math.PI * (1 - k / 6); floor.push([wz + Math.cos(a) * r, R + Math.sin(a) * h]); } floor.push([wz + r, yb]); }
+  const trim = (x, y, z) => x * (1 - 0.07 * smooth01((Math.abs(z) / half - 0.6) / 0.4)) * (1 - 0.06 * smooth01((y - 0.6) / 0.35)) * (P.prow && y > 0.88 ? (z > 0.7 ? 0.62 : z < -1 ? P.prow : 0.95) : 1);
+  put(panelGeo(P.body.concat(floor), w, bev, 1, (x, y, z) => [trim(x, y, z), y, z], 9));
+  const gw = w * 0.94 - (P.flush ? P.flush[0] : 0.12), pinch = P.flush ? P.flush[1] : P.round ? 0.22 : 0.12, gx = (y) => gw / 2 * (1 - pinch * smooth01((y - belt) / (roofY - belt)));
+  if (P.open) { // the windscreen, the dark cabin with its seats, and the folded hood
+    const [[z1, y1], [z2, y2]] = cab, g = new THREE.BoxGeometry(gw * 0.94, Math.hypot(z2 - z1, y2 - y1), 0.04).rotateX(Math.atan2(z2 - z1, y2 - y1)); put(g.translate(0, (y1 + y2) / 2, (z1 + z2) / 2), 0x24323f);
+    box(gw - 0.1, 0.05, z1 + 1.15, 0, belt + 0.025, (z1 - 1.25) / 2, 0x1a1b1e); box(gw - 0.06, 0.14, 0.5, 0, belt + 0.07, last[0] + 0.3, 0x1c1d20);
+    for (const x of [-0.34, 0.34]) for (const z of [-0.45, -1.02]) box(0.46, 0.28, 0.13, x, belt + 0.13, z, def.seat != null ? def.seat : 0x34363c);
+  } else { // a dark glasshouse, the painted roof on it and the sides with the car's own windows
+    const base = Math.min(belt, last[1]) - 0.06, ring = cab.concat([[last[0], base], [cab[0][0], base]]), top = cab.filter((q) => q[1] > roofY - 0.14);
+    put(panelGeo(ring, gw, 0, 0, (x, y, z) => [Math.sign(x) * gx(y), y, z], 9), 0x24323f);
+    put(panelGeo(top.map(([z, y]) => [z, y + 0.03]).concat(top.slice().reverse().map(([z, y]) => [z, y - 0.03])), gw, 0, 0, (x, y, z) => [Math.sign(x) * (gx(y) + 0.01), y, z], 9), def.roof !== def.col ? def.roof : null);
+    const path = (L, s) => { L.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))); return s; }, sh = path(ring, new THREE.Shape()); for (const q of P.wins || [P.win]) sh.holes.push(path(q, new THREE.Path()));
+    for (const k of [-1, 1]) { // (seen from both sides: the material is double)
+      const g = new THREE.ShapeGeometry(sh, 1).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal;
+      for (let i = 0; i < p.count; i++) { const z = p.getX(i), y = p.getY(i); p.setXYZ(i, k * (gx(y) + 0.015), y, z); n.setXYZ(i, k, 0.2, 0); }
+      if (k > 0) for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...a); }
+      put(g);
+    }
+    for (const [z, wide, lean] of P.posts || []) for (const k of [-1, 1]) { const y0 = belt + 0.03, y1 = roofY - 0.1, g = new THREE.BoxGeometry(0.02, y1 - y0, wide).rotateX(-Math.atan2(lean, y1 - y0)).rotateZ(k * Math.atan2(gx(y0) - gx(y1), y1 - y0)); put(g.translate(k * ((gx(y0) + gx(y1)) / 2 + 0.012), (y0 + y1) / 2, z), 0x18191c); }
+  }
+  // the face: grille, bumpers, lamps and number plates; the tail lights, up the pillars on an estate that has them there
+  const old = P.old && !P.doors && !P.posts, wideGrille = P.prow || P.spats ? 0.3 : 0.62; box(w * wideGrille, 0.15, 0.06, 0, ly - (P.lamps === "trio" ? 0.06 : 0), fz(ly) - 0.02, 0x18191c);
+  if (P.kit !== "mid") for (const [z, d] of [[fz(yb + 0.18), 1], [rz(yb + 0.18), -1]]) box(w * 0.88, 0.09, 0.08, 0, yb + 0.18, z - d * 0.015, old ? 0xc4c8cc : 0x232428);
+  for (const k of [-1, 1]) {
+    const x = k * w * 0.36, z = fz(ly) - 0.05;
+    if (P.lamps === "round" || P.prow || P.spats || ["owl", "fox"].includes(P.kit)) put(new THREE.CylinderGeometry(0.12, 0.12, 0.09, 12).rotateX(Math.PI / 2).translate(x, ly, z + 0.02), 0xf4f1e2); else box(w * 0.2, 0.13, 0.09, x, ly, z + 0.015, 0xf4f1e2);
+    if (P.tail === "pillar") { const y = (belt + roofY) / 2 - 0.02, h = roofY - belt; box(0.1, h * 0.8, 0.07, k * (gx(y) - 0.02), y, profileZ(cab, y, false) + 0.01, 0xb01818); box(0.2, 0.14, 0.07, k * w * 0.4, 0.84, rz(0.84) + 0.025, 0xb01818); }
+    else { const y = P.prow || P.spats ? 0.62 : 0.72; box(old ? 0.13 : w * 0.18, 0.15, 0.07, k * w * 0.37, y, rz(y) + 0.02, 0xb01818); }
+    box(0.13, 0.09, 0.07, k * (w / 2 + 0.03), belt + 0.08, cab[0][0] - 0.3, def.mirror != null ? def.mirror : 0x18191c);
+    if (/rails/.test(def.extra)) box(0.03, 0.03, 1.7, k * (gx(roofY) - 0.05), roofY + 0.08, -0.75, 0x18191c);
+  }
+  for (const [y, z] of [[yb + 0.2, fz(yb + 0.2) + 0.03], [0.6, rz(0.6) - 0.005]]) box(0.52, 0.11, 0.02, 0, y, z, 0xf2f2ee);
+  if (P.kit === "brick" || P.kit === "van") box(gw * 0.72, 0.06, 1.3, 0, roofY + 0.13, -0.6, 0x2a2a2a); // the roof rack
+  if (/roofwing/.test(def.extra)) box(gw * 0.8, 0.03, 0.36, 0, roofY + 0.05, -1.3, 0x111214);
+  const rim = def.spokes || (def.hub != null && def.hub > 0x808080 ? def.hub : 0xaeb2b6); // the wheels stand on the ground, however high the body is
+  for (const z of [P.wf, P.wr]) { rest.push([new THREE.BoxGeometry(w - 0.5, R * 1.7, R * 1.8).translate(0, R + 0.04, z), 0x0c0c0e]); for (const k of [-1, 1]) for (const [r, d, x, n, c] of [[R, 0.24, w / 2 - 0.17, 16, 0x1b1b1e], [R * 0.64, 0.02, w / 2 - 0.045, 10, rim], [R * 0.2, 0.02, w / 2 - 0.035, 6, 0x2a2b2e]]) rest.push([new THREE.CylinderGeometry(r, r, d, n).rotateZ(Math.PI / 2).translate(k * x, R, z), c]); }
+  const out = [mergeGeo(paint), mergeGeo(rest)]; paint.forEach((g) => g.dispose()); rest.forEach(([g]) => g.dispose());
+  return out;
 }
 
 // A strip on the ground from p0 to p1 (or, `along`, from a to a), w wide, that follows the land; `road`: it goes on to
@@ -68,7 +133,12 @@ function driveStrip(h, p0, p1, a, w, along, road) {
 // buildWorld() plants and puts up with its other trees and posts.
 function* placeHomes(list, keep, add) {
   const out = { trees: [], boxes: [] }, white = 0xf0ede5, wood = 0x8a6f52, cold = T.winter, pickets = [], hedges = [], blooms = [], leaves = [];
-  const from = HOME_CARS[Object.keys(LEVELS).find((k) => LEVELS[k].seed === T.seed)], fits = HOME_CARS4.filter((d) => !from || from.includes(d)); // (in a car town: built there)
+  const kinds = homeKinds(), far = {}, seen = {}; let parked = 0;
+  const nextCar = () => { // by turns, but a rare one only once
+    let d; do d = kinds[parked++ % kinds.length]; while (homeShare(d) < 1 && seen[d.name]);
+    seen[d.name] = true; return d;
+  };
+  for (const k in homeCarGeo) if (!kinds.some((d) => d.name === k)) { homeCarGeo[k].dispose(); delete homeCarGeo[k]; } // (some 6 MB each: only this level's are kept)
   life.homes = [];
   const solid = (h, p, a, hp, ha, kind) => { const [x, z] = h.to(p, a); obstacles.push({ x, z, r: Math.hypot(hp, ha), kind, hx: hp, hz: ha, rot: h.rot }); };
   const smokeM = new THREE.SpriteMaterial({ map: softSpot(), color: cold ? 0xd8dbe2 : 0xb9b6b4, transparent: true, opacity: 0, depthWrite: false });
@@ -91,7 +161,7 @@ function* placeHomes(list, keep, add) {
         if (h.shed === "garage") { solid(h, p, HOME_DRIVE, 2.65, 1.95, "house"); keep.push({ x, z, r: 4 }); } else for (const dp of [-2.7, 2.5]) for (const da of [-1.8, 1.8]) solid(h, p + dp, HOME_DRIVE + da, 0.09, 0.09, "post");
       }
       if (n % 4 !== 3) { // (at one home in four they are out)
-        const p = n % 2 ? -0.6 : 0.4, [x, z] = to(p, HOME_DRIVE + 0.1), name = fits[(T.seed + (n % 3 === 0 ? 1 : 0)) % fits.length], def = CARS.find((d) => d.name === name);
+        const p = n % 2 ? -0.6 : 0.4, [x, z] = to(p, HOME_DRIVE + 0.1), def = nextCar(), name = def.name;
         car = { x, z, name, turn: h.road + (own() - 0.5) * 0.06 + (n % 3 === 1 ? Math.PI : 0), col: def.col };
         solid(h, p, HOME_DRIVE + 0.1, def.len / 2, def.wid / 2, "parked");
       }
@@ -163,8 +233,10 @@ function* placeHomes(list, keep, add) {
     home.small = small;
     if (car) {
       const y = groundY(car.x, car.z) + 0.05, stand = (o) => { o.position.set(car.x - h.x, y - y0, car.z - h.z); o.rotation.y = car.turn; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-      home.far = stand(new THREE.Mesh(plainCar(car.col), homeM.things)); home.far.name = "homeCarFar";
-      if (SETTINGS.quality !== "low") { yield; home.near = stand(new THREE.Mesh(parkedCar(car.name), homeM.paint || (homeM.paint = mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true, side: THREE.DoubleSide })))); home.near.name = "homeCar"; }
+      const paint = homeM.paint || (homeM.paint = mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true, side: THREE.DoubleSide }));
+      if (!far[car.name]) { const [a, b] = lightCar(CARS.find((d) => d.name === car.name)); far[car.name] = mergeTinted(a, car.col, b); }
+      home.far = stand(new THREE.Mesh(far[car.name], paint)); home.far.name = "homeCarFar";
+      if (SETTINGS.quality !== "low") { yield; home.near = stand(new THREE.Mesh(parkedCar(car.name), paint)); home.near.name = "homeCar"; }
     }
     if (cold || T.lamps || T.autumn) { // the stove is lit (houses.js)
       const [ax, ay, az] = h.house.chimney, cx = h.x + ax * Math.cos(h.rot) + az * Math.sin(h.rot), cz = h.z - ax * Math.sin(h.rot) + az * Math.cos(h.rot); life.smoke = life.smoke || [];
@@ -187,13 +259,12 @@ function* placeHomes(list, keep, add) {
   return out;
 }
 const homeM = {};
-// a car from far away: a body, a dark glasshouse and four wheels
-function plainCar(col) {
-  const l = [[roundBox(1.7, 0.6, 4.4, 0.16).translate(0, 0.66, 0), col], [roundBox(1.4, 0.5, 2.3, 0.12).translate(0, 1.14, -0.3), 0x1c2733], [roundBox(1.36, 0.08, 1.7, 0.03).translate(0, 1.42, -0.35), col]];
-  for (const x of [-0.78, 0.78]) for (const z of [-1.35, 1.35]) l.push([new THREE.CylinderGeometry(0.31, 0.31, 0.2, 12).rotateZ(Math.PI / 2).translate(x, 0.31, z), 0x1b1b1d]);
-  return mergeGeo(l);
+// both parts of a lightCar() as one, the painted one in colour `col`
+function mergeTinted(paint, col, rest) {
+  const g = mergeGeo([[paint, col], rest]), k = g.attributes.color, c = rest.attributes.color; k.array.set(c.array, k.array.length - c.array.length); paint.dispose(); rest.dispose();
+  return g;
 }
-// before every picture: the real car near you, the plain one further away, and no small things in the distance
+// before every picture: the car in full near you, the light one further away, and no small things in the distance
 function stepHomes() {
   for (const h of life.homes) {
     const d = Math.hypot(h.x - camera.position.x, h.z - camera.position.z), near = h.near && d < HOME_NEAR;

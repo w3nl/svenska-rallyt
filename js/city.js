@@ -413,7 +413,8 @@ function factoryYard([u, side], sm) {
   return { i, x, z, y: s.y, turn, cos, sin, out: (px, pz) => { const dx = px - x, dz = pz - z, a = Math.abs(dx * cos - dz * sin) - 52, b = dx * sin + dz * cos; return Math.hypot(Math.max(0, a), Math.max(0, b - 46, -b - 26)); } };
 }
 // Its long brick hall under a saw-tooth roof with lit glass, the office at one end, a tall chimney, a plain sign, and
-// two rows of new cars waiting in the yard. It carries no brand.
+// two rows of new cars waiting in the yard: our own (FACTORY_CARS), those built in that town, in all colours. It carries no brand.
+const FACTORY_CARS = { trollhattan: ["Järv", "Björn", "Säl"], goteborg: ["Falk", "Svan", "Grönfink"] };
 function placeFactory(Y, add) {
   const g = add(new THREE.Group()); g.name = "carFactory"; g.position.set(Y.x, Y.y, Y.z); g.rotation.y = Y.turn;
   const brick = mat(0x9c5a44, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), pale = mat(0xd9d2c2, { roughness: 0.9 }), roof = mat(0x5a5c5e, { roughness: 0.9, side: THREE.DoubleSide }), pane = mat(0xffd08a, { emissive: 0xffc070, emissiveIntensity: T.lamps ? 0.9 : 0, roughness: 0.3 });
@@ -442,18 +443,14 @@ function placeFactory(Y, add) {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); sign.position.set(4, 11.4, 20.5); g.add(sign); box(20.4, 2.9, 0.3, 4, 11.4, 20.3, pale);
   fuse(g);
   // the new cars in two rows, nose to the road
-  const list = [], cols = [0xa8231c, 0xe8e6de, 0x2f5f8c, 0x3f6a4a, 0xd9b23a, 0x9aa0a6, 0x1f2a38], at = (x, z) => [Y.x + Y.cos * x + Y.sin * z, Y.z - Y.sin * x + Y.cos * z];
+  const own = Object.keys(LEVELS).find((k) => LEVELS[k].seed === T.seed), made = (FACTORY_CARS[own] || CARS.map((d) => d.name).slice(0, 3)).map((n) => CARS.find((d) => d.name === n)), rows = made.map(() => []);
+  const cols = [0xa8231c, 0xe8e6de, 0x2f5f8c, 0x3f6a4a, 0xd9b23a, 0x9aa0a6, 0x1f2a38], at = (x, z) => [Y.x + Y.cos * x + Y.sin * z, Y.z - Y.sin * x + Y.cos * z]; let nr = 0;
   for (const z of [30, 37]) {
-    for (let x = -46; x <= 46; x += 3.1) { if (Math.abs(x) < 6) continue; const [px, pz] = at(x, z); list.push([px, Y.y + 0.04, pz, Y.turn, cols[Math.floor(rnd() * cols.length)]]); }
+    for (let x = -46; x <= 46; x += 3.1) { if (Math.abs(x) < 6) continue; const [px, pz] = at(x, z); rows[nr++ % rows.length].push([px, Y.y + 0.04, pz, Y.turn, cols[Math.floor(rnd() * cols.length)]]); }
     for (const k of [-1, 1]) { const [px, pz] = at(k * 27, z); obstacles.push({ x: px, z: pz, r: 21, kind: "house", hx: 20.6, hz: 2.2, rot: Y.turn }); }
   }
-  const body = roundBox(1.7, 0.62, 4.4, 0.16); body.translate(0, 0.66, 0); const top = roundBox(1.44, 0.08, 1.7, 0.03); top.translate(0, 1.42, -0.35);
-  crowdOf(add, mergeGeo([body, top]), mat(0xffffff, { roughness: 0.3, shine: true }), list).name = "newCars";
-  const gl = taperBox(1.5, 0.48, 2.7, -0.5, -0.45, 0.88); gl.translate(0, 0.95 + (gl.boundingBox ? 0 : 0), -0.35);
-  gl.computeBoundingBox(); gl.translate(0, 0.94 - gl.boundingBox.min.y, 0);
-  crowdOf(add, gl, mat(0x1c2733, { roughness: 0.1, shine: true }), list.map((q) => q.slice(0, 4)));
-  const wheels = []; for (const x of [-0.8, 0.8]) for (const z of [-1.35, 1.35]) { const w = new THREE.CylinderGeometry(0.31, 0.31, 0.2, 14); w.rotateZ(Math.PI / 2); w.translate(x, 0.31, z); wheels.push(w); }
-  crowdOf(add, mergeGeo(wheels), mat(0x1b1b1d), list.map((q) => q.slice(0, 4)));
+  const lacquer = mat(0xffffff, { roughness: 0.35, shine: true, side: THREE.DoubleSide }), parts = mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true });
+  made.forEach((d, i) => { const [paint, rest] = lightCar(d); crowdOf(add, paint, lacquer, rows[i]).name = "newCars"; crowdOf(add, rest, parts, rows[i].map((q) => q.slice(0, 4))).name = "newCarParts"; }); // (js/homes.js)
   // what the car bumps into: the hall, the office and the chimney
   for (const [x, z, hx, hz] of [[4, 0, 42.2, 20.3], [-45, 6, 7.2, 15.2], [30, -24, 2.4, 2.4]]) { const [px, pz] = at(x, z); obstacles.push({ x: px, z: pz, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot: Y.turn }); }
 }

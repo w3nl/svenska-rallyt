@@ -324,3 +324,5 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **What moves by the clock and changes the ground must not change what is built.** The icebreaker's channel is water behind the ship and ice
   before it. A level is built at any moment, so while it is built the whole channel counts as water; else each player's huts and seals
   would stand somewhere else, and their obstacles' numbers would differ.
+- **The first number from `ownRnd(seed)` is near 0 for every small seed**, so the first pick from a list was the same car on nearly every level. Throw a few away before you pick.
+- **Nothing in the middle of the picture while driving.** The co-driver's card hung under the clock, just where the road ahead is. What you glance at goes to an edge.

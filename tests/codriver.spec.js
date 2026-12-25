@@ -161,14 +161,14 @@ test("without speech, as in the Android app, there is only the arrow", async ({ 
   await expect(page.locator("#setCodriver button")).toHaveCount(2);
 });
 
-test("on a phone held sideways the card covers neither the time, the buttons nor the map", async ({ page }) => {
+test("on a phone held sideways the card covers neither the time, the damage, the buttons, the map nor the road ahead", async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await seed(page, { lang: "nl" });
   const hits = await page.evaluate(() => {
     startRace(true); run(4 * 60); requestAnimationFrame = () => 0; drawCodriver();
-    coShown = ""; coShow([{ k: 1, note: coNotes[0] }, { k: 2, note: coNotes[1] }]); $("gap").hidden = false; $("gap").textContent = "+12,3";
+    coShown = ""; coShow([{ k: 1, note: coNotes[0] }, { k: 2, note: coNotes[1] }]); $("gap").hidden = false; $("gap").textContent = "+12,3"; $("dmgBox").hidden = $("dmgNote").hidden = false; $("dmgNote").textContent = "2 lekke banden, voorruit kapot"; document.body.dataset.dev = "touch";
     const box = (id) => $(id).getBoundingClientRect(), c = box("codriver");
-    return ["time", "gap", "tools", "map", "padL", "padR", "spd"].filter((id) => { const b = box(id); return b.width && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top; }).concat(c.width > 50 ? [] : ["no card"]);
+    return ["time", "gap", "dmgBox", "tools", "map", "padL", "padR", "spd"].filter((id) => { const b = box(id); return b.width && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top; }).concat(c.width > 50 ? [] : ["no card"], c.right < innerWidth * 0.35 ? [] : ["over the road"]);
   });
   expect(hits).toEqual([]);
 });
