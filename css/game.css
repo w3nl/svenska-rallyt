@@ -44,19 +44,18 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 body[data-dev="touch"] #dmgBox { top: max(90px, calc(env(safe-area-inset-top) + 84px)); } /* under the FPS counter */
 #toast { position: absolute; left: 50%; top: max(96px, calc(env(safe-area-inset-top) + 90px)); transform: translateX(-50%); background: #000a; color: #fff; font-weight: 700; font-size: 15px; padding: 8px 16px; border-radius: 20px; white-space: nowrap; pointer-events: none; }
 #toast b { color: var(--yellow); }
-/* the co-driver's notes (js/codriver.js): the next one big, the one after it small */
-#codriver { position: absolute; left: 50%; top: max(98px, calc(env(safe-area-inset-top) + 92px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; background: #0b1d33cc; box-shadow: 0 6px 24px #0004; }
+/* the co-driver's notes (js/codriver.js): the next one big, the one after it small; at the left edge under the
+   damage bar, clear of the road you look at */
+#codriver { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(176px, calc(env(safe-area-inset-top) + 170px)); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; background: #0b1d33cc; box-shadow: 0 6px 24px #0004; }
 #codriver .now { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: 8px; }
 #codriver .now small { grid-column: 1 / -1; text-align: center; font-size: 14px; font-weight: 700; white-space: nowrap; }
 #codriver .now svg { width: 58px; height: 58px; } #codriver .now b { font-size: 46px; font-weight: 800; line-height: 1; }
 #codriver .now svg:only-of-type:nth-last-child(2) { grid-column: 1 / -1; justify-self: center; }
 #codriver .then { display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid #fff3; opacity: .85; }
 #codriver .then svg { width: 30px; height: 30px; } #codriver .then b { font-size: 22px; font-weight: 800; }
-#codriver:not([hidden]) ~ #toast { top: max(214px, calc(env(safe-area-inset-top) + 208px)); }
 @media (max-height: 500px) {
-  #codriver { top: max(92px, calc(env(safe-area-inset-top) + 86px)); padding: 4px 10px; }
+  #codriver { top: max(170px, calc(env(safe-area-inset-top) + 164px)); padding: 4px 10px; }
   #codriver .now svg { width: 40px; height: 40px; } #codriver .now b { font-size: 32px; } #codriver .now small { font-size: 12px; }
-  #codriver:not([hidden]) ~ #toast { top: max(170px, calc(env(safe-area-inset-top) + 164px)); }
 }
 #big { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: min(22vw, 160px); text-shadow: 0 4px 20px #0006; }
 #tools { position: fixed; top: max(58px, calc(env(safe-area-inset-top) + 52px)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
