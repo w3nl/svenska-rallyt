@@ -12,6 +12,7 @@ let ghostCar = null;    // { run, group, mats }: the ghost on the road now
 const ghostKept = {};   // runs that could not be stored: they last as long as the page
 const GHOST_ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const GHOST_OFF = 1 << 23; // so that a place in full is never below 0 (some 80 km)
+const GHOST_V = 2; // how a run is written down: raise it when that changes, or after another change to a road
 const ghostRoad = () => M + ":" + Math.round(T.len); // a road that a later release made longer or shorter has no ghost any more (one that only went up or down keeps it)
 
 // ---------- small enough to keep ----------
@@ -31,14 +32,14 @@ function ghostPack(way) {
 }
 function ghostUnpack(at, s) {
   if (!Array.isArray(at) || at.length !== 3 || !at.every((v) => Number.isInteger(v) && Math.abs(v) < 1e7)) return null;
-  if (typeof s !== "string" || s.length < 16 || s.length > GHOST_MAX * 8 || /[^\w-]/.test(s)) return null;
+  if (typeof s !== "string" || s.length < 16 || s.length > GHOST_MAX * 16 || /[^\w-]/.test(s)) return null;
   const c = at.slice(), way = [], two = (i) => GHOST_ABC.indexOf(s[i]) * 64 + GHOST_ABC.indexOf(s[i + 1]);
   for (let i = 0; i < s.length;) {
     const far = s.startsWith("__", i), len = far ? 16 : 8; if (i + len > s.length) return null; // cut off halfway
     for (let k = 0; k < 3; k++) { c[k] = far ? two(i + 2 + k * 4) * 4096 + two(i + 4 + k * 4) - GHOST_OFF : c[k] + two(i + k * 2) - 2048; way.push(c[k] / 100); }
     way.push(two(i + len - 2) / 4096 * 2 * Math.PI); i += len;
   }
-  return way;
+  return way.length < GHOST_MAX * 4 ? way : null; // as many as ghostFinish() keeps
 }
 
 // ---------- the quickest race kept ----------
@@ -50,7 +51,7 @@ function ghostRead() {
   return a && b ? (b.total < a.total ? b : a) : a || b;
 }
 function ghostSound(o) {
-  if (!o || typeof o !== "object" || o.v !== 1 || o.road !== ghostRoad() || !(typeof o.total === "number" && o.total > 0 && o.total < 1e5)) return null;
+  if (!o || typeof o !== "object" || o.v !== GHOST_V || o.road !== ghostRoad() || !(typeof o.total === "number" && o.total > 0 && o.total < 1e5)) return null;
   const def = CARS.find((c) => c.name === o.car), way = ghostUnpack(o.at, o.way);
   // a run whose places stop long before its finish, or go on long after it, is not whole
   return def && way && Math.abs(way.length / 4 / GHOST_HZ - o.total) < 1 ? { def, up: cleanParts(def, o.up), total: o.total, way } : null;
@@ -63,7 +64,7 @@ function ghostFinish(total) {
     const o = ghostKept[T.key]; if (o && (o.total !== old.total || store.set(key, JSON.stringify(o)))) delete ghostKept[T.key];
     return;
   }
-  const o = { v: 1, road: ghostRoad(), car: CARS[carI].name, up: myLooks(), total, ...ghostPack(ghostWay) };
+  const o = { v: GHOST_V, road: ghostRoad(), car: CARS[carI].name, up: myLooks(), total, ...ghostPack(ghostWay) };
   if (store.set(key, JSON.stringify(o))) delete ghostKept[T.key]; else ghostKept[T.key] = o;
 }
 // the line on the result screen

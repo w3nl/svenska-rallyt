@@ -73,7 +73,7 @@ test("no ghost in a room; odd, old or unstorable runs do no harm", async ({ page
     race(90); out.full = !!ghostRead() && !localStorage[key]; toMenu(); Storage.prototype.setItem = set;
     race(95); const good = localStorage[key]; out.stored = !!good; toMenu();
     const o = JSON.parse(good), odd = (c) => { localStorage[key] = typeof c === "string" ? c : JSON.stringify(Object.assign({}, o, c)); const g = ghostRead(); placeGhost(); return g === null && ghostCar === null; };
-    out.odd = [odd("{oops"), odd("5"), odd({ v: 2 }), odd({ road: "1200:1" }), odd({ car: "Nobody" }), odd({ total: null }), odd({ way: "AB" }), odd({ way: "é".repeat(80) }), odd({ way: 7 }), odd({ at: [0, "1", 2] }), odd({ at: null })];
+    out.odd = [odd("{oops"), odd("5"), odd({ v: 1 }), odd({ road: "1200:1" }), odd({ car: "Nobody" }), odd({ total: null }), odd({ way: "AB" }), odd({ way: "é".repeat(80) }), odd({ way: 7 }), odd({ at: [0, "1", 2] }), odd({ at: null })];
     localStorage[key] = good; placeGhost(); out.back = !!ghostCar;
     const on = netOn; netOn = () => true; placeGhost(); ghostWay = new Array(80).fill(0); ghostFinish(1); netOn = on;
     out.room = ghostCar === null && localStorage[key] === good;
@@ -95,10 +95,13 @@ test("another tab's quicker run wins, one that had to wait is stored later, a cu
     out.cut = [cut(o.way.slice(0, 16)), cut(o.way.slice(0, o.way.length >> 1)), cut(o.way.slice(0, -3))]; localStorage[key] = quick; out.whole = !!ghostRead();
     // 300 m through the woods and put back on the road: exact again at once, and never halfway in between
     const way = []; for (let i = 0; i < 20; i++) way.push(i < 10 ? -900 - i * 4 : 600, i < 10 ? 50 : -350, 5, 1); const p = ghostPack(way), back = ghostUnpack(p.at, p.way);
+    // the longest run that is kept, with jumps in it, can be read again; a longer one cannot
+    const long = (n) => { const w = []; for (let i = 0; i < n; i++) w.push(i % 5000 < 2500 ? 0 : 900, 0, 0, 0); const q = ghostPack(w), b = ghostUnpack(q.at, q.way); return b && b.length / 4; };
+    out.longest = [long(GHOST_MAX - 1) === GHOST_MAX - 1, long(GHOST_MAX)];
     out.jump = back.length === way.length && way.every((v, i) => Math.abs(v - back[i]) < 0.006); let mid = 0; for (let s = 1.3; s < 2; s += 0.01) { const g = ghostAt(back, s); mid = Math.max(mid, Math.min(Math.abs(g.x - 600), Math.abs(g.x + 936 - 0) > 30 ? 1e3 : 0)); }
     out.mid = mid < 1; return out;
   });
-  expect(r).toEqual({ tab: true, stays: true, later: true, cut: [true, true, true], whole: true, jump: true, mid: true });
+  expect(r).toEqual({ tab: true, stays: true, later: true, cut: [true, true, true], whole: true, jump: true, mid: true, longest: [true, null] });
 });
 
 test("the switch is in the settings, in three languages", async ({ page }) => {

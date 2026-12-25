@@ -184,7 +184,7 @@ function driveRival(r, users, R, lap, dt) {
     r.shut = shut && Math.abs(r.v) < 1 ? (r.shut || 0) + dt : 0;
     if (r.shut > 0.6) { r.shut = 0; r.rev = 1.6; }
   }
-  if (r.rev > 0) { r.rev -= dt; want = all.some(([g, od]) => g < 0 && g > -RIVAL_LONG - 2.5 && Math.abs(od - r.d) < 1.8) ? 0 : -3; }
+  if (r.rev > 0) { r.rev -= dt; want = all.some(([g, od, , side]) => g < 0 && g > -RIVAL_LONG - 2.5 && Math.abs(od - r.d) < side) ? 0 : -3; }
   // now and then a mistake: a slide that costs some speed
   if (r.skid > 0) { r.skid -= dt; want = Math.min(want, r.v * 0.99); r.v -= r.v * 0.22 * dt; }
   else { r.skidTo = 0; if (!r.done && r.v > 14 && Math.abs(R.kap[i]) > 0.004 && Math.random() < r.slip / 60 * dt * 4) { r.skid = 0.8 + Math.random() * 0.7; r.skidTo = Math.sign(R.kap[i]) * (0.3 + Math.random() * 0.25); } }

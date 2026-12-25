@@ -99,9 +99,14 @@ test("they never run into a parked car and never stay behind it, however they co
     // one that stands right behind it backs up and drives round
     startRace(true); run(60 * 5); const road = rivalRoad(); place(150, 0); RIVALS.forEach((q, k) => { q.s = road.len[500 + k * 40]; }); const q = RIVALS[0]; q.s = road.len[150] - 5.8; q.d = 0; q.v = 0; let hit = 0, back = 0;
     run(60 * 12, () => { hit = Math.max(hit, Math.hypot(st.vx, st.vz)); back = Math.min(back, q.v); });
-    Math.random = rnd; return { out, alone: [hit < 0.5, back < -1, q.i > 155] };
+    const alone = [hit < 0.5, back < -1, q.i > 155]; toMenu();
+    // it does not back up into a car that stands across the road behind it, its middle well beside it
+    startRace(true); run(60 * 5); place(150, 0); const b = RIVALS[0], c = RIVALS[1], users = roadUsers(); RIVALS.forEach((o, k) => { o.s = road.len[500 + k * 40]; });
+    const wide = { ...users[0], d: 2.2, side: C.len / 2 + 1.25 }, tail = (d) => { b.s = road.len[150]; b.d = 0; b.v = 0; b.rev = 1.6; c.s = b.s + 5.2; c.d = 0; c.v = 0; let v = 0; for (let i = 0; i < 40; i++) { driveRival(b, [{ ...wide, s: road.len[150] - 5.5, d, v: 0 }], road, T.len, 1 / 60); v = Math.min(v, b.v); } return v; };
+    const across = [tail(2.2) > -0.1, tail(6) < -1];
+    Math.random = rnd; return { out, alone, across };
   });
-  expect(r).toEqual({ out: [4, 11, 101, 202, 208].map((s) => [s, true, true]), alone: [true, true, true] });
+  expect(r).toEqual({ out: [4, 11, 101, 202, 208].map((s) => [s, true, true]), alone: [true, true, true], across: [true, true] });
 });
 
 for (const [level, secs] of [["smaland", 60], ["torsby", 60], ["bohuslan", 60], ["stockholm", 60]])
