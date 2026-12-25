@@ -879,6 +879,78 @@ test("Riksgränsen: a stage under the midnight sun, between walls of snow, throu
   expect(d.ford[0]).toBeGreaterThan(d.dry[0] + 1);
 });
 
+test("Göta kanal: a lap beside a staircase of locks, over lifting bridges and under an aqueduct", async ({ page }) => {
+  test.setTimeout(150000);
+  await backTo(page, "Göta kanal");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Langs de sluizentrap, over ophaalbruggen"],
+    ["sv", "Längs slusstrappan, över öppningsbara broar"],
+    ["en", "Up beside the locks, over lifting bridges"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const { cross, lifts, boats, s0, s1, len, gates, rooms } = CANAL, under = cross.find((c) => c.kind === "under");
+    // the water: in the canal, not on its banks, never higher than the banks, and a level lower with every lock
+    let wet = true, dry = true, held = true, falls = true, was = 1e9;
+    for (let s = 20; s < len - 20; s += 7) {
+      const p = canalPos(s), y = canalLevel(s), w = canalHalf(s), at = (d) => [p.x + p.tz * d, p.z - p.tx * d];
+      if (y > was) falls = false; was = y;
+      if (Math.abs(s - under.s) < AQUA + 6 || canalSea(p.x, p.z) > -24) continue; // (nor on the lake's shore)
+      if (Math.abs(canalWater(p.x, p.z) - y) > 1e-9) wet = false;
+      if (cross.some((c) => Math.abs(c.s - s) < 16)) continue;
+      for (const k of [-1, 1]) { const [x, z] = at((w + 2) * k); if (waterAt(x, z) != null) dry = false; if (groundY(x, z) < y - 0.3) held = false; }
+    }
+    // the boats by the clock: always afloat in their own pool, in the menu never through a leaf that is down, in a race never at a bridge
+    const steps = Array.from({ length: 4000 }, (_, i) => i / 4);
+    const pools = boats.every((b) => (b.to < s0 || b.from > s1) && steps.every((q) => { const a = boatAt(b, q).s; return a >= b.from && a <= b.to; }));
+    let crushed = 0, near = 0, blink = 1e9, share = lifts.map(() => 0);
+    lifts.forEach((c, n) => { let since = null; for (const q of steps) {
+      const l = liftAt(c, q); if (l.warn) { share[n] += 1 / steps.length; if (since === null) since = q; } else since = null;
+      if (l.boom > 0.5 && since) blink = Math.min(blink, q - since);
+      for (const b of boats) { const a = boatAt(b, q); if (Math.abs(a.s - c.s) < b.half + 6 && (l.up < 0.9 || l.boom < 1) && Math.abs(a.s - c.s) < b.half) crushed++; const w = boatAt(b, q, true).s; if (Math.abs(w - c.s) < b.half + 8) near++; }
+    } });
+    // what stands beside the road, its corners' distance to the middle (but for the booms across it)
+    const gap = Math.min(...obstacles.filter((o) => ["house", "wall", "post", "tree", "parked", "rail"].includes(o.kind)).flatMap((o) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    const swim = obstacles.filter((o) => ["tree", "person", "straw", "parked", "elk"].includes(o.kind) && canalD(o.x, o.z) < canalHalf(canalS)).length;
+    // the boat that climbs: from the low water to the high one and back, never faster than a lock fills
+    let lo = 1e9, hi = -1e9, leap = 0, y0 = null; for (let q = 0; q < 2 * LOCK_STAGE * 8; q += 0.1) { stepCanal(q); const y = CANAL.climb.y; lo = Math.min(lo, y); hi = Math.max(hi, y); if (y0 !== null) leap = Math.max(leap, Math.abs(y - y0)); y0 = y; }
+    return { kinds: cross.map((c) => c.kind), clear: under.y - 2 - S[under.i].y, wet, dry, held, falls, drop: CANAL.top - CANAL.low, gates: gates.length, rooms: rooms.length, pools, crushed, near, blink, share, gap, swim, lo, hi, leap, boats: boats.length,
+      flags: life.flags.every((f) => isFinite(f.yaw)), stage: !!T.stage, jumps: T.jumps.length, trees: obstacles.filter((o) => o.kind === "tree" && canalD(o.x, o.z) < 18).length };
+  });
+  expect(r).toMatchObject({ kinds: ["lift", "over", "under", "lift"], wet: true, dry: true, held: true, falls: true, gates: 8, rooms: 7, pools: true, crushed: 0, near: 0, swim: 0, boats: 7, flags: true, stage: false, jumps: 1 });
+  expect(r.clear).toBeGreaterThan(5);           // room for a car with a roof box
+  expect(r.drop).toBeGreaterThan(18);
+  expect(r.blink).toBeGreaterThanOrEqual(2);    // the lamps blink before the booms are down
+  for (const k of r.share) { expect(k).toBeGreaterThan(0.1); expect(k).toBeLessThan(0.35); }
+  expect(r.gap).toBeGreaterThan(5);
+  expect(r.lo).toBeCloseTo(0, 5); expect(r.hi).toBeCloseTo(18.9, 5); expect(r.leap).toBeLessThan(0.15);
+  expect(r.trees).toBeGreaterThan(60);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60); windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const drive = (secs, v) => run(Math.round(secs * 60), () => { const q = S[(st.idx + 6) % M], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); const now = Math.hypot(st.vx, st.vz); input.gas = now < v ? 1 : 0; input.brake = now > v + 3 ? 1 : 0; });
+    const put = (i, v) => { place(i); st.vx = S[i].tx * v; st.vz = S[i].tz * v; }, hp = carHealth();
+    // the bridges stay down in a race, whatever the clock says; the first stands open on the grid and is down long before the fastest car could be there
+    const [A, D] = CANAL.lifts, down = (c, from) => { for (let q = from; q < 1000; q += 0.5) { const l = liftAt(c, q, canalShut()); if (l.up || l.boom || l.warn) return false; } return true; };
+    const grid = [liftAt(A, 0, canalShut()).up, down(A, LIFT_DOWN), down(D, LIFT_DOWN)];
+    const best = CARS.reduce((b, c) => (c.t100 < b.t100 ? c : b)), dist = A.a * T.len / M; let v = 0, x = 0, soon = 0; const { a, b } = carEngine(best); while (x < dist) { v += (a - b * v) / 60; x += v / 60; soon += 1 / 60; }
+    const over = CANAL.lifts.map((c) => { put(c.a - 20, 25); drive(4, 25); return st.idx > c.b && !st.sunk && Math.abs(st.y - S[st.idx].y) < 0.3; });
+    // under the aqueduct, past its piers
+    const u = CANAL.cross.find((q) => q.kind === "under").i; put(u - 30, 25); drive(5, 25); const through = { past: st.idx > u + 10, tunnel: tunnelNear(u - 5) }, whole = carHealth() === hp;
+    // off the towpath into the canal, and back on the road
+    const p = canalPos(CANAL.s0 - 120); place(nearest(p.x, p.z, 0, M / 2)); st.x = p.x; st.z = p.z; run(3); const splash = !!st.sunk; run(200);
+    input.gas = input.steer = input.brake = 0;
+    return { grid, soon, over, through, whole, splash, dry: !st.sunk && roadDist(st.x, st.z) < 5, late: LIFT_DOWN };
+  });
+  expect(d).toMatchObject({ grid: [1, true, true], over: [true, true], through: { past: true, tunnel: true }, whole: true, splash: true, dry: true });
+  expect(d.soon).toBeGreaterThan(d.late + 1);
+});
+
 test("Gränna: a summer morning stage from a castle on the hill down to lake Vättern, with balloons and a town of candy canes", async ({ page }) => {
   test.setTimeout(150000);
   await backTo(page, "Gränna");
@@ -1108,7 +1180,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     }
     expect(x.dry, x.k).toBe(true);
     expect(x.down, x.k).toBe(true);
-    if (x.bridges.length && !["oland", "kiruna"].includes(x.k)) { // (no river there)
+    if (x.bridges.length && !["oland", "kiruna", "gotakanal"].includes(x.k)) { // (no river there; the canal has a test of its own)
       expect(x.points, x.k).toBeGreaterThan(0); // somewhere to measure the valley
       expect(x.valley, x.k).toBeGreaterThan(3);
     }
@@ -1331,7 +1403,7 @@ for (const part of [0, 1]) test(`a bridge has no verge: planks or slabs with a k
   await seed(page);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 2 === part).map((k) => {
     setLevel(k, true);
-    const on = []; for (let i = 0; i < M - 1; i++) if (bridgeK[i] && bridgeK[i + 1]) on.push(i);
+    const on = []; for (let i = 0; i < M - 1; i++) if (bridgeK[i] && bridgeK[i + 1] && !(CANAL && CANAL.gap[i])) on.push(i); // (a lifting bridge is one leaf of planks: js/canal.js)
     if (!on.length) return null;
     const list = []; world.traverse((o) => { if (o.name === "bridgeSides") list.push(o); });
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), ax = new THREE.Vector3(); let n = 0, off = 0, high = 0, step = 0; const near = new Set();

@@ -26,6 +26,7 @@ const SHOTS = {
   kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"], when: 0.6 },
   oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Svala", "Falk", "Gulsparv"], when: 0.72 },
   roslagen: { at: 0.012, cam: "chase", cars: ["Gulsparv", "Älg", "Varg"], when: 0.5 },
+  gotakanal: { at: 0.533, cam: "chase", cars: ["Falk", "Älg"], when: 0.5, boat: 59 },
   riksgransen: { at: 0.522, cam: "chase", cars: ["Falk", "Älg"], when: 0.5 },
   granna: { at: 0.639, cam: "front", cars: ["Svala", "Räv"], when: 0.5 },
   arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
@@ -48,6 +49,7 @@ const SHOTS = {
         const url = await page.evaluate(async ([key, shot]) => {
           openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
           if (shot.wave) { const u = (shot.at + 0.012) * M, w = surfSpots.reduce((b, w) => (Math.abs(w.i - u) < Math.abs(b.i - u) ? w : b)); surfTime = () => shot.wave - w.ph; } // a wave ahead, so many seconds old
+          if (shot.boat) canalTime = () => shot.boat; // the steamer up on the aqueduct
           const draw = renderer.render; renderer.render = () => {};
           for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
           renderer.render = draw; render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame

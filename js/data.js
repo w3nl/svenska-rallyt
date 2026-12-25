@@ -40,6 +40,8 @@ const TIMES = {
 // gravel (a gravel road with wheel tracks), pines (share of pines), reindeer, aurora (northern lights), clouds (0 a
 // clear sky … 1 many clouds; the season and the time of day set it too), rain, overcast (grey clouds and no sun disc),
 // falls { bridge, up, h } (a waterfall beside the river; with great: true the whole river falls over a cliff instead),
+// canal { line, top, low, locks: [x, length], n, open: [crossings] } (a canal with a staircase of locks, lifting bridges and an
+// aqueduct: js/canal.js),
 // locks { bridge, up } (a canal lock in the river, `up` metres upstream of the given bridge, numbered from 0),
 // tunnels [[from, to], …] (lap fractions where the road goes through a mountain, with a rock cutting before and
 // after), sea (the coast on the east side: land beyond it drops into the sea; coast: how many metres past the road's
@@ -597,6 +599,21 @@ LEVELS.riksgransen = {
 // the cars' order before Grönfink and the newer cars were added: a saved number from then names one of these
 const OLD_CARS = ["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Örn", "Uggla"];
 // the keys before levels had their own names (stored best laps and the chosen track are carried over)
+// The Göta canal at Berg on a summer day: a lap that climbs beside a staircase of locks, crosses the canal on lifting bridges
+// (open for the boats in the menu, down in a race), and dives under it where an aqueduct carries it over the road
+LEVELS.gotakanal = {
+  name: "Göta kanal", season: "sommar", seed: 409, houses: ["painted", "red"], samples: 2600,
+  desc: { nl: "Langs de sluizentrap, over ophaalbruggen en onder het kanaal door", en: "Up beside the locks, over lifting bridges and under the canal", sv: "Längs slusstrappan, över öppningsbara broar och under kanalen" },
+  wild: { roe: 4, fox: 2, hare: 4, boar: 2, crane: 4 }, swans: 5, pasture: [[0.65, 1, "cow", 6], [0.93, -1, "horse", 5], [0.21, -1, "cow", 5]], work: [[0.8, -1]],
+  sky: 0xc6e2f2, fog: [240, 1150], clouds: 0.4, sunAt: [-40, 70, -60], ground: 0x7fa648,
+  route: [[44, -642, 50], [-276, -482, 60], [-290, -310, 45], [-510, -230, 45], [-520, 150, 50], [-680, 240, 50], [-610, 410, 55], [-400, 370, 45], [-330, 200, 45], [-270, 37, 45], [70, 37, 50], [150, 130, 36], [210, 60, 40], [215, -150, 45], [40, -235, 45], [80, -390, 50], [330, -310, 55], [430, -190, 45], [560, -215, 50], [570, 190, 50], [410, 270, 45], [430, 410, 55], [650, 460, 60], [720, 290, 45], [880, 250, 55], [900, -220, 60], [1000, -390, 55], [820, -530, 60], [590, -460, 50], [400, -590, 55], [180, -520, 50]],
+  // down to the lake, over the low bridge, up beside the locks, down under the canal, up to its bank again and back over the hill
+  rise: (u) => 8 - 6 * smooth01((u - 0.03) / 0.06) + 7 * Math.sin(Math.PI * Math.max(0, Math.min(1, (u - 0.145) / 0.12))) ** 2 + 18.4 * smooth01((u - 0.285) / 0.046) - 10.6 * smooth01((u - 0.42) / 0.09) +
+    10.6 * smooth01((u - 0.585) / 0.06) - 12.4 * smooth01((u - 0.79) / 0.15) + 1.3 * Math.sin(u * Math.PI * 50) * (smooth01((u - 0.78) / 0.02) * (1 - smooth01((u - 0.94) / 0.03)) + smooth01((u - 0.645) / 0.01) * (1 - smooth01((u - 0.7) / 0.02))),
+  hills: 16, pines: 0.35, forest: 0.8, groves: [[0.15, 0.27], [0.38, 0.52], [0.6, 0.71], [0.8, 0.96]], crossing: 0.8, wind: [240, 4],
+  sea: true, shore: true, coast: 70, seaCol: 0x3f7f9c, boathouses: true, village: [[0.125, 0.15, 1], [0.245, 0.27, 1]], crowds: [[0.306, -1]], jumps: [0.862], walls: [[0.03, 0.045, -1], [0.62, 0.64, 1], [0.95, 0.965, 1]],
+  canal: { line: [[1800, 90, 0], [1150, -20, 300], [620, 20, 300], [200, 0, 300], [-300, 0, 300], [-1900, -80, 0]], top: 18.9, low: 0, locks: [18, 26], n: 7, open: [0, 3] }
+};
 const OLD_LEVEL = { sommar: "smaland", vinter: "varmland", fjall: "jamtland", host: "dalarna" };
 
 // Cars in the spirit of classic Swedish cars, recognisable by their real characteristic features (shape, lamps,

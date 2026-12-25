@@ -107,7 +107,7 @@ function rivalAt(r) {
 // how far from the middle there is road to drive on, and how far a push may shove them: nothing gives beside a bridge,
 // in a tunnel, between snowbanks or on a causeway
 function rivalRoom(i) {
-  const shut = bridgeK[i] > 0 || tunnelK[i] || iceK[i] || darkK[i] > 0 || T.banks || T.surf || cityK[i] || (T.cuts && Math.max(snowCut[0][i], snowCut[1][i]) > 0.3);
+  const shut = bridgeK[i] > 0 || tunnelK[i] || iceK[i] || darkK[i] > 0 || T.banks || T.surf || cityK[i] || (T.canal && CANAL.cross.some((c) => Math.abs(c.i - i) < 12)) || (T.cuts && Math.max(snowCut[0][i], snowCut[1][i]) > 0.3);
   return shut ? [W / 2 - 1.3, W / 2 - 1.1] : [W / 2 - 1, W / 2 + 1.5];
 }
 
