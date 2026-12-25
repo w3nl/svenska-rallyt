@@ -878,7 +878,8 @@ test("Gränna: a summer morning stage from a castle on the hill down to lake Vä
     // down the ladder of hairpins, and through the town between the gates and the stalls: on the road, and undamaged
     const way = (a, b, v) => { place(Math.round(a * M)); const hp = carHealth(); let off = 0; for (let k = 0; k < 60 * 180 && st.idx < b * M; k++) { drive(1, v); off = Math.max(off, roadDist(st.x, st.z)); } return { there: st.idx >= b * M, off, whole: carHealth() === hp }; };
     const pins = way(0.34, 0.5, 11), town = way(0.825, 0.88, 22);
-    // straight at a balloon in the meadow: its basket stops the car
+    // straight at a balloon in the meadow: the car gets to its basket, which stops it
+    input.brake = 0;
     const b = life.balloons.find((q) => q.tied), dx = b.x, dz = b.z; let near = 1e9, i = 0; S.forEach((s, k) => { const q = Math.hypot(s.x - dx, s.z - dz); if (q < near) { near = q; i = k; } });
     place(i); st.h = Math.atan2(dx - st.x, dz - st.z); st.vx = Math.sin(st.h) * 20; st.vz = Math.cos(st.h) * 20; let close = 1e9;
     run(150, () => { input.steer = 0; input.gas = 1; close = Math.min(close, Math.hypot(st.x - dx, st.z - dz)); });
@@ -889,6 +890,7 @@ test("Gränna: a summer morning stage from a castle on the hill down to lake Vä
   expect(d.pins.off).toBeLessThan(7);
   expect(d.town.off).toBeLessThan(5);
   expect(d.close).toBeGreaterThan(1.5);
+  expect(d.close).toBeLessThan(3.5);
 });
 
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {

@@ -175,10 +175,16 @@ function driveRival(r, users, R, lap, dt) {
       if (open.length) lane = open.reduce((a, b) => (Math.abs(b - r.d) < Math.abs(a - r.d) ? b : a));
       else lane = r.d;
     }
-    for (const [g, od, v, side] of block) { // not past yet: no faster than leaves room
-      if (g > 0 && Math.abs(od - r.d) < side - 0.35) { const room = g - RIVAL_LONG - 0.8; want = Math.min(want, Math.max(0, v + (room > 0 ? Math.sqrt(2 * slows * room) : room))); }
+    let shut = false;
+    for (const [g, od, v, side] of block) { // not past yet: no faster than leaves room, also behind what it has to cross behind on its way to that lane
+      const near2 = Math.max(Math.min(r.d, lane), Math.min(Math.max(r.d, lane), od)); // the place on its way over that comes nearest
+      if (g > 0 && Math.abs(od - near2) < side - 0.35) { const room = g - RIVAL_LONG - 0.8; want = Math.min(want, Math.max(0, v + (room > 0 ? Math.sqrt(2 * slows * room) : room))); if (v < 0.5 && room < 1.5) shut = true; }
     }
+    // it stands right behind something that stands still, and a car does not go sideways: it backs up a little, steering out
+    r.shut = shut && Math.abs(r.v) < 1 ? (r.shut || 0) + dt : 0;
+    if (r.shut > 0.6) { r.shut = 0; r.rev = 1.6; }
   }
+  if (r.rev > 0) { r.rev -= dt; want = all.some(([g, od, , side]) => g < 0 && g > -RIVAL_LONG - 2.5 && Math.abs(od - r.d) < side) ? 0 : -3; }
   // now and then a mistake: a slide that costs some speed
   if (r.skid > 0) { r.skid -= dt; want = Math.min(want, r.v * 0.99); r.v -= r.v * 0.22 * dt; }
   else { r.skidTo = 0; if (!r.done && r.v > 14 && Math.abs(R.kap[i]) > 0.004 && Math.random() < r.slip / 60 * dt * 4) { r.skid = 0.8 + Math.random() * 0.7; r.skidTo = Math.sign(R.kap[i]) * (0.3 + Math.random() * 0.25); } }
@@ -193,7 +199,7 @@ function driveRival(r, users, R, lap, dt) {
   if (wave) { r.v -= r.v * 0.5 * wave.k * dt; r.vd += 9 * wave.k * (wave.nx * S[i].nx + wave.nz * S[i].nz) * dt; }
   r.v = Math.max(-8, r.v);
   // across the road: it steers over as fast as its speed lets it
-  const most = Math.min(3.4, Math.abs(r.v) * 0.22), over = Math.max(-most, Math.min(most, (lane - r.d) * 1.7));
+  const most = Math.min(3.4, Math.abs(r.v) * (r.v < 0 ? 0.4 : 0.22)), over = Math.max(-most, Math.min(most, (lane - r.d) * 1.7));
   r.vd += (over - r.vd) * Math.min(1, dt * (r.air ? 0.5 : T.winter ? 3 : 4.5));
   // the nose turns into the bend, more on snow and gravel, and wobbles after a bump
   const drift = Math.max(-0.35, Math.min(0.35, R.kap[i] * r.v * r.v * (T.winter || T.gravel ? 0.022 : 0.009))) + (r.skid > 0 ? r.skidTo : 0);
