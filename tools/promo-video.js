@@ -49,6 +49,7 @@ const TEXT = {
   bohuslan: { en: "Bohuslän: waves break over the road", nl: "Bohuslän: golven slaan over de weg", sv: "Bohuslän: vågor slår över vägen" },
   falun: { en: "Falun: down into the copper mine", nl: "Falun: de kopermijn in", sv: "Falun: ner i koppargruvan" },
   oland: { en: "Öland: over the high bridge to the island", nl: "Öland: over de hoge brug naar het eiland", sv: "Öland: över den höga bron till ön" },
+  haparanda: { en: "Haparanda: over the frozen sea, past an icebreaker", nl: "Haparanda: over de bevroren zee, langs een ijsbreker", sv: "Haparanda: över det frusna havet, förbi en isbrytare" },
   gotakanal: { en: "Göta kanal: under the boats", nl: "Göta kanal: onder de boten door", sv: "Göta kanal: under båtarna" },
   levels: { en: "Pick a track, all over Sweden", nl: "Kies een baan, door heel Zweden", sv: "Välj en bana, i hela Sverige" },
   torsby: { en: "Torsby: a night stage by torchlight", nl: "Torsby: een nachtetappe bij fakkellicht", sv: "Torsby: en nattsträcka i fackelsken" },
@@ -60,7 +61,7 @@ const TEXT = {
   where: { en: "Play in your browser, on a computer, phone or tablet", nl: "Speel in je browser, op je computer, telefoon of tablet", sv: "Spela i webbläsaren, på dator, mobil eller surfplatta" }
 };
 
-// A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js; `boat` the Göta canal's clock at its start,
+// A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js; `boat` the Göta canal's clock at its start, `ship` the icebreaker's,
 // so the steamer is on the aqueduct whatever the scene's place in the video) or `race` a race with the autopilot at
 // the wheel (level, car, camera, where on the lap `at`, how fast it may take the bends `pace`, `start` for the
 // countdown from the grid, `rivals` how many opponents, only with `start`), or `menu` the game's menu on a level with
@@ -86,16 +87,16 @@ const SCENES = [
   { id: "riksgransen", secs: 3.6, race: { lv: "riksgransen", car: "Falk", cam: "chase", at: 0.514, pace: 0.9 }, cap: "riksgransen" },
   { id: "stockholm", secs: 3.2, film: { lv: "stockholm", at: 0.004, secs: 4.8, cam: "chase", cars: ["Lodjur", "Svan", "Uggla"] }, cap: "stockholm" },
   { id: "cup", secs: 4, menu: { lv: "arjeplog", car: "Järv", taps: [[0.6, "#diffBtn"], [1.6, "#cupBtn"], [2.7, '[data-cup="winter"]']] }, cap: "cup" },
-  { id: "jump", secs: 3.6, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
+  { id: "haparanda", secs: 3.6, film: { lv: "haparanda", at: 0.424, secs: 5, cam: "chase", cars: ["Falk", "Älg"], ship: 232 }, cap: "haparanda" },
   { id: "together", secs: 3.2, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
   { id: "end", card: "end", secs: 3.8, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
 ];
 const PROMO_MAX = 75; // seconds
 // the short: under a minute, upright
-// where the upright picture is too narrow for what the caption says (the balloons, the train beside the road): another camera
-const SHORT_FILM = { granna: { cam: "chase", at: 0.631 }, kiruna: { camOff: -22, camUp: 6 } };
+// where the upright picture is too narrow for what the caption says (the balloons, the train, the icebreaker): another camera or place
+const SHORT_FILM = { granna: { cam: "chase", at: 0.631 }, kiruna: { camOff: -22, camUp: 6 }, haparanda: { ship: 241 } };
 const SHORT_SCENES = [["title", 2.8], ["start", 4.8], ["granna", 3.8], ["kiruna", 3.8], ["bohuslan", 4], ["falun", 3.8], ["gotakanal", 3.8], ["oland", 4],
-  ["abisko", 3.8], ["torsby", 3.8], ["riksgransen", 4], ["stockholm", 3.8], ["jump", 4.2], ["together", 3.8], ["end", 4]]
+  ["abisko", 3.8], ["torsby", 3.8], ["riksgransen", 4], ["stockholm", 3.8], ["haparanda", 4.2], ["together", 3.8], ["end", 4]]
   .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }))
   .map((s) => (SHORT_FILM[s.id] ? { ...s, film: { ...s.film, ...SHORT_FILM[s.id] } } : s));
 
@@ -220,6 +221,7 @@ function startScene([sc, card, cap, t0, t1]) {
   window.scene = { sc, auto: null };
   if (sc.film) {
     if (sc.film.boat) { const from = Date.now(); canalTime = () => sc.film.boat + (Date.now() - from) / 1000; }
+    if (sc.film.ship) { const from = Date.now(); chanTime = () => sc.film.ship + (Date.now() - from) / 1000; }
     openIntro(null, [sc.film]); introReady();
     return;
   }
