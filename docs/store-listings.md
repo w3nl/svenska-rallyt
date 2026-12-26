@@ -34,10 +34,10 @@ GitHub → *Actions → Update the store page → Run workflow*, branch `main` (
 
 ### English (en-GB)
 
-**App name** (at most 30 characters)
+**App name** (at most 30 characters; the owner's own choice per language, the game itself is called Svenska Rallyt everywhere)
 
 ```text
-Svenska Rallyt
+Rally Sweden
 ```
 
 **Short description** (at most 80 characters)
@@ -97,7 +97,7 @@ No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 **Naam**
 
 ```text
-Svenska Rallyt
+Rally van Zweden
 ```
 
 **Korte beschrijving**
