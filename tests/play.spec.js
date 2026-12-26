@@ -1,7 +1,9 @@
-// tools/play-upload.js: the bundle goes to Google Play's internal testing track. Google is a stand-in here.
+// tools/play-upload.js: the bundle goes to Google Play's internal testing track; tools/play-store.js: the store page.
+// Google is a stand-in here.
 const { test, expect } = require("@playwright/test");
 const crypto = require("crypto");
 const { upload, failure, releaseNotes } = require("../tools/play-upload");
+const store = require("../tools/play-store");
 
 const pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const KEY = JSON.stringify({ type: "service_account", client_email: "robot@test", private_key: pair.privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: "https://elsewhere.test/" });
@@ -70,4 +72,65 @@ test("what is new is there in the three languages, and fits in Google Play", asy
   const notes = releaseNotes();
   expect(notes.map((n) => n.language)).toEqual(["en-GB", "nl-NL", "sv-SE"]);
   for (const n of notes) expect(n.text.length).toBeLessThanOrEqual(500);
+});
+
+// ---- the store page (tools/play-store.js) ----
+// Google with this page in it: { language: { title, …, images: { type: [sha256, …] } } }
+async function storeAt(there, publish, no = () => "") {
+  const calls = [], real = global.fetch;
+  global.fetch = async (url, o = {}) => {
+    const u = new URL(url), at = `${o.method || "GET"} ${u.pathname.replace(/^.*\/edits/, "")}`;
+    calls.push({ at, up: u.pathname.startsWith("/upload/"), query: u.search, body: o.body, type: (o.headers || {})["Content-Type"] });
+    const why = no(at);
+    if (why) return new Response(JSON.stringify({ error: { message: why } }), { status: 403 });
+    const [, , , language, type] = u.pathname.replace(/^.*\/edits/, "").split("/");
+    const body = u.host.startsWith("oauth2") ? { access_token: "tok" } : at === "GET /e1/listings" ? { listings: Object.entries(there).map(([l, { images, ...texts }]) => ({ language: l, ...texts })) }
+      : at.startsWith("GET") ? { images: ((there[language].images || {})[type] || []).map((sha256) => ({ sha256 })) } : { id: "e1" };
+    return new Response(o.method === "DELETE" ? null : JSON.stringify(body), { status: o.method === "DELETE" ? 204 : 200 });
+  };
+  try { return { calls, ...(await store.updateStore(KEY, store.storePage(), publish).then((done) => ({ done }), (error) => ({ error }))) }; } finally { global.fetch = real; }
+}
+const asItIs = () => Object.fromEntries(store.storePage().map((p) => [p.language, { ...p.texts, images: Object.fromEntries(Object.entries(p.images).map(([t, l]) => [t, l.map((i) => i.sha256)])) }]));
+const writes = (calls) => calls.filter((c) => !c.at.startsWith("GET") && c.at !== "POST " && !c.at.includes("token")).map((c) => c.at);
+
+test("the store page: only what differs is sent, the pictures in their order, and what it said is reported", async () => {
+  const there = asItIs();
+  there["nl-NL"].shortDescription = "Oud";
+  there["sv-SE"].images.phoneScreenshots.reverse();
+  const { calls, done } = await storeAt(there, true);
+  expect(done.changes).toEqual(["nl-NL: shortDescription", "sv-SE: phoneScreenshots (8 → 8)"]);
+  expect(done.was).toEqual(["nl-NL shortDescription:\nOud"]);
+  const shots = "/e1/listings/sv-SE/phoneScreenshots";
+  expect(writes(calls)).toEqual(["PATCH /e1/listings/nl-NL", `DELETE ${shots}`, ...Array(8).fill(`POST ${shots}`), "POST /e1:commit"]);
+  const sent = calls.filter((c) => c.at === `POST ${shots}`), page = store.storePage().find((p) => p.language === "sv-SE");
+  expect(sent.every((c, i) => c.up && c.type === "image/jpeg" && page.images.phoneScreenshots[i].data.equals(c.body))).toBe(true);
+  expect(calls.at(-1).query).toBe("?changesInReviewBehavior=ERROR_IF_IN_REVIEW");
+});
+
+test("the store page: a look, or a page that is up to date, changes nothing", async () => {
+  const look = await storeAt({ "en-US": { title: "x" } }, false);
+  expect(look.done.changes).toHaveLength(3 * 6);
+  expect(look.done.others).toEqual(["en-US"]);
+  expect(writes(look.calls)).toEqual(["DELETE /e1"]);
+  const same = await storeAt(asItIs(), true);
+  expect(same.done.changes).toEqual([]);
+  expect(writes(same.calls)).toEqual(["DELETE /e1"]);
+});
+
+test("the store page: a new language is made, and a refusal leaves nothing half done", async () => {
+  const there = asItIs(); delete there["sv-SE"];
+  const { calls } = await storeAt(there, true);
+  expect(writes(calls)[0]).toBe("PUT /e1/listings/sv-SE");
+  expect(writes(calls).at(-1)).toBe("POST /e1:commit");
+  const bad = await storeAt({}, true, (at) => (at.startsWith("PUT") ? "The caller does not have permission" : ""));
+  expect(store.failure(bad.error)).toContain("has not changed");
+  expect(writes(bad.calls).at(-1)).toBe("DELETE /e1");
+  expect(writes(bad.calls).some((a) => a.includes("commit"))).toBe(false);
+});
+
+test("the store page: a text that is too long or missing is refused before anything is sent", () => {
+  const md = (short) => "## Main store listing\n" + ["en-GB", "nl-NL", "sv-SE"].map((l) => `### X (${l})\n` + ["Name", short, "Long"].map((t) => "```text\n" + t + "\n```\n").join("")).join("") + "## Next\n";
+  expect(store.storeTexts(md("Short"))["nl-NL"]).toEqual({ title: "Name", shortDescription: "Short", fullDescription: "Long" });
+  expect(() => store.storeTexts(md("x".repeat(81)))).toThrow("81 characters");
+  expect(() => store.storeTexts("nothing")).toThrow("languages");
 });

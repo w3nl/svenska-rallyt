@@ -19,6 +19,17 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 - The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), a race against opponents in Småland (summer), the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the bridge to Öland, the finish. Play takes at most eight, so not every track has a screenshot of its own.
 - The promo video (optional: a YouTube link): [below](#the-promo-video-and-the-youtube-short).
 
+## Straight to Google Play (also from a phone)
+
+GitHub → *Actions → Update the store page → Run workflow*, branch `main` (or ask Claude to start it). It takes the name and descriptions below and the pictures above, in the three languages, and changes only what differs in Google Play (`tools/play-store.js`).
+
+- **Without *Publish*** (the default) it only says what would change. Do this first: a text or picture changed by hand in Play Console is replaced by the one here. The texts it would replace are printed in the run's log.
+- **With *Publish*** the changes go to Google, which reviews them before everyone sees them (with *Managed publishing* on in Play Console, after you publish them there). While that review runs, a new app version is refused (see [`android.md`](android.md#straight-to-google-play-also-from-a-phone)): upload the app **first**.
+- It uses the same secret, `PLAY_SERVICE_ACCOUNT`, but the service account needs one permission more: Play Console → *Users and permissions* → the service account → *App permissions* → Svenska Rallyt → **Manage store presence**. Without it the run says *The caller does not have permission*.
+- Still by hand: the Chromebook screenshots (Google has no way to send them), the promo video's link, and everything under *Store settings* and *App content* below.
+
+`npm run check` checks the length of every text and the size of every picture. Keep the three `text` blocks per language in their order: the name, the short and the full description.
+
 ## Main store listing
 
 ### English (en-GB)

@@ -44,30 +44,40 @@ async function token(key) {
   return got.access_token;
 }
 
-// Everything happens in an "edit": nothing changes in Play Console until it is committed as a whole
-async function release(auth, bundle, name, releaseNotes, status) {
+// Everything happens in an "edit": nothing changes in Play Console until it is committed as a whole. work(url, uploadUrl, json)
+// makes the changes; with a last(result) that says no, the edit is thrown away again instead of committed.
+async function inEdit(auth, what, work, last = () => true) {
   const app = `/androidpublisher/v3/applications/${PACKAGE}/edits`, json = { ...auth, "Content-Type": "application/json" };
   let committing = false;
   const edit = await call("Opening the app", API + app, { method: "POST", headers: json, body: "{}" });
+  const url = `${API}${app}/${edit.id}`, drop = () => fetch(url, { method: "DELETE", headers: auth }).catch(() => {}); // leave no half edit behind
   try {
-    const { versionCode } = await call("Uploading the bundle", `${API}/upload${app}/${edit.id}/bundles?uploadType=media`,
-      { method: "POST", headers: { ...auth, "Content-Type": "application/octet-stream" }, body: bundle });
-    await call("Making the release", `${API}${app}/${edit.id}/tracks/${TRACK}`,
-      { method: "PUT", headers: json, body: JSON.stringify({ track: TRACK, releases: [{ name, versionCodes: [String(versionCode)], status, releaseNotes }] }) });
+    const done = await work(url, `${API}/upload${app}/${edit.id}`, json);
+    if (!last(done)) { await drop(); return done; }
     committing = true;
     // without this, a commit takes back whatever Google is reviewing (such as a production release)
-    await call("Publishing the release", `${API}${app}/${edit.id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, { method: "POST", headers: auth });
-    return { versionCode, status };
+    await call(what, `${url}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, { method: "POST", headers: auth });
+    return done;
   } catch (e) {
-    // no clear answer to the commit (the line dropped, or an error on Google's side): the release may well be there
+    // no clear answer to the commit (the line dropped, or an error on Google's side): the change may well be there
     if (committing && !e.refused) throw Object.assign(e, { unsure: true });
-    await fetch(`${API}${app}/${edit.id}`, { method: "DELETE", headers: auth }).catch(() => {}); // leave no half edit behind
+    await drop();
     throw e;
   }
 }
 
+const release = (auth, bundle, name, releaseNotes, status) => inEdit(auth, "Publishing the release", async (url, up, json) => {
+  const { versionCode } = await call("Uploading the bundle", `${up}/bundles?uploadType=media`,
+    { method: "POST", headers: { ...auth, "Content-Type": "application/octet-stream" }, body: bundle });
+  await call("Making the release", `${url}/tracks/${TRACK}`,
+    { method: "PUT", headers: json, body: JSON.stringify({ track: TRACK, releases: [{ name, versionCodes: [String(versionCode)], status, releaseNotes }] }) });
+  return { versionCode, status };
+});
+
+const signIn = async (keyText) => ({ Authorization: "Bearer " + await token(readKey(keyText)) });
+
 async function upload(keyText, bundle, name, notes) {
-  const auth = { Authorization: "Bearer " + await token(readKey(keyText)) };
+  const auth = await signIn(keyText);
   try { return await release(auth, bundle, name, notes, "completed"); } catch (e) {
     if (!/draft app/i.test(e.message)) throw e;
     return release(auth, bundle, name, notes, "draft"); // an app that was never published only takes draft releases
@@ -86,4 +96,4 @@ const failure = (e) => (e.unsure ? "Google Play gave no clear answer, so the rel
   ` ${e.message} (see "Straight to Google Play" in docs/android.md)`;
 
 if (require.main === module) main().catch((e) => { console.log("::error::" + failure(e)); process.exitCode = 1; });
-module.exports = { upload, failure, releaseNotes };
+module.exports = { upload, failure, releaseNotes, signIn, call, inEdit };

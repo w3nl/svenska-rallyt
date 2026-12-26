@@ -1,0 +1,40 @@
+# Puts the store page in Google Play: the texts of docs/store-listings.md and the pictures of docs/store-assets/play/, in every
+# language (tools/play-store.js). Only by hand, on main. Without "Publish" it only says what would change.
+name: Update the store page
+run-name: Update the store page (${{ inputs.publish && 'publish' || 'only a look' }}${{ inputs.request && format(', {0}', inputs.request) || '' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish: send the changes to Google Play (off: only say what would change)"
+        type: boolean
+        default: false
+      request:
+        description: "An id for this run; leave empty"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-page
+  cancel-in-progress: false
+
+jobs:
+  store:
+    name: Update the store page
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: The store page in Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+          PUBLISH: ${{ inputs.publish && '--publish' || '' }}
+        run: node tools/play-store.js $PUBLISH

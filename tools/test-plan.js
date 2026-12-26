@@ -11,10 +11,11 @@ const ALL = "all";
 const RULES = [ // [which files, the tests that read or open them]
   [/^tests\/(\w+)\.spec\.js$/, (m) => [m[1]]],
   [/^docs\/wildlife\.md$/, ["animals"]],
+  [/^docs\/(store-listings\.md$|store-assets\/play\/)/, ["play"]],
   [/^docs\//, []],
   [/^[^/]+\.md$/, []],
   [/^android\/release-notes\//, ["play"]],
-  [/^tools\/play-upload\.js$/, ["play"]],
+  [/^tools\/play-(upload|store)\.js$/, ["play"]],
   [/^android\//, []], // the app itself is built by android.yml; the android tests are about the game's side
   [/^cloudflare\/turn\/worker\.mjs$/, ["connection"]],
   [/^cloudflare\//, []],
@@ -23,7 +24,7 @@ const RULES = [ // [which files, the tests that read or open them]
   [/^privacy\.html$/, []],
   [/^tools\/(promo-video|scenes)\.js$/, ["intro"]],
   [/^tools\/(\w+\.py|(build-aab|build-site|check|levels|maps|race-order-sim|store-assets|vendor-trystero)\.js)$/, []], // npm run check, or by hand
-  [/^\.github\/workflows\/(android|check|pages|video)\.yml$/, []],
+  [/^\.github\/workflows\/(android|check|pages|store|video)\.yml$/, []],
   [/^\.gitignore$/, []],
 ];
 
