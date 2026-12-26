@@ -6,21 +6,25 @@
 // neighbour, against the other one and four more; on every stage both have a newer car of their town, so there is no
 // service. Between the stages a picture and a few lines tell the story, and at the end one of the two is right.
 
-// stages: in the order of the journey (TOUR in data.js); old: the order of a run from before that, which stored none
+// stages: in the order of the journey (TOUR in data.js). old: the stages before there were more of them, each of which is
+// still a stage today; a run that began with those drives them to its end, and one that stored no stages has this order
 const CUPS = {
-  duel: { icon: "🏡", stages: ["smaland", "goteborg", "osterlen", "hogakusten", "arjeplog", "riksgransen"] }, // the second in the town you drive for
-  winter: { icon: "❄️", stages: ["torsby", "arjeplog", "kiruna"], old: ["torsby", "kiruna", "arjeplog"] },
-  coast: { icon: "🌊", stages: ["goteborg", "bohuslan", "oland", "roslagen"], old: ["bohuslan", "goteborg", "oland", "roslagen"] },
-  mountain: { icon: "⛰️", stages: ["jamtland", "tannforsen", "stekenjokk"], old: ["jamtland", "stekenjokk", "tannforsen"] }
+  duel: { icon: "🏡", // the second in the town you drive for
+    stages: ["smaland", "goteborg", "gotakanal", "osterlen", "faro", "falun", "hogakusten", "arjeplog", "haparanda", "riksgransen"],
+    old: ["smaland", "goteborg", "osterlen", "hogakusten", "arjeplog", "riksgransen"] },
+  winter: { icon: "❄️", stages: ["stockholm", "torsby", "arjeplog", "haparanda", "kiruna"], old: ["torsby", "kiruna", "arjeplog"] },
+  coast: { icon: "🌊", stages: ["goteborg", "bohuslan", "oland", "faro", "roslagen"], old: ["bohuslan", "goteborg", "oland", "roslagen"] },
+  mountain: { icon: "⛰️", stages: ["jamtland", "tannforsen", "stekenjokk", "abisko"], old: ["jamtland", "stekenjokk", "tannforsen"] }
 };
 // the two neighbours by town (names of DRIVERS in rivals.js, both stubborn) and their cars, one a stage, ever newer
 const DUEL = {
-  goteborg: { name: "Gustav", cars: ["Igelkott", "Räv", "Vildsvin", "Svan", "Gulsparv", "Falk"] },
-  trollhattan: { name: "Arvid", cars: ["Groda", "Mård", "Tjäder", "Svala", "Björn", "Järv"] }
+  goteborg: { name: "Gustav", cars: ["Igelkott", "Uggla", "Räv", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Falk"] },
+  trollhattan: { name: "Arvid", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Svala", "Björn", "Säl", "Järv"] }
 };
 const DUEL_EDGE = 1.03; // how well the other neighbour drives: a little better than most (pickRivals())
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];
 const CUP_PRIZE = [1500, 900, 500]; // garage points for the first three at the end, times how hard it was
+const CUP_LONG = 6000; // a lap of so many metres is driven twice and not three times in a championship: raceLaps() in main.js
 const CUP_DENTS = 60; // dents kept from stage to stage
 const CUP_REST = 900; // seconds that the others may still need after you
 // The service: what it can repair, how bad that is (0 … 1) and what all of it would cost
@@ -49,10 +53,11 @@ function cupRun(r) {
   const fine = (f) => f && RIVAL_NAMES.includes(f.name) && CARS.some((c) => c.name === f.car) && f.edge > 0.5 && f.edge < 1.5;
   if (!Array.isArray(r.foes) || r.foes.length !== CUP_FOES || !r.foes.every(fine)) return null;
   const all = cupIds().sort().join(), whole = (d) => Array.isArray(d) && d.slice().sort().join() === all;
-  if (!Array.isArray(r.done) || r.done.length > CUPS[r.key].stages.length || !r.done.every(whole)) return null;
   if (r.key === "duel" ? !own(DUEL, r.town) || r.foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
-  const road = cupRoad(r.key, r.town), stages = r.stages === undefined ? CUPS[r.key].old || road : r.stages;
-  if (!Array.isArray(stages) || stages.slice().sort().join() !== road.slice().sort().join()) return null;
+  const now0 = cupRoad(r.key, r.town), old = cupRoad(r.key, r.town, "old"), stages = r.stages === undefined ? old : r.stages;
+  const same = (road) => stages.slice().sort().join() === road.slice().sort().join();
+  if (!Array.isArray(stages) || !(same(now0) || same(old))) return null;
+  if (!Array.isArray(r.done) || r.done.length > stages.length || !r.done.every(whole)) return null;
   const d = r.dmg || {}, tyre = Array.isArray(d.tyre) ? d.tyre : [];
   const dent = (x) => x && [x.lx, x.lz, x.nx, x.nz, x.d].every(Number.isFinite);
   return {
@@ -66,18 +71,21 @@ function cupRun(r) {
 // outside. A run that another tab ended or replaced meanwhile is left alone.
 function cupChange(id, f) { changeGarage((g) => { if (g.cup.run && g.cup.run.id === id) f(g.cup.run, g); }); walletInfo(); }
 function cupIds() { return ["me"].concat(Array.from({ length: CUP_FOES }, (_, i) => "rival" + i)); }
-function cupRoad(key, town) { return CUPS[key].stages.map((s, i) => (town && i === 1 ? town : s)); }
+function cupRoad(key, town, list = "stages") { return CUPS[key][list].map((s, i) => (town && i === 1 ? town : s)); }
 function cupOver(run) { return run.done.length >= run.stages.length; }
 // the stage that comes now; after the last one that one
 function cupK(run) { return Math.min(run.done.length, run.stages.length - 1); }
+// where the neighbours' story is (their cars, the text): the place of that stage among all of today's, so that a run with
+// the old stages skips a few of them
+function duelK(run) { return cupRoad("duel", run.town).indexOf(run.stages[cupK(run)]); }
 function duelOther(town) { return town === "goteborg" ? "trollhattan" : "goteborg"; }
 // your car on the stage that comes now
-function cupCar(run) { return run.town ? DUEL[run.town].cars[cupK(run)] : run.car; }
+function cupCar(run) { return run.town ? DUEL[run.town].cars[duelK(run)] : run.car; }
 // The opponents on that stage. Between the neighbours everyone's car gets newer: the other one's is of his town, the
 // others have those most like yours of about its age, always the same ones for the same stage.
 function cupFoes(run) {
   if (!run.town) return run.foes;
-  const mine = CARS.find((c) => c.name === cupCar(run)), his = DUEL[duelOther(run.town)].cars[cupK(run)];
+  const mine = CARS.find((c) => c.name === cupCar(run)), his = DUEL[duelOther(run.town)].cars[duelK(run)];
   const like = (c) => Math.abs(c.kmh - mine.kmh) / 25 + Math.abs(c.t100 - mine.t100) / 2 + Math.abs(c.year - mine.year) / 8;
   const near = CARS.filter((c) => c !== mine && c.name !== his).sort((a, b) => like(a) - like(b));
   return run.foes.map((f, i) => ({ ...f, car: i ? near[i - 1].name : his }));
@@ -192,7 +200,7 @@ let cupQuitting = false; // "stop" was pressed once and asks whether you mean it
 function duelStory(run) {
   const k = run.done.length, over = cupOver(run), foe = run.foes[0].name, won = run.done.filter(duelAhead).length;
   const table = cupTable(run), right = duelAhead(table.map((r) => r.id)), says = { foe, car: cupCar(run), his: cupFoes(run)[0].car, town: FEUD_TOWNS[run.town], other: FEUD_TOWNS[duelOther(run.town)] };
-  const text = t(over ? (right ? "duelWon" : "duelLost") : "duel" + k, says);
+  const text = t(over ? (right ? "duelWon" : "duelLost") : "duel" + duelK(run), says);
   return `<div id="cupTale"><img src="${scenePic(over || !k ? "feud" : run.stages[k])}" alt=""><div>` +
     (over ? `<b>${t(right ? "duelWonHead" : "duelLostHead")}</b>` : "") + `<p>${esc(text)}</p>` + (k ? `<small>${esc(t("duelScore", { foe, n: won, m: k - won }))}</small>` : "") + "</div></div>";
 }
@@ -224,6 +232,8 @@ function buildCup() {
           `<p class="help">${t("cupNow", { car: esc(cupCar(run)), how: t("diff_" + run.diff).toLowerCase() })}</p>` +
           `<button class="ghost wide" id="cupStop">${t(cupQuitting ? "cupSure" : "cupStop")}</button>`);
   }
+  const row1 = document.getElementById("cupStages"), on1 = row1 && row1.querySelector(".on");
+  if (row1) row1.scrollLeft = on1 ? on1.offsetLeft - 60 : 0; // on a phone it is one row that slides
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
   body.querySelectorAll("[data-cup]").forEach((b) => (b.onclick = () => { cupBegin(b.dataset.cup, b.dataset.town); refreshCup("cupGo"); }));
   body.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => { cupRepair(b.dataset.fix); refreshCup("cupGo"); }));
