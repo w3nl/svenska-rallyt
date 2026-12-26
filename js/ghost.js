@@ -3,7 +3,7 @@
 // the finish, and the HUD says how far you are ahead of it or behind (#gap). While you drive, your place is written down
 // GHOST_HZ times a second by the race clock (raceSec()); a race quicker than the one kept takes its place. Places, not
 // the keys you pressed: moose, the train, the waves and the opponents are not the same twice. It touches nothing.
-// Kept per track in localStorage["rallyt-ghost-<level>"]: { v, road, car, up, total, at: [x, z, y], way }, on this device only.
+// Kept per track in localStorage["rallyt-ghost-<level>"] (a race of fewer laps, in a championship, in "<level>-<laps>"): { v, road, car, up, total, at: [x, z, y], way }, on this device only.
 
 const GHOST_HZ = 6, GHOST_MAX = 40 * 60 * GHOST_HZ; // places a second, and at most 40 minutes of them
 const GHOST_COL = 0x3fb4ff; // blue: it shows on tarmac, on grass and on snow
@@ -44,10 +44,11 @@ function ghostUnpack(at, s) {
 
 // ---------- the quickest race kept ----------
 // { car, up, total, way } for the track that is built, or null; anything odd in the storage counts as none
+function ghostKey() { return T.key + (T.stage || raceLaps() === LAPS ? "" : "-" + raceLaps()); }
 function ghostRead() {
-  let o = null; try { o = JSON.parse(store.get("ghost-" + T.key, "null")); } catch (_) { /* odd: none */ }
+  let o = null; try { o = JSON.parse(store.get("ghost-" + ghostKey(), "null")); } catch (_) { /* odd: none */ }
   // one that could not be stored counts as long as it is the quickest: another tab may have stored a better one since
-  const a = ghostSound(o), b = ghostSound(ghostKept[T.key]);
+  const a = ghostSound(o), b = ghostSound(ghostKept[ghostKey()]);
   return a && b ? (b.total < a.total ? b : a) : a || b;
 }
 function ghostSound(o) {
@@ -59,13 +60,13 @@ function ghostSound(o) {
 // from finish(): kept when it is the quickest. Says how much quicker (below 0) or slower than the one kept, or null.
 function ghostFinish(total) {
   st.ghostBy = null; if (netOn() || ghostWay.length < 8 || ghostWay.length >= GHOST_MAX * 4) return;
-  const old = ghostRead(), key = "ghost-" + T.key; if (old) st.ghostBy = total - old.total;
+  const old = ghostRead(), key = "ghost-" + ghostKey(); if (old) st.ghostBy = total - old.total;
   if (old && old.total <= total) { // not quicker, but the quickest may still wait to be stored
-    const o = ghostKept[T.key]; if (o && (o.total !== old.total || store.set(key, JSON.stringify(o)))) delete ghostKept[T.key];
+    const o = ghostKept[ghostKey()]; if (o && (o.total !== old.total || store.set(key, JSON.stringify(o)))) delete ghostKept[ghostKey()];
     return;
   }
   const o = { v: GHOST_V, road: ghostRoad(), car: CARS[carI].name, up: myLooks(), total, ...ghostPack(ghostWay) };
-  if (store.set(key, JSON.stringify(o))) delete ghostKept[T.key]; else ghostKept[T.key] = o;
+  if (store.set(key, JSON.stringify(o))) delete ghostKept[ghostKey()]; else ghostKept[ghostKey()] = o;
 }
 // the line on the result screen
 function ghostLine() {

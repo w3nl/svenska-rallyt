@@ -18,12 +18,13 @@ const open = (page) => page.evaluate(() => {
   window.run2 = (n) => run(n);
 });
 
-test("three stages: the same opponents, points per place, damage that goes along and the service, the prize once", async ({ page }) => {
+test("a few stages: the same opponents, points per place, damage that goes along and the service, the prize once", async ({ page }) => {
+  test.setTimeout(240_000); // it builds five levels
   await seed(page);
   await page.locator("#cupBtn").click();
   await expect(page.locator("#cupPanel [data-cup]")).toHaveCount(5); // the neighbours' rally has a button for each of them
   await page.locator('[data-cup="winter"]').click();
-  await expect(page.locator("#cupGo")).toHaveText("Stage 1: Torsby");
+  await expect(page.locator("#cupGo")).toHaveText("Stage 1: Stockholm");
   await open(page);
 
   const one = await page.evaluate(() => {
@@ -32,20 +33,20 @@ test("three stages: the same opponents, points per place, damage that goes along
   });
   expect(one).toMatchObject({ rivals: 5, stored: 1, medal: "🥈 Place 2 of 6" });
   expect(one.s[0].f).toBe(0);
-  expect(one.line).toContain("stage 1 of 3: +8 points");
+  expect(one.line).toContain("stage 1 of 5: +8 points");
   expect(one.dmg).toBeGreaterThan(0);
 
   await page.locator("#back").click();
   await expect(page.locator("#cupPanel .standings li")).toHaveCount(6);
   await expect(page.locator("#cupPanel .standings li.me")).toContainText("8 pts");
-  await expect(page.locator("#cupGo")).toHaveText("Stage 2: Arjeplog");
+  await expect(page.locator("#cupGo")).toHaveText("Stage 2: Torsby");
 
   // the damage of the first stage is there at the start of the second, and costs no points a second time
   const two = await page.evaluate(() => { const s = stage(0); return { s, dmg: st.points.dmg, line: $("resultBody").textContent }; });
   expect(two.s[0].f).toBeCloseTo(0.4, 5);
   expect(two.s[1]).toEqual(one.s[1]);
   expect(two.dmg).toBe(0);
-  expect(two.line).toContain("stage 2 of 3: +10 points");
+  expect(two.line).toContain("stage 2 of 5: +10 points");
   await page.locator("#back").click();
 
   // the service: not without points, else it repairs and is paid
@@ -57,7 +58,7 @@ test("three stages: the same opponents, points per place, damage that goes along
   expect(await page.evaluate(() => [garage().points, cupRead().run.dmg.f, cupRead().run.dents.length, st.dmg.f])).toEqual([880, 0, 0, 0]);
 
   // the last stage: the prize for the winner, once, also when the screen is opened again
-  const three = await page.evaluate(() => { stage(0); const p = garage().points; toMenu(); const q = garage().points; closeCup(); openCup(); return { won: q - p, again: garage().points - q, best: cupRead().best }; });
+  const three = await page.evaluate(() => { while (cupRead().run.done.length < 4) { stage(0); toMenu(); } stage(0); const p = garage().points; toMenu(); const q = garage().points; closeCup(); openCup(); return { won: q - p, again: garage().points - q, best: cupRead().best }; });
   expect(three).toEqual({ won: 1500, again: 0, best: { winter: 1 } });
   await expect(page.locator("#cupPanel")).toContainText("🥇 Place 1 of 6");
   await page.locator("#cupNew").click();
@@ -126,6 +127,13 @@ test("the championship fits on a phone and speaks three languages", async ({ pag
     await page.locator('[data-cup="winter"]').click();
     expect(await page.evaluate(() => $("cupPanel").scrollWidth <= $("cupPanel").clientWidth)).toBe(true);
     await expect(page.locator("#cupBack")).toBeAttached();
+    // the many stages of the neighbours' rally: the one that comes and its button are in view without scrolling down
+    const seen = await page.evaluate(() => {
+      cupChange(cupRead().run.id, (_, g) => { g.cup.run = null; }); cupBegin("duel", "goteborg"); cupChange(cupRead().run.id, (r) => { r.done = Array(8).fill(cupIds()); }); refreshCup();
+      const p = $("cupPanel").getBoundingClientRect(), li = document.querySelector("#cupStages .on").getBoundingClientRect(), go = $("cupGo").getBoundingClientRect();
+      return [li.left >= p.left && li.right <= p.right, go.bottom <= p.bottom, $("cupPanel").scrollWidth <= $("cupPanel").clientWidth];
+    });
+    expect(seen).toEqual([true, true, true]);
   }
 });
 
@@ -174,7 +182,7 @@ test("another tab that finished the stage first keeps its result; the prize and 
     Storage.prototype.setItem = function (k, v) { if (k === "rallyt-garage") { during = localStorage.getItem("rallyt-cup"); throw new Error("full"); } set.call(this, k, v); };
     earnPoints({ got: 0 }); changeGarage(() => {}); Storage.prototype.setItem = set; out.copy = [during, !!copy && localStorage["rallyt-cup"] === copy]; saveGarage();
     // the same for the prize
-    cupChange(id, (x) => { while (x.done.length < 3) x.done.push(first.slice()); });
+    cupChange(id, (x) => { while (x.done.length < x.stages.length) x.done.push(first.slice()); });
     Storage.prototype.setItem = () => { throw new Error("full"); };
     cupSettle(); out.unpaid = [kept().points, kept().cup.run.paid]; Storage.prototype.setItem = set; saveGarage(); cupSettle();
     out.paid = [kept().points, kept().cup.run.paid, kept().cup.best.winter];
@@ -192,7 +200,7 @@ test("the intro before the very first race still leads into the stage, and a pag
   await page.waitForTimeout(600);
   await page.evaluate(() => skipIntro());
   await page.waitForFunction(() => mode === "race", null, { timeout: 90000 });
-  expect(await page.evaluate(() => [st.cup && st.cup.key, level, RIVALS.length])).toEqual(["winter", "torsby", 5]);
+  expect(await page.evaluate(() => [st.cup && st.cup.key, level, RIVALS.length])).toEqual(["winter", "stockholm", 5]);
   expect(await page.evaluate(() => { toMenu(); closeCup(); $("cupPanel").remove(); showPanel("settings"); showPanel("choose"); return $("choose").hidden; })).toBe(false);
 });
 
@@ -229,8 +237,8 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
     return out;
   }));
   expect(plan).toEqual([
-    { stages: "smaland,goteborg,osterlen,hogakusten,arjeplog,riksgransen", foe: "Arvid", names: 5, neighbours: 1, ok: true },
-    { stages: "smaland,trollhattan,osterlen,hogakusten,arjeplog,riksgransen", foe: "Gustav", names: 5, neighbours: 1, ok: true }
+    { stages: "smaland,goteborg,gotakanal,osterlen,faro,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Arvid", names: 5, neighbours: 1, ok: true },
+    { stages: "smaland,trollhattan,gotakanal,osterlen,faro,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Gustav", names: 5, neighbours: 1, ok: true }
   ]);
 
   await page.locator("#cupBtn").click();
@@ -243,13 +251,13 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   const one = await page.evaluate(() => { stage(0, 0.4); return [RIVALS[0].name, RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("You kept Gustav behind you!")]; });
   expect(one).toEqual(["Gustav", "Igelkott", "Groda", true]);
   await page.locator("#back").click();
-  await expect(page.locator("#cupTale")).toContainText("Gustav has a new car: a Räv.");
+  await expect(page.locator("#cupTale")).toContainText("Gustav has a new car: a Uggla.");
   await expect(page.locator("#cupTale")).toContainText("you 1 – 0 Gustav");
   await expect(page.locator("#cupGo")).toHaveText("Stage 2: Trollhättan");
   // another car, so a whole one: nothing to repair
-  expect(await page.evaluate(() => [C.name, st.dmg.f, cupRead().run.dmg.f, document.querySelectorAll("[data-fix]").length])).toEqual(["Mård", 0, 0, 0]);
+  expect(await page.evaluate(() => [C.name, st.dmg.f, cupRead().run.dmg.f, document.querySelectorAll("[data-fix]").length])).toEqual(["Lodjur", 0, 0, 0]);
   const two = await page.evaluate(() => { stage(1); return [RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("Gustav finished ahead of you")]; });
-  expect(two).toEqual(["Räv", "Mård", true]);
+  expect(two).toEqual(["Uggla", "Lodjur", true]);
   await page.locator("#back").click();
 
   // the end, both ways; the medal is kept and your own car comes back
@@ -267,6 +275,32 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   await page.locator('[data-town="goteborg"]').click();
   await page.locator("#cupBack").click();
   expect(await page.evaluate(() => [C.name, localStorage["rallyt-car"], cupRead().run.town])).toEqual(["Lodjur", "Lodjur", "goteborg"]);
+});
+
+test("a longer championship: a run that began with the old stages goes on with those, and a long lap is driven twice, with a ghost of its own", async ({ page }) => {
+  test.setTimeout(240_000); // it builds two long levels
+  await seed(page);
+  const old = await page.evaluate(() => {
+    cupBegin("duel", "trollhattan"); const good = cupRead().run, six = ["smaland", "trollhattan", "osterlen", "hogakusten", "arjeplog", "riksgransen"];
+    const put = (run) => { localStorage.setItem("rallyt-garage", JSON.stringify({ points: 5, cars: {}, cup: { run, best: {} } })); return cupRead().run; };
+    const years = [], tales = [];
+    for (let k = 0; k < 6; k++) { const run = put({ ...good, stages: six, done: Array(k).fill(cupIds()) }); years.push(CARS.find((c) => c.name === cupCar(run)).year); tales.push(duelStory(run)); }
+    const last = put({ ...good, stages: six, done: Array(5).fill(cupIds()) }), over = put({ ...good, stages: six, done: Array(6).fill(cupIds()) });
+    return { up: years.every((y, i) => !i || y > years[i - 1]), rape: tales[2].includes("Coffee among the rapeseed"), end: tales[5].includes("One last time"), cars: [cupCar(last), cupFoes(last)[0].car], over: cupOver(over),
+      odd: [put({ ...good, stages: six.slice(1) }), put({ ...good, stages: six, done: Array(7).fill(cupIds()) }), put({ ...good, stages: five(six) })] };
+    function five(s) { return s.map((x) => (x === "osterlen" ? "gotland" : x)); }
+  });
+  expect(old).toEqual({ up: true, rape: true, end: true, cars: ["Järv", "Falk"], over: true, odd: [null, null, null] });
+
+  await open(page);
+  const laps = await page.evaluate(() => {
+    changeGarage((g) => { g.cup.run = null; }); cupBegin("duel", "goteborg"); const out = {};
+    cupChange(cupRead().run.id, (r) => { r.done = [cupIds(), cupIds()]; });
+    stage(0); out.canal = [T.key, raceLaps(), lapText(1, 0), RIVALS.every((r) => r.laps.length <= 2), st.cupRows.every((r) => r.me || r.total > 0), ghostKey()];
+    toMenu(); closeCup(); beginRace("gotakanal", ["me"], ""); out.alone = [raceLaps(), lapText(1, 0), ghostKey()]; toMenu();
+    openCup(); cupChange(cupRead().run.id, (r) => { r.done = [cupIds()]; }); stage(0); out.town = raceLaps(); return out;
+  });
+  expect(laps).toEqual({ canal: ["gotakanal", 2, "1 / 2", true, true, "gotakanal-2"], alone: [3, "1 / 3", "gotakanal"], town: 1 });
 });
 
 test("the outro after the neighbours' rally: once by itself, as it really ended, again with its button, and it leaves the neighbours as they were", async ({ page }) => {

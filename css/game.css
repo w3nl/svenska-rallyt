@@ -246,6 +246,10 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 #cupStages { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; }
 #cupStages li { padding: 4px 10px; border-radius: 14px; background: #ffffff14; }
 #cupStages li.on { background: var(--yellow); color: #0b1d33; font-weight: 800; }
+@media (max-height: 500px) { /* a phone: one row that slides, so the button for the next stage stays in view */
+  #cupStages { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; position: relative; }
+  #cupStages li { flex: none; }
+}
 #cupTale { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 8px; border-radius: 14px; background: #ffffff14; }
 #cupTale img { flex: none; width: min(38%, 220px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
 #cupTale b { font-size: 18px; color: var(--yellow); }
