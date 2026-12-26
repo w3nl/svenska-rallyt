@@ -2,12 +2,23 @@
 // Svenska Rallyt: the championship. A few stages in a row in one car against the same opponents, points for your place,
 // and the damage stays: between two stages the service repairs what you choose, for points from the garage (garage.js).
 // On your own only. The run is kept on this device after every stage, so you can go on another day.
+// The first one is the neighbours' own rally (`duel`): you pick a town and drive the journey of the intro as that
+// neighbour, against the other one and four more; on every stage both have a newer car of their town, so there is no
+// service. Between the stages a picture and a few lines tell the story, and at the end one of the two is right.
 
+// stages: in the order of the journey (TOUR in data.js); old: the order of a run from before that, which stored none
 const CUPS = {
-  winter: { icon: "❄️", stages: ["torsby", "kiruna", "arjeplog"] },
-  coast: { icon: "🌊", stages: ["bohuslan", "goteborg", "oland", "roslagen"] },
-  mountain: { icon: "⛰️", stages: ["jamtland", "stekenjokk", "tannforsen"] }
+  duel: { icon: "🏡", stages: ["smaland", "goteborg", "osterlen", "hogakusten", "arjeplog", "riksgransen"] }, // the second in the town you drive for
+  winter: { icon: "❄️", stages: ["torsby", "arjeplog", "kiruna"], old: ["torsby", "kiruna", "arjeplog"] },
+  coast: { icon: "🌊", stages: ["goteborg", "bohuslan", "oland", "roslagen"], old: ["bohuslan", "goteborg", "oland", "roslagen"] },
+  mountain: { icon: "⛰️", stages: ["jamtland", "tannforsen", "stekenjokk"], old: ["jamtland", "stekenjokk", "tannforsen"] }
 };
+// the two neighbours by town (names of DRIVERS in rivals.js, both stubborn) and their cars, one a stage, ever newer
+const DUEL = {
+  goteborg: { name: "Gustav", cars: ["Igelkott", "Räv", "Vildsvin", "Svan", "Gulsparv", "Falk"] },
+  trollhattan: { name: "Arvid", cars: ["Groda", "Mård", "Tjäder", "Svala", "Björn", "Järv"] }
+};
+const DUEL_EDGE = 1.03; // how well the other neighbour drives: a little better than most (pickRivals())
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];
 const CUP_PRIZE = [1500, 900, 500]; // garage points for the first three at the end, times how hard it was
 const CUP_DENTS = 60; // dents kept from stage to stage
@@ -39,10 +50,13 @@ function cupRun(r) {
   if (!Array.isArray(r.foes) || r.foes.length !== CUP_FOES || !r.foes.every(fine)) return null;
   const all = cupIds().sort().join(), whole = (d) => Array.isArray(d) && d.slice().sort().join() === all;
   if (!Array.isArray(r.done) || r.done.length > CUPS[r.key].stages.length || !r.done.every(whole)) return null;
+  if (r.key === "duel" ? !own(DUEL, r.town) || r.foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
+  const road = cupRoad(r.key, r.town), stages = r.stages === undefined ? CUPS[r.key].old || road : r.stages;
+  if (!Array.isArray(stages) || stages.slice().sort().join() !== road.slice().sort().join()) return null;
   const d = r.dmg || {}, tyre = Array.isArray(d.tyre) ? d.tyre : [];
   const dent = (x) => x && [x.lx, x.lz, x.nx, x.nz, x.d].every(Number.isFinite);
   return {
-    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes: r.foes, done: r.done, paid: !!r.paid,
+    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes: r.foes, done: r.done, paid: !!r.paid, stages: stages.slice(), ...(r.town ? { town: r.town } : {}),
     dmg: { f: frac(d.f), r: frac(d.r), l: frac(d.l), rt: frac(d.rt), glass: frac(d.glass), tyre: [0, 1, 2, 3].map((i) => frac(tyre[i])) },
     dents: (Array.isArray(r.dents) ? r.dents : []).filter(dent).slice(-CUP_DENTS)
   };
@@ -52,33 +66,63 @@ function cupRun(r) {
 // outside. A run that another tab ended or replaced meanwhile is left alone.
 function cupChange(id, f) { changeGarage((g) => { if (g.cup.run && g.cup.run.id === id) f(g.cup.run, g); }); walletInfo(); }
 function cupIds() { return ["me"].concat(Array.from({ length: CUP_FOES }, (_, i) => "rival" + i)); }
-function cupOver(run) { return run.done.length >= CUPS[run.key].stages.length; }
+function cupRoad(key, town) { return CUPS[key].stages.map((s, i) => (town && i === 1 ? town : s)); }
+function cupOver(run) { return run.done.length >= run.stages.length; }
+// the stage that comes now; after the last one that one
+function cupK(run) { return Math.min(run.done.length, run.stages.length - 1); }
+function duelOther(town) { return town === "goteborg" ? "trollhattan" : "goteborg"; }
+// your car on the stage that comes now
+function cupCar(run) { return run.town ? DUEL[run.town].cars[cupK(run)] : run.car; }
+// The opponents on that stage. Between the neighbours everyone's car gets newer: the other one's is of his town, the
+// others have those most like yours of about its age, always the same ones for the same stage.
+function cupFoes(run) {
+  if (!run.town) return run.foes;
+  const mine = CARS.find((c) => c.name === cupCar(run)), his = DUEL[duelOther(run.town)].cars[cupK(run)];
+  const like = (c) => Math.abs(c.kmh - mine.kmh) / 25 + Math.abs(c.t100 - mine.t100) / 2 + Math.abs(c.year - mine.year) / 8;
+  const near = CARS.filter((c) => c !== mine && c.name !== his).sort((a, b) => like(a) - like(b));
+  return run.foes.map((f, i) => ({ ...f, car: i ? near[i - 1].name : his }));
+}
+// is the first ahead of the second in this order of ids: you against the neighbour
+const duelAhead = (order) => order.indexOf("me") < order.indexOf("rival0");
 // everyone with their points, best first; level on points: who did better on the last stage
 function cupTable(run) {
-  const last = run.done[run.done.length - 1] || cupIds();
+  const last = run.done[run.done.length - 1] || cupIds(), foes = cupFoes(run);
   return cupIds().map((id) => {
-    const f = id === "me" ? { name: playerName() + " (" + t("you") + ")", car: run.car } : run.foes[+id.slice(5)];
+    const f = id === "me" ? { name: playerName() + " (" + t("you") + ")", car: cupCar(run) } : foes[+id.slice(5)];
     return { id, me: id === "me", name: f.name, car: f.car, pts: run.done.reduce((a, d) => a + CUP_PTS[d.indexOf(id)], 0) };
   }).sort((a, b) => b.pts - a.pts || last.indexOf(a.id) - last.indexOf(b.id));
 }
 
 // ---------- the run ----------
-function cupBegin(key) {
-  const foes = pickRivals(CUP_FOES), run = {
+function cupBegin(key, town) {
+  const foes = pickRivals(CUP_FOES + (town ? 2 : 0)).filter((f) => !town || !Object.values(DUEL).some((n) => n.name === f.name)).slice(0, CUP_FOES), run = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), key, car: CARS[carI].name, diff: SETTINGS.difficulty,
-    foes: foes.map((f) => ({ name: f.name, car: f.def.name, edge: f.edge })), done: [], dmg: {}, dents: []
+    foes: foes.map((f) => ({ name: f.name, car: f.def.name, edge: f.edge })), done: [], dmg: {}, dents: [], stages: cupRoad(key, town)
   };
+  if (town) {
+    run.town = town; run.car = DUEL[town].cars[0];
+    run.foes[0] = { name: DUEL[duelOther(town)].name, car: DUEL[duelOther(town)].cars[0], edge: DUEL_EDGE };
+  }
   changeGarage((g) => { g.cup.run = cupRun(cupCopy(run)); });
 }
 // The next stage: beginRace() (main.js) takes cupNext, so that the loading screen, or the intro the very first time, can come before it
 function cupDrive() {
   const run = cupRead().run; if (!run || cupOver(run) || starting || netOn()) return;
-  const car = CARS.findIndex((c) => c.name === run.car), key = CUPS[run.key].stages[run.done.length];
-  if (car !== carI) setCar(car);
+  const car = CARS.findIndex((c) => c.name === run.car), key = run.stages[run.done.length];
+  if (run.town) duelCar(run); else if (car !== carI) setCar(car);
   mode = "menu"; showPanel("choose");
   if (level !== key) pickLevel(key);
   cupNext = run; goRace();
 }
+// Between the neighbours the car is the story's, not your choice: your own comes back with closeCup(), and stays the one
+// that is stored
+let cupMine = null;
+function duelCar(run) {
+  const car = CARS.findIndex((c) => c.name === cupCar(run)); if (cupMine === null) cupMine = carI;
+  if (car !== carI) setCar(car);
+  store.set("car", CARS[cupMine].name);
+}
+function duelBack() { if (cupMine === null) return; const i = cupMine; cupMine = null; if (i !== carI) setCar(i); else store.set("car", CARS[i].name); }
 // in beginRace(), once the car is whole again: this race is a stage of the championship, with the damage you brought along
 function cupDress(run) {
   st.dmg = cupCopy(run.dmg); st.hpSeen = carHealth();
@@ -92,8 +136,8 @@ function cupFinish() {
   st.cupRows = cupRest(); st.cupGot = null;
   if (!mine) return;
   const order = st.cupRows.map((r) => (r.me ? "me" : r.id)), dmg = cupCopy(st.dmg), dents = cupCopy(st.cup.dents.concat(st.cupDents).slice(-CUP_DENTS));
-  st.cupGot = { k: k + 1, pts: CUP_PTS[order.indexOf("me")] };
-  cupChange(st.cup.id, (run) => { if (run.done.length !== k) return; run.dmg = cupCopy(dmg); run.dents = cupCopy(dents); run.done.push(order.slice()); });
+  st.cupGot = { k: k + 1, pts: CUP_PTS[order.indexOf("me")], ahead: duelAhead(order) };
+  cupChange(st.cup.id, (run) => { if (run.done.length !== k) return; if (!run.town) { run.dmg = cupCopy(dmg); run.dents = cupCopy(dents); } run.done.push(order.slice()); });
 }
 // Everyone's result, with the opponents still on the way driven on to the finish; on the screen they go on from where
 // they were. The road is clear for them meanwhile (rivalsClear): you and a crossing moose stand still in that moment
@@ -113,8 +157,9 @@ function cupRest() {
 // the line on the result screen: your points for this stage
 function cupLine() {
   if (!st.cupGot) return "";
-  const { key } = st.cup, { k, pts } = st.cupGot;
-  return `<p class="prize">${CUPS[key].icon} ${t("cup_" + key)} · ${t("cupStage", { k, n: CUPS[key].stages.length })}: ${t("cupGot", { n: pts })}</p>`;
+  const { key, town, stages, foes } = st.cup, { k, pts, ahead } = st.cupGot;
+  return `<p class="prize">${CUPS[key].icon} ${t("cup_" + key)} · ${t("cupStage", { k, n: stages.length })}: ${t("cupGot", { n: pts })}</p>` +
+    (town ? `<p class="feud">${t(ahead ? "duelAhead" : "duelBehind", { foe: foes[0].name })}</p>` : "");
 }
 // after the last stage: the prize, paid once
 function cupSettle() {
@@ -143,33 +188,44 @@ function cupRepair(what) {
 
 // ---------- the screen ----------
 let cupQuitting = false; // "stop" was pressed once and asks whether you mean it
+// The story of the neighbours' rally: what comes before the next stage, or how it ended, with a picture of the place
+function duelStory(run) {
+  const k = run.done.length, over = cupOver(run), foe = run.foes[0].name, won = run.done.filter(duelAhead).length;
+  const table = cupTable(run), right = duelAhead(table.map((r) => r.id)), says = { foe, car: cupCar(run), his: cupFoes(run)[0].car, town: FEUD_TOWNS[run.town], other: FEUD_TOWNS[duelOther(run.town)] };
+  const text = t(over ? (right ? "duelWon" : "duelLost") : "duel" + k, says);
+  return `<div id="cupTale"><img src="${scenePic(over || !k ? "feud" : run.stages[k])}" alt=""><div>` +
+    (over ? `<b>${t(right ? "duelWonHead" : "duelLostHead")}</b>` : "") + `<p>${esc(text)}</p>` + (k ? `<small>${esc(t("duelScore", { foe, n: won, m: k - won }))}</small>` : "") + "</div></div>";
+}
 const cupMedal = (n) => ["🥇", "🥈", "🥉"][n - 1] || "🏁";
 function buildCup() {
   const { run, best } = cupRead(), body = $("cupBody");
   $("cupTitle").textContent = run ? `${CUPS[run.key].icon} ${t("cup_" + run.key)}` : t("cupTitle");
   if (!run) {
-    body.innerHTML = `<p class="help">${t("cupHelp", { n: CUP_FOES })}</p>` +
-      Object.keys(CUPS).map((k) => `<div class="part"><div><b>${CUPS[k].icon} ${t("cup_" + k)}${best[k] ? " " + cupMedal(best[k]) : ""}</b><small>${CUPS[k].stages.map((s) => esc(LEVELS[s].name)).join(" · ")}</small>${best[k] ? `<small>${t("cupBest", { n: best[k] })}</small>` : ""}</div>` +
-        `<button data-cup="${k}" aria-label="${esc(t("cupPick") + ": " + t("cup_" + k))}">${t("cupPick")}</button></div>`).join("") +
+    const medal = (k) => (best[k] ? " " + cupMedal(best[k]) : ""), was = (k) => (best[k] ? `<small>${t("cupBest", { n: best[k] })}</small>` : "");
+    const row = (k, says, buttons) => `<div class="part"><div><b>${CUPS[k].icon} ${t("cup_" + k)}${medal(k)}</b><small>${says}</small>${was(k)}</div>${buttons}</div>`;
+    const button = (k, text, more = "", say = "") => `<button data-cup="${k}"${more} aria-label="${esc(t("cupPick") + ": " + t("cup_" + k) + say)}">${text}</button>`;
+    body.innerHTML = row("duel", t("duelHelp"), `<div class="two">${Object.keys(DUEL).map((w) => button("duel", FEUD_TOWNS[w], ` data-town="${w}"`, ", " + FEUD_TOWNS[w])).join("")}</div>`) +
+      `<p class="help">${t("cupHelp", { n: CUP_FOES })}</p>` +
+      Object.keys(CUPS).filter((k) => k !== "duel").map((k) => row(k, CUPS[k].stages.map((s) => esc(LEVELS[s].name)).join(" · "), button(k, t("cupPick")))).join("") +
       `<p class="help">${t("cupWith", { car: esc(CARS[carI].name), how: t("diff_" + SETTINGS.difficulty).toLowerCase() })}</p>`;
   } else {
-    const n = CUPS[run.key].stages.length, k = run.done.length, over = cupOver(run), table = cupTable(run), place = table.findIndex((r) => r.me) + 1, have = garage().points;
-    const stages = CUPS[run.key].stages.map((s, i) => `<li${i === k ? ' class="on"' : ""}>${i < k ? cupMedal(run.done[i].indexOf("me") + 1) + " " : ""}${esc(LEVELS[s].name)}</li>`).join("");
+    const k = run.done.length, over = cupOver(run), table = cupTable(run), place = table.findIndex((r) => r.me) + 1, have = garage().points;
+    const stages = run.stages.map((s, i) => `<li${i === k ? ' class="on"' : ""}>${i < k ? cupMedal(run.done[i].indexOf("me") + 1) + " " : ""}${esc(LEVELS[s].name)}</li>`).join("");
     const fix = Object.keys(CUP_FIX).map((w) => [w, cupCost(run, w)]).filter((x) => x[1]), sum = fix.reduce((a, x) => a + x[1], 0);
     const row = (w, cost) => `<div class="part"><div><b>${t("cupFix_" + w)}</b>${w === "all" ? "" : `<small>${t("cupBad", { n: Math.max(1, Math.round(CUP_FIX[w].bad(run.dmg) * 100)) })}</small>`}</div>` +
       `<button data-fix="${w}" ${cost > have ? "disabled" : ""} aria-label="${esc(t("cupFix_" + w))}: ${pts(cost)}">${cost > have ? "🔒" : "🛠"} ${pts(cost)}</button></div>`;
     const prize = over ? cupPrize(run, place) : 0;
-    body.innerHTML = `<ol id="cupStages">${stages}</ol>` +
+    body.innerHTML = `<ol id="cupStages">${stages}</ol>` + (run.town ? duelStory(run) : "") +
       (over ? `<p class="cupEnd">${t("placeOf", { medal: cupMedal(place), n: place, of: table.length })}</p>` + (prize ? `<p class="prize">${t("cupPrize", { n: pts(prize) })}</p>` : "")
-        : `<button class="start" id="cupGo">${t("cupGo", { k: k + 1, name: esc(LEVELS[CUPS[run.key].stages[k]].name) })}</button>`) +
+        : `<button class="start" id="cupGo">${t("cupGo", { k: k + 1, name: esc(LEVELS[run.stages[k]].name) })}</button>`) +
       (k ? `<ol class="standings">${table.map((r, i) => `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${esc(r.me ? r.car : r.car + " · " + driverLine(r.name))}</small> ${t("cupPts", { n: r.pts })}</li>`).join("")}</ol>` : "") +
       (over ? `<button class="start" id="cupNew">${t("cupNew")}</button>`
-        : (k ? `<h3>${t("cupService")}</h3>` + (sum ? `<p class="help">⭐ ${t("wallet", { n: pts(have) })}</p>` + fix.map((x) => row(...x)).join("") + (fix.length > 1 ? row("all", sum) : "") : `<p class="help">${t("cupWhole")}</p>`) : "") +
-          `<p class="help">${t("cupNow", { car: esc(run.car), how: t("diff_" + run.diff).toLowerCase() })}</p>` +
+        : (k && !run.town ? `<h3>${t("cupService")}</h3>` + (sum ? `<p class="help">⭐ ${t("wallet", { n: pts(have) })}</p>` + fix.map((x) => row(...x)).join("") + (fix.length > 1 ? row("all", sum) : "") : `<p class="help">${t("cupWhole")}</p>`) : "") +
+          `<p class="help">${t("cupNow", { car: esc(cupCar(run)), how: t("diff_" + run.diff).toLowerCase() })}</p>` +
           `<button class="ghost wide" id="cupStop">${t(cupQuitting ? "cupSure" : "cupStop")}</button>`);
   }
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
-  body.querySelectorAll("[data-cup]").forEach((b) => (b.onclick = () => { cupBegin(b.dataset.cup); refreshCup("cupGo"); }));
+  body.querySelectorAll("[data-cup]").forEach((b) => (b.onclick = () => { cupBegin(b.dataset.cup, b.dataset.town); refreshCup("cupGo"); }));
   body.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => { cupRepair(b.dataset.fix); refreshCup("cupGo"); }));
   const end = () => { cupChange(run.id, (_, g) => { g.cup.run = null; }); refreshCup(); };
   on("cupGo", cupDrive); on("cupNew", end);
@@ -178,11 +234,11 @@ function buildCup() {
 // draw it again; the focus goes to this button, else to the first one there is
 function refreshCup(focus) {
   if (focus !== "cupStop") cupQuitting = false;
-  const panel = $("cupPanel"), top = panel.scrollTop; buildCup(); cupShow(); panel.scrollTop = focus ? top : 0;
+  const panel = $("cupPanel"), top = panel.scrollTop; cupShow(); buildCup(); panel.scrollTop = focus ? top : 0;
   (document.getElementById(focus) || panel.querySelector("button")).focus({ preventScroll: true });
 }
 // your car behind the screen, as damaged as it is now
-function cupShow() { const run = cupRead().run; repairCar(); if (run && !cupOver(run) && run.car === CARS[carI].name) cupDress(run); }
+function cupShow() { const run = cupRead().run; if (run && run.town) duelCar(run); else duelBack(); repairCar(); if (run && !run.town && !cupOver(run) && run.car === CARS[carI].name) cupDress(run); }
 function openCup() { cupSettle(); mode = "cup"; showPanel("cupPanel"); refreshCup(); }
-function closeCup() { repairCar(); mode = "menu"; showPanel("choose"); onNetChange(); $("cupBtn").focus({ preventScroll: true }); }
+function closeCup() { duelBack(); repairCar(); mode = "menu"; showPanel("choose"); onNetChange(); $("cupBtn").focus({ preventScroll: true }); }
 // @license-end

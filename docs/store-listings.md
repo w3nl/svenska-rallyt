@@ -83,7 +83,7 @@ MULTIPLAYER: RACE TOGETHER
 Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one. Too few players? Fill up the grid with opponents.
 
 EARN POINTS, BUILD YOUR CAR
-A co-driver shows with an arrow how tight the next bend is and warns you of jumps, tunnels, ice and animals. Or race yourself, also without internet: a ghost car drives your fastest race on the track again. Or drive a championship: a few stages against the same opponents, with damage that stays and a service in between. Every race you finish pays points: more the faster you drive, for every computer opponent you beat and on hard, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
+A co-driver shows with an arrow how tight the next bend is and warns you of jumps, tunnels, ice and animals. Or race your own ghost car, also without internet. Or drive the Neighbours' Rally as one of the two, right through Sweden, in a newer car on every stage. Or another championship, with damage that stays. Every race you finish pays points: more the faster you drive, for every computer opponent you beat and on hard, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
 
 PLAY YOUR WAY
 Touch buttons, steering by moving your phone, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Three cameras, and a picture quality to suit your device. In English, Dutch and Swedish.
@@ -142,7 +142,7 @@ MULTIPLAYER: SAMEN RACEN
 Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee. Te weinig spelers? Vul de startgrid aan met tegenstanders.
 
 VERDIEN PUNTEN, BOUW JE AUTO
-Een bijrijder wijst je bochten, sprongen en dieren. Of race tegen jezelf, ook zonder internet: een spookauto rijdt je snelste race na. Of rijd een kampioenschap: een paar etappes tegen dezelfde tegenstanders, met schade die blijft en tussendoor service. Elke race die je uitrijdt levert punten op: meer als je sneller rijdt, voor elke computertegenstander die je voorblijft en op moeilijk, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
+Een bijrijder wijst je bochten, sprongen en dieren. Of race tegen je eigen spookauto, ook zonder internet. Of rijd de burenrally als een van de twee, dwars door Zweden, elke etappe in een nieuwere auto. Of een ander kampioenschap. Elke race die je uitrijdt levert punten op: meer als je sneller rijdt, voor elke computertegenstander die je voorblijft en op moeilijk, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
 
 SPEEL ZOALS JIJ WILT
 Aanraakknoppen, sturen door je telefoon te bewegen, een gamecontroller of een toetsenbord. In het Nederlands, Engels en Zweeds.
@@ -201,7 +201,7 @@ MULTIPLAYER: KÖR TILLSAMMANS
 Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa. För få spelare? Fyll upp startgriden med motståndare.
 
 TJÄNA POÄNG, BYGG DIN BIL
-En kartläsare visar med en pil hur snäv nästa kurva är och varnar för hopp, tunnlar, is och djur. Eller tävla mot dig själv: en genomskinlig spökbil kör ditt snabbaste lopp på banan igen. Eller kör ett mästerskap: några sträckor mot samma motståndare, med skador som finns kvar och service däremellan. Varje lopp du kör klart ger poäng: fler ju snabbare du kör, för varje datorstyrd motståndare du slår och på svår, och skador kostar några. Köp däck, motortrimning, en vinge eller lack i garaget. Alla bilar är gratis, och poäng får du bara genom att köra, aldrig för pengar.
+En kartläsare visar med en pil hur snäv nästa kurva är och varnar för hopp, tunnlar, is och djur. Eller tävla mot din egen spökbil, även utan internet. Eller kör Grannrallyt som en av de två, tvärs genom Sverige, i en nyare bil på varje sträcka. Eller ett annat mästerskap, med skador som finns kvar. Varje lopp du kör klart ger poäng: fler ju snabbare du kör, för varje datorstyrd motståndare du slår och på svår, och skador kostar några. Köp däck, motortrimning, en vinge eller lack i garaget. Alla bilar är gratis, och poäng får du bara genom att köra, aldrig för pengar.
 
 TRE VARV MOT KLOCKAN
 Kör mot ditt bästa varv, utan internet.
