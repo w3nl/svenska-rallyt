@@ -3,14 +3,15 @@
 //   docs/store-assets/play/<lang>/feature-graphic.jpg           1024×500 feature graphic
 // It starts the game on its own server, plays it with Playwright (the same Chromium as `npm test`) and drives the
 // car along the road with a little autopilot, so the pictures follow the game when the game changes. Run it again
-// after a visible change. PW_CHROMIUM=/path/to/chrome uses a Chromium that is already installed.
+// after a visible change; SCENE=menu,feature tries only those. PW_CHROMIUM=/path/to/chrome uses a Chromium that is already installed.
 // See docs/store-listings.md for what goes where in Play Console.
 const fs = require("fs"), path = require("path"), { spawn } = require("child_process");
 const { chromium } = require("@playwright/test");
 
-const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-assets", "play");
+const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-assets", process.env.SCENE ? "try" : "play");
 const PORT = 4193, BASE = `http://127.0.0.1:${PORT}/`;
 const LANGS = ["en", "nl", "sv"];
+const ONLY = process.env.SCENE ? process.env.SCENE.split(",") : null; // to try: only these scenes (or "feature"), in English, in docs/store-assets/try/
 const TAGLINE = {
   en: "Rally through Sweden, from summer lakes to the northern lights",
   nl: "Rally door Zweden, van zomermeren tot het noorderlicht",
@@ -20,36 +21,41 @@ const font = (w) => `@font-face{font-family:Rubik;font-weight:${w};src:url(data:
 const FONTS = font(500) + font(800);
 const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
 
-// the scenes: a level (a key of LEVELS), a car (by name), the camera (a key of CAMS, high by default), how many seconds to drive (0: stay in the menu),
-// how many opponents, and what to show (the garage, the result). Google Play takes at most eight screenshots.
+// the scenes: a level (a key of LEVELS), a car (by name), the camera (a key of CAMS, high by default), how many seconds to drive (0: stay in the menu)
+// from the grid or, with `at`, from a flying start there on the lap, how many opponents, where the menu's camera stands (`turn`, round the car, 0 is
+// before its nose), the Göta canal's clock (`boat`), and what to show (the garage, the result). Google Play takes at most eight screenshots.
 const SCENES = [
-  { name: "menu", level: "smaland", car: "Räv", drive: 0 },
+  { name: "menu", level: "granna", car: "Räv", drive: 0, turn: 0.75 },
   { name: "opponents", level: "smaland", car: "Varg", drive: 7, camera: "chase", rivals: 5 },
-  { name: "garage", level: "varmland", car: "Lodjur", drive: 0, garage: true },
-  { name: "dalarna", level: "dalarna", car: "Falk", drive: 20 },
+  { name: "garage", level: "varmland", car: "Lodjur", drive: 0, garage: true, turn: 0.75 },
+  { name: "gotakanal", level: "gotakanal", car: "Grävling", drive: 1, at: 0.543, camera: "chase", boat: 57 },
   { name: "abisko", level: "abisko", car: "Järv", drive: 14, camera: "chase" },
-  { name: "hogakusten", level: "hogakusten", car: "Svala", drive: 12 },
-  { name: "gotland", level: "gotland", car: "Gulsparv", drive: 14, camera: "chase" },
-  { name: "result", level: "smaland", car: "Örn", drive: 4, result: true, rivals: 3 }
+  { name: "riksgransen", level: "riksgransen", car: "Falk", drive: 2, at: 0.514, camera: "chase" },
+  { name: "oland", level: "oland", car: "Kungsfiskare", drive: 2, at: 0.15, camera: "chase" },
+  { name: "result", level: "smaland", car: "Örn", drive: 4, result: true, rivals: 3, turn: 2.8 }
 ];
 
 // In the page: start a race, play the countdown, drive `secs` seconds along the road, then let the camera settle.
-function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "high" }) {
+function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "high", at, turn, boat }) {
   SETTINGS.rivalCount = drive ? rivals : 3; difficultyInfo();
   SETTINGS.camera = camera;
   setLevel(level, true); setCar(Math.max(0, CARS.findIndex((c) => c.name === car)));
   // the camera settles in small pictures, which are quick without a graphics card; the last one is full size
-  const settle = () => { const ratio = renderer.getPixelRatio(); renderer.setPixelRatio(0.1); for (let i = 0; i < 40; i++) render(1, 0.05); renderer.setPixelRatio(ratio); render(1, 0.05); };
+  const settle = () => { if (turn !== undefined) { const ms = (st.h + turn + 2 * Math.PI) * 4000; performance.now = () => ms; } // the menu's camera goes round by the clock
+    const ratio = renderer.getPixelRatio(); renderer.setPixelRatio(0.1); for (let i = 0; i < 40; i++) render(1, 0.05); renderer.setPixelRatio(ratio); render(1, 0.05);
+    delete performance.now; };
   if (shop) openGarage();
   if (!drive) { settle(); return; }
+  window.canalClock = window.canalClock || canalTime; canalTime = boat ? () => boat : window.canalClock;
   startRace(true); run(4 * 60);
+  if (at !== undefined) { const i = Math.floor(at * M); place(i); st.vx = Math.sin(st.h) * 26; st.vz = Math.cos(st.h) * 26; st.vf = 26; st.lapStart = now - at * T.len / 28; camH = st.h; }
   run(Math.round(drive * 60), () => {
     // aim at the road a little ahead; ease off at speed so the car stays on the road
     const i = nearest(st.x, st.z, st.idx || 0, 40), s = S[(i + 14) % M];
     let d = Math.atan2(s.x - st.x, s.z - st.z) - st.h; d = Math.atan2(Math.sin(d), Math.cos(d));
     input.steer = Math.max(-1, Math.min(1, d * 2.5)); input.gas = st.vf > 22 ? 0.4 : 1; input.brake = 0; input.hand = false;
   });
-  if (result) { st.laps = [61.84, 59.27, 58.93]; st.best = 58.93; finish(); }
+  if (result) { st.laps = [61.84, 59.27, 58.93]; st.best = 58.93; finish(); for (const r of RIVALS) r.mesh.group.traverse((o) => { if (o.isSprite) o.visible = false; }); } // a name close to this camera fills the picture
   settle();
 }
 
@@ -61,7 +67,7 @@ async function main() {
     browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
     for (let k = 0; k < 50; k++) { try { await fetch(BASE); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 100)); } }
     // the languages side by side: drawing at this size without a graphics card takes seconds a frame
-    await Promise.all(LANGS.map(async (lang) => {
+    await Promise.all(LANGS.slice(0, ONLY ? 1 : 3).map(async (lang) => {
       const dir = path.join(OUT, lang);
       fs.rmSync(dir, { recursive: true, force: true });
       fs.mkdirSync(dir, { recursive: true });
@@ -81,17 +87,19 @@ async function main() {
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (fn) => (fn === tick ? 0 : raf(fn)); }); // the game stands still between the scenes
       for (const [n, scene] of SCENES.entries()) {
+        if (ONLY && !ONLY.includes(scene.name)) continue;
         await page.evaluate(() => { if (mode !== "menu") toMenu(); });
         await page.evaluate(play, scene);
         await page.screenshot({ path: path.join(dir, `screenshot-${n + 1}-${scene.name}.jpg`), type: "jpeg", quality: 88 });
       }
 
-      // the feature graphic: the Småland road without HUD or menu, with the icon, the name and a line of text
+      if (ONLY && !ONLY.includes("feature")) return;
+      // the feature graphic: the Småland road without HUD or menu, the car to the right of the icon, the name and a line of text
       await page.evaluate(() => toMenu());
-      await page.evaluate(play, { level: "smaland", car: "Varg", drive: 6 });
-      await page.addStyleTag({ content: "#hud, #tools, #menu, .pad, #fps { display: none !important; }" });
+      await page.evaluate(play, { level: "smaland", car: "Varg", drive: 6, camera: "chase" });
+      await page.addStyleTag({ content: "#hud, #tools, #map, #menu, .pad, #fps { display: none !important; }" });
       await page.setViewportSize({ width: 1024, height: 500 });
-      await page.evaluate(() => { dispatchEvent(new Event("resize")); for (let i = 0; i < 10; i++) render(1, 0.05); });
+      await page.evaluate(() => { dispatchEvent(new Event("resize")); camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.24, 0, innerWidth, innerHeight); for (let i = 0; i < 10; i++) render(1, 0.05); });
       const shot = "data:image/png;base64," + (await page.screenshot({ type: "png" })).toString("base64");
       const card = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });
       card.setDefaultTimeout(300_000);

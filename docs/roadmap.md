@@ -18,7 +18,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 | 1 ✓ | **Homes at the cottages**: drive and car, garden, letterbox, wood stack, who lives there (`js/homes.js`) | M |
 | 2 ✓ | **Houses that differ**: more colours, a glass porch, an extension, a garage or carport, a playhouse; per region (Gotland's limestone, the north's low timber houses) | M |
 | 3 ✓ | **Towns, villages and farms lived in**: pavements, shop signs, benches, café tables and bicycles in the towns and villages, nets and pots where people fish, tractors, combine harvesters and milk churns on the farms (`js/village.js`) | M |
-| 4 | **People at home who do something**: waving from the porch, raking leaves, clearing snow, a cat on the step, a tractor at work in a field; lights that go on at dusk | S |
+| 4 ✓ | **People at home who do something**: waving from a veranda, mowing, raking leaves, clearing snow, a cat, a tractor that ploughs, lights that go on at dusk (`js/people.js`) | S |
 
 ## Round 2: a road that is used
 
@@ -33,16 +33,16 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 | Step | What | Size |
 |---|---|---|
 | 8 | **More from the co-driver**: his voice in the Android app, distances, "tightens" and "don't cut" | M |
-| 9 | **Opponents with a character**, engines you hear beside you, dents where you hit them | M |
+| 9 ✓ | **Opponents with a character**, engines you hear beside you, dents where you hit them | M |
 | 10 | **More for the garage**: gears, springs, horn, number roundels | M |
 
 ## Round 4: new places and cars
 
 | Step | What | Size |
 |---|---|---|
-| 11 | ***Ripa*, the electric fastback**, with the engine type without gears that two more cars can use | M |
+| 11 | **More cars with an engine** first: *Hare* ✓, then *Myskoxe* ([ideas](ideas.md)); the electric ones, *Ripa* first, later | M |
 | 12 | **Riksgränsen under the midnight sun**, a new stage with high walls of snow | L |
-| 13 | **Fill a room with opponents**, and race a friend's ghost | L |
+| 13 | **Fill a room with opponents** ✓ (`js/fill.js`), and race a friend's ghost | L |
 
 After round 1 one step from each of the other rounds by turns works well too: that way there is something new to drive, to see and to race against every time.
 
@@ -54,3 +54,5 @@ After round 1 one step from each of the other rounds by turns works well too: th
 - **Step 1**, the homes at the cottages.
 - **Step 2**, houses that differ per region (`js/houses.js`).
 - **Step 3**, towns, villages and farms lived in (`js/village.js`).
+- **Step 4**, people at home who do something (`js/people.js`).
+- **Step 9**, opponents with a character, dents and engines beside you (`js/rivals.js`), and from step 13 the opponents that fill up a room (`js/fill.js`).

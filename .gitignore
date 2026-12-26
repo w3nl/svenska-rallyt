@@ -16,3 +16,5 @@ test-results/
 
 # contact sheets of one promo scene (SCENE=… npm run video), for tuning only
 docs/store-assets/video/sheet-*.jpg
+# some store pictures to try (SCENE=… npm run store)
+docs/store-assets/try/

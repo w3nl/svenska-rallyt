@@ -34,7 +34,7 @@ function buildMyCar() {
 }
 // a car as good as new: no damage (st.dmg, collide.js), no dents, lamps on; on every race start and back in the menu
 function repairCar() {
-  st.dmg = { f: 0, r: 0, l: 0, rt: 0, glass: 0, tyre: [0, 0, 0, 0] }; st.dents = []; st.wrongT = 0; st.hpSeen = 1; st.hpAt = 0;
+  st.dmg = newDamage(); st.dents = []; st.wrongT = 0; st.hpSeen = 1; st.hpAt = 0;
   st.dirt = 0; // and clean: no mud or snow (grimeCar())
   if (typeof dentCar === "function") dentCar(me, [], null, true);
 }
@@ -72,6 +72,13 @@ function wearPuffs(p, h, def, dmg, v, dt) {
     puff(p.x + fx * bz, p.z + fz * bz, 0.25 + dmg.f * 0.45, grey * 0x10101, p.y + 0.4);
   }
 }
+// The blue smoke of a two-stroke, which burns its oil, for yours, the opponents' and the other players' cars: a wisp when
+// it idles, puffs when it pulls (gas 0…1)
+function oilSmoke(p, h, def, gas, dt) {
+  const e = ENGINES[def.engine]; if (!e || !e.two || Math.random() > (0.05 + 0.2 * gas) * dt * 60) return;
+  const z = -def.len / 2, x = -def.wid * 0.27; // (+x is the car's left)
+  puff(p.x + Math.sin(h) * z + Math.cos(h) * x, p.z + Math.cos(h) * z - Math.sin(h) * x, 0.22 + 0.3 * gas, 0x9fb2d6, p.y - 0.25);
+}
 // the share of a car's lamps of one kind that still work (none at all gives `none`)
 function beamShare(list, none) { return list.length ? list.filter((m) => !m.userData.m0).length / list.length : none; }
 function carHealth() {
@@ -83,7 +90,7 @@ function carInfo() {
   C = myTunedCar(); // with what you bought for it in the garage (garage.js), unless you are in a room
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + t("gearsN", { n: C.gears.length }) : "") + (C.awd ? " · " + t("awd") : "");
+  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "");
   lampsInfo(); walletInfo(); difficultyInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
@@ -314,6 +321,7 @@ async function goRace() {
 $("go").onclick = goRace;
 opt("lampsBtn", (b) => (b.onclick = toggleLamps));
 $("diffBtn").onclick = nextDifficulty;
+$("fillBtn").onclick = nextFill;
 opt("introBtn", (b) => (b.onclick = () => { if (typeof openIntro === "function") openIntro(null); }));
 $("name").value = store.get("name", "");
 $("name").addEventListener("change", () => { store.set("name", playerName()); netSend("hello", myHello()); });
@@ -423,6 +431,7 @@ function onNetChange() {
   opt("versionNote", (el) => (el.textContent = odd.length ? t("versionWarn", { names: odd.map((p) => p.name || t("player")).join(", "), v: GAME_VERSION }) : ""));
   if (on && NET.code) showRoomLink();
   $("hostNote").textContent = !on ? "" : L ? t("hostNote", { name: L.name || t("player") }) : peerCount() ? t("youStart") : "";
+  fillInfo(L);
   const ready = canStart();
   $("go").disabled = !ready;
   $("go").textContent = busy ? t("raceBusy") : L ? t("waitHost", { name: L.name || t("player") })
@@ -431,7 +440,7 @@ function onNetChange() {
   if (mode === "menu") {
     // a start that came while a spectator had settings or controls open: watch it now, if it is still the newest
     const pend = NET.pend; NET.pend = null;
-    if (pend && on && spectator() && pend.id === NET.top) { watchRace(pend.id, pend.lv, pend.order); return; }
+    if (pend && on && spectator() && pend.id === NET.top) { watchRace(pend.id, pend.lv, pend.order, pend.bots); return; }
     followLeader(); menuPlace();
   }
   $("watchBtn").hidden = !busy;
@@ -513,35 +522,36 @@ function startRace(broadcast) {
   ensureWorld();
   if (!canStart()) return;
   // only the racers stand on the grid; spectators (the starter too, if they watch) follow the race from the side
-  const order = netOn() ? racerOrder() : ["me"];
+  // (in front of them the opponents that fill up the room: fill.js)
+  const racers = netOn() ? racerOrder() : ["me"], bots = netOn() ? makeBots(racers) : null, order = bots ? botIds(bots).concat(racers) : racers;
   const id = Math.min(NET.epoch + 1, EPOCH_MAX) + ":" + (NET.selfId || "me");
   seeRace(id);
-  if (broadcast && netOn()) netSend("start", { level, order, id });
-  if (spectator()) watchRace(id, level, order); else beginRace(level, order, id);
+  if (broadcast && netOn()) netSend("start", bots ? { level, order, id, bots } : { level, order, id });
+  if (spectator()) watchRace(id, level, order, bots); else beginRace(level, order, id, 0, bots);
 }
-function remoteStart(lv, order, id) {
+function remoteStart(lv, order, id, bots = null) {
   seeRace(id);
   if (id !== NET.top || id === NET.race || id === NET.watch) return; // not the newest race we know of, or already in it
   // a spectator watches every race the room starts (from the menu, the last result, or still watching the race
   // before it); someone watching who is not on the new grid follows the new race too
   const off = spectator() || !order.includes(NET.selfId);
-  if (off && mode === "watch") { watchRace(id, lv, order); return; }
+  if (off && mode === "watch") { watchRace(id, lv, order, bots); return; }
   if (spectator()) {
-    if (mode === "menu" || mode === "result") watchRace(id, lv, order);
+    if (mode === "menu" || mode === "result") watchRace(id, lv, order, bots);
     else { // settings or controls open: keep its results now, and watch it once back in the menu (onNetChange)
-      NET.pend = { id, lv, order }; NET.res = id; NET.mine = null; NET.results = {}; NET.order = order;
+      NET.pend = { id, lv, order, bots }; NET.res = id; NET.mine = null; NET.results = {}; NET.order = order;
     }
     return;
   }
   if (!order.includes(NET.selfId)) return;       // not on its grid (joined just after it started): watch it instead
-  beginRace(lv, order, id);
+  beginRace(lv, order, id, 0, bots);
 }
 // Race `id` started `ago` seconds ago with you on its grid, but its start never reached you (the connection was gone
 // just then): get in after all, with the clock running as for everyone. Only once per race, so nobody who left the
 // race is pulled back into it.
-function missedStart(lv, order, id, ago) {
+function missedStart(lv, order, id, ago, bots = null) {
   if (id !== NET.top || id === NET.began || mode === "watch" || spectator() || !order.includes(NET.selfId)) return;
-  beginRace(lv, order, id, ago);
+  beginRace(lv, order, id, ago, bots);
 }
 
 // ---------- watching a race you are not in ----------
@@ -556,17 +566,19 @@ function startWatch() {
   // the racers' level, as they send it with every position of this race, so their cars drive on the right road
   const racers = Object.values(NET.peers).filter((p) => p.racing === r);
   const racer = racers.find((p) => p.cur && p.cur.r === r && p.cur.lv);
-  watchRace(r, racer ? racer.cur.lv : level, racers.map((p) => p.id).sort());
+  watchRace(r, racer ? racer.cur.lv : level, racers.map((p) => p.id).sort(), (racers.find((p) => p.bots) || {}).bots);
 }
 // watch race `id` on level `lv`; order: its grid (the racers), so the countdown shows them in their slots
-function watchRace(id, lv, order) {
+function watchRace(id, lv, order, bots = null) {
   if (lv !== level) setLevel(lv, true); else ensureWorld();
   // the same race again (a finished racer, or a spectator back to watching): keep its grid and the results so far
   const same = NET.res === id;
+  if (!same || !NET.bots) setBots(bots);
   NET.watch = id; NET.race = "";
   if (!same || !NET.order.length) NET.order = order;
   if (!same) { NET.res = id; NET.mine = null; NET.results = {}; resetDebris(); } // a new race: what was knocked over stands again
   for (const k in NET.peers) if (NET.peers[k].cur && NET.peers[k].cur.r !== id) { NET.peers[k].cur = null; NET.peers[k].shown = false; }
+  placeRivals(); // the opponents that fill up the room
   watchI = 0; watchLost = 0; mode = "watch"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
@@ -582,12 +594,13 @@ function watchInfo() {
   const p = list[((watchI % list.length) + list.length) % list.length];
   return { p, n: list.length };
 }
-function beginRace(lv, order, id, ago = 0) {
+function beginRace(lv, order, id, ago = 0, bots = null) {
   NET.race = NET.began = id || ""; NET.startAt = performance.now() - ago * 1000; NET.order = order; NET.watch = ""; document.body.classList.remove("watching"); // a spectator who joins the next race
   if (lv !== level) setLevel(lv, true); else ensureWorld();
   st.cup = netOn() ? null : cupNext; cupNext = null; st.cupDents = []; st.cupRows = st.cupGot = null; // a stage of the championship (cup.js)
-  placeRivals(); // on your own: the opponents (rivals.js), with you behind them on the grid
-  const slot = RIVALS.length ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
+  setBots(bots, ago);
+  placeRivals(); // the opponents (rivals.js), with you behind them on the grid; in a room those that fill it up (fill.js)
+  const slot = RIVALS.length && !netOn() ? rivalGrid() : gridSlot(Math.max(0, order.indexOf(NET.selfId || "me")), order.length);
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false, diff: "" });
   C = myTunedCar(); // on your own with what you bought for it, in a room as it comes
@@ -635,7 +648,7 @@ function finish() {
   st.endDirt = st.dirt; // the others go on seeing the car as it came in, also when winLamps() builds yours again, clean
   st.total = total; NET.mine = { total, best };
   // before winLamps(), which builds the car again, whole and clean
-  const beaten = RIVALS.length ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
+  const beaten = RIVALS.length && !netOn() ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
   st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
   if (typeof ghostFinish === "function") ghostFinish(total);
   if (st.cup) cupFinish();
@@ -675,11 +688,11 @@ function standings() {
 function resultList(rows) {
   return `<ol class="standings">${rows.map((r, i) => r.driving
     ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${T.stage ? t("stillStage", { km: lapText(1, r.i) }) : t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
-    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc(r.car)}</small>` : ""} ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
+    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc([r.car, driverLine(r.name)].filter(Boolean).join(" · "))}</small>` : ""} ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
 }
 function showResult() {
   showPanel("result");
-  const mine = !!NET.mine, place = mine && RIVALS.length ? resultRows().findIndex((r) => r.me) + 1 : 0;
+  const mine = !!NET.mine, place = mine && RIVALS.length && !netOn() ? resultRows().findIndex((r) => r.me) + 1 : 0;
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
@@ -845,6 +858,7 @@ function carEngine(c) {
 const OFF_DRAG = [0, 0.03, 0.07, 0];
 // four-wheel drive (awd in CARS): the share it wins back of the drive a loose surface costs, and how much better it holds
 // its line under full gas where there is hardly any grip (nothing extra on dry tarmac, whose grip is AWD_DRY)
+// (slide in CARS is the opposite: a strong rear-wheel drive that loses this share of its grip at full gas and full lock)
 const AWD_PULL = 0.4, AWD_GRIP = 0.3, AWD_DRY = 7;
 const SURF_PUSH = 26; // how hard a breaking wave pushes, m/s²
 function stepCar(dt) {
@@ -881,7 +895,7 @@ function stepCar(dt) {
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
   if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * pullK * gas * dt; // gas while rolling backwards brakes first
-  if (brk && !air) vf -= vf > 1 ? 38 * (C.brake || 1) * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0);
+  if (brk && !air) vf -= vf > 1 ? 38 * (C.brake || 1) * brk * dt : C.cvt ? eng.a * pullK * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0); // (a belt drive just turns round: it pulls backwards as it does forwards)
   if (hand && !air) vf -= vf * 0.9 * dt;
   vf -= vf * (eng.b + (air ? 0 : OFF_DRAG[surf])) * dt; // air and rolling drag, more on gravel and grass
   if (!gas && !brk && !air) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2 * dt);
@@ -906,6 +920,15 @@ function stepCar(dt) {
     st.waveT = 1; st.dirt = Math.max(0, (st.dirt || 0) - dt * 0.8); // (it washes the car)
   } else st.waveT = Math.max(0, (st.waveT || 0) - dt);
 
+  // meltwater over the road (melt, js/midnight.js): it drags at the wheels and takes half their grip
+  const ford = T.melt && !air && !st.sunk && typeof meltAt === "function" && meltAt(st.x, st.z, st.idx);
+  if (ford) {
+    vf -= vf * 0.8 * dt;
+    if (!(st.fordT > 0) && Math.abs(vf) > 5) { hitSound("splash", Math.min(1, Math.abs(vf) / 30)); rumble(0.35, 160); }
+    st.fordT = 0.6; st.dirt = Math.max(0, (st.dirt || 0) - dt * 0.8);
+    if (Math.abs(vf) > 8) for (const k of [-1, 1]) puff(st.x + rx * k * 1.2, st.z + rz * k * 1.2, 1.2, 0xe4f1f8, st.y + 0.2);
+  } else st.fordT = Math.max(0, (st.fordT || 0) - dt);
+
   // Steering turns the car, not its momentum: the velocity stays where it was in the world, so after a turn
   // part of it points sideways (slip). The tyres' grip then wears that sideways part down; on tarmac most of it
   // is turned into forward speed, on snow, ice or with the handbrake much less is, so the car slides.
@@ -921,7 +944,7 @@ function stepCar(dt) {
   st.w *= Math.exp(-(1 + gripBase * 0.5) * dt);
   const fx2 = Math.sin(st.h), fz2 = Math.cos(st.h), rx2 = Math.cos(st.h), rz2 = -Math.sin(st.h);
   vf = st.vx * fx2 + st.vz * fz2; vl = st.vx * rx2 + st.vz * rz2;
-  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase * (C.awd ? 1 + AWD_GRIP * gas * Math.max(0, 1 - T.grip[surf] / AWD_DRY) : 1), before = Math.hypot(vf, vl);
+  const grip = air ? 0 : hand ? gripBase * 0.18 : gripBase * (ford ? 0.5 : 1) * (C.awd ? 1 + AWD_GRIP * gas * Math.max(0, 1 - T.grip[surf] / AWD_DRY) : 1) * (1 - (C.slide || 0) * gas * Math.abs(st.steer)), before = Math.hypot(vf, vl);
   vl *= Math.exp(-grip * dt);
   // of the speed the sideways damping took away, give back a share as forward speed (never more than before)
   const after = Math.hypot(vf, vl), keep = after + (before - after) * Math.min(0.85, grip / 8);
@@ -960,7 +983,7 @@ function stepCar(dt) {
     const rate = [T.gravel ? DIRT_GRAVEL : T.winter ? DIRT_SNOW : T.rain ? DIRT_SNOW : DIRT_ROAD, DIRT_VERGE, DIRT_OFF, DIRT_SNOW][surf];
     st.dirt = Math.min(1, (st.dirt || 0) + rate * Math.min(1.5, speed / 25) * (1 + Math.min(1, Math.abs(vl) / 6)) * dt);
   }
-  wearPuffs(st, st.h, C, dm, vf, dt);
+  wearPuffs(st, st.h, C, dm, vf, dt); if (!st.sunk) oilSmoke(st, st.h, C, gas, dt);
   if ((Math.abs(vl) > 3.5 && speed > 6) || (surf > 0 && speed > 8) || (T.winter && speed > 14)) {
     const petals = surf === 2 && cropAt(st.x, st.z) === "rape" ? 0xf6dc2c : undefined; // through a field of rape: petals instead of dust
     for (const k of [-1, 1]) if (Math.random() < 0.7) puff(st.x - fx2 * 1.6 + rx2 * k * 0.9, st.z - fz2 * 1.6 + rz2 * k * 0.9, surf || T.winter ? 1.3 : 0.8, petals, st.y + (petals ? 0.8 : 0));
@@ -1023,6 +1046,7 @@ function stepCar(dt) {
 // smooth the second harmonic, turbo (whistle and a hiss when you lift off), idle and red line in rpm. Kept in main.js
 // beside render(), which needs it (a main.js next to an older cached data.js still works: a car without `engine` is an i4).
 const ENGINES = {
+  i2s: { cyl: 2, two: true, lope: 0.7, smooth: 0.9, turbo: false, idle: 900, red: 4600 }, // a two-stroke: every cylinder fires every turn
   v4: { cyl: 4, lope: 0.9, smooth: 0.3, turbo: false, idle: 850, red: 5500 },
   i4: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: false, idle: 800, red: 6000 },
   i4t: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: true, idle: 850, red: 6200 },
@@ -1039,9 +1063,21 @@ const ENGINES = {
 function gearing(c) {
   const e = ENGINES[c.engine] || ENGINES.i4, g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
   const final = (e.red * 0.97 / 60) * 2 * Math.PI * r / ((c.kmh / 3.6) * g[g.length - 1]);
-  return { e, g, r, final };
+  return { e, g, r, final, belt: c.cvt ? c.kmh / 3.6 : 0 };
+}
+// a belt drive (cvt) has no gears: under gas the revs go straight to where the engine pulls and stay there while the belt
+// catches up, and without gas they follow the speed
+function beltRevs(gr, v, gas) {
+  const k = Math.min(1, Math.abs(v) / gr.belt), red = gr.e.red, low = Math.max(gr.e.idle, red * 0.6 * k);
+  return low + (red * (0.74 + 0.23 * k) - low) * gas;
 }
 function gearRpm(gr, gear, v) { return Math.abs(v) / (2 * Math.PI * gr.r) * 60 * gr.g[gear - 1] * gr.final; }
+// the revs of a car seen from outside (an opponent, another player, the intro's film cars), in the gear a driver would pick
+function roadRevs(gr, v) {
+  if (gr.belt) return beltRevs(gr, v, Math.abs(v) > 0.5 ? 0.85 : 0);
+  let gear = 1; while (gear < gr.g.length && gearRpm(gr, gear, v) > gr.e.red * 0.9) gear++;
+  return Math.max(gr.e.idle, gearRpm(gr, gear, v));
+}
 function driveTrain(dt) {
   const gr = gearing(C), e = gr.e, top = gr.g.length, v = st.vf || 0;
   const live = mode === "race" && st.running && !st.sunk && !st.finished;
@@ -1052,6 +1088,9 @@ function driveTrain(dt) {
   if (!live) {
     st.gear = 1;
     target = e.idle + gas * (e.red * 0.8 - e.idle); // standing still: free revs
+  } else if (gr.belt) {
+    st.gear = 1; st.shiftT = 0;
+    target = beltRevs(gr, v, st.air && gas > 0.3 ? 1 : Math.max(gas, v < 0.5 ? input.brake : 0)); // (the brake drives it backwards)
   } else {
     const at = gearRpm(gr, st.gear, v), up = gas > 0.3 ? e.red * 0.93 : e.red * 0.6;
     if (st.shiftT <= 0 && st.gear < top && at > up) { st.gear++; st.shiftT = 0.18; }
@@ -1114,9 +1153,9 @@ const inTunnel = (i) => typeof tunnelK !== "undefined" && tunnelK[i] === 1;
 const TUN_CAM_AHEAD = 45, TUN_CAM_AFTER = 20;
 let tunCam = 0, tunEcho = 0;
 function tunnelNear(i) {
-  if (typeof tunnelK === "undefined" || !T || !T.tunnels) return false;
+  if (typeof tunnelK === "undefined" || !T || !(T.tunnels || T.galleries || T.canal)) return false;
   const m = T.len / M, a = Math.round(TUN_CAM_AFTER / m), b = Math.round(TUN_CAM_AHEAD / m);
-  for (let k = -a; k <= b; k++) { const j = i + k; if ((T.stage ? j >= 0 && j < M : true) && tunnelK[(j + M) % M]) return true; }
+  for (let k = -a; k <= b; k++) { const j = i + k; if ((T.stage ? j >= 0 && j < M : true) && (tunnelK[(j + M) % M] || (T.canal && CANAL.cross.some((c) => c.kind === "under" && c.i === (j + M) % M)))) return true; } // (also under the canal)
   return false;
 }
 
@@ -1163,6 +1202,7 @@ function step() {
   }
   if (life.train && raceSec() != null) trainBoxes(trainTime()); // the train where it is at this very step, so it hits what it runs into
   if (life.tram && raceSec() != null) stepTram();
+  if (life.work.length && raceSec() != null) stepWork();
   stepRivals(STEP);
   stepCar(STEP); if (typeof stepGhost === "function") stepGhost();
   driveTrain(STEP);
@@ -1175,6 +1215,7 @@ function step() {
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
+      shareBots();
       sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100) });
     }
   }
@@ -1209,7 +1250,7 @@ function render(alpha, real) {
     // the camera was set by introFrame()
   } else if (mode === "watch") {
     // the world follows the level of the car you watch, also when its first position arrives after Watch was pressed
-    if (w && w.p.cur.lv && w.p.cur.lv !== level) setLevel(w.p.cur.lv, true);
+    if (w && w.p.cur.lv && w.p.cur.lv !== level) { setLevel(w.p.cur.lv, true); placeRivals(); }
     if (w) watchLost = 0;
     if (freeCam) {
       flyCam(dt);
@@ -1285,6 +1326,7 @@ function render(alpha, real) {
   // at night the lamps themselves glow brighter on the car you follow
   if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 1 + 2.2 * lampsOn : 0.12;
   if (me && me.grime) grimeCar(me, st.dirt || 0);
+  if (typeof stepFog === "function") stepFog(li, dt); // (after the light was set above: js/faro.js)
   stepSky(performance.now() / 1000);
   stepLook(performance.now() / 1000, T.wind ? T.wind[1] : 3, tunDark);
   // the HUD shows the wind you feel, as an arrow (up: it blows the way you drive, a tailwind) and its strength
@@ -1303,7 +1345,7 @@ function render(alpha, real) {
   const eng = ENGINES[CARS[carI].engine] || ENGINES.i4, rev = st.rpm || eng.idle, g = st.gear || 1;
   const rpm = Math.max(0, Math.min(1, (rev - eng.idle) / (eng.red - eng.idle))), dots = Math.round(rpm * 7);
   say("spd", kmh + " " + t("kmh"));
-  say("gear", g + " " + "●".repeat(dots) + "○".repeat(7 - dots));
+  say("gear", (C.cvt ? (st.vf < -0.5 ? "R" : "D") : g) + " " + "●".repeat(dots) + "○".repeat(7 - dots));
   // the wrong way, and how bent the car is (both looked up with opt(): new in this release)
   opt("wrongWay", (el) => (el.hidden = !(mode === "race" && st.running && st.wrongT > WRONG_TIME)));
   if (typeof drawCodriver === "function") drawCodriver();
@@ -1323,7 +1365,7 @@ function render(alpha, real) {
   say("lap", lapText(st.lap, st.idx));
   say("time", fmt(st.running ? now - st.lapStart : 0));
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
-  $("posBox").hidden = !racers.length && !RIVALS.length;
+  $("posBox").hidden = mode === "watch" || (!racers.length && !RIVALS.length);
   if (racers.length || RIVALS.length) {
     const mine = progress(st.lap, st.idx, st.finished);
     const ahead = racers.filter((p) => progress(p.cur.l, p.cur.i, p.cur.f) > mine).length + rivalsAhead(mine);
@@ -1332,6 +1374,7 @@ function render(alpha, real) {
   drawMap(cx, cz, w);
   if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
   else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
+  nearEngines(mode === "race" || mode === "watch", w && w.p); // the cars beside you (rivals.js)
   // the tyres on what they roll over (tyreVoice() in audio.js, new in this release: an older cached audio.js has none)
   if (typeof tyreVoice === "function") {
     const sp = Math.hypot(st.vx || 0, st.vz || 0), slip = (st.vx || 0) * Math.cos(st.h) - (st.vz || 0) * Math.sin(st.h);
@@ -1343,6 +1386,10 @@ function render(alpha, real) {
   if (typeof trainVoice === "function" && typeof life !== "undefined") {
     const Z = life.train, on = Z && (mode === "race" || mode === "watch" || film);
     trainVoice(on ? Z.near : 0); if (on && Z.blow) sfx("horn");
+  }
+  if (typeof shipVoice === "function" && typeof FAIRWAY !== "undefined") {
+    const on = FAIRWAY && (mode === "race" || mode === "watch" || film);
+    shipVoice(on ? FAIRWAY.near : 0); if (on && FAIRWAY.blow) sfx("horn");
   }
   if (typeof stormVoice === "function" && typeof life !== "undefined") stormVoice(T.storm && (mode === "race" || mode === "watch" || film) ? 1 : 0, life.surfNear || 0);
   countFps(real);
@@ -1377,14 +1424,14 @@ function mapFit(cv) {
   });
   // the water under the road: the river (its line, as wide as it is) and the lakes; and the bridges over it
   const water = new Path2D(), lakeP = new Path2D(), brid = new Path2D();
-  if (typeof riverLine !== "undefined" && riverLine) riverLine.pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
+  if (typeof riverLine !== "undefined" && (riverLine || T.canal || T.channel)) (riverLine || CANAL || FAIRWAY).pts.forEach((p, i) => { const [a, b] = mapView.f(p.x, p.z); i ? water.lineTo(a, b) : water.moveTo(a, b); });
   if (!T.winter) for (const l of lakes) { const [a, b] = mapView.f(l.x, l.z); lakeP.moveTo(a + l.r * k * dpr, b); lakeP.arc(a, b, l.r * k * dpr, 0, Math.PI * 2); }
   if (typeof bridgeK !== "undefined") S.forEach((s, i) => {
     if (!bridgeK[i] || !bridgeK[(i + 1) % M]) return;
     const [a, b] = mapView.f(s.x, s.z), n = S[(i + 1) % M], [c, e] = mapView.f(n.x, n.z);
     brid.moveTo(a, b); brid.lineTo(c, e);
   });
-  const riverW = typeof riverLine !== "undefined" && riverLine ? Math.max(1.5, riverLine.w * 2 * k) : 0;
+  const riverW = typeof riverLine !== "undefined" && riverLine ? Math.max(1.5, riverLine.w * 2 * k) : T.canal ? 2 : 0;
   // a frozen big lake (icelake): pale ice, one little square per point of its grid
   const iceP = new Path2D();
   if (typeof iceMap !== "undefined" && iceMap) { const c = iceMap.cell * k * dpr; for (const [x, z] of iceMap.pts) { const [a, b] = mapView.f(x, z); iceP.rect(a - c / 2, b - c / 2, c + 0.5, c + 0.5); } }

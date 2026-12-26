@@ -46,11 +46,11 @@ for (const part of [0, 1, 2]) test(`every level has notes that fit its road: ben
       const wrong = bends.filter((n) => Math.sign(turned(n)) !== n.dir).length;
       return { n: bends.length, wrong, sorted: coNotes.every((n, i) => !i || n.from >= coNotes[i - 1].from), odd: coNotes.filter((n) => !(n.from >= 0 && n.to >= n.from) || /co_|undefined/.test(coText(n))).length,
         jumps: [many("jump"), (T.jumps || []).length], tunnel: [many("tunnel") > 0, tunnelK.some((v) => v)], ice: [many("ice") > 0, iceK.some((v) => v)], finish: [many("finish"), T.stage ? 1 : 0],
-        waves: [many("waves") > 0, (T.surf || []).some((w) => !w[3])], animals: [many("animals"), (T.crossAt || []).length] };
+        waves: [many("waves") > 0, (T.surf || []).some((w) => !w[3])], animals: [many("animals"), (T.crossAt || []).length], ford: [many("ford"), (T.melt || []).length] };
     }, lv);
     expect(r.n, lv).toBeGreaterThan(7);
     expect([r.wrong, r.sorted, r.odd], lv).toEqual([0, true, 0]);
-    for (const k of ["jumps", "tunnel", "ice", "finish", "waves", "animals"]) expect(r[k][0], lv + " " + k).toBe(r[k][1]);
+    for (const k of ["jumps", "tunnel", "ice", "finish", "waves", "animals", "ford"]) expect(r[k][0], lv + " " + k).toBe(r[k][1]);
   }
 });
 
@@ -161,14 +161,14 @@ test("without speech, as in the Android app, there is only the arrow", async ({ 
   await expect(page.locator("#setCodriver button")).toHaveCount(2);
 });
 
-test("on a phone held sideways the card covers neither the time, the buttons nor the map", async ({ page }) => {
+test("on a phone held sideways the card covers neither the time, the damage, the buttons, the map nor the road ahead", async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await seed(page, { lang: "nl" });
   const hits = await page.evaluate(() => {
     startRace(true); run(4 * 60); requestAnimationFrame = () => 0; drawCodriver();
-    coShown = ""; coShow([{ k: 1, note: coNotes[0] }, { k: 2, note: coNotes[1] }]); $("gap").hidden = false; $("gap").textContent = "+12,3";
+    coShown = ""; coShow([{ k: 1, note: coNotes[0] }, { k: 2, note: coNotes[1] }]); $("gap").hidden = false; $("gap").textContent = "+12,3"; $("dmgBox").hidden = $("dmgNote").hidden = false; $("dmgNote").textContent = "2 lekke banden, voorruit kapot"; document.body.dataset.dev = "touch";
     const box = (id) => $(id).getBoundingClientRect(), c = box("codriver");
-    return ["time", "gap", "tools", "map", "padL", "padR", "spd"].filter((id) => { const b = box(id); return b.width && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top; }).concat(c.width > 50 ? [] : ["no card"]);
+    return ["time", "gap", "dmgBox", "tools", "map", "padL", "padR", "spd"].filter((id) => { const b = box(id); return b.width && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top; }).concat(c.width > 50 ? [] : ["no card"], c.right < innerWidth * 0.35 ? [] : ["over the road"]);
   });
   expect(hits).toEqual([]);
 });

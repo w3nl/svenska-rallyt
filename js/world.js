@@ -132,15 +132,15 @@ function* worldSteps(key) {
   const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
   sampleArrays(samplesOf(L));
   world = new THREE.Group(); scene.add(world);
-  skyColours(); sky = buildSky(); if (sky) world.add(sky);
+  fogPlan(); skyColours(); sky = buildSky(); if (sky) world.add(sky);
   scene.background.setHex(T.sky); scene.fog.color.setHex(T.sky);
   [scene.fog.near, scene.fog.far] = T.fog;
   lightLook(); hemi.intensity = T.hemi[2] * LIGHT.hemi; sun.intensity = T.sun[1] * LIGHT.sun;
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], far: [], props: {}, nets: [] };
-  RAIL = null; surfSpots = [];
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], work: [], far: [], props: {}, nets: [] };
+  RAIL = null; surfSpots = []; meltSpots = []; CANAL = null; FAIRWAY = null;
   const add = (o) => { world.add(o); return o; };
 
   // the track: a closed spline through CTRL points of track(a) (the distance from the middle in every direction,
@@ -301,10 +301,26 @@ function* worldSteps(key) {
     return h;
   };
   for (let i = 0; i < M; i += sm(9)) if (corr[i] > 0.05) keep.push({ x: S[i].x, z: S[i].z, r: 30 });
+  // the snow the road is cut through, the galleries and the meltwater (js/midnight.js); shut: no fence, crowd, tree or home there,
+  // nor in a tunnel's cutting
+  const shut = corr.slice(), snowy = !!T.cuts;
+  // (nor at Fårö's stacks, huts and ferry: js/faro.js)
+  for (const [a, b] of [...(T.stacks || []), ...(T.huts || [])]) for (let i = Math.round(a * M); i <= b * M; i++) shut[i] = 1;
+  if (T.roadFerry) for (let i = -sm(16); i <= sm(16); i++) shut[Math.round(T.roadFerry[0] * M) + i] = 1;
+  if (snowy) {
+    cutsPlan(sm);
+    for (let i = 0; i < M; i++) {
+      const k = Math.min(1, Math.max(snowCut[0][i], snowCut[1][i]) / 3);
+      if (k > 0.02) { shut[i] = Math.max(shut[i], k); shelterK[i] = Math.max(shelterK[i], 0.5 * k); if (i % sm(12) === 0) keep.push({ x: S[i].x, z: S[i].z, r: W / 2 + 27 }); }
+    }
+    for (const m of meltSpots) for (let i = m.i - sm(9); i <= m.i + sm(9); i++) shut[i] = 1;
+    for (const m of meltSpots) for (let o = -MELT_REACH; o <= MELT_REACH; o += 6) keep.push({ x: S[m.i].x + S[m.i].nx * o, z: S[m.i].z + S[m.i].nz * o, r: 5 });
+    if (T.lift) { const L = liftLine(); for (let a = -6; a < L.len + 8; a += 10) keep.push({ x: L.x + L.dx * a, z: L.z + L.dz * a, r: 12 }); }
+  }
   // sea: "west" puts all of it on the west side (+x) instead; everything below works with E·x, which grows inland
   const E = T.sea === "west" ? -1 : 1;
   // the sea on the east side (−x): its coast wanders a little, the land beyond drops into the water
-  const minX = Math.min(...S.map((s) => E * s.x)), seaY = T.river && T.river.quay ? 0 : Math.min(...S.map((s) => s.y)) - 4; // (a harbour's river lies at the sea's level)
+  const minX = Math.min(...S.map((s) => E * s.x)), seaY = T.river && T.river.quay ? 0 : T.canal ? T.canal.low : Math.min(...S.map((s) => s.y)) - 4; // (a harbour's river lies at the sea's level)
   // (coast: how far past the road's easternmost point the water begins, 120 m unless the level says)
   // shore: the coast follows the road instead of a straight line, so that bays reach in wherever the road turns
   // inland (the road's easternmost point within 160 m north or south, eased, never closer to the road than before)
@@ -336,15 +352,17 @@ function* worldSteps(key) {
   if (bigLake) {
     const L = bigLake, i0 = Math.round(L.from * M), i1 = Math.round(L.to * M), mi = sm(L.w * 0.6), spine = [];
     for (let i = i0 + mi; i <= i1 - mi; i += 3) spine.push(S[i]);
-    iceY = S[Math.round((i0 + i1) / 2)].y - (open ? DAM_UP : 0.02);
+    iceY = S[Math.round((L.level ?? (L.from + L.to) / 2) * M)].y - (open ? DAM_UP : 0.02);
     const ss = (a, b, v) => smooth01((v - a) / (b - a)), R0 = L.w * 1.35;
-    const x0 = Math.min(...spine.map((s) => s.x)) - R0, x1 = Math.max(...spine.map((s) => s.x)) + R0;
-    const z0 = Math.min(...spine.map((s) => s.z)) - R0, z1 = Math.max(...spine.map((s) => s.z)) + R0;
     // islands: off the road, on either side of the lake's middle
     for (const [f, side] of L.isles || [[0.3, 1], [0.7, -1]]) {
       const s = spine[Math.round(f * (spine.length - 1))], o = (L.w * 0.45 + rnd() * L.w * 0.15) * side;
       lakeIsles.push({ x: s.x + s.nx * o, z: s.z + s.nz * o, r: 16 + rnd() * 12 });
     }
+    const lands = (L.lands || []).map(([x, z, r]) => ({ x, z, r })); // islands the road runs over
+    if (T.channel) { chanLay(iceY); spine.push(...FAIRWAY.pts); } // the lake (here a frozen sea) reaches out along the icebreaker's channel (js/bothnia.js)
+    const box = (k, f, d) => f(...spine.map((s) => s[k])) + d;
+    const x0 = box("x", Math.min, -R0), x1 = box("x", Math.max, R0), z0 = box("z", Math.min, -R0), z1 = box("z", Math.max, R0);
     lakeOut = (x, z) => {
       if (x < x0 || x > x1 || z < z0 || z > z1) return 1e9;
       let b = 1e18;
@@ -355,6 +373,7 @@ function* worldSteps(key) {
       let k = 1 - ss(-45, 0, lakeOut(x, z));
       if (k <= 0) return 0;
       for (const is of lakeIsles) k *= ss(is.r * 0.5, is.r + 22, Math.hypot(x - is.x, z - is.z));
+      for (const is of lands) k *= ss(is.r - 28, is.r + 10, Math.hypot(x - is.x, z - is.z) + 7 * Math.sin(x * 0.05) * Math.cos(z * 0.043));
       const d = trackDist(x, z); // beside the road before and after the lake, the land stays
       if (ni < i0 - sm(20) || ni > i1 + sm(20)) k *= ss(35, 90, d);
       return k;
@@ -417,7 +436,7 @@ function* worldSteps(key) {
   // a town along these stretches of the road (city): no forest, fences or cottages there
   cityK.fill(0);
   yield;
-  for (const [a, b] of [...(T.city || []), ...(T.village || [])]) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
+  for (const [a, b] of [...(T.city || []), ...(T.village || []), ...(T.huts || []), ...(T.stacks || [])]) for (let i = Math.round(a * M); i <= Math.round(b * M); i++) cityK[(i + M) % M] = 1;
   // the car factory (factory [lap fraction, side], js/city.js): a level yard beside the road, at the road's height
   const yard = T.factory ? factoryYard(T.factory, sm) : null;
   yield;
@@ -428,9 +447,10 @@ function* worldSteps(key) {
   if (T.pit) keep.push({ x: T.pit.x, z: T.pit.z, r: T.pit.r + 16 }, { x: T.pit.yard.x, z: T.pit.yard.z, r: T.pit.yard.r + 60 });
   let crop = null; // the fields (country, js/country.js), once what stands in the open land has its place
   const clear = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
-    (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02) && !railNear(x, z, 9 + pad);
+    (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02) && !railNear(x, z, 9 + pad) && !canalNear(x, z, CANAL_W + 9 + pad);
   const free = (x, z, pad) => clear(x, z, pad) && !(crop && crop.at(x, z));
   if (T.rail) railLay(trackDist); // the railway (js/rail.js)
+  if (T.canal) { canalLay(step); for (const c of CANAL.cross) for (let i = -sm(34); i <= sm(34); i++) shut[(c.i + i + M) % M] = 1; } // the canal (js/canal.js)
   if (T.ore) keep.push({ x: T.ore.x, z: T.ore.z, r: T.ore.r + 8 });
   if (T.chapel) keep.push(...chapelKeep());
   // groves [[from, to], …]: the forest only along these stretches of the road; inGrove(i) for road sample i
@@ -446,6 +466,10 @@ function* worldSteps(key) {
   }
   if (RAIL && RAIL.cross) for (let i = RAIL.cross.i - sm(60); i <= RAIL.cross.i + sm(60); i++) { // the road's bridge over the railway
     const s = S[i]; if ([-1, 0, 1].some((k) => railD(s.x + s.nx * (W / 2 + 3.5) * k, s.z + s.nz * (W / 2 + 3.5) * k) < RAIL_SPAN)) wet[i] = 1;
+  }
+  if (CANAL) for (const c of CANAL.cross) { // its bridges
+    if (c.kind === "lift") for (let i = c.i0; i <= c.i1; i++) wet[i] = 1;
+    if (c.kind === "over") for (let i = c.i - sm(CANAL_NARROW + 5); i <= c.i + sm(CANAL_NARROW + 5); i++) wet[i] = 1;
   }
   if (over) for (let i = over[0]; i <= over[1]; i++) { wet[i] = 1; shelterK[i] = -SOUND_GUST; } // high over the water it blows harder
 
@@ -478,7 +502,7 @@ function* worldSteps(key) {
       const mine = kind === "berm" && inPit(s.x, s.z), c = mine ? PIT_VERGE : c1, bare = mine ? 1 : wet[i]; // (no grass on a bridge or in the mine)
       col.push(c.r, c.g, c.b, c.r, c.g, c.b); st3.push(a, i * step, bare, b, i * step, bare);
     });
-    for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; if (kind === "berm" && wet[i] && wet[j]) continue; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+    for (let i = 0; i < M; i++) { if ((dash && i % dash[1] >= dash[0]) || (T.stage && i === M - 1)) continue; const j = (i + 1) % M, A = i * 2, C = j * 2; if ((kind === "berm" && wet[i] && wet[j]) || (CANAL && CANAL.gap[i] && CANAL.gap[j])) continue; idx.push(A, C, A + 1, A + 1, C, C + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     if (T.fair && yb < y) { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, Math.sign(n.getY(i)), 0); } // in full sun the snow beside the verge would show its slope as a grey stripe
@@ -545,6 +569,7 @@ function* worldSteps(key) {
   // the hills dip, not up in the mountains), so they never sit in a pit on a slope
   yield;
   const lake = (x, z, r, y, col, edge) => {
+    if (T.floes) col = T.lake.col;
     const shore = add(new THREE.Mesh(new THREE.CircleGeometry(r + 2.5, 64), mat(edge, { tex: T.winter ? "snow" : "gravel" })));
     shore.rotation.x = -Math.PI / 2; shore.position.set(x, y + 0.03, z);
     const water = add(new THREE.Mesh(new THREE.CircleGeometry(r, 64), T.winter ? mat(0xb4d0e0, { map: iceMapFor(r), roughness: 0.22, shine: true }) : waterMat(col, { side: THREE.FrontSide })));
@@ -564,6 +589,8 @@ function* worldSteps(key) {
     if (T.sea && offshore(x, z) > 0 && groundY(x, z) < seaY - 0.3) return seaY;
     if (open && lakeK(x, z) > 0 && groundY(x, z) < iceY - 0.3) return iceY;
     if (river && riverAt(x, z) < river.w + 0.5) return ry;
+    if (FAIRWAY) return chanOpen(x, z) ? FAIRWAY.y : null;
+    if (CANAL) return canalWater(x, z);
     return null;
   };
 
@@ -593,6 +620,7 @@ function* worldSteps(key) {
     let h = (T.stonewall ? 9 : 14 + 4 * Math.sin(x * 0.017 - z * 0.014)) * (T.treeline ? 1 : smooth(-0.75, -0.2, n));
     if (T.country) h = 4.5 * smooth(0.3, 0.8, n); // the open south: mostly a fence, now and then a low bank of rock
     if (river) h *= smooth(river.w + 20, river.w + 130, riverAt(x, z)); // the river's valley stays open
+    if (CANAL) h *= smooth(CANAL_W + 22, CANAL_W + 110, canalD(x, z)); // and the canal's
     if (T.sea) h *= 1 - smooth(-75, -20, offshore(x, z)); // down before the beach, where the boathouses stand
     return h;
   };
@@ -628,7 +656,9 @@ function* worldSteps(key) {
       if (k > 0) h += (pitLand(x, z) - h) * k * smooth(W / 2 + 7, W / 2 + 24, d);
     }
     if (T.ore) h = oreLand(x, z, h, nb);
+    if (snowy) h += cutLand(x, z, d, ni, mesh);
     if (RAIL) h = railLand(x, z, h, mesh);
+    if (CANAL) h = canalLand(x, z, h, mesh, d, ni);
     if (quay) { if (rd < river.w + 260) h = rd < river.w + (mesh ? 12 : 0.5) ? ry - 2.5 : Math.min(h, quayBank(rd, river.w, ry) - (mesh ? 0.12 : 0)); }
     else if (river && rd < river.w + 80) h = Math.min(h, ry - 1.6 + Math.max(0, rd - river.w * 0.6) * 0.42);
     if (T.sea) h += (seaY - 7 - h) * smooth(-slope, 40, offshore(x, z));
@@ -643,7 +673,7 @@ function* worldSteps(key) {
       if (k > 0) {
         const hl = Math.max(h, iceY + 2.2 * smooth(W / 2 + 6, W / 2 + 40, d));
         h = hl + (iceY - 0.6 - hl) * k;
-        if (!mesh) h = Math.max(h, iceY);
+        if (!mesh) h = Math.max(h, chanOpen(x, z) ? iceY - 2.6 : iceY + (T.ridges ? rampFlank(x, z, sm) : 0)); // (js/bothnia.js)
       }
     }
     if (d > 120) { const e = edgeOf(x, z, d); if (e > 0) h += edgeRock(x, z) * smooth(0, EDGE_BACK, e); }
@@ -676,12 +706,14 @@ function* worldSteps(key) {
         if (T.forest && inGrove(ni)) c.lerp(litter, Math.max(0, Math.min(1, woods(x, z) * 1.5)) * smooth(W / 2 + 7, W / 2 + 15, roadGap) * 0.72 * Math.min(1, T.forest));
         if (T.treeline) c.lerp(heath, smooth(T.treeline - 4, T.treeline + 14, y) * (0.55 + 0.25 * n));
         if (T.peaks) c.lerp(rock, smooth(26, 50, above + n * 5) * 0.85).lerp(white, smooth(78, 100, above + n * 8));
+        if (snowy) c.lerp(white, Math.max(oldSnow(x, z, y - T.treeline), smooth(40, 70, above), smooth(0.3, 1.2, cutLand(x, z, trackDist(x, z), ni, true)))); // snow that has not melted yet
         if (river && rd < river.w + 4) c.lerp(bed, 0.7);
         if (quay && riverAt(x, z) < river.w + 46) c.lerp(paving, 1 - smooth(river.w + 27, river.w + 46, rd)); // gravel along the quays' paving
         if (T.pit) { pitColour(c, x, z, y, n); c.lerp(PIT_VERGE, 0.75 * (1 - smooth(T.pit.yard.r - 20, T.pit.yard.r + 20, Math.hypot(x - T.pit.yard.x, z - T.pit.yard.z)))); }
         if (yard) c.lerp(paving, 1 - smooth(0, 6, yard.out(x, z)));
         if (T.city && cityK[ni]) c.lerp(paving, 0.5 * (1 - smooth(60, 130, trackDist(x, z))));
         if (T.alvar && !inGrove(ni)) c.lerp(limestone, alvarK(x, z) * 0.8 * smooth(4, 30, -offshore(x, z)) * smooth(W / 2 + 7, W / 2 + 18, trackDist(x, z))); // bare limestone (js/island.js)
+        if (T.stacks && T.stacks.some(([a, b]) => ni > a * M && ni < b * M)) c.lerp(limestone, (0.62 + 0.3 * n) * smooth(W / 2 + 4, W / 2 + 12, trackDist(x, z))); // gravel among the stacks (js/faro.js)
         if (T.beach) c.lerp(sand, smooth(-42, -24, offshore(x, z) + n * 4)); // a white beach
         // the archipelago's bare pink granite: smooth slabs along the shore and on the tops of the hills
         if (T.skerries) c.lerp(granite, Math.max(1 - smooth(4, 45, -offshore(x, z)), smooth(7, 14, above + n * 4)) * (0.75 + 0.2 * n));
@@ -704,10 +736,11 @@ function* worldSteps(key) {
     iceAt = () => false;
     iceMap = yield* openLake({ dam, lakeK, openK, iceY, w: T.lake.w, isles: lakeIsles, keep }, add);
   } else if (lakeK) {
-    iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY;
-    const G2 = 8, xs = [], zs = [];
+    iceAt = (x, z) => lakeK(x, z) > 0 && terrainY(x, z, true) < iceY && !chanOpen(x, z);
+    const G2 = FAIRWAY ? 14 : 8, xs = [], zs = [];
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let i = 0; i < M; i += 6) { const s = S[i]; if (lakeK(s.x, s.z) > 0 || iceK[i]) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); } }
+    if (FAIRWAY) for (const s of FAIRWAY.pts) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
     x0 -= T.icelake.w * 1.4; x1 += T.icelake.w * 1.4; z0 -= T.icelake.w * 1.4; z1 += T.icelake.w * 1.4;
     for (let x = x0; x <= x1; x += G2) xs.push(x);
     for (let z = z0; z <= z1; z += G2) zs.push(z);
@@ -736,6 +769,7 @@ function* worldSteps(key) {
     const pts = [];
     for (let z = z0; z <= z1; z += 12) for (let x = x0; x <= x1; x += 12) if (iceAt(x, z)) pts.push([x, z]);
     iceMap = { pts, cell: 12 };
+    if (FAIRWAY) { for (const p of FAIRWAY.pts) keep.push({ x: p.x, z: p.z, r: CHAN_HALF + 5 }); yield* placeChannel(add); }
   } else iceAt = () => false;
 
   // a waterfall (T.falls { bridge, up, h }): beside the river, `up` metres upstream of the level's bridge number
@@ -883,6 +917,16 @@ function* worldSteps(key) {
     placeCity({ river, riverAt, free, keep, sm, wet, cityK, yard, bankW: quay ? QUAY_WIDE + 2 : 10 }, add);
   }
 
+  // the midnight sun's snow and water (js/midnight.js)
+  if (snowy) {
+    yield* placeCuts(step, add);
+    if (T.galleries) yield* placeGalleries(step, add);
+    placeMelt(step, add);
+    if (T.floes) { const q = [1e9, -1e9, 1e9, -1e9]; S.forEach((s, i) => { if (dam[i]) { q[0] = Math.min(q[0], s.x); q[1] = Math.max(q[1], s.x); q[2] = Math.min(q[2], s.z); q[3] = Math.max(q[3], s.z); } }); placeFloes(lakes, open && { x0: q[0] - T.lake.w, x1: q[1] + T.lake.w, z0: q[2] - T.lake.w, z1: q[3] + T.lake.w, k: lakeK, y: iceY + 0.02 }, add); }
+    if (T.lift) placeLift(keep, add);
+    if (T.cairn) placeCairn(keep, add);
+  }
+  if (CANAL) yield* placeCanal({ keep, sm, step, landCol, offshore, wet }, add); // the canal (js/canal.js)
   if (T.pit) yield* placeMine(keep, sm, add); // the copper mine (js/mine.js)
   if (RAIL) { if (RAIL.cross) bridges(wet, true, groundY, -2); yield* placeRail(add); } // the railway and its ore train (js/rail.js)
   if (T.ore) placeOre(keep, add);
@@ -895,6 +939,10 @@ function* worldSteps(key) {
   if (T.balloons) placeBalloons(T.balloons, lakeSide, add);
   if (T.candy) placeCandy(T.candy, lakeSide, add);
   if (T.village) placeVillages(T.village, step, free, keep, add);
+  if (T.roadFerry) placeRoadFerry(keep, seaY, add); // Fårö in the mist (js/faro.js)
+  if (T.huts) placeHuts(step, keep, (x, z) => groundY(x, z) > seaY + 0.7, add);
+  if (T.stacks) yield* placeStacks(step, keep, (x, z) => groundY(x, z) > seaY - 1.2, add);
+  if (T.lambs) placeLambs(keep, (x, z) => groundY(x, z) > seaY + 1, add);
   if (T.surf) placeSurf(T.surf, step, add);
   if (T.timber) placeTimber(T.timber, free, keep, add); // (js/winter.js)
 
@@ -903,12 +951,12 @@ function* worldSteps(key) {
   const span = sm(38), bend = (i) => { const a = S[(i - sm(15) + M) % M], b = S[(i + sm(15)) % M]; return Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); };
   const spots = T.stage ? [[sm(3), 0], [T.fin - sm(32), 0]] : [[M - sm(35), 0]], taken = (i) => spots.some(([a]) => Math.min(Math.abs(a - i), M - Math.abs(a - i)) < M * 0.12);
   // a crowd on both sides of every jump, along where the cars fly past and land
-  for (const u of T.jumps || []) if (!dam[Math.round(u * M)]) spots.push([Math.round(u * M) - sm(6), 0]); // (nobody stands on a causeway)
+  for (const u of T.jumps || []) if (!dam[Math.round(u * M)] && !iceK[Math.round(u * M)]) spots.push([Math.round(u * M) - sm(6), 0]); // (nobody stands on a causeway or between the ice road's snowbanks)
   for (let n = 0; n < 3; n++) {
     let best = -1, bv = 0;
     for (let i = Math.round(M * 0.06); i < M * 0.9; i++) {
       const c = i + (span >> 1);
-      if (taken(c) || railNear(S[i].x, S[i].z, 110) || inPit(S[i].x, S[i].z) || inPit(S[(i + span) % M].x, S[(i + span) % M].z) || wet[i] || wet[(i + span) % M] || corr[i] || corr[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
+      if (taken(c) || railNear(S[i].x, S[i].z, 110) || inPit(S[i].x, S[i].z) || inPit(S[(i + span) % M].x, S[(i + span) % M].z) || wet[i] || wet[(i + span) % M] || shut[i] || shut[(i + span) % M] || iceK[i] || iceK[(i + span) % M] || dam[i] || dam[(i + span) % M]) continue;
       const v = Math.abs(bend(c)); if (v > bv) { bv = v; best = i; }
     }
     if (best >= 0) spots.push([best, bend(best + (span >> 1)) > 0 ? -1 : 1]); // bend > 0 turns right: the outside is on the left (−n)
@@ -922,7 +970,7 @@ function* worldSteps(key) {
     const s = S[Math.round(u * M)], side = n % 2 ? 1 : -1, off = W / 2 + 13, x = s.x + s.nx * off * side, z = s.z + s.nz * off * side;
     if (T.country || dam[Math.round(u * M) % M] || !free(x, z, 5) || cityK[Math.round(u * M) % M]) return;
     const rot = Math.atan2(s.tx, s.tz);
-    const built = house(x, z, rot, n, groundY(x, z), side), home = planHome(x, z, rot, side, n, Math.round(u * M), { free, sm, wet, corr, crowdAt });
+    const built = house(x, z, rot, n, groundY(x, z), side), home = planHome(x, z, rot, side, n, Math.round(u * M), { free, sm, wet, corr: shut, crowdAt });
     home.house = built; homes.push(home);
     // a house is a box (8 × 6 m with its trim), a wall the car scrapes along
     keep.push({ x, z, r: 7 }); obstacles.push({ x, z, r: 5.3, kind: "house", hx: 4.2, hz: 3.2, rot });
@@ -973,10 +1021,12 @@ function* worldSteps(key) {
   }
   cropAt = crop ? crop.at : () => null;
   if (T.orchards) planted = planted.concat(placeOrchards(lakeSide));
+  if (CANAL) planted = planted.concat(canalTrees({ keep, crowdAt }));
   planted = planted.concat(yards.trees);
 
-  if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr, dam }, add); // cows and horses behind a fence (js/animals.js)
+  if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr: shut, dam }, add); // cows and horses behind a fence (js/animals.js)
   placeLived({ clear, keep, sm, crowdAt, wet }, add); // what makes towns, villages and farms lived in (js/village.js)
+  if (T.work) placeWork({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // a tractor that ploughs (js/people.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -988,7 +1038,7 @@ function* worldSteps(key) {
     (T.walls || [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]]).forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !corr[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !shut[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -1038,7 +1088,7 @@ function* worldSteps(key) {
       const i = Math.floor(((c + 0.2 + rnd() * 0.6) / want) * M), s = S[i];
       if (i < sm(120) || i > M - sm(120) || (T.stage && i > T.fin - sm(60))) continue;
       let ok = true;
-      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || corr[q] || iceK[q] || cityK[q] || dam[q]) ok = false; }
+      for (let j = i - sm(30); j <= i + sm(30); j++) { const q = (j + M) % M; if (wet[q] || shut[q] || iceK[q] || cityK[q] || dam[q]) ok = false; }
       for (const u of T.jumps || []) if (Math.abs(i - u * M) < sm(160)) ok = false;
       const side = rnd() < 0.5 ? -1 : 1, D = W / 2 + 13;
       const ax = s.x + s.nx * D * side, az = s.z + s.nz * D * side, bx = s.x - s.nx * D * side, bz = s.z - s.nz * D * side;
@@ -1101,7 +1151,7 @@ function* worldSteps(key) {
   if (T.forest) {
     const bands = [[6, 14, 1], [14, 40, 1.6], [40, 110, 0.7]]; // metres past the road's edge, and trees per 3 m of road
     for (let i = 0; i < M; i += sm(3)) {
-      if (corr[i] || wet[i] || iceK[i] || cityK[i] || !inGrove(i)) continue;
+      if (shut[i] || wet[i] || iceK[i] || cityK[i] || !inGrove(i)) continue;
       for (const k of [-1, 1]) for (const [a, b, n] of bands) for (let j = 0; j < 2; j++) {
         if (rnd() >= n / 2 * T.forest * Math.min(1, Math.max(0, woods(S[i].x, S[i].z)))) continue;
         const s = S[(i + Math.floor(rnd() * sm(3))) % M], o = (W / 2 + a + rnd() * (b - a)) * k, x = s.x + s.nx * o, z = s.z + s.nz * o;
@@ -1210,7 +1260,7 @@ function* worldSteps(key) {
   };
   {
     const list = [];
-    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !corr[i] && !iceK[i] && !homes.some((h) => h.drive && h.r === k && Math.abs(i - h.i) * step < 4.5)) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
+    for (let i = 0; i < M; i += sm(17)) for (const k of [-1, 1]) { const s = S[i], o = (W / 2 + 1.2) * k; if (!wet[i] && !shut[i] && !iceK[i] && !homes.some((h) => h.drive && h.r === k && Math.abs(i - h.i) * step < 4.5)) list.push([s.x + s.nx * o, s.z + s.nz * o, s.y]); }
     const h = T.winter ? 1.9 : 1, bandH = T.winter ? 0.25 : 0.22;
     poleRow(list, [[T.winter ? new THREE.CylinderGeometry(0.06, 0.06, h, 10) : beamBox(0.13, h, 0.11, 0.05), mat(T.winter ? 0xd8322b : 0xeeece6, { roughness: 0.6 }), h / 2],
       [T.winter ? new THREE.CylinderGeometry(0.068, 0.068, bandH, 10) : beamBox(0.145, bandH, 0.125, 0.05), mat(T.winter ? 0xffffff : 0x1d1d22, { roughness: 0.6 }), h - 0.2]], 0.14);
@@ -1273,6 +1323,8 @@ function* worldSteps(key) {
     poleRow(twigs, [[new THREE.CylinderGeometry(0.04, 0.05, 1.7, 4), mat(0x5a4030), 0.85], [spruceGeo(-0.55, 0.75, 0.46, 5, 7, 12), leafMat("spruce", 0xffffff, { sway: 0 }), 1.05]], 0.3);
   }
 
+  if (T.ridges) yield* placeRidges(sm, add); // (js/bothnia.js)
+
   // lupins along the verge and tufts of grass (summer); how many depends on the quality setting, so they draw from
   // rnd() and then put its seed back: everything placed after them (hay bales, spectators, …) stands in the same
   // place for every player, whatever their quality, and the obstacles are numbered the same for knocks shared in a room
@@ -1288,13 +1340,13 @@ function* worldSteps(key) {
       for (let j = 0; j < 14; j++) {
         const si = S[(i + Math.floor(rnd() * 8)) % M], o = (W / 2 + 4 + rnd() * 5) * k;
         const x = si.x + si.nx * o + (rnd() - 0.5), z = si.z + si.nz * o + (rnd() - 0.5);
-        if (free(x, z, 0) && !T.autumn && !cityK[i]) lup.push([x, z, col, (0.7 + rnd() * 0.6) * (T.alvar ? 0.5 : 1), gy(x, z)]); // (on the alvar small orchids and cowslips)
+        if (free(x, z, 0) && !T.autumn && !cityK[i] && !(snowy && gy(x, z) > T.treeline)) lup.push([x, z, col, (0.7 + rnd() * 0.6) * (T.alvar ? 0.5 : 1), gy(x, z)]); // (on the alvar small orchids and cowslips)
       }
     }
     for (let n = 0; n < 2600 * fill && grass.length < grassMax; n++) {
       if (n % 400 === 0) yield;
       const [x, z] = spot(), d = trackDist(x, z);
-      if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0) && !cityK[ni]) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
+      if (d > W / 2 + 3.6 && d < 90 && free(x, z, 0) && !cityK[ni] && !(snowy && oldSnow(x, z, groundY(x, z) - T.treeline) > 0.2)) grass.push([x, z, 0.6 + rnd() * 0.8, groundY(x, z)]);
     }
     const spike = add(new THREE.InstancedMesh(crossGeo(0.36, 1.05, 2), leafMat("lupin", 0xffffff, { sway: 0.25, near: 150 }), lup.length));
     const leaf = add(new THREE.InstancedMesh(crossGeo(1.05, 0.55, 3), leafMat("hands", 0xffffff, { sway: 0.15, near: 150 }), lup.length));
@@ -1305,13 +1357,13 @@ function* worldSteps(key) {
       dummy.position.y = y - 0.03; dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
     });
     yield 0.88;
-    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) && !(T.city && pavedAt(x, z)) : T.alvar ? (x, z, pad) => alvarK(x, z) < 0.45 && free(x, z, pad) : T.city ? (x, z, pad) => free(x, z, pad) && !pavedAt(x, z) : free, hilly);
+    yield* plantGrass(grass, add, yard ? (x, z, pad) => yard.out(x, z) > 2 && free(x, z, pad) && !(T.city && pavedAt(x, z)) : T.alvar ? (x, z, pad) => alvarK(x, z) < 0.45 && free(x, z, pad) : T.city ? (x, z, pad) => free(x, z, pad) && !pavedAt(x, z) : snowy ? (x, z, pad) => free(x, z, pad) && oldSnow(x, z, groundY(x, z) - T.treeline) < 0.2 : free, hilly);
   }
   seed = seedBefore;
 
   // white-wrapped hay bales in the meadows (summer)
   yield;
-  if (!T.winter) {
+  if (!T.winter && !snowy) {
     const bm = mat(0xf0f0ec, { roughness: 0.32, tex: "snow", tm: 1.2, tn: 1.4, shine: true });
     const bg = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 32);
     for (let n = 0, c = 0; n < 200 && c < 7; n++) {
@@ -1392,7 +1444,7 @@ function* worldSteps(key) {
     // the night stage in the winter forest (js/winter.js): snowbanks along the road, but not where a crowd stands, a fire behind
     // every crowd, and torches along the ice road
     if (T.banks) {
-      const open = Uint8Array.from(S, (_, i) => wet[i] || corr[i] || iceK[i] || cityK[i] ? 1 : 0);
+      const open = Uint8Array.from(S, (_, i) => wet[i] || shut[i] || iceK[i] || cityK[i] ? 1 : 0);
       for (const [at] of spots) for (let j = -4; j <= span + 4; j++) if (S[at + j]) open[at + j] = 1;
       for (const h of homes) if (h.drive) for (let j = -sm(6); j <= sm(6); j++) open[(h.i + j + M) % M] = 1; // the drives
       yield* placeBanks(open, step, add);
@@ -1579,7 +1631,9 @@ function* worldSteps(key) {
   if (T.sheep) yield* placeSheep(clear, keep);
   if (T.alvar) yield* placeAlvar((x, z, i) => !inGrove(i) && free(x, z, 0.5), add);
   if (wide) yield* placeAlvar((x, z, i) => offshore(x, z) > -150 && offshore(x, z) < -8 && E * (S[i].x - x) > 0 && free(x, z, 0.5), add, 0xa08c89, 1500, 420);
+  if (T.stacks) yield* placeAlvar((x, z, i) => T.stacks.some(([a, b]) => i > a * M && i < b * M) && offshore(x, z) < -12 && keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > k.r ** 2), add, 0x9a9484, 1300, 90);
   if (T.sea && T.lighthouse && T.lighthouse !== "tall") placeLighthouse(coastX, seaY, keep, add);
+  if (T.fogs) placeFog(add);
   if (crop) yield* placeFields(crop, keep, add); // last: round everything that stands
 
   dust.forEach((d) => d.m.material.color.setHex(T.dust));
@@ -1589,7 +1643,8 @@ function* worldSteps(key) {
   yield 0.95;
   obstacles.push(...snowWalls); // after all others, so theirs keep the numbers they had (a knock is shared by number)
   if (T.swans || T.seals) yield* placeSwimmers(add);
-  if (T.wild) yield* placeWild({ sm, wet, corr, dam, free });
+  if (T.wild) yield* placeWild({ sm, wet, corr: shut, dam, free });
+  if (FAIRWAY) { FAIRWAY.set = true; stepChannel(chanTime(), 1e9, 1e9); } // from here on only what the ship has cut is water
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
 }
@@ -1732,7 +1787,7 @@ function plantTrees(list, add) {
       T.winter ? [[crownGeo([[0, 6.6, 0, 1.2, 2.2, 12, 3.2]], 8), crownGeo([[0, 6.6, 0, 1, 1.8, 5, 4]], 8)], leafMat("twigs", 0xffffff, { sway: 0.03 }), needleCols, leafShadow("twigs")]
         : [[crownGeo([[0, 8.4, 0, 1.25, 2.4, 24, 1.5], [0.9, 6.6, 0.5, 1.25, 1.5, 16, 1.4], [-0.8, 6.2, -0.6, 1.2, 1.4, 15, 1.4], [-0.3, 7.2, 1, 1, 1.4, 11, 1.4], [0.3, 5.1, -0.9, 1, 1, 8, 1.3]], 7), crownGeo([[0, 8.3, 0, 1.2, 2.2, 7, 2.2], [0.8, 6.4, 0.4, 1.1, 1.3, 4, 2.1], [-0.8, 5.9, -0.5, 1.1, 1.2, 4, 2]], 8)], leafMat("birch", 0xffffff, { sway: 0.035 }), leafCols, leafShadow("birch")]] }
   };
-  if (T.country || T.beech) { // the south's trees: beeches with a wide crown in their first green, pollard willows, and apple trees in blossom
+  if (T.country || T.beech || T.canal) { // the south's trees: beeches with a wide crown in their first green, pollard willows, and apple trees in blossom
     const fresh = [0xa9cf4e, 0x98c244, 0xb9d862, 0x8db83e].map((c) => new THREE.Color(c)), silver = [0xb2c878, 0xa3bb6c, 0xc0d088].map((c) => new THREE.Color(c)), bloom = [0xffffff, 0xfff0f4, 0xffe4ec].map((c) => new THREE.Color(c));
     KINDS.beech = { sy: 1, parts: [[[boughs(trunk(0.14, 0.42, 9, 11), 0.13, [[3.6, 0.5, 2, 2.2], [4.2, 2.7, 2.1, 2.3], [4.8, 4.7, 2, 2.3], [5.8, 1.5, 1.7, 2.1], [6.6, 3.7, 1.5, 1.9]]), trunk(0.16, 0.42, 8.5, 5)], mat(0xa8a49a, { tex: "bark", tn: 0.35 }), wood],
       [[crownGeo([[0, 9.2, 0, 2.6, 2.7, 34, 2.1], [2, 6.8, 0.8, 1.9, 1.7, 17, 1.9], [-1.8, 6.6, -1.2, 1.9, 1.7, 17, 1.9], [-0.7, 7, 2, 1.8, 1.7, 15, 1.9], [0.7, 6.4, -2, 1.7, 1.5, 13, 1.8]], 17), crownGeo([[0, 9.1, 0, 2.4, 2.5, 9, 3.2], [1.9, 6.7, 0.7, 1.8, 1.5, 4, 3], [-1.7, 6.5, -1.1, 1.8, 1.5, 4, 3], [-0.6, 6.8, 1.8, 1.7, 1.5, 4, 2.9]], 18)], leafMat("birch", 0xffffff, { sway: 0.025 }), fresh, leafShadow("birch")]] };
@@ -2056,7 +2111,7 @@ function placeLighthouse(coastX, seaY, keep, add) {
   const cyl = (r0, r1, h, py, m, seg = 40) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.y = py; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   cyl(5.5, 6.5, 2.5, y - 0.5, mat(0xa89080, { tex: "rock", round: true }), 14); // the granite it stands on
   cyl(2.2, 2.8, 15, y + 8.2, white);
-  cyl(2.25, 2.4, 3, y + 11, red);
+  cyl(2.25, 2.4, 3, y + 11, T.fogs ? white : red); // (Fårö's is white all over)
   cyl(2.9, 2.9, 0.3, y + 15.85, mat(0x2a2a2a)); // the gallery
   const lantern = cyl(1.4, 1.4, 2.2, y + 17.1, mat(0xfff1c0, { emissive: 0xffd77a, roughness: 0.2, shine: true }), 24);
   lantern.name = "lantern";
@@ -2361,7 +2416,7 @@ function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   rocks.forEach(([x, y, z, q], i) => { dummy.position.set(x, y + q * 0.25, z); dummy.rotation.set(r(), r() * 6, r()); dummy.scale.set(q * 1.2, q * 0.8, q); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
   rm.receiveShadow = true;
   // reeds and lilies grow in beds: where a slow pattern of the place is high, in the shallows
-  for (let q = 0; q < (T.storm ? 0 : low ? 8000 : 24000); q++) { // (none on a stormy fjord)
+  for (let q = 0; q < (T.storm || T.floes ? 0 : low ? 8000 : 24000); q++) { // (none on a stormy fjord)
     if (q % 500 === 0) yield;
     const i = on[Math.floor(r() * on.length)], s = S[i], o = (q % 3 ? w * (0.65 + r() * 0.5) : W / 2 + 9 + r() * 5) * (r() < 0.5 ? -1 : 1), x = s.x + s.nx * o + (r() - 0.5) * 3, z = s.z + s.nz * o + (r() - 0.5) * 3, bed = Math.sin(x * 0.041 + 1) + Math.sin(z * 0.037 - x * 0.013);
     if (Math.abs(bed) < 0.7 || !(lakeK(x, z) > 0)) continue;
@@ -2381,7 +2436,7 @@ function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   // canoes on slow rounds, two people paddling in each (life.boats: placed by the clock, the same for every player)
   yield;
   const wood = mat(0x9a7a56, { tex: "wood" }), coat = [0xd8322b, 0x1f4f8a, 0xe0b23c, 0x2f5a3a];
-  for (let q = 0, n = 0; !T.storm && q < 400 && n < 5; q++) {
+  for (let q = 0, n = 0; !T.storm && !T.floes && q < 400 && n < 5; q++) {
     const s = S[on[Math.floor((0.12 + 0.76 * r()) * on.length)]], R = 14 + r() * 14, o = (R + 20 + r() * w * 0.2) * (n % 2 ? 1 : -1), x = s.x + s.nx * o, z = s.z + s.nz * o;
     let ok = !life.boats.some((b) => Math.hypot(b.x - x, b.z - z) < 90);
     for (let a = 0; ok && a < 6.28; a += 0.5) if (lakeK(x + Math.cos(a) * (R + 5), z + Math.sin(a) * (R + 5)) < 0.75) ok = false;
@@ -3021,25 +3076,26 @@ function kitCabin({ def, P, cab, belt, shell, shape, topAt, gx, seatZ }, own, op
   for (const x of [-0.34, 0.34]) {
     slab(0.48, 0.16, 0.5, seatC, x, 0.52, seatZ + 0.12); slab(0.48, 0.62, 0.13, seatC, x, 0.83, seatZ - 0.23, -0.2); slab(0.27, 0.56, 0.05, seam, x, 0.84, seatZ - 0.165, -0.2);
     slab(0.27, 0.15, 0.085, seatC, x, belt + 0.255, seatZ - 0.32, -0.1); slab(0.03, 0.12, 0.03, 0x8d9197, x, belt + 0.17, seatZ - 0.3);
+    if (def.parked) continue; // nobody in it
     const suit = x > 0 ? 0x2c4a86 : 0x9a2b2b; put(ball(0.2, 0.27, 0.14, x, belt - 0.08, seatZ - 0.08), suit); put(ball(0.24, 0.085, 0.11, x, belt + 0.09, seatZ - 0.08), suit); // shoulders
     for (const k of [-1, 1]) { const from = new THREE.Vector3(x + k * 0.2, belt + 0.07, seatZ - 0.06), to = x > 0 ? new THREE.Vector3(x + k * 0.13, belt - 0.02, seatZ + 0.36) : new THREE.Vector3(x + k * 0.1, belt - 0.22, seatZ + 0.22), d = to.clone().sub(from), g = limb(0.055, 0.042, d.length() + 0.08), turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(turn)); g.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2); put(g, suit); put(ball(0.05, 0.05, 0.05, to.x, to.y, to.z, 8), 0x1b1c1f); }
     const belts = roundBox(0.05, 0.44, 0.02, 0.008); for (const k of [-1, 1]) { const g = belts.clone(); g.rotateX(-0.06); g.translate(x + k * 0.09, belt - 0.05, seatZ + 0.065); put(g, 0xd23a2e); }
   }
   { const g = new THREE.TorusGeometry(0.175, 0.017, 8, 28); g.rotateX(-0.4); g.translate(0.34, belt - 0.01, seatZ + 0.4); put(g, 0x1a1b1e); const h = roundBox(0.32, 0.06, 0.03, 0.012); h.rotateX(-0.4); h.translate(0.34, belt - 0.01, seatZ + 0.405); put(h, 0x1a1b1e); }
-  if (P.kit !== "mid") { const rz2 = open ? -0.93 : -1.02; slab(1.25, 0.16, 0.44, seatC, 0, 0.55, rz2 + 0.2); slab(1.25, 0.56, 0.13, seatC, 0, belt - 0.16, rz2 - 0.06, -0.2); // the rear seats
-  for (const x of [-0.32, 0.32]) { slab(0.4, 0.44, 0.05, seam, x, belt - 0.16, rz2 + 0.005, -0.2); if (Math.max(...cab.map((c) => c[1])) > 1.3) slab(0.25, 0.13, 0.08, seatC, x, belt + 0.17, rz2 - 0.13, -0.1); }
+  if (P.kit !== "mid") { const rz2 = open ? -0.93 : -1.02; const wide2 = P.prow ? 2 * gx(belt) - 0.16 : 1.25; slab(wide2, 0.16, 0.44, seatC, 0, 0.55, rz2 + 0.2); slab(wide2, 0.56, 0.13, seatC, 0, belt - 0.16, rz2 - 0.06, -0.2); // the rear seats
+  for (const x of [-0.32, 0.32]) { slab(0.4, 0.44, 0.05, seam, x, belt - 0.16, rz2 + 0.005, -0.2); if (Math.max(...cab.map((c) => c[1])) > 1.3 && !["hump", "frog"].includes(P.kit)) slab(0.25, 0.13, 0.08, seatC, x, belt + 0.17, rz2 - 0.13, -0.1); }
   if (!open) slab(1.32, 0.03, rz2 - 0.1 - zB, 0x2b2d31, 0, belt - 0.06, (rz2 - 0.1 + zB) / 2); } // the cover over the boot (a mid-engined car has two seats, and its engine there)
   own(mergeGeo(inside), mat(0xffffff, { vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }));
   return { hole, deck, zB };
 }
 
 // The classics (shape.old), drawn the same way: "brick" (a square estate of the eighties with a loaded roof rack),
-// "hatch" and "sport" (two turbos with a sloping tailgate, of the eighties and the seventies), "wedge" (a pointed coupé with a glass tailgate), "lynx" (a small round fastback), "owl" (a round two-door of
-// the early sixties) and "fox" (a sports coupé of the sixties). Called by makeCar(), whose tools it gets.
+// "long" (a square saloon of the eighties with an upright rear window), "hatch" and "sport" (two turbos with a sloping tailgate, of the eighties and the seventies), "wedge" (a pointed coupé with a glass tailgate), "lynx" (a small round fastback), "owl" (a round two-door of
+// the early sixties), "fox" (a sports coupé of the sixties), "hump" and "van" (the round two-door of the forties and the estate made of it, with free wings: shape.prow) and "frog" (the first little one, a drop with half covered wheels: shape.spats). Called by makeCar(), whose tools it gets.
 function oldKit(q) {
   const { lamps, shell, def, kit, P, Wd, R, cab, belt, cabW, body, shape, add, box, beam, part, N, disc, bend, mirrored, swell, lacquer, paint, black, chrome, amber, lampM, tailM, lampHouse, fz, rz, topAt, gx, halfAt, doorR, doorE } = q;
   const { own, X, round, along, strip, nose, tail, F, B, S0, S1 } = kitTools(q); kitCabin(q, own, false);
-  const brick = kit === "brick", hatch = kit === "hatch", sport = kit === "sport", owl = kit === "owl", lynx = kit === "lynx", wedge = kit === "wedge", early = owl || lynx || kit === "fox";
+  const brick = kit === "brick", long = kit === "long", small = kit === "small", hatch = kit === "hatch", sport = kit === "sport", owl = kit === "owl", lynx = kit === "lynx", wedge = kit === "wedge", van = kit === "van", bulb = van || kit === "hump", frog = kit === "frog", early = bulb || frog || owl || lynx || kit === "fox";
   const coat = lacquer(def.col), rib = mat(0x25272b, { roughness: 0.62, shine: true }), alu = mat(0xb9bec3, { roughness: 0.3, metalness: 0.75, shine: true }), bright = mat(0xd3d7db, { roughness: 0.16, metalness: 0.9, shine: true }), ribs = lampPicture("ribs");
   const orange = mat(0xf07a10, { map: ribs, roughness: 0.12, shine: true }), clear = mat(0xeef2f4, { map: ribs, roughness: 0.12, shine: true }); tailM.map = ribs; lamps.push(orange); // breaks like the other lamps
   // points on the tail as [x, y], as N() has them for the nose
@@ -3048,13 +3104,65 @@ function oldKit(q) {
   const plate = (y, z, dir) => { box(0.54, 0.13, 0.012, black, 0, y, z + dir * 0.004); box(0.52, 0.11, 0.02, mat(0xf6f6f2, { roughness: 0.4 }), 0, y, z + dir * 0.008); box(0.045, 0.11, 0.022, mat(0x1f4fa3), dir * 0.235, y, z + dir * 0.008); };
   // a tailgate from y1 to y2, laid on the slope of the glasshouse: painted, with a window (its foot and top at y1 + foot and
   // yw) in a black or bright rubber; front: the windscreen in the same way
-  const gate = (y1, y2, foot, yw, m2 = black, front = false) => {
+  const back = kit === "hump" ? cab.concat([[-1.66, 0.97]]) : kit === "frog" ? cab.concat([[-1.71, 0.74]]) : cab; // a curved back runs on under its foot, into the body
+  const gate = (y1, y2, foot, yw, m2 = black, front = false, side = 0.065) => { // side: how far the window stays from the corners
     const ring = (y, h, d) => roundCorners([[-(gx(y) - d), y], [gx(y) - d, y], [gx(h) - d, h], [-(gx(h) - d), h]], d > 0.02 ? 0.1 : 0.01, 2), path = (Z, sh) => { Z.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y))); return sh; };
-    const lay = (out, hole, off, m) => { const sh = path(out, new THREE.Shape()); sh.holes.push(path(hole, new THREE.Path())); const g = fineGeo(new THREE.ShapeGeometry(sh), 0.1), v = g.attributes.position; for (let i = 0; i < v.count; i++) { const y = v.getY(i); v.setXYZ(i, front ? v.getX(i) : -v.getX(i), y + off * 0.6, profileZ(cab, y, front) + (front ? off : -off)); } own(creaseNormals(g, 40), m); };
-    const seal = ring(y1 + foot, yw, 0.065); lay(ring(y1, y2, 0.005), seal, 0.006, coat); lay(ring(y1 + foot - 0.014, yw + 0.012, 0.052), ring(y1 + foot + 0.014, yw - 0.014, 0.085), 0.01, m2);
+    const lay = (out, hole, off, m) => { const sh = path(out, new THREE.Shape()); sh.holes.push(path(hole, new THREE.Path())); const g = fineGeo(new THREE.ShapeGeometry(sh), 0.1), v = g.attributes.position; for (let i = 0; i < v.count; i++) { const y = v.getY(i); v.setXYZ(i, front ? v.getX(i) : -v.getX(i), y + off * 0.6, profileZ(back, y, front) + (front ? off : -off)); } own(creaseNormals(g, 40), m); };
+    const seal = ring(y1 + foot, yw, side); lay(ring(y1, y2, 0.005), seal, 0.006, coat); lay(ring(y1 + foot - 0.014, yw + 0.012, side - 0.013), ring(y1 + foot + 0.014, yw - 0.014, side + 0.02), 0.01, m2);
   };
 
-  if (early) {
+  if (bulb) {
+    // round bumpers with two uprights, a headlight at the end of each free wing, a mouth of level bars under the bow of the
+    // bonnet and a bright line over its middle, a windscreen in two halves
+    const y0 = 0.4, sec = [[0, y0 + 0.06], [0.05, y0 + 0.058], [0.08, y0 + 0.035], [0.09, y0], [0.08, y0 - 0.035], [0.05, y0 - 0.058], [0, y0 - 0.06]], line = (L, r) => own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L.map((v) => new THREE.Vector3(...v))), 40, r, 8), bright);
+    strip(round(1, F + 0.12), sec, chrome); strip(round(-1, B + 0.12), sec, chrome);
+    for (const k of [-1, 1]) for (const [z, d] of [[fz(y0), 1], [rz(y0), -1]]) add(ball(0.036, 0.115, 0.045, 0, 0, 0, 18), chrome, k * Wd * 0.2, y0 + 0.02, z + d * 0.08);
+    const lx = Wd * 0.375, ly = P.ly - 0.045, r = 0.105, lz = fz(ly) + bend(lx, 2) + 0.005;
+    for (const k of [-1, 1]) {
+      const pod = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), lens = pod.clone(); pod.rotateX(-Math.PI / 2); lens.rotateX(Math.PI / 2); pod.scale(r * 1.22, r * 1.22, 0.62); lens.scale(r * 0.95, r * 0.95, 0.04);
+      for (const [g, m, z] of [[pod, paint, 0], [lens, lampM, 0.01], [new THREE.TorusGeometry(r * 1.05, 0.017, 10, 36), chrome, 0.006]]) own(g, m).position.set(k * lx, ly, lz + z);
+    }
+    const G = N(van ? [[0.36, 0.7], [0.4, 0.66], [0.4, 0.55], [0.36, 0.515]] : [[0.12, 0.79], [0.3, 0.725], [0.41, 0.64], [0.4, 0.55], [0.32, 0.505]]), F0 = N(van ? [[0.375, 0.722], [0.424, 0.67], [0.424, 0.54], [0.375, 0.493]] : [[0.125, 0.815], [0.315, 0.745], [0.435, 0.65], [0.424, 0.538], [0.33, 0.482]]);
+    part("frame", 0, mirrored(F0), bright, { neat: 1, lift: 0.014, round: 0.12 }); part("grille", 0, mirrored(G), mat(0xffffff, { map: lampPicture(van ? "grid" : "rungs"), roughness: 0.3, metalness: 0.4, shine: true }), { neat: 1, lift: 0.022, round: 0.12 });
+    { const L = []; for (let i = 0; i <= 10; i++) { const z = 0.86 + 1.12 * i / 10; L.push([0, shape(0, topAt(z), z)[1] + 0.004, z]); } line(L, 0.011); } // over the bonnet
+    gate(1.09, 1.46, 0.05, 1.41, bright, true); { const p = (y) => [0, y, profileZ(cab, y, true) + 0.012]; beam(bright, ...p(1.13), ...p(1.41), 0.028); } // the post down the middle of the windscreen
+    for (const k of [-1, 1]) { const y = 1.3; box(0.03, 0.12, 0.045, bright, k * (gx(y) + 0.012), y, -0.21); box(0.032, 0.085, 0.03, orange, k * (gx(y) + 0.018), y, -0.21); } // turn signals high on the middle posts
+    for (const k of [-1, 1]) { const y = 0.99; line([0.72, 0.2, -0.4, -1.0, -1.35].map((z) => [shape(k * X, y, z)[0] + k * 0.003, y, z]), 0.009); strip(along(k, S0, S1, 0.33), [[-0.01, 0.32], [0.012, 0.31], [0.014, 0.28], [-0.03, 0.27]], bright); }
+    part("tail0", 2.8, oval(0.72, 0.665, 0.05, 0.075, T), bright, { ...o, lift: 0.012 }); part("tail", 2.8, oval(0.72, 0.665, 0.038, 0.063, T), tailM, { ...o, lift: 0.024 });
+    plate(0.29, fz(0.32) + 0.07, 1);
+    if (van) {
+      // two doors side by side over the whole back, each with a window, on hinges you can see
+      gate(1.1, 1.52, 0.05, 1.45, black, false, 0.075); const at = (y) => (y > 1.1 ? profileZ(cab, y, false) : rz(y)) - 0.012;
+      beam(coat, 0, 1.13, at(1.13) + 0.026, 0, 1.42, at(1.42) + 0.03, 0.05); beam(black, 0, 1.12, at(1.12) - 0.014, 0, 1.49, at(1.49) - 0.004, 0.008); beam(black, 0, 0.56, at(0.7) + 0.008, 0, 1.0, at(0.95) + 0.008, 0.009);
+      for (const k of [-1, 1]) for (const y of [0.83, 1.0]) box(0.09, 0.026, 0.02, coat, k * 0.6, y, rz(y) - 0.004); // (box() follows the bend by itself)
+      box(0.02, 0.14, 0.03, bright, 0.05, 0.86, rz(0.86) - 0.02); plate(0.66, rz(0.66) - 0.014, -1);
+    } else {
+      // a small rear window high in the curved back, and the boot lid under it with its bright handle
+      gate(0.98, 1.47, 0.24, 1.385, bright, false, 0.26);
+      part("grip", Math.PI, mirrored(T([[0.1, 0.8], [0.1, 0.775]])), bright, { neat: 1, lift: 0.022, round: 0.2 }); plate(0.62, rz(0.6) - 0.02, -1);
+      part("lid", Math.PI, mirrored(T([[0.46, 0.94], [0.52, 0.8], [0.5, 0.53]])), black, { neat: 1, lift: 0.004, round: 0.12, hole: mirrored(T([[0.452, 0.932], [0.512, 0.8], [0.492, 0.538]])) });
+    }
+  } else if (frog) {
+    // one thin bumper at each end, round headlights sunk in the rounded front, a low mouth of level bars with a bright
+    // moustache over it, a windscreen in two halves, a rear window like a letterbox and, as on the first ones, no boot lid
+    const y0 = 0.36, sec = [[0, y0 + 0.045], [0.05, y0 + 0.043], [0.07, y0 + 0.028], [0.08, y0], [0.07, y0 - 0.028], [0.05, y0 - 0.043], [0, y0 - 0.045]], line = (L, r) => own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L.map((v) => new THREE.Vector3(...v))), 40, r, 8), bright);
+    strip(round(1, F + 0.05), sec, chrome); strip(round(-1, B + 0.05), sec, chrome);
+    for (const k of [-1, 1]) for (const [z, d] of [[fz(y0), 1], [rz(y0), -1]]) add(ball(0.03, 0.08, 0.04, 0, 0, 0, 18), chrome, k * Wd * 0.22, y0 + 0.015, z + d * 0.07);
+    const lx = Wd * 0.36, ly = P.ly, r = 0.092, lz = fz(ly) + bend(lx, 2) + 0.012;
+    for (const k of [-1, 1]) {
+      const pod = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), lens = pod.clone(); pod.rotateX(-Math.PI / 2); lens.rotateX(Math.PI / 2); pod.scale(r * 1.25, r * 1.25, 0.5); lens.scale(r * 0.95, r * 0.95, 0.04);
+      for (const [g, m, z] of [[pod, paint, 0], [lens, lampM, 0.01], [new THREE.TorusGeometry(r * 1.05, 0.015, 10, 36), chrome, 0.006]]) own(g, m).position.set(k * lx, ly, lz + z);
+    }
+    const G = N([[0.12, 0.605], [0.36, 0.575], [0.43, 0.525], [0.4, 0.475], [0.12, 0.465]]); part("frame", 0, mirrored(N([[0.12, 0.628], [0.37, 0.597], [0.458, 0.53], [0.415, 0.453], [0.12, 0.443]])), bright, { neat: 1, lift: 0.012, round: 0.12 });
+    part("grille", 0, mirrored(G), mat(0xffffff, { map: lampPicture("rungs"), roughness: 0.3, metalness: 0.4, shine: true }), { neat: 1, lift: 0.02, round: 0.12 });
+    { const L = []; for (let i = 0; i <= 12; i++) { const z = 0.72 + 1.0 * i / 12; L.push([0, shape(0, topAt(z), z)[1] + 0.004, z]); } line(L, 0.01); } // over the bonnet
+    gate(1.03, 1.36, 0.05, 1.32, bright, true); { const p = (y) => [0, y, profileZ(cab, y, true) + 0.012]; beam(bright, ...p(1.06), ...p(1.32), 0.026); } // the post down the middle of the windscreen
+    gate(0.76, 1.36, 0.41, 1.295, bright, false, 0.29);
+    for (const k of [-1, 1]) { const y = 1.2; box(0.03, 0.11, 0.042, bright, k * (gx(y) + 0.012), y, -0.35); box(0.032, 0.08, 0.028, orange, k * (gx(y) + 0.018), y, -0.35); // turn signals on the middle posts
+      strip(along(k, S0, S1, 0.33), [[-0.01, 0.31], [0.01, 0.3], [0.012, 0.275], [-0.03, 0.265]], bright); }
+    part("tail0", 2.8, oval(0.62, 0.6, 0.042, 0.062, T), bright, { ...o, lift: 0.012 }); part("tail", 2.8, oval(0.62, 0.6, 0.031, 0.051, T), tailM, { ...o, lift: 0.024 });
+    plate(0.27, fz(0.3) + 0.05, 1); plate(0.58, rz(0.56) - 0.02, -1);
+  } else if (early) {
     // slender chrome bumpers with two uprights, a round headlight at the end of each front wing and tall oval tail lights
     const y0 = owl ? 0.405 : 0.37, sec = [[0, y0 + 0.055], [0.06, y0 + 0.055], [0.085, y0 + 0.04], [0.1, y0], [0.085, y0 - 0.04], [0.06, y0 - 0.055], [0, y0 - 0.055]];
     strip(round(1, F + (owl || lynx ? 0.05 : 0.16)), sec, chrome); strip(round(-1, B + (owl ? 0.3 : lynx ? 0.05 : 0.16)), sec, chrome);
@@ -3111,24 +3219,43 @@ function oldKit(q) {
   } else {
     // heavy bumpers: a bright one with a black band in it on the estate, black rubber on the other two, over a dark chin
     const sec = brick ? [[0, 0.565], [0.085, 0.56], [0.105, 0.54], [0.105, 0.43], [0.085, 0.41], [0, 0.405]] : [[0, 0.555], [0.06, 0.55], [0.085, 0.53], [0.09, 0.43], [0.07, 0.395], [0, 0.385]];
-    for (const p of [nose, tail]) { strip(p, sec, brick ? alu : rib); if (brick) strip(p, [[0.1, 0.52], [0.118, 0.515], [0.118, 0.455], [0.1, 0.45]], rib); else strip(p, [[0.086, 0.51], [0.093, 0.506], [0.094, 0.494], [0.088, 0.49]], sport ? bright : black); }
+    for (const p of [nose, tail]) { strip(p, sec, brick ? alu : rib); if (brick) strip(p, [[0.1, 0.52], [0.118, 0.515], [0.118, 0.455], [0.1, 0.45]], rib); else strip(p, [[0.086, 0.51], [0.093, 0.506], [0.094, 0.494], [0.088, 0.49]], sport || long ? bright : black); }
     if (!brick) strip(nose, [[0, 0.4], [0.01, 0.335], [0.014, 0.26], [0.03, 0.205], [0.025, 0.185], [-0.02, 0.18]], rib); // the air dam
     for (const k of [-1, 1]) {
       if (sport) for (const [y, h] of [[0.52, 0.032], [0.468, 0.012]]) strip(along(k, S0, S1, y), [[0, y + h / 2], [0.005, y + h / 2], [0.005, y - h / 2], [0, y - h / 2]], mat(def.stripe, { roughness: 0.3, metalness: 0.4, shine: true })); // silver stripes
       else { const y = 0.52; for (const [a, b] of [[S0, S1], [F, fz(y) - 0.2], [rz(y) + 0.2, -B]]) if (b - a > 0.1) strip(along(k, a, b, y), [[0, y + 0.03], [0.014, y + 0.027], [0.02, y + 0.012], [0.02, y - 0.012], [0.014, y - 0.027], [0, y - 0.03]], rib); }
-      strip(along(k, S0, S1, 0.35), [[-0.01, 0.34], [0.006, 0.33], [0.014, 0.25], [-0.04, 0.2]], brick ? coat : rib);
+      strip(along(k, S0, S1, 0.35), [[-0.01, 0.34], [0.006, 0.33], [0.014, 0.25], [-0.04, 0.2]], brick || long ? coat : rib);
     }
     const c = X * (hatch ? 0.965 : 0.96);
+    if (small) lampM.color.set(0xffd21f); // yellow glass
     if (!wedge) { // (the wedge has pop-up lights, from makeCar())
     // the lamps: big and upright, an amber turn signal round the corner
-    const lo = brick ? 0.605 : 0.588, hi = brick ? 0.785 : 0.722, a = brick ? 0.42 : 0.4, e = fz(0.65);
+    const lo = brick ? 0.605 : long ? 0.6 : 0.588, hi = brick ? 0.785 : long ? 0.765 : small ? 0.74 : 0.722, a = brick ? 0.42 : 0.4, e = fz(0.65);
     const L = N([[a, hi], [0.725, hi], [0.725, lo], [a, lo]]), A = N([[0.745, hi], [0.745, lo]]).concat([[c, e - 0.2, lo + 0.012], [c, e - 0.2, hi - 0.006]]);
-    part("lampRim", 0.3, swell(L, 0.012), brick ? bright : black, { ...o, lift: 0.008, round: 0.05 }); part("lamp", 0.3, L, lampHouse("square"), { ...o, lift: 0.016, round: 0.05 });
+    part("lampRim", 0.3, swell(L, 0.012), brick ? bright : black, { ...o, lift: 0.008, round: 0.05 }); part("lamp", 0.3, L, small ? lampM : lampHouse("square"), { ...o, lift: 0.016, round: 0.05 });
     part("beam", 0.3, N([[a + 0.02, hi - 0.018], [0.705, hi - 0.018], [0.705, lo + 0.018], [a + 0.02, lo + 0.018]]), lampM, { ...o, lift: 0.022, round: 0.1 });
     part("turn0", 0.72, swell(A, 0.01), black, { ...o, lift: 0.007, round: 0.05 }); part("turn", 0.72, A, orange, { ...o, lift: 0.015, round: 0.05 });
     }
     if (brick) { // a tall square grille in a chrome frame
       part("frame", 0, mirrored(N([[0.385, 0.8], [0.385, 0.592]])), bright, { neat: 1, lift: 0.024, round: 0.03 }); part("grille", 0, mirrored(N([[0.362, 0.78], [0.362, 0.612]])), mat(0xffffff, { map: lampPicture("grid"), roughness: 0.3, metalness: 0.4, shine: true }), { neat: 1, lift: 0.032, round: 0.02 });
+    } else if (long) { // a wide, flat one of black squares in a chrome frame, up to the lamps; two oblong fog lamps in the air dam
+      part("frame", 0, mirrored(N([[0.38, 0.81], [0.38, 0.588]])), bright, { neat: 1, lift: 0.024, round: 0.03 }); part("grille", 0, mirrored(N([[0.364, 0.795], [0.364, 0.603]])), mat(0x74797e, { map: lampPicture("grid"), roughness: 0.5, shine: true }), { neat: 1, lift: 0.032, round: 0.02 });
+      const G = N([[0.46, 0.335], [0.66, 0.335], [0.66, 0.255], [0.46, 0.255]]); part("fog0", 0.2, swell(G, 0.012), black, { ...o, lift: 0.034, round: 0.08 }); part("fog", 0.2, G, lampHouse("clear"), { ...o, lift: 0.042, round: 0.08 });
+    } else if (small) { // a wide black one of level slats from lamp to lamp, rows of slits in the bonnet, and two stripes along the waist and up the rear pillar
+      part("frame", 0, mirrored(N([[0.385, 0.752], [0.385, 0.583]])), rib, { neat: 1, lift: 0.02, round: 0.03 }); part("grille", 0, mirrored(N([[0.37, 0.74], [0.37, 0.597]])), mat(0x8d9298, { map: lampPicture("louvre"), roughness: 0.5, shine: true }), { neat: 1, lift: 0.028, round: 0.02 });
+      const slit = (x, z) => { const p = shape(x, topAt(z), z), g = box(0.17, 0.014, 0.035, rib, p[0], p[1] + 0.006, z); g.rotation.x = 0.35; };
+      for (const x of [-0.5, -0.19, 0.19, 0.5]) for (let i = 0; i < 6; i++) slit(x, 1.62 - i * 0.075);
+      const blue = mat(0x1f6fc4, { roughness: 0.35, shine: true }), yellow = mat(def.stripe, { roughness: 0.35, shine: true });
+      for (const [n, m, d] of [["Y", yellow, 0], ["B", blue, 0.034]]) {
+        const L = [[1.9, 0.735], [0.9, 0.85], [0, 0.88], [-1.5, 0.915], [-1.95, 0.905]], up = L.map(([z, y]) => [X, z, y - d]), low = L.map(([z, y]) => [X, z, y - d - 0.03]).reverse();
+        part("stripe" + n, Math.PI / 2, up.concat(low), m, { ...o, lift: 0.006, round: 0.01 });
+        for (const k of [-1, 1]) { const at = (z, y) => [k * (gx(y) + 0.012), y, z]; beam(m, ...at(-1.3 - d * 1.3, 0.985), ...at(-0.87 - d * 1.3, 1.33), 0.03); }
+      }
+      for (const k of [-1, 1]) { // behind the stripes the pillar is black, as the tailgate
+        const Q = [[-1.33, 0.98], [-0.9, 1.325], [-0.98, 1.325], [-1.9, 0.98]].map(([z, y]) => [k * (gx(y) + 0.007), y, z]), I = k > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3], g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(I.flatMap((i) => Q[i]), 3)); g.computeVertexNormals(); own(g, coat);
+        const at = (y) => [k * (gx(y) + 0.004), y + 0.006, profileZ(cab, y, false) - 0.006]; beam(coat, ...at(0.985), ...at(1.335), 0.05);
+      }
     } else if (wedge) { // only a low slot under the edge of the bonnet, with a turn signal running round each corner
       const e2 = fz(0.6);
       part("slot", 0, mirrored(N([[0.44, 0.632], [0.44, 0.578]])), black, { neat: 1, lift: 0.008, round: 0.03 }); part("slotS", 0, mirrored(N([[0.425, 0.624], [0.425, 0.586]])), mat(0xffffff, { map: lampPicture("louvre"), roughness: 0.4 }), { neat: 1, lift: 0.014, round: 0.03 });
@@ -3148,15 +3275,25 @@ function oldKit(q) {
       gate(0.975, 1.4, 0.075, 1.345);
       part("grip", Math.PI, mirrored(T([[0.3, 0.845], [0.3, 0.825]])), bright, { neat: 1, lift: 0.02, round: 0.1 }); plate(0.725, rz(0.72) - 0.016, -1);
       beam(black, 0.02, 1.0, rz(0.9) - 0.03, 0.42, 1.045, rz(0.9) - 0.012, 0.014); // the rear wiper
+    } else if (long) {
+      // big square tail lights round the corners: red above, below it amber outside and clear inside; the plate between
+      // them in the boot lid, whose edges you see, and over it a rear window that stands nearly upright
+      const y1 = 0.59, y2 = 0.835, ym = 0.71, a2 = 0.43, T0 = T([[a2, y1], [a2, y2]]).concat([[c, E + 0.2, y2], [c, E + 0.2, y1]]), row = (n, x1, x2, u, v, m) => part(n, 2.62, x2 ? T([[x1, u], [x1, v], [x2, v], [x2, u]]) : T([[x1, u], [x1, v]]).concat([[c, E + 0.185, v], [c, E + 0.185, u]]), m, { ...o, lift: 0.022, round: 0.04 });
+      part("tail0", 2.62, swell(T0, 0.012), black, { ...o, lift: 0.01, round: 0.04 });
+      row("tail", a2 + 0.012, 0, ym + 0.006, y2 - 0.008, tailM); row("tailA", 0.64, 0, y1 + 0.008, ym - 0.006, orange); row("tailW", a2 + 0.012, 0.625, y1 + 0.008, ym - 0.006, clear);
+      part("lid", Math.PI, mirrored(T([[0.415, 0.935], [0.415, 0.6]])), black, { neat: 1, lift: 0.004, round: 0.03, hole: mirrored(T([[0.408, 0.93], [0.408, 0.607]])) });
+      part("grip", Math.PI, mirrored(T([[0.3, 0.8], [0.3, 0.782]])), bright, { neat: 1, lift: 0.02, round: 0.1 }); plate(0.69, rz(0.69) - 0.018, -1);
+      gate(0.965, 1.375, 0.035, 1.335, black, false, 0.08);
     } else {
       // wide tail lights in a dark panel round the corners: red below, amber and clear above it
       const y1 = 0.6, y2 = sport ? 0.75 : wedge ? 0.755 : 0.785, ym = y1 + (y2 - y1) * 0.5, a2 = sport ? 0.42 : wedge ? 0.34 : 0.38, T0 = T([[a2, y1], [a2, y2]]).concat([[c, E + 0.17, y2], [c, E + 0.17, y1]]), row = (n, x1, x2, u, v, m) => part(n, 2.62, x2 ? T([[x1, u], [x1, v], [x2, v], [x2, u]]) : T([[x1, u], [x1, v]]).concat([[c, E + 0.155, v], [c, E + 0.155, u]]), m, { ...o, lift: 0.022, round: 0.05 });
       part("tail0", 2.62, swell(T0, 0.012), black, { ...o, lift: 0.01, round: 0.04 });
-      row("tail", a2 + 0.012, 0, y1 + 0.008, ym - 0.006, tailM); row("tailA", 0.6, 0, ym + 0.006, y2 - 0.008, orange); row("tailW", a2 + 0.012, 0.585, ym + 0.006, y2 - 0.008, clear);
+      if (small) { row("tail", 0.475, 0.655, y1 + 0.008, y2 - 0.008, tailM); row("tailA", 0.665, 0, y1 + 0.008, y2 - 0.008, orange); row("tailW", a2 + 0.012, 0.465, y1 + 0.008, y2 - 0.008, clear); } // side by side: clear, red, amber round the corner
+      else { row("tail", a2 + 0.012, 0, y1 + 0.008, ym - 0.006, tailM); row("tailA", 0.6, 0, ym + 0.006, y2 - 0.008, orange); row("tailW", a2 + 0.012, 0.585, ym + 0.006, y2 - 0.008, clear); }
       part("panel", Math.PI, mirrored(T([[a2 - 0.02, y2], [a2 - 0.02, y1]])), hatch || wedge ? black : coat, { neat: 1, lift: 0.006, round: 0.03 }); plate((y1 + y2) / 2, rz(0.7) - 0.018, -1);
       // the tailgate: painted round its window, with a spoiler at the window's foot
-      if (wedge) gate(0.93, 1.23, 0.03, 1.21); else gate(1.02, 1.325, 0.08, 1.3);
-      if (!wedge) {
+      if (wedge) gate(0.93, 1.23, 0.03, 1.21); else if (small) gate(0.985, 1.345, 0.05, 1.3, black, false, 0.085); else gate(1.02, 1.325, 0.08, 1.3);
+      if (!wedge && !small) {
       const zs = hatch ? -1.62 : -1.86, y = profileTop(cab, zs) + 0.02, W2 = hatch ? 1.36 : 1.24, len = hatch ? 0.36 : 0.24;
       const wing = panelGeo([[zs + 0.1, y - 0.005], [zs, y + 0.03], [zs - len * 0.7, y + 0.05], [zs - len, y + 0.075], [zs - len - 0.012, y + 0.055], [zs - len * 0.7, y + 0.005], [zs, y - 0.03]], W2, 0.01, 2, (x, yy, z) => { const u = Math.abs(x) / (W2 / 2); return [x, yy - 0.05 * u ** 5, z + (hatch ? 0.2 : 0.09) * u ** 4]; }, 0.12); own(wing, hatch ? rib : coat);
       }
@@ -3171,6 +3308,15 @@ function oldKit(q) {
     const mz = cab[0][0] - (early ? 0.2 : 0.3), mx = halfAt(belt) + (early ? 0.06 : 0.09), my = belt + 0.11, cap = early ? add(ball(0.07, 0.055, 0.035, 0, 0, 0, 20), chrome, k * mx, my, mz) : add(roundBox(0.19, 0.115, 0.09, 0.03), rib, k * mx, my, mz); cap.rotation.y = k * -0.2;
     if (early) beam(chrome, k * (mx - 0.08), belt + 0.02, mz + 0.02, k * mx, my - 0.03, mz, 0.014); else { box(0.12, 0.04, 0.07, black, k * (mx - 0.07), my - 0.06, mz); const gl = box(0.16, 0.085, 0.01, mat(0x9fb0bb, { roughness: 0.04, metalness: 0.9, shine: true }), k * (mx - 0.01), my, mz - 0.045); gl.rotation.y = k * -0.2; }
     for (const z of P.doors === 4 ? [doorR, doorE + 0.13] : [doorR]) { const hx = shape(X, hy, z + 0.15)[0]; if (!early) box(0.012, 0.045, 0.17, black, k * (hx + 0.002), hy, z + 0.15); box(0.024, 0.02, 0.14, early || brick ? chrome : rib, k * (hx + 0.014), hy + 0.004, z + 0.15); }
+  }
+
+  if (van) { // a roof rack with a ladder and three milk churns
+    const y = profileTop(cab, -1) + 0.13, w = gx(1.45) - 0.05, steel = mat(0xb4bbc0, { roughness: 0.35, metalness: 0.6, shine: true }), wood = mat(0xb98a4e, { roughness: 0.8 }), load = new THREE.Group(), put = (g, m, x, yy, z) => { const e = new THREE.Mesh(g, m); e.position.set(x, yy, z); e.castShadow = true; load.add(e); return e; };
+    for (const k of [-1, 1]) { put(roundBox(0.03, 0.03, 1.72, 0.01), rib, k * w, y, -0.98); for (const z of [-0.2, -1.0, -1.76]) put(roundBox(0.035, 0.14, 0.05, 0.01), rib, k * w, y - 0.06, z); }
+    for (let i = 0; i < 6; i++) put(roundBox(w * 2, 0.02, 0.05, 0.008), rib, 0, y, -0.2 - i * 0.312);
+    for (const x of [-0.42, -0.1]) put(roundBox(0.03, 0.06, 2.3, 0.01), wood, x, y + 0.045, -0.95); for (let i = 0; i < 8; i++) put(roundBox(0.32, 0.025, 0.03, 0.008), wood, -0.26, y + 0.045, 0.06 - i * 0.29);
+    for (const z of [-0.6, -0.92, -1.24]) { put(new THREE.LatheGeometry([[0.001, 0], [0.13, 0], [0.135, 0.03], [0.135, 0.28], [0.08, 0.36], [0.08, 0.41], [0.1, 0.42], [0.1, 0.45], [0.001, 0.47]].map((v) => new THREE.Vector2(...v)), 20), steel, 0.3, y + 0.012, z); }
+    fuse(load); body.add(load); for (const e of load.children.slice()) body.add(e); body.remove(load); // a mesh per material
   }
 
   if (brick) {
@@ -3476,7 +3622,7 @@ function makeCar(def, label, extraljus = false) {
   const smooth = (v) => Math.max(0, Math.min(1, v));
   // seen from above the nose and tail are rounded: bend(x, z) is how far a point at x lies back from the middle's end
   const half = Math.max(...P.body.map((q) => Math.abs(q[0]))), nose = round ? 0.15 : 0.085;
-  const bend = (x, z) => -Math.sign(z) * nose * Math.min(1.2, Math.abs(x) / (def.wid / 2)) ** 2.6 * smooth((Math.abs(z) / half - 0.62) / 0.38) * (z < 0 && !round ? 0.45 : 1);
+  const bend = (x, z) => -Math.sign(z) * nose * Math.min(1.2, Math.abs(x) / (def.wid / 2)) ** 2.6 * smooth((Math.abs(z) / half - 0.62) / 0.38) * (z < 0 && (!round || kit === "van") ? 0.45 : 1);
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z + bend(x, z)); o.castShadow = true; body.add(o); return o; };
   // small parts have rounded edges; a wide one at the nose or the tail (a bumper, a grille) follows the bend
   const box = (w, h, l, m, x, y, z) => {
@@ -3490,20 +3636,20 @@ function makeCar(def, label, extraljus = false) {
   // the paint, with the shut lines of the doors, bonnet and boot drawn in it (LK_PAINT in look.js)
   const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = P.door ? P.door[0] : Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = P.door ? P.door[1] : four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16), doorE = P.wr + R * 0.45;
   const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
-    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - 0.22) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) } } });
+    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) } } });
   const paint = lacquer(def.col, true), roofM = lacquer(def.roof);
 
   // the body: the profile, with the floor and the wheel arches added underneath
   const out = softOutline(P.body, round ? 0.16 : 0.07), yb = P.body[P.body.length - 1][1], rear = out.pop();
   const floor = [rear];
   for (const wz of [P.wr, P.wf]) {
-    const ar = R + 0.08, ah = Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.1));
+    const ar = R + 0.08, ah = P.spats || Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.1));
     floor.push([wz - ar, yb], [wz - ar, R]);
     for (let k = 1; k < 14; k++) { const a = Math.PI - k * Math.PI / 14; floor.push([wz + Math.cos(a) * ar, R + Math.sin(a) * ah]); }
     floor.push([wz + ar, R], [wz + ar, yb]);
   }
   const bodyPts = out.concat(floor);
-  const darkAt = (y, z) => y <= yb + 0.03 || [P.wf, P.wr].some((wz) => { const ar = R + 0.084, ah = Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
+  const darkAt = (y, z) => y <= yb + 0.03 || [P.wf, P.wr].some((wz) => { const ar = R + 0.084, ah = P.spats || Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
   const bodyTop = Math.max(...P.body.map((q) => q[1]));
   const bodyPinch = (y) => (round ? 0.1 : 0.045) * smooth((y - 0.6) / (bodyTop - 0.6)) ** 2 + (round ? 0.07 : 0.05) * smooth((0.56 - y) / 0.3) ** 1.6;
   const bev = round ? 0.09 : 0.05; // the rounded edge stands this far outside the profile
@@ -3515,10 +3661,15 @@ function makeCar(def, label, extraljus = false) {
       x *= 1 + 0.05 * (hump(z - P.wf, 0.55) + hump(z - P.wr, 0.6)) * smooth((1.0 - y) / 0.2);
       y += smooth((y - 0.6) / 0.15) * (0.055 * hump(side - 0.36, 0.09) - 0.02 * hump(side - 0.21, 0.07)) * smooth((z - 0.55) / 0.5);
     }
+    if (P.prow) { // wings that stand free, as until the fifties: up to their back (over) the body is as wide as the car, above it narrow: a bonnet like a ship's bow, doors a little further in than the wings
+      const hill = (w, up, front, rear) => { const d = z - w; return 0.3 + (up - 0.3) * Math.max(0, 1 - (Math.abs(d) / (d > 0 ? front : rear)) ** 2.6) ** 1.6; };
+      const over = Math.max(hill(P.wf, 0.86, 1.4, 1.12), hill(P.wr, 0.84, 0.95, 1.4)), f = smooth((z - 0.7) / 1.35), b = smooth((-0.85 - z) / 1.2), in2 = 0.93 - 0.5 * f - (0.93 - P.prow) * b, k = smooth((y - over) / 0.17);
+      x *= 1 + (in2 - 1) * k * k * (3 - 2 * k);
+    }
     if (P.fins) y += P.fins * Math.exp(-(((Math.abs(x) / Wd - 0.43) / 0.1) ** 2)) * smooth((y - 0.72) / 0.12) * smooth((-0.9 - z) / 1.1); // tail fins: the rear wings rise towards their end
     return [x * (1 - bodyPinch(y)) * (1 - (round ? 0.09 : z < 0 ? 0.015 : 0.045) * end ** 2), y + (y > 0.6 ? 0.025 * (1 - u * u) * smooth((y - 0.6) / 0.2) : 0), z + bend(x, z) * (now ? 1 : smooth((y - 0.2) / 0.15))];
   };
-  const foot2 = P.clad === 2, dim = [], bodyM = foot2 ? lacquer(def.col, true) : paint, bodyG = panelGeo(bodyPts, Wd, bev, round ? 5 : 3, (x, y, z) => { if (foot2) dim.push(darkAt(y, z)); return shape(x, y, z); }, P.fins ? 0.21 : undefined);
+  const foot2 = P.clad === 2, dim = [], bodyM = foot2 ? lacquer(def.col, true) : paint, bodyG = panelGeo(bodyPts, Wd, bev, round ? 5 : 3, (x, y, z) => { if (foot2) dim.push(darkAt(y, z)); return shape(x, y, z); }, P.fins ? 0.21 : undefined, P.prow ? 0.075 : 0);
   if (foot2) { // its wheel arches' insides and its floor in the bumpers' dark plastic (three points at a time: a triangle)
     const c = new Float32Array(dim.length * 3); for (let i = 0; i < dim.length; i++) { const t0 = i - i % 3, v = dim[t0] && dim[t0 + 1] && dim[t0 + 2] ? 0.022 : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; }
     bodyG.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); bodyM.vertexColors = true;
@@ -3571,7 +3722,7 @@ function makeCar(def, label, extraljus = false) {
   }
   for (const k of [-1, 1]) {
     if (sides) { // the edges where the panel meets the windscreen and the roof, and the black posts between the windows
-      for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; if (kit === "lynx" || kit === "wedge" ? z2 < -0.5 : now && !P.old && z1 < 0 && y2 < roofY - 0.16) break; /* the tail lights, or the painted edge of a tailgate */ beam(roofM, k * (gx(y1) - 0.012), y1, z1, k * (gx(y2) - 0.012), y2, z2, 0.04); }
+      for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; if (kit === "lynx" || kit === "wedge" ? z2 < -0.5 : kit === "van" ? z2 < -1.9 : now && !P.old && z1 < 0 && y2 < roofY - 0.16) break; /* the tail lights, or the painted edge of a tailgate */ { const d = kit === "frog" ? 0.022 : 0.012; beam(roofM, k * (gx(y1) - d), y1, z1, k * (gx(y2) - d), y2, z2, 0.04); } }
       if (P.win) { const lo = Math.min(...P.win.map((q) => q[1])) - 0.01; for (const [bz, w, lean] of P.posts) { const in2 = now && !P.old, e = in2 ? w / 2 : 0, y = profileTop(P.win.slice().sort((a, b) => b[0] - a[0]).filter((q) => q[1] > lo + 0.1), bz + (in2 ? lean || 0 : 0)) + 0.01 - e, d = in2 ? w / 2 - 0.016 : 0.004; beam(dark ? black : roofM, k * (gx(lo) - d), lo + e, bz, k * (gx(y) - d), y, bz + (lean || 0), w); } /* on a car of today flat in the frame of the windows */ }
       continue;
     }
@@ -3975,7 +4126,7 @@ function makeCar(def, label, extraljus = false) {
   // the wipers, at rest along the foot of the windscreen
   if (!kit) { const [z1, y1] = cab[0], [z2, y2] = cab[1], n = 0.06 / Math.hypot(z1 - z2, y2 - y1); for (const x of [-0.42, 0.18]) beam(black, x + 0.5, y1 + (y2 - y1) * n + 0.035, z1 + (z2 - z1) * n + 0.02, x, y1 + (y2 - y1) * n * 3 + 0.03, z1 + (z2 - z1) * n * 3 + 0.02, 0.016); }
   const real = kit || P.cabin, seatZ = top[0][0] - (real ? (open ? 0.42 : 0.5) : 0.45), headY = real ? Math.min(belt + (open ? 0.29 : 0.24), open ? 9 : roofY - 0.19) : open ? belt + 0.42 : belt + (profileTop(cab, seatZ) - belt) * 0.55;
-  [[-0.34, 0xf4f1ea], [0.34, 0xfecc02]].forEach(([x, c]) => {
+  if (!def.parked) [[-0.34, 0xf4f1ea], [0.34, 0xfecc02]].forEach(([x, c]) => { // (nobody sits in a parked one: js/homes.js)
     add(new THREE.SphereGeometry(0.165, 20, 14), mat(c, { roughness: 0.2, shine: true }), x, headY, seatZ);
     add(new THREE.SphereGeometry(0.169, 16, 6, 0.42, Math.PI - 0.84, 1.18, 0.62), black, x, headY, seatZ); // the visor
     if (real) return; // on real seats, from kitCabin()
@@ -3988,7 +4139,7 @@ function makeCar(def, label, extraljus = false) {
   c.fillStyle = "#fff"; c.beginPath(); c.arc(32, 32, 30, 0, 7); c.fill();
   c.fillStyle = "#111"; c.font = "800 34px Rubik, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(def.num, 32, 34);
   const nm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true });
-  [-1, 1].forEach((k) => { const ny = kit === "mid" ? 0.56 : kit === "owl" ? 0.635 : kit ? 0.775 : Math.max(0.74, belt - 0.24), nw = kit ? 0.31 : 0.42, p = new THREE.Mesh(new THREE.PlaneGeometry(nw, nw), nm); p.position.set(k * (halfAt(ny) + (P.old ? 0.03 : 0.02)), ny, doorZ + (kit === "wagon" ? 0.13 : 0)); p.rotation.y = k * Math.PI / 2; body.add(p); });
+  [-1, 1].forEach((k) => { const ny = kit === "mid" ? 0.56 : kit === "owl" ? 0.635 : kit ? 0.775 : Math.max(0.74, belt - 0.24), nw = kit ? 0.31 : 0.42, p = new THREE.Mesh(new THREE.PlaneGeometry(nw, nw), nm); p.position.set(k * (P.prow ? shape(Wd / 2, ny, doorZ)[0] + 0.02 : halfAt(ny) + (P.old ? 0.03 : 0.02)), ny, doorZ + (kit === "wagon" ? 0.13 : 0)); p.rotation.y = k * Math.PI / 2; body.add(p); });
   // extras, as whole words (lights is not lights2, lip is not bootlip, spoiler is not roofspoiler): rally lamps, roof rack,
   // mud flaps, rally wing, roof wing, roof spoiler, spoiler, boot wing
   const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
@@ -4150,7 +4301,7 @@ function ringWalk(cx, cz, R, v, a, o = {}) {
     if (p.dog) { const d = p.dog, s = Math.sin(p.face), c = Math.cos(p.face), x = p.x + s * 0.9 - c * 0.45, z = p.z + c * 0.9 + s * 0.45; d.g.position.set(x, groundY(x, z), z); d.g.rotation.y = p.face; d.legs.forEach((l, i) => (l.rotation.x = Math.min(1, sp / 0.5) * 0.45 * Math.sin(q * R * 6 + (i === 0 || i === 3 ? 0 : Math.PI)))); }
   };
 }
-function moveFolk(p, now) { p.go(now, p); if (p.o) { p.o.x = p.x; p.o.z = p.z; } }
+function moveFolk(p, now, cx, cz) { p.go(now, p, cx, cz); if (p.o) { p.o.x = p.x; p.o.z = p.z; } }
 const CAR_SHADE = 0.42, PEOPLE_FAR = 330; // a part of a car smaller than this (radius, m) throws no shadow; how far away the crowds are drawn
 // the spectators: right arm waving now and then, and when a car comes close both arms up and a little hop
 function posePeople(t, cx, cz) {
@@ -4163,17 +4314,17 @@ function posePeople(t, cx, cz) {
   L.list.forEach((p, i) => {
     const d = Math.hypot(p.x - cx, p.z - cz), quiet = p.go || p.calm, cheer = quiet ? 0 : Math.max(0, Math.min(1, (55 - d) / 20));
     const go = p.go && Math.hypot(p.x - px, p.z - pz) < 200;
-    if (go) { moveFolk(p, now); walked = true; }
+    if (go) { moveFolk(p, now, cx, cz); walked = true; }
     const hop = (p.hop = go ? p.lift : cheer * Math.max(0, Math.sin(t * 9 + p.ph)) * 0.22);
     // those with something else to do (on the market, on the ice, in the field) wave with one arm as you pass, if at all
-    const idle = p.arms ? p.arms : quiet ? (p.wave && d < 50 && p.calm ? 2.6 + 0.35 * Math.sin(t * 6 + p.ph) : 0.12) : p.flag ? 2.7 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
+    const idle = p.arms ? p.arms : quiet ? (!p.tool && (p.greet ? d < 80 : p.wave && d < 50) && p.calm ? 2.6 + 0.35 * Math.sin(t * 6 + p.ph) : 0.12) : p.flag ? 2.7 : p.wave && Math.sin(t * 0.4 + p.ph) > 0.2 ? 2.6 + 0.35 * Math.sin(t * 5 + p.ph) : 0.12;
     const right = (p.right = idle + (2.75 + 0.35 * Math.sin(t * 11 + p.ph) - idle) * cheer);
     const left = (p.left = (p.arms || 0.12) + (2.75 + 0.35 * Math.sin(t * 11 + p.ph + 1.3) - 0.12) * cheer);
     const put = (m, y, sy, s) => { dummy.position.set(p.x, y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.set(s, sy, s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
     const hopping = hop > 0 || p.hopped || go;
     if (!L.legs) {
       const f = p.fig; f.m.geometry.attributes.iPose.setXYZ(f.j, left - 0.12, right - 0.12, hop / f.size);
-      if (go) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(f.size); dummy.updateMatrix(); f.m.setMatrixAt(f.j, dummy.matrix); f.m.geometry.attributes.iStep.setX(f.j, p.swing); }
+      if (go) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(f.size); dummy.updateMatrix(); f.m.setMatrixAt(f.j, dummy.matrix); f.m.geometry.attributes.iStep.setX(f.j, p.swing); f.m.geometry.attributes.iReach.setX(f.j, p.reach || 0); }
       if (hopping) { const s = T.winter ? 1.06 : 0.001, [hx, hy, hz] = f.top, c = Math.cos(p.face), n = Math.sin(p.face); put(L.hats, p.y + (hy + 0.015) * f.size + hop, s, s); L.hats.instanceMatrix.array[i * 16 + 12] += (hx * c + hz * n) * f.size; L.hats.instanceMatrix.array[i * 16 + 14] += (hz * c - hx * n) * f.size; }
     } else {
       const sx = Math.cos(p.face), sz = -Math.sin(p.face), sy = p.y + 1.5 * p.h + hop;
@@ -4188,7 +4339,7 @@ function posePeople(t, cx, cz) {
     }
     if (hopping) { p.hopped = hop > 0; moved = true; if (p.g) p.g.position.y = p.y + hop; }
   });
-  if (L.legs) L.arms.instanceMatrix.needsUpdate = true; else for (const m of L.figures) { m.geometry.attributes.iPose.needsUpdate = true; if (walked) m.instanceMatrix.needsUpdate = m.geometry.attributes.iStep.needsUpdate = true; }
+  if (L.legs) L.arms.instanceMatrix.needsUpdate = true; else for (const m of L.figures) { m.geometry.attributes.iPose.needsUpdate = true; if (walked) m.instanceMatrix.needsUpdate = m.geometry.attributes.iStep.needsUpdate = m.geometry.attributes.iReach.needsUpdate = true; }
   if (moved) (L.legs ? [L.legs, L.torso, L.heads, L.hats] : [L.hats]).forEach((m) => (m.instanceMatrix.needsUpdate = true));
 }
 
@@ -4312,7 +4463,7 @@ function buildBirdsAndClouds(add) {
     }
   }
   const n = Math.round((T.clouds || 0) * [14, 22, 32][q]);
-  const col = T.stars ? 0x39425a : T.overcast ? 0x7d8c99 : T.lamps ? 0xf3b796 : T.winter ? 0xe6eaf0 : 0xffffff;
+  const col = T.cloudCol || (T.stars ? 0x39425a : T.overcast ? 0x7d8c99 : T.lamps ? 0xf3b796 : T.winter ? 0xe6eaf0 : 0xffffff);
   const kinds = cloudSprites().map((map) => new THREE.SpriteMaterial({ map, color: col, fog: false, transparent: true, depthWrite: false, opacity: T.stars ? 0.55 : T.overcast ? 0.8 : 0.95 }));
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(), sc = 90 + Math.random() * 130;
@@ -4357,7 +4508,8 @@ function stepLife(dt, t, cx, cz) {
   posePeople(t, cx, cz);
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
   if (life.dogs.length) stepDogs(t, cx, cz);
-  if (life.homes.length) stepHomes();
+  if (life.homes.length) { stepHomes(); stepPeople(dt, t, cx, cz); }
+  if (life.work.length) stepWork(); // (js/people.js)
   if (life.far.length) stepLived();
   if (life.swim.length) stepSwimmers(Date.now() / 1000);
   for (const fl of life.birds) {
@@ -4391,6 +4543,9 @@ function stepLife(dt, t, cx, cz) {
   if (life.ferry) stepCity(now);
   if (life.tram) stepTram();
   if (life.balloons) stepBalloons(now);
+  if (life.lift) stepLift(now);
+  if (CANAL) stepCanal(canalTime());
+  if (FAIRWAY) stepChannel(chanTime(cx, cz), cx, cz);
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);
   if (life.fires) stepFires(t);
@@ -4433,14 +4588,14 @@ function buildSky() {
   }
   if (!T.stars && !T.overcast) {
     // the sun where the light comes from, low and orange at dusk, with a soft glow round it
-    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(600), dusk = !!T.lamps;
-    const disc = new THREE.Mesh(new THREE.SphereGeometry(dusk ? 20 : 15, 20, 14), new THREE.MeshBasicMaterial({ color: dusk ? 0xffb36b : 0xfff6dc, fog: false }));
+    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(T.cuts ? 860 : 600), dusk = !!T.lamps; // (the midnight sun hangs behind the fells)
+    const disc = new THREE.Mesh(new THREE.SphereGeometry(dusk ? 20 : 15, 20, 14), new THREE.MeshBasicMaterial({ color: T.cuts ? 0xfff3d0 : dusk ? 0xffb36b : 0xfff6dc, fog: false }));
     disc.position.copy(sa); g.add(disc);
     const cv = document.createElement("canvas"); cv.width = cv.height = 64;
     const c = cv.getContext("2d"), gr = c.createRadialGradient(32, 32, 4, 32, 32, 32);
     gr.addColorStop(0, "rgba(255,240,200,0.9)"); gr.addColorStop(1, "rgba(255,240,200,0)"); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: dusk ? 0xffa060 : 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
-    glow.position.copy(sa); glow.scale.setScalar(dusk ? 170 : 120); g.add(glow);
+    glow.position.copy(sa); glow.scale.setScalar(dusk ? 170 : 120); g.add(glow); if (T.cuts) { glow.scale.multiplyScalar(1.4); disc.scale.setScalar(1.3); }
     g.userData.sun = disc;
   }
   g.userData.stars = !!T.stars;

@@ -150,6 +150,11 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   When the growing suite hit the 30-minute limit again, we split it across two GitHub runners (`tests.yml`), each
   with its own failure report. Both shards still run even if one fails. With more levels the slower of the two took
   some 18 minutes, so it became four (`strategy.job-total` gives the count, so changing the matrix is enough).
+  Those four were not equal: `--shard` cuts the list into stretches of files, and over eight runs the second had 60%
+  more work than the first. `tools/test-shard.js` deals the tests out one by one instead, over six runners. The runners
+  themselves still differ: up to twice as fast as each other on the same tests, and no way of sharing evens that out.
+  Running only the tests a change to the game needs is not safe here: the scripts share one scope and build one world.
+  So `tools/test-plan.js` leaves tests out only for what stands apart (documents, the test pages, the Android app).
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.
@@ -233,6 +238,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A page without animation frames never sees `waitForFunction()` again.** Playwright polls on `requestAnimationFrame`,
   which `tools/promo-video.js` switches off, so once the game started in steps (the loading screen) the video could not
   be made any more, and nobody noticed. Pass `{ polling: 100 }` there, and film one scene after changing the start.
+- **Look at the finished file, not at what the script says it made.** The promo video said 2560×1440 and came out at 1280×720: a newer
+  Chromium gives `Page.captureScreenshot` at the layout's size unless the same connection sets the size of the screen. The script now stops
+  when a frame has another size than it should.
 - **A long job freezes the page, whatever lies over it.** A photo over a level that is being built hides the stutter but
   not the dead buttons. As a generator (`worldSteps()`) the same code runs in pieces of some milliseconds; keep `rnd()`'s
   seed between the pieces, and let every event that reads the world finish it first (`needWorld()`).
@@ -304,3 +312,28 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **One material for instances with and without a colour each crashes three.js r128** (`isInterleavedBufferAttribute` of null, only from the
   camera's place where both were drawn). It keeps the shader of the first one. Give every instanced mesh that shares a material colours
   (`setColorAt()`), and single meshes a material of their own.
+- **What stands beside the road needs one list of closed stretches.** Every new thing along the road (a tunnel's cutting, walls of snow, a
+  stream) had to be named in each place that puts down fences, homes, crowds, trees and animals. They now ask `shut` in `buildWorld()`; add to that.
+- **A low sun hangs in front of the fells.** The sun was drawn 600 m away, so at 11° it shone through a mountain behind it. For a sun low
+  enough to touch the land, draw it just within the camera's reach (900 m).
+- **Nothing on the road may make a racer wait.** The canal's lifting bridges first opened by the race clock: the same for everyone, but who came
+  just too late lost half a minute to who was just through. Now they stay down in a race. What moves by the clock may cost a little speed, never a stop.
+- **A new character changes every race, also the rare one.** With bold drivers one in some 80 stayed behind a parked car, and a braking mistake
+  that had always been there showed up: an opponent already going past on one side still crossed over to the other, right in front of it.
+  Five fixed seeds caught one; some 250 random ones, next to the same run on the version before, showed what was new and what was old.
+- **Several screens, one driver.** Opponents in a room are random, so they cannot be worked out on every screen alike. One player drives them and sends
+  metres along the road, not a place in the world: between two messages the others let them roll on along the road, and never through a bend's inside.
+  Who drives must be able to disappear (menu, hidden tab, lost line), so everyone can take over, by an order they all know.
+- **Work out a blow where it was seen.** Your car stands some metres off on another player's screen. So who hits an opponent works out the push and the dent and
+  sends them; the player who drives it only adds them.
+- **A flat side cut into long, thin triangles shows it as soon as it bends.** Halving the longest edges keeps the thin ones thin, and over
+  *Igelkott*'s swelling wings they caught the light as scratches. Cut a side that must bend along a grid (`gridGeo()`), and give slivers
+  their neighbour's direction. And look for a stray black band in the picture: `profileZ()` gives ±1e9 for a height outside the profile.
+- **What moves by the clock and changes the ground must not change what is built.** The icebreaker's channel is water behind the ship and ice
+  before it. A level is built at any moment, so while it is built the whole channel counts as water; else each player's huts and seals
+  would stand somewhere else, and their obstacles' numbers would differ.
+- **The first number from `ownRnd(seed)` is near 0 for every small seed**, so the first pick from a list was the same car on nearly every level. Throw a few away before you pick.
+- **Nothing in the middle of the picture while driving.** The co-driver's card hung under the clock, just where the road ahead is. What you glance at goes to an edge.
+- **Fog belongs to the place, not to the clock.** In a race everyone must see equally far at the same bend, and a test or a replay must find the same
+  fog. So it is a number per road sample, followed by the picture only. The level's own `fog` stays the clearest value, because trees, sea and light are built
+  by it. Everything drawn with `fog: false` (sun, clouds, sky) has to fade along by itself, or it hangs in front of the grey.

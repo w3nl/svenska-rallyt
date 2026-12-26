@@ -17,10 +17,10 @@
 // Between two levels the next one's photo (scenePic()) fades in over the end of the shot, the level is built under it a
 // few milliseconds per picture (introLoads()), and the photo fades into the film again: it never stands still on black.
 const HOME_CARS = {
-  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin"],
-  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver"]
+  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin", "Groda"],
+  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver", "Igelkott", "Grävling", "Vildsvin"]
 };
-const AWAY_CARS = ["Kungsfiskare"]; // built in a town that is no level: never filmed in the two above
+const AWAY_CARS = ["Kungsfiskare", "Hare"]; // built in a town that is no level, or abroad: never filmed in the two above
 const INTRO_SHOTS = [
   { lv: "smaland", at: 0.31, secs: 4.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },
   { lv: "dalarna", at: "bridge", lead: 2.2, secs: 3.8, cam: "front", cars: ["Järv", "Björn"], cap: "intro2" },
@@ -254,10 +254,9 @@ function introFrame(dt, alpha) {
   let near = 0, best = Infinity;
   pose.forEach((p, k) => { const d = Math.hypot(p.x - camera.position.x, p.y - camera.position.y, p.z - camera.position.z); if (d < best) { best = d; near = k; } });
   const c = INTRO.cars[near], p = pose[near], e = c.gr.e;
-  let gear = 1; while (gear < c.gr.g.length && gearRpm(c.gr, gear, p.v) > e.red * 0.9) gear++;
   const toCam = { x: camera.position.x - p.x, z: camera.position.z - p.z }, dl = Math.hypot(toCam.x, toCam.z) || 1;
   const vr = (Math.sin(p.h) * toCam.x + Math.cos(p.h) * toCam.z) / dl * p.v; // towards the camera: higher
-  const rpm = Math.max(e.idle, gearRpm(c.gr, gear, p.v)) * 340 / (340 - Math.max(-60, Math.min(60, vr)));
+  const rpm = roadRevs(c.gr, p.v) * 340 / (340 - Math.max(-60, Math.min(60, vr)));
   const level = Math.max(sh.cam === "drone" || sh.cam === "crane" ? 0.3 : 0.12, Math.min(1, 1.4 - best / 40));
   return { x: cam.fx, y: cam.fy, z: cam.fz, fov: cam.fov, lead: INTRO.cars[0].mesh.group, idx: pose[0].i, eng: e, rpm, load: p.gas ? 0.9 : 0.15, level };
 }

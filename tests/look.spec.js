@@ -131,7 +131,8 @@ test("photo textures and 3D models come in on their own time, and stand where th
   await page.waitForFunction(() => !!figures && !!beasts && surfaceTex.asphalt.photo && foliageTex.spruce.photo);
   expect(await page.evaluate(() => figures.every((f) => figureTex[f.name].image.width > 0))).toBe(true); // no spectator without a picture: it would be invisible
   const r = await page.evaluate(() => {
-    const where = () => JSON.stringify([obstacles.map((o) => [o.kind, o.x, o.z, o.r]), life.people.list.map((p) => [p.x, p.z]), life.animals.map((a) => a.o.r)]);
+    // everybody and everything that moves by the clock at one and the same moment
+    const where = () => { stepWork(1e6); for (const p of life.people.list) if (p.go) moveFolk(p, 1e6); return JSON.stringify([obstacles.map((o) => [o.kind, o.x, o.z, o.r]), life.people.list.map((p) => [p.x, p.z]), life.animals.map((a) => a.o.r)]); };
     const F = figures, B = beasts; stepAnimals(1e6); const now = where();
     figures = beasts = null; buildWorld(level); stepAnimals(1e6); const simple = [where(), !!life.people.legs, life.animals.find((x) => !x.o.m).g.children.some((c) => c.name === "beast")];
     figures = F; beasts = B; buildWorld(level); stepAnimals(1e6);
@@ -193,7 +194,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"]);
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
 });
 
@@ -248,6 +249,46 @@ test("the supercar: a twin-turbo V8 behind two seats, the fastest car, low, with
   expect(r).toEqual({ back: false, others: [true, true, true], tailwing: true, cyl: 8, turbo: true, fastest: true, lowest: true, round: 4, wing: false, spec: "320 km/h · 0-100 in 4.2 s · V8 twin-turbo · 6-speed" });
 });
 
+test("the two round old ones: wings that stand free of a narrow bonnet, a windscreen in two halves, and tougher than other cars", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => ["Igelkott", "Grävling"].map((name) => {
+    const def = CARS.find((c) => c.name === name), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const hit = (from, to, list) => new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize()).intersectObjects(list, false)[0], every = car.body.children.filter((m) => m.isMesh);
+    const wide = (y, z) => { const h = hit([3, y, z], [0, y, z], [car.shell[0]]); return h ? h.point.x : 0; };
+    // straight at the middle of the windscreen: something solid there, and glass beside it
+    const solid = (x, y, z) => { const h = hit([x, y, z], [x, y, 0], every); return !!h && !h.object.material.transparent; };
+    const seen = (x) => [1.22, 1.26, 1.3, 1.34, 1.38, 1.42].filter((y) => !solid(x, y, -5)).length; // how much of the back is window there
+    const size = new THREE.Box3().setFromObject(car.group).getSize(new THREE.Vector3());
+    // the same hit against a wall, with this car and with one as it comes
+    const hurt = (d) => { const was = C; C = d; repairCar(); damage(8, 1, { px: st.x + Math.sin(st.h) * 2, pz: st.z + Math.cos(st.h) * 2, nx: -Math.sin(st.h), nz: -Math.cos(st.h) }, carBody(C)); const f = 1 - carHealth(); C = was; repairCar(); return f; };
+    let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && !p.array.every((v) => Number.isFinite(v) && Math.abs(v) < 4)) ok = false; });
+    return { name, wing: wide(0.82, 1.36), bonnet: wide(0.95, 1.36), post: solid(0, 1.25, 5), glass: !solid(0.25, 1.25, 5), middle: seen(0.2), side: seen(0.5), high: size.y, ok, softer: hurt(def) / hurt({ ...def, soft: 1 }), rack: UPGRADES.rack.fits(def), home: HOME_CARS.goteborg.includes(name) };
+  }));
+  for (const c of r) { expect(c, c.name).toMatchObject({ post: true, glass: true, ok: true, home: true }); expect(c.bonnet).toBeLessThan(c.wing - 0.1); expect(c.softer).toBeLessThan(0.9); }
+  const [round, van] = r;
+  expect(round.side).toBe(0); expect(round.middle).toBeGreaterThan(0); // a small rear window
+  expect(van.side).toBeGreaterThan(3); expect(van.high).toBeGreaterThan(round.high + 0.3); // windows in both rear doors, a load on the roof
+  expect([round.rack, van.rack]).toEqual([true, false]);
+});
+
+test("the first little one: wheels half covered, a rear window like a letterbox, the slowest car, and a two-stroke that smokes blue", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Groda"), car = makeCar(def); car.group.updateMatrixWorld(true);
+    // from the side at a height above the wheel's middle: the body first, not the tyre
+    const covered = (d, c, z) => { const y = d.shape.r + 0.18, h = new THREE.Raycaster(new THREE.Vector3(3, y, z), new THREE.Vector3(-1, 0, 0)).intersectObject(c.group, true).filter((q) => q.object.name !== "under")[0]; return h.object === c.shell[0]; };
+    const other = CARS.find((c) => c.name === "Lodjur"), oc = makeCar(other); oc.group.updateMatrixWorld(true);
+    const every = car.body.children.filter((m) => m.isMesh), glass = (x) => [1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.28].filter((y) => new THREE.Raycaster(new THREE.Vector3(x, y, -5), new THREE.Vector3(0, 0, 1)).intersectObjects(every, false)[0].object.material.transparent).length;
+    // its smoke: blue, from the tail, more under gas; none from another car
+    const real = window.puff, smoke = (d, gas) => { const got = []; window.puff = (x, z, a, colour) => got.push([z, colour]); for (let i = 0; i < 2000; i++) oilSmoke({ x: 0, y: 0, z: 0 }, 0, d, gas, 1 / 60); window.puff = real; return got; };
+    const idle = smoke(def, 0), pull = smoke(def, 1), e = ENGINES[def.engine], c = new THREE.Color(pull[0][1]);
+    setCar(CARS.indexOf(def));
+    return { front: covered(def, car, def.shape.wf), rear: covered(def, car, def.shape.wr), open: covered(other, oc, other.shape.wf), middle: glass(0.2), side: glass(0.52), slowest: CARS.every((q) => q === def || (q.kmh > def.kmh && q.t100 < def.t100)), more: pull.length > idle.length * 2 && idle.length > 0, tail: pull.every(([z]) => z < -1.5), blue: c.b > c.r, none: smoke(other, 1).length, note: engineNote(e, 3000), four: engineNote(ENGINES.i4, 3000), spec: $("spec").textContent };
+  });
+  expect(r).toMatchObject({ front: true, rear: true, open: false, side: 0, slowest: true, more: true, tail: true, blue: true, none: 0, note: 100, four: 100, spec: "105 km/h · 0-100 in 32.0 s · two-cylinder two-stroke · 3-speed" });
+  expect(r.middle).toBeGreaterThan(0);
+});
+
 test("clear tail lights burn red only with the lights on", async ({ page }) => {
   await seed(page);
   const r = await page.evaluate(() => {
@@ -269,7 +310,7 @@ test("the classics' tail lights lie on the body, the heads stay under the roof a
     let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; });
     return { name: def.name, tails: tail.length, near: tail.every(near), heads: heads.length === 2 && heads.every((q) => q.max.y < roof.max.y - 0.01), window: hit.object.material.transparent === true, ok };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort"]);
+  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"]);
   for (const c of r) { expect(c, c.name).toMatchObject({ near: true, heads: true, window: true, ok: true }); expect(c.tails).toBeGreaterThanOrEqual(2); }
 });
 
@@ -302,4 +343,50 @@ test("the game starts with every car as the one you chose last", async ({ page }
   await seed(page);
   // your own car is built before the first level is there
   expect(await page.evaluate(() => { const was = T; T = undefined; const bad = []; for (const c of CARS) try { makeCar(c); } catch (e) { bad.push(c.name + ": " + e.message); } T = was; return bad; })).toEqual([]);
+});
+test("the big saloon: a boot behind an upright rear window, four doors, and a tail that comes round under gas in a bend", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Vildsvin"), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const every = car.body.children.filter((m) => m.isMesh), down = (z) => new THREE.Raycaster(new THREE.Vector3(0.3, 3, z), new THREE.Vector3(0, -1, 0)).intersectObjects(every, false)[0].point.y;
+    const back = [1.05, 1.12, 1.2, 1.29].map((y) => new THREE.Raycaster(new THREE.Vector3(0.2, y, -5), new THREE.Vector3(0, 0, 1)).intersectObjects(every, false)[0]);
+    let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && !p.array.every((v) => Number.isFinite(v) && Math.abs(v) < 4)) ok = false; });
+    // the same bend at the same speed: how far the car slides sideways, with the gas down and without
+    heightAt = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 }); waterAt = () => null; collideStep = () => null;
+    const slip = (slide, gas, steer) => {
+      startRace(true); C = Object.assign({}, def, { slide }); run(200);
+      const s = S[30]; Object.assign(st, { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), vx: s.tx * 20, vz: s.tz * 20, air: 0, steer: 0, w: 0, idx: 30, running: true });
+      let most = 0; for (let i = 0; i < 40; i++) { input.gas = gas; input.steer = steer; input.brake = 0; stepCar(1 / 60); most = Math.max(most, Math.abs(st.vx * Math.cos(st.h) - st.vz * Math.sin(st.h))); } return most;
+    };
+    return { ok, roof: down(-0.5), boot: down(-1.9), glass: back.every((h) => h.object.material.transparent), lean: back[3].point.z - back[0].point.z, doors: def.shape.doors, home: HOME_CARS.goteborg.includes(def.name),
+      gas: slip(def.slide, 1, 1), plain: slip(0, 1, 1), off: slip(def.slide, 0, 1), offPlain: slip(0, 0, 1), straight: slip(def.slide, 1, 0) };
+  });
+  expect(r).toMatchObject({ ok: true, glass: true, doors: 4, home: true });
+  expect(r.roof - r.boot).toBeGreaterThan(0.35); expect(r.lean).toBeLessThan(0.2);
+  expect(r.gas).toBeGreaterThan(r.plain * 1.15); expect(r.off).toBeCloseTo(r.offPlain, 6); expect(r.straight).toBeLessThan(0.1);
+});
+test("the small hatchback with a belt drive: yellow lamps, a sloping tailgate you see through, no gears, and as fast backwards as forwards", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Hare"), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const every = car.body.children.filter((m) => m.isMesh), back = [1.1, 1.17, 1.24].map((y) => new THREE.Raycaster(new THREE.Vector3(0.2, y, -5), new THREE.Vector3(0, 0, 1)).intersectObjects(every, false)[0]);
+    let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && !p.array.every((v) => Number.isFinite(v) && Math.abs(v) < 4)) ok = false; });
+    const fallen = every.filter((m) => { const b = new THREE.Box3().setFromObject(m); return b.max.y < 0.2 && b.max.x - b.min.x > 0.8 && m.name !== "under"; }).length; // nothing lies on the road under it
+    heightAt = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 }); waterAt = () => null; collideStep = () => null;
+    // four seconds of full gas, or of the brake from standstill: the speed, the revs and what the HUD says
+    const go = (name, gas, brake) => {
+      setCar(CARS.findIndex((c) => c.name === name)); startRace(true); run(200);
+      const s = S[30]; Object.assign(st, { x: s.x, z: s.z, h: Math.atan2(s.tx, s.tz), vx: 0, vz: 0, vf: 0, air: 0, steer: 0, w: 0, idx: 30, running: true });
+      const revs = [], gears = new Set(); for (let i = 0; i < 240; i++) { Object.assign(input, { gas, brake, steer: 0, hand: false }); stepCar(1 / 60); driveTrain(1 / 60); revs.push(st.rpm); gears.add(st.gear); }
+      render(1, 1 / 60); return { v: st.vf, revs, gears: gears.size, hud: $("gear").textContent[0], spec: $("spec").textContent };
+    };
+    const f = go("Hare", 1, 0), b = go("Hare", 0, 1), other = go("Varg", 0, 1), red = ENGINES[def.engine].red;
+    const drops = f.revs.slice(30).filter((v, i, a) => i && v < a[i - 1] - 1).length, gr = gearing(def);
+    return { ok, fallen, glass: back.every((h) => h.object.material.transparent), lean: back[2].point.z - back[0].point.z, f: f.v, b: b.v, other: other.v, gears: f.gears, hud: [f.hud, b.hud], spec: f.spec, belt: t("cvt"), drops,
+      early: f.revs[60] / red, late: f.revs[239] / red, top: beltRevs(gr, def.kmh / 3.6, 1) / red, rest: roadRevs(gr, 0), idle: gr.e.idle, away: AWAY_CARS.includes("Hare") };
+  });
+  expect(r).toMatchObject({ ok: true, glass: true, gears: 1, hud: ["D", "R"], drops: 0, away: true, rest: r.idle });
+  expect(r.fallen).toBe(0); expect(r.lean).toBeGreaterThan(0.15); expect(r.spec).toContain(r.belt);
+  expect(r.f).toBeGreaterThan(14); expect(r.b).toBeLessThan(-14); expect(Math.abs(r.f + r.b)).toBeLessThan(0.8); expect(r.other).toBeGreaterThan(-10.5);
+  expect(r.early).toBeGreaterThan(0.7); expect(r.late).toBeLessThan(0.98); expect(r.top).toBeCloseTo(0.97, 2);
 });

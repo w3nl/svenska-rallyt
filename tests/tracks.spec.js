@@ -807,6 +807,150 @@ test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake
   expect(d.near).toBeGreaterThan(2);
 });
 
+test("Riksgränsen: a stage under the midnight sun, between walls of snow, through snow galleries and meltwater to the border", async ({ page }) => {
+  test.setTimeout(150000);
+  await backTo(page, "Riksgränsen");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Middernachtzon tussen metershoge sneeuwmuren"],
+    ["sv", "Midnattssol mellan meterhöga snöväggar"],
+    ["en", "The midnight sun between towering walls of snow"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const sample = (u) => Math.round(u * M), high = (i, k, d = W / 2 + 5) => { const s = S[i]; return groundY(s.x + s.nx * d * k, s.z + s.nz * d * k) - s.y; };
+    const dir = new THREE.Vector3(...T.sunAt).normalize();
+    // what stands beside the road, its corners' distance to the middle
+    const gap = (kinds) => Math.min(...obstacles.filter((o) => kinds.includes(o.kind)).flatMap((o) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    // the floes lie on open water, none against the causeway
+    const m = new THREE.Matrix4(), fl = world.getObjectByName("floes"), all = fl.userData.all || fl.count; let afloat = 0, near = 1e9;
+    for (let i = 0; i < all; i++) { fl.getMatrixAt(i, m); const x = m.elements[12], z = m.elements[14]; if (waterAt(x, z) != null) afloat++; near = Math.min(near, roadDist(x, z)); }
+    // the chairs hang where the clock says, clear of the land
+    const chair = (t) => { stepLift(t); life.lift.chairs.getMatrixAt(3, m); return [m.elements[12], m.elements[13], m.elements[14]]; }, c0 = chair(1000), c1 = chair(1010), c2 = chair(1000);
+    let low = 1e9; for (let t = 0; t < 300; t += 7) { const [x, y, z] = chair(t); low = Math.min(low, y - 2.8 - groundY(x, z)); }
+    return {
+      stage: T.stage, len: T.len, sunNorth: dir.z > 0.9, sunLow: dir.y,
+      cuts: T.cuts.map(([a, b, , h]) => Math.min(...[-1, 1].map((k) => high(sample((a + b) / 2), k)) , ) / h),
+      gallery: T.galleries.map(([a, b, k]) => { const i = sample((a + b) / 2); return [tunnelK[i], high(i, k) > 6, high(i, -k) < 3, darkK[i] < 0.5]; }),
+      post: gap(["post", "house", "rock"]), bank: gap(["snowbank", "wall"]), floes: all, afloat, near,
+      clock: c0.every((v, i) => v === c2[i]), moves: Math.hypot(c1[0] - c0[0], c1[2] - c0[2]), low,
+      missing: ["snowCut", "snowSticks", "gallery", "galleryRoof", "galleryPosts", "melt", "meltFoam", "liftMasts", "liftChairs", "skis", "cairn"].filter((n) => !world.getObjectByName(n)),
+      train: !!life.train && !!RAIL.cross, trees: obstacles.filter((o) => o.kind === "tree" && groundY(o.x, o.z) > T.treeline + 8).length
+    };
+  });
+  expect(r).toMatchObject({ stage: true, sunNorth: true, gallery: [[1, true, true, true], [1, true, true, true]], clock: true, missing: [], train: true, trees: 0 });
+  expect(r.len).toBeGreaterThan(10500);
+  expect(r.sunLow).toBeLessThan(0.25);
+  for (const h of r.cuts) expect(h).toBeGreaterThan(0.75);
+  expect(r.post).toBeGreaterThan(5);
+  expect(r.bank).toBeGreaterThan(6.8);
+  expect(r.floes).toBeGreaterThan(150);
+  expect(r.afloat).toBe(r.floes);
+  expect(r.near).toBeGreaterThan(15);
+  expect(r.moves).toBeGreaterThan(5);
+  expect(r.low).toBeGreaterThan(0.2);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60); windNow = () => ({ x: 0, z: 0, ms: 0 }); life.animals.length = 0;
+    const drive = (n, v) => run(n, () => { const q = S[Math.min(M - 1, st.idx + 6)], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); const now = Math.hypot(st.vx, st.vz); input.gas = now < v ? 1 : 0; input.brake = now > v + 3 ? 1 : 0; });
+    const put = (i, turn, v) => { place(i); st.h = Math.atan2(S[i].tx, S[i].tz) + turn; st.vx = Math.sin(st.h) * v; st.vz = Math.cos(st.h) * v; repairCar(); };
+    // straight at a wall of snow, to both sides: it stops the car beside the road
+    const wall = [-1, 1].map((k) => { put(Math.round(0.527 * M), k * 1.2, 25); let far = 0; run(150, () => { input.steer = 0; input.gas = 1; input.brake = 0; far = Math.max(far, roadDist(st.x, st.z)); }); return far; });
+    // through a snow gallery and between the walls at speed: on the road, whole, the gallery's roof over the camera
+    const way = (a, b, v) => { put(Math.round(a * M), 0, v); const hp = carHealth(); let off = 0; for (let k = 0; k < 60 * 150 && st.idx < b * M; k++) { drive(1, v); off = Math.max(off, roadDist(st.x, st.z)); } return { there: st.idx >= b * M, off, whole: carHealth() === hp }; };
+    const snow = way(0.45, 0.565, 22), pins = way(0.33, 0.435, 11);
+    // through a stream: slower than on the dry road just before it, with a splash
+    const roll = (i) => { put(i, 0, 30); st.fordT = 0; input.gas = input.steer = input.brake = 0; const v = Math.hypot(st.vx, st.vz); let wet = 0; run(30, () => { if (st.fordT > 0) wet++; }); return [v - Math.hypot(st.vx, st.vz), wet]; };
+    const c = meltSpots[4].i, ford = roll(c - 2), dry = roll(c - 40);
+    const jumps = T.jumps.map((u) => { const c = Math.round(u * M); let air = 0; put(c - 25, 0, 30); for (let k = 0; k < 240; k++) { drive(1, 60); if (st.air) air += 1 / 60; } return air > 0.5 && st.idx > c + 10; });
+    input.gas = input.steer = input.brake = 0;
+    return { wall, snow, pins, ford, dry, jumps };
+  });
+  for (const w of d.wall) expect(w).toBeLessThan(9);
+  expect(d).toMatchObject({ snow: { there: true, whole: true }, pins: { there: true, whole: true }, jumps: [true, true] });
+  expect(d.snow.off).toBeLessThan(6);
+  expect(d.pins.off).toBeLessThan(7);
+  expect(d.ford[1]).toBeGreaterThan(0);
+  expect(d.dry[1]).toBe(0);
+  expect(d.ford[0]).toBeGreaterThan(d.dry[0] + 1);
+});
+
+test("Göta kanal: a lap beside a staircase of locks, over lifting bridges and under an aqueduct", async ({ page }) => {
+  test.setTimeout(150000);
+  await backTo(page, "Göta kanal");
+  await trackBuilt(page);
+  for (const [lang, text] of [
+    ["nl", "Langs de sluizentrap, over ophaalbruggen"],
+    ["sv", "Längs slusstrappan, över öppningsbara broar"],
+    ["en", "Up beside the locks, over lifting bridges"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const { cross, lifts, boats, s0, s1, len, gates, rooms } = CANAL, under = cross.find((c) => c.kind === "under");
+    // the water: in the canal, not on its banks, never higher than the banks, and a level lower with every lock
+    let wet = true, dry = true, held = true, falls = true, was = 1e9;
+    for (let s = 20; s < len - 20; s += 7) {
+      const p = canalPos(s), y = canalLevel(s), w = canalHalf(s), at = (d) => [p.x + p.tz * d, p.z - p.tx * d];
+      if (y > was) falls = false; was = y;
+      if (Math.abs(s - under.s) < AQUA + 6 || canalSea(p.x, p.z) > -24) continue; // (nor on the lake's shore)
+      if (Math.abs(canalWater(p.x, p.z) - y) > 1e-9) wet = false;
+      if (cross.some((c) => Math.abs(c.s - s) < 16)) continue;
+      for (const k of [-1, 1]) { const [x, z] = at((w + 2) * k); if (waterAt(x, z) != null) dry = false; if (groundY(x, z) < y - 0.3) held = false; }
+    }
+    // the boats by the clock: always afloat in their own pool, in the menu never through a leaf that is down, in a race never at a bridge
+    const steps = Array.from({ length: 4000 }, (_, i) => i / 4);
+    const pools = boats.every((b) => (b.to < s0 || b.from > s1) && steps.every((q) => { const a = boatAt(b, q).s; return a >= b.from && a <= b.to; }));
+    let crushed = 0, near = 0, blink = 1e9, share = lifts.map(() => 0);
+    lifts.forEach((c, n) => { let since = null; for (const q of steps) {
+      const l = liftAt(c, q); if (l.warn) { share[n] += 1 / steps.length; if (since === null) since = q; } else since = null;
+      if (l.boom > 0.5 && since) blink = Math.min(blink, q - since);
+      for (const b of boats) { const a = boatAt(b, q); if (Math.abs(a.s - c.s) < b.half + 6 && (l.up < 0.9 || l.boom < 1) && Math.abs(a.s - c.s) < b.half) crushed++; const w = boatAt(b, q, true).s; if (Math.abs(w - c.s) < b.half + 8) near++; }
+    } });
+    // what stands beside the road, its corners' distance to the middle (but for the booms across it)
+    const gap = Math.min(...obstacles.filter((o) => ["house", "wall", "post", "tree", "parked", "rail"].includes(o.kind)).flatMap((o) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => {
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), hx = o.hx || o.r, hz = o.hz || o.r; return roadDist(o.x + a * hx * c + b * hz * s, o.z - a * hx * s + b * hz * c);
+    }))));
+    const swim = obstacles.filter((o) => ["tree", "person", "straw", "parked", "elk"].includes(o.kind) && canalD(o.x, o.z) < canalHalf(canalS)).length;
+    // the boat that climbs: from the low water to the high one and back, never faster than a lock fills
+    let lo = 1e9, hi = -1e9, leap = 0, y0 = null; for (let q = 0; q < 2 * LOCK_STAGE * 8; q += 0.1) { stepCanal(q); const y = CANAL.climb.y; lo = Math.min(lo, y); hi = Math.max(hi, y); if (y0 !== null) leap = Math.max(leap, Math.abs(y - y0)); y0 = y; }
+    return { kinds: cross.map((c) => c.kind), clear: under.y - 2 - S[under.i].y, wet, dry, held, falls, drop: CANAL.top - CANAL.low, gates: gates.length, rooms: rooms.length, pools, crushed, near, blink, share, gap, swim, lo, hi, leap, boats: boats.length,
+      flags: life.flags.every((f) => isFinite(f.yaw)), stage: !!T.stage, jumps: T.jumps.length, trees: obstacles.filter((o) => o.kind === "tree" && canalD(o.x, o.z) < 18).length };
+  });
+  expect(r).toMatchObject({ kinds: ["lift", "over", "under", "lift"], wet: true, dry: true, held: true, falls: true, gates: 8, rooms: 7, pools: true, crushed: 0, near: 0, swim: 0, boats: 7, flags: true, stage: false, jumps: 1 });
+  expect(r.clear).toBeGreaterThan(5);           // room for a car with a roof box
+  expect(r.drop).toBeGreaterThan(18);
+  expect(r.blink).toBeGreaterThanOrEqual(2);    // the lamps blink before the booms are down
+  for (const k of r.share) { expect(k).toBeGreaterThan(0.1); expect(k).toBeLessThan(0.35); }
+  expect(r.gap).toBeGreaterThan(5);
+  expect(r.lo).toBeCloseTo(0, 5); expect(r.hi).toBeCloseTo(18.9, 5); expect(r.leap).toBeLessThan(0.15);
+  expect(r.trees).toBeGreaterThan(60);
+  const d = await page.evaluate(() => {
+    startRace(true); run(4 * 60); windNow = () => ({ x: 0, z: 0, ms: 0 });
+    const drive = (secs, v) => run(Math.round(secs * 60), () => { const q = S[(st.idx + 6) % M], e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 3)); const now = Math.hypot(st.vx, st.vz); input.gas = now < v ? 1 : 0; input.brake = now > v + 3 ? 1 : 0; });
+    const put = (i, v) => { place(i); st.vx = S[i].tx * v; st.vz = S[i].tz * v; }, hp = carHealth();
+    // the bridges stay down in a race, whatever the clock says; the first stands open on the grid and is down long before the fastest car could be there
+    const [A, D] = CANAL.lifts, down = (c, from) => { for (let q = from; q < 1000; q += 0.5) { const l = liftAt(c, q, canalShut()); if (l.up || l.boom || l.warn) return false; } return true; };
+    const grid = [liftAt(A, 0, canalShut()).up, down(A, LIFT_DOWN), down(D, LIFT_DOWN)];
+    const best = CARS.reduce((b, c) => (c.t100 < b.t100 ? c : b)), dist = A.a * T.len / M; let v = 0, x = 0, soon = 0; const { a, b } = carEngine(best); while (x < dist) { v += (a - b * v) / 60; x += v / 60; soon += 1 / 60; }
+    const over = CANAL.lifts.map((c) => { put(c.a - 20, 25); drive(4, 25); return st.idx > c.b && !st.sunk && Math.abs(st.y - S[st.idx].y) < 0.3; });
+    // under the aqueduct, past its piers
+    const u = CANAL.cross.find((q) => q.kind === "under").i; put(u - 30, 25); drive(5, 25); const through = { past: st.idx > u + 10, tunnel: tunnelNear(u - 5) }, whole = carHealth() === hp;
+    // off the towpath into the canal, and back on the road
+    const p = canalPos(CANAL.s0 - 120); place(nearest(p.x, p.z, 0, M / 2)); st.x = p.x; st.z = p.z; run(3); const splash = !!st.sunk; run(200);
+    input.gas = input.steer = input.brake = 0;
+    return { grid, soon, over, through, whole, splash, dry: !st.sunk && roadDist(st.x, st.z) < 5, late: LIFT_DOWN };
+  });
+  expect(d).toMatchObject({ grid: [1, true, true], over: [true, true], through: { past: true, tunnel: true }, whole: true, splash: true, dry: true });
+  expect(d.soon).toBeGreaterThan(d.late + 1);
+});
+
 test("Gränna: a summer morning stage from a castle on the hill down to lake Vättern, with balloons and a town of candy canes", async ({ page }) => {
   test.setTimeout(150000);
   await backTo(page, "Gränna");
@@ -891,6 +1035,109 @@ test("Gränna: a summer morning stage from a castle on the hill down to lake Vä
   expect(d.town.off).toBeLessThan(5);
   expect(d.close).toBeGreaterThan(1.5);
   expect(d.close).toBeLessThan(3.5);
+});
+
+test("Haparanda: a 9 km winter stage over the frozen sea, from island to island, over pressure ridges and beside an icebreaker", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.evaluate(() => setLevel("haparanda", true));
+  for (const [lang, text] of [
+    ["nl", "Over de bevroren zee, naast een ijsbreker"],
+    ["sv", "Över det frusna havet bredvid en isbrytare"],
+    ["en", "Over the frozen sea beside an icebreaker"]
+  ]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+  }
+  const r = await page.evaluate(() => {
+    render(1, 1 / 60);
+    const runs = []; for (let i = 0; i < M; i++) if (iceK[i] && !iceK[i - 1]) { let n = 0; while (iceK[i + n]) n++; runs.push([i, i + n]); }
+    const step = T.len / T.fin, ramp = (i) => T.jumps.some((u) => Math.abs(i - u * M) * step < 34);
+    const flat = runs.every(([a, b]) => S.slice(a, b).every((s, j) => ramp(a + j) || Math.abs(s.y - FAIRWAY.y) < 0.1));
+    // the channel: over ice all the way, clear of the road and of everything you can hit
+    const on = FAIRWAY.pts.filter((p) => p.s > 20 && p.s < FAIRWAY.len - 20);
+    return {
+      stage: T.stage, len: T.len, runs: runs.length, ice: runs.reduce((n, [a, b]) => n + b - a, 0) * step, flat,
+      road: Math.min(...on.map((p) => roadDist(p.x, p.z))), hit: obstacles.filter((o) => chanD(o.x, o.z) < CHAN_HALF + 1).length,
+      wide: on.filter((p) => ![-1, 1].every((k) => iceAt(p.x + p.tz * 20 * k, p.z - p.tx * 20 * k))).length,
+      ridge: T.jumps.map((u) => { const s = S[Math.round(u * M)]; return obstacles.filter((o) => o.kind === "rock" && Math.hypot(o.x - s.x, o.z - s.z) < 150).length; }),
+      block: obstacles.filter((o) => o.kind === "rock" && roadDist(o.x, o.z) < W / 2 + 3.5 + o.r).length, seals: life.seals.length
+    };
+  });
+  expect(r).toMatchObject({ stage: true, runs: 3, flat: true, hit: 0, block: 0, wide: 0 });
+  expect(r.len).toBeGreaterThan(9000);
+  expect(r.ice).toBeGreaterThan(3500);
+  expect(r.road).toBeGreaterThan(40);
+  expect(r.road).toBeLessThan(80); // near enough to see the ship from the car
+  for (const n of r.ridge.slice(0, 3)) expect(n).toBeGreaterThan(20);
+  expect(r.seals).toBeGreaterThan(2);
+  // by the race clock: whole ice before the bow, open water behind it, where a car sinks and comes back on the road
+  const w = await page.evaluate(() => {
+    startRace(true); run(4 * 60);
+    const at = (d) => { const p = chanPos(shipAt(raceSec()) + d); return { ice: iceAt(p.x, p.z), water: waterAt(p.x, p.z) !== null, p }; };
+    const s0 = shipAt(raceSec()), a = at(SHIP_BOW + 15), b = at(-80);
+    st.x = a.p.x; st.z = a.p.z; st.vx = st.vz = 0; st.idx = nearest(st.x, st.z, 0, M); run(1); const before = !!st.sunk;
+    const q = chanPos(shipAt(raceSec()) - 80); st.x = q.x; st.z = q.z; st.idx = nearest(st.x, st.z, 0, M); run(1); const behind = !!st.sunk;
+    run(6 * 60);
+    return { before, behind, ice: [a.ice, b.ice], water: [a.water, b.water], back: !st.sunk && roadDist(st.x, st.z) < W / 2, on: (shipAt(raceSec()) - s0) / SHIP_MS, near: (render(1, 1 / 60), FAIRWAY.ship.position.distanceTo(new THREE.Vector3(chanPos(shipAt(raceSec())).x, FAIRWAY.y, chanPos(shipAt(raceSec())).z))) };
+  });
+  expect(w).toMatchObject({ before: false, behind: true, ice: [true, false], water: [false, true], back: true });
+  expect(w.on).toBeGreaterThan(5.5);
+  expect(w.near).toBeLessThan(1);
+  // over every ridge the car flies and lands on the road
+  const j = await page.evaluate(() => T.jumps.map((u) => {
+    const c = Math.round(u * M), s = S[c - 25]; place(c - 25); st.vx = s.tx * 30; st.vz = s.tz * 30;
+    let air = 0;
+    run(200, () => { const q = S[Math.min(M - 1, st.idx + 8)]; let e = Math.atan2(q.x - st.x, q.z - st.z) - st.h; e = Math.atan2(Math.sin(e), Math.cos(e)); input.steer = Math.max(-1, Math.min(1, e * 3)); input.gas = 1; if (st.air) air += 1 / 60; });
+    input.gas = 0; input.steer = 0;
+    return { air, past: st.idx > c + 10 };
+  }));
+  for (const x of j) { expect(x.air).toBeGreaterThan(0.5); expect(x.past).toBe(true); }
+  // the ramps' flanks are solid: from the snowbank down to the ice without a step
+  const step = await page.evaluate(() => Math.max(...T.jumps.map((u) => Math.round(u * M)).filter((c) => iceK[c]).flatMap((c) => [-1, 1].map((k) => {
+    const at = (d) => groundY(S[c].x + S[c].nx * d * k, S[c].z + S[c].nz * d * k); let most = 0;
+    for (let d = W / 2 + 4; d < W / 2 + 20; d += 0.5) most = Math.max(most, Math.abs(at(d + 0.5) - at(d)));
+    return Math.abs(at(W / 2 + 18) - FAIRWAY.y) > 0.1 ? 9 : most;
+  }))));
+  expect(step).toBeLessThan(0.4);
+});
+test("Fårö: a stage in the mist, by the co-driver's notes, among limestone stacks to the lighthouse where the fog lifts", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.evaluate(() => { SETTINGS.rivalCount = 3; setLevel("faro", true); });
+  for (const [lang, text, fog] of [["nl", "Rijd in de mist op je bijrijder", "dichte mist"], ["sv", "Lita på kartläsaren i dimman", "tät dimma"], ["en", "Trust your co-driver in the mist", "thick fog"]]) {
+    await page.evaluate((lang) => setLang(lang), lang);
+    await expect(page.locator("#lDesc")).toContainText(text);
+    expect(await page.evaluate(() => coText({ kind: "fog" }))).toBe(fog);
+  }
+  const r = await page.evaluate(() => {
+    startRace(true); run(5 * 60);
+    const draw = renderer.render; renderer.render = () => {}; // (only what a picture would show)
+    const at = (i) => { place(i); for (let k = 0; k < 40; k++) render(1, 1 / 10); return { far: scene.fog.far, want: fogFar[i], haze: skyU.uHaze.value, sun: sky.userData.sun.visible, wisps: life.wisps.filter((q) => q.m.visible).length, sunk: sun.intensity }; };
+    const thin = (a, b, i) => T.stacks.some(([p, q]) => i > p * M && i < q * M);
+    const lowest = fogFar.indexOf(Math.min(...fogFar)), thick = at(lowest), clear = at(T.fin);
+    const trees = () => FIELDS.filter((f) => f.far).reduce((n, f) => n + f.draws.reduce((m, d) => m + d.ims[0].count, 0), 0);
+    // an opponent some way ahead in the thick of it: its red lamps show
+    place(lowest); const v = RIVALS[0], q = S[lowest + 12]; v.x = v.px = q.x; v.z = v.pz = q.z; v.y = v.py = q.y; v.i = lowest + 12; v.h = v.ph = Math.atan2(q.tx, q.tz); camera.position.set(S[lowest].x, S[lowest].y + 3, S[lowest].z); fogNow.i = -1; render(1, 1 / 60);
+    const red = life.fogLamps.filter((m) => m.visible && m.material.color.r > 0.9 && m.material.color.g < 0.5 && Math.hypot(m.position.x - q.x, m.position.z - q.z) < 4).length, seen = trees();
+    renderer.render = draw;
+    const rocks = obstacles.filter((o) => o.kind === "rock" && thin(0, 0, nearest(o.x, o.z, 0, M)));
+    return { stage: T.stage, len: T.len, thick, clear, red, seen, stacks: rocks.length, close: rocks.filter((o) => roadDist(o.x, o.z) < W / 2 + 9).length,
+      block: obstacles.filter((o) => ["rock", "house", "wall", "rail"].includes(o.kind) && roadDist(o.x, o.z) < W / 2 + 2 + (o.hx ? Math.min(o.hx, o.hz) : o.r)).length,
+      notes: coNotes.filter((n) => n.kind === "fog").length, horn: Math.hypot(life.horn.x - S[T.fin].x, life.horn.z - S[T.fin].z),
+      ferry: (() => { const f = world.getObjectByName("roadFerry").position; return { wet: waterAt(f.x, f.z) !== null, d: roadDist(f.x, f.z) }; })(), huts: world.getObjectByName("huts").userData.all || world.getObjectByName("huts").count,
+      huts2: obstacles.filter((o) => o.kind === "house" && waterAt(o.x, o.z) !== null).length, lambs: world.getObjectByName("lambWalls").count };
+  });
+  expect(r).toMatchObject({ stage: true, block: 0, huts2: 0, lambs: 4 });
+  expect(r.len).toBeGreaterThan(7000);
+  expect(r.thick.far).toBeLessThan(80); expect(Math.abs(r.thick.far - r.thick.want)).toBeLessThan(8);
+  expect(r.thick.haze).toBe(1); expect(r.thick.sun).toBe(false); expect(r.thick.wisps).toBeGreaterThan(2);
+  expect(r.clear.far).toBeGreaterThan(800); expect(r.clear.haze).toBe(0); expect(r.clear.sun).toBe(true); expect(r.clear.sunk).toBeGreaterThan(r.thick.sunk * 2);
+  expect(r.red).toBe(2);
+  expect(r.stacks).toBeGreaterThan(90); expect(r.close).toBeGreaterThan(15); // they stand right beside the road
+  expect(r.notes).toBeGreaterThan(3); expect(r.horn).toBeLessThan(150);
+  expect(r.ferry.wet).toBe(true); expect(r.ferry.d).toBeLessThan(110); expect(r.huts).toBeGreaterThan(20);
+  // the next level has its own clear air again
+  const next = await page.evaluate(() => { toMenu(); setLevel("gotland", true); render(1, 1 / 60); return { far: scene.fog.far, haze: skyU.uHaze.value, fogFar }; });
+  expect(next).toEqual({ far: 720, haze: 0, fogFar: null });
 });
 
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
@@ -1028,7 +1275,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     return { k, bridges, dry, tunnels: (T.tunnels || []).length, down, points: n, valley: n ? (far - near) / n : 0 };
   }));
   for (const x of r) {
-    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Öland's one bridge crosses a whole sound: it has a test of its own)
+    expect(x.bridges.length + 2 * x.tunnels, x.k).toBeGreaterThanOrEqual(["haparanda", "faro"].includes(x.k) ? 0 : ["oland", "kiruna"].includes(x.k) ? 1 : 2); // every level crosses a river or goes through a mountain (Haparanda crosses a frozen sea on an ice road instead, Fårö has hardly a stream, Öland's one bridge crosses a whole sound: it has a test of its own)
     if (x.k !== "oland") for (const b of x.bridges) {
       expect(b.len, x.k).toBeLessThan(["goteborg", "stockholm"].includes(x.k) ? 180 : 90); // (its harbour is 76 m wide)
       expect(b.bend, x.k).toBeLessThan(0.5);
@@ -1036,7 +1283,7 @@ test("bridges lie on straight stretches away from the start and never in a tunne
     }
     expect(x.dry, x.k).toBe(true);
     expect(x.down, x.k).toBe(true);
-    if (x.bridges.length && !["oland", "kiruna"].includes(x.k)) { // (no river there)
+    if (x.bridges.length && !["oland", "kiruna", "gotakanal"].includes(x.k)) { // (no river there; the canal has a test of its own)
       expect(x.points, x.k).toBeGreaterThan(0); // somewhere to measure the valley
       expect(x.valley, x.k).toBeGreaterThan(3);
     }
@@ -1259,7 +1506,7 @@ for (const part of [0, 1]) test(`a bridge has no verge: planks or slabs with a k
   await seed(page);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 2 === part).map((k) => {
     setLevel(k, true);
-    const on = []; for (let i = 0; i < M - 1; i++) if (bridgeK[i] && bridgeK[i + 1]) on.push(i);
+    const on = []; for (let i = 0; i < M - 1; i++) if (bridgeK[i] && bridgeK[i + 1] && !(CANAL && CANAL.gap[i])) on.push(i); // (a lifting bridge is one leaf of planks: js/canal.js)
     if (!on.length) return null;
     const list = []; world.traverse((o) => { if (o.name === "bridgeSides") list.push(o); });
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), ax = new THREE.Vector3(); let n = 0, off = 0, high = 0, step = 0; const near = new Set();

@@ -1,4 +1,5 @@
-# Plays the game in Chromium with Playwright on every pull request (npm test, see tests/).
+# Plays the game in Chromium with Playwright on every pull request (npm test, see tests/): every test when the game changes,
+# only the tests that go with it for something apart, none for documents (tools/test-plan.js).
 name: Play the game
 
 on:
@@ -9,16 +10,43 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request stops the tests of the push before it, so its runners are free sooner; on main every run finishes
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  plan:
     runs-on: ubuntu-latest
-    # Split the software WebGL load across runners: the full suite can exceed 30 minutes on one runner, and with two
-    # shards the slower one still took some 18 minutes (December 2026). Four shards run side by side.
+    outputs:
+      shares: ${{ steps.plan.outputs.shares }}
+      specs: ${{ steps.plan.outputs.specs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # a pull request is checked out merged into main: its first parent is main
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          FROM=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then # all that was pushed to main; if that commit is gone, every test runs
+            FROM="$BEFORE"
+            git fetch --depth=1 origin "$BEFORE" || true
+          fi
+          node tools/test-plan.js "$FROM"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.shares != '[]'
+    runs-on: ubuntu-latest
+    # Split the software WebGL load across runners. tools/test-shard.js deals the tests out evenly: with Playwright's own
+    # --shard one of four had half as much work again as another (December 2026).
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.plan.outputs.shares) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,7 +55,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: node tools/test-shard.js ${{ matrix.shard }}/${{ strategy.job-total }} $SPECS
+        env:
+          SPECS: ${{ needs.plan.outputs.specs }}
       - name: Keep the report when a test fails
         if: failure()
         uses: actions/upload-artifact@v7

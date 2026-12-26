@@ -328,8 +328,8 @@ function* placeSwimmers(add) {
   }
   for (let c = 0; c < (T.seals || 0); c++) {
     yield;
-    const at = spot(3.4, c, T.seals, 60); if (!at) continue;
-    const g = new THREE.Group(), rock = new THREE.Mesh(boulderGeo(4, 5 + c, 0.22), mat(0x9a8a84, { tex: "rock", tm: 3, round: true })), turn = r() * 6; rock.scale.set(3.3, 0.8, 2.4); rock.receiveShadow = true; g.add(rock);
+    const at = FAIRWAY ? chanSeal(c, T.seals) : spot(3.4, c, T.seals, 60); if (!at) continue;
+    const g = new THREE.Group(), rock = new THREE.Mesh(boulderGeo(4, 5 + c, 0.22), mat(FAIRWAY ? 0xe6eef6 : 0x9a8a84, { tex: FAIRWAY ? "snow" : "rock", tm: 3, round: true })), turn = r() * 6; rock.scale.set(3.3, 0.8, 2.4); rock.receiveShadow = true; g.add(rock);
     for (let j = 0, k = 2 + Math.floor(r() * 3); j < k; j++) {
       const m = new THREE.Mesh(geo.seals[Math.floor(r() * 3)], skin), sx = (j - (k - 1) / 2) * 1.05, sz = (r() - 0.5) * 0.7; m.castShadow = true; m.name = "seal"; m.rotation.order = "YXZ";
       m.position.set(sx, 0.8 * Math.sqrt(Math.max(0, 1 - (sx / 3.3) ** 2 - (sz / 2.4) ** 2)) - 0.06, sz); m.rotation.y = (r() - 0.5) * 1.1; m.scale.setScalar(1.15 + r() * 0.35); g.add(m);

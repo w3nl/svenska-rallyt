@@ -10,40 +10,28 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 
 - **Share your ghost**: send a friend the ghost of your best race to drive against (a code or a link), or race the ghosts of the others in a room.
 - **More from the co-driver**: his voice in the Android app (the WebView has no speech of its own, so there you see only the arrow: a small bridge to Android's text-to-speech), distances on long straights ("left 3, 200"), "tightens" and "don't cut", and a comment after a hard hit.
-- **More from the opponents** *(next)*: hear the engine of the one beside you, dents where you hit them, a driver with a character of their own (one bold, one tidy), opponents that fill up a room with few players (the host drives them and sends their positions).
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 - **A setting for less shaking and flashing.** *(from Timmy)*
 
 ### Cars
 
-- **The big rear-wheel-drive saloon** of the eighties with the red-block turbo: long, square and upright, a tall flat grille, rectangular lamps, lots of torque from low revs, sliding wide on its rear wheels. Its estate sister from the early nineties is built (*Svan*). A Swedish animal's name and no badges, like every car (`AGENTS.md`).
-
-- **Nine more cars to race.** Ten were thought up in December 2026; the first, *Kungsfiskare*, is built. As always a name of its own (each suggested here is still free), no badges, and as close to the real car as we can.
-  - *Ripa* (ptarmigan), **the electric fastback** of today *(next)*: white, four doors, a high tail, lamps like a hammer on its side and one red light from side to side. All its pull from standstill, four-wheel drive, but heavy. Needs an engine type without gears and with a sound of its own (a rising hum, the tyres and the wind louder), and a HUD without a gear; the next two can use it too.
+- **More cars to race.** Ten were thought up in December 2026; *Kungsfiskare*, *Igelkott*, *Grävling*, *Groda* and *Hare* are built. The owner would rather have the cars with an engine first (*Myskoxe*) and the electric ones later. As always a name of its own (each suggested here is still free), no badges, and as close to the real car as we can.
+  - *Ripa* (ptarmigan), **the electric fastback** of today: white, four doors, a high tail, lamps like a hammer on its side and one red light from side to side. All its pull from standstill, four-wheel drive, but heavy. Needs an engine type without gears and with a sound of its own (a rising hum, the tyres and the wind louder), and a HUD without a gear; the next two can use it too.
   - *Trollslända* (dragonfly), **the electric roadster**: low, wide and open, in pale blue, with sharp folds and air openings in the bonnet. Fast and almost silent, so you hear the birds and the gravel.
   - *Korp* (raven), **the big hybrid coupé**: black, long bonnet, short tail, a carbon roof and C-shaped tail lights. A petrol engine on the front wheels and electric motors on the rear ones: four-wheel drive, 600 hp.
   - *Trana* (crane), **the supercar for four**: the big sister of *Kungsfiskare*, longer, with doors that swing up like wings (a nice moment in the menu), a three-cylinder with two turbos and electric motors on all wheels.
-  - *Igelkott* (hedgehog), **the round one of the forties and fifties**: a high, curved back, a split windscreen, a small rear window and wings that stand free. Black or grey, slow, sturdy, and a favourite of young Swedes ever since.
-  - *Grävling* (badger), **the working estate of the fifties and sixties**: the same round nose with a square van behind it, two doors at the rear, ladders or milk churns on board. Slow, but nothing stops it.
-  - *Groda* (frog), **the first little one with front-wheel drive**, around 1950: shaped like an aircraft's wing, covered wheels, only ever in dark green at first. A two-cylinder two-stroke: needs a popping, ringing sound and a cloud of blue smoke. The slowest of all, light and nimble.
-  - *Hare* (hare), **the small hatchback built in the Netherlands** in the seventies and eighties: angular, big rubber bumpers, rear-wheel drive with its gearbox at the back. The first ones had a belt drive without gears, so they went as fast backwards as forwards: a joke worth building in.
   - *Myskoxe* (musk ox), **the army's cross-country car** of the seventies: a square box on tall wheels, green, with portal axles and four or even six driven wheels. Hardly faster than a moped, but it climbs over everything and stays upright in the rough: grass, snow and slopes hardly slow it down.
 
 - **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk*, *Grönfink*, *Mård*, *Järv* and *Björn* after photos. Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
 
 ### Tracks
 
-New levels, each with something no other level has:
-
-- **Riksgränsen under the midnight sun** *(next)*: a stage at midnight in June, by the Norwegian border. The sun stands low and red over the fells, melting snow still lies in the shade, and the road runs between cut walls of snow higher than the car (as `banks`, but metres high), past black lakes with floating ice, through snow galleries and beside the railway. New: the high snow walls, a sun that hardly moves, meltwater over the road.
-- **The Göta canal**: a summer lap beside the canal at Berg. A staircase of locks to climb beside, white passenger boats and yachts, an aqueduct with boats sailing over the road, a towpath under old trees, and small bridges that swing open by the race clock: be there in time, or wait. New: water above the road, bridges that open.
-- **The Bay of Bothnia between Luleå and Haparanda**: a winter stage in the blue hour, out over the frozen sea. An ice road from island to island, pressure ridges that lift the ice into ramps, an icebreaker cutting an open channel beside the road, and fishing huts and red cottages on the shores. New: the icebreaker by the race clock, the open channel, the ridges.
+The list of new levels is empty: all the places we picked are built, and Fårö after them. Three more were thought of: Visby in its medieval week in August, Norrköping with the falls between its old mills, and a ski race by torchlight on lake Siljan at midwinter. A new one should have something no other level has.
 
 And for the levels there are:
 
 - **Falls on other rivers** (`falls` is there to use, also a `great` one across the whole river).
 - **Österlen in other seasons**: stubble and straw bales in August, sugar beet in the autumn.
-- **People at work**: a tractor in the field, someone raking leaves or clearing snow (step 4 in `docs/roadmap.md`).
 - **Puddles** that splash and pull at the wheel in the rain.
 
 ### Racing together
@@ -74,19 +62,24 @@ And for the levels there are:
 - **A championship**: three or four stages against the same opponents, points per place, damage that stays and a service in between: `js/cup.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
 - **A ghost car of your best race**, with the seconds ahead or behind in the HUD: `js/ghost.js`. *(from Timmy)*
+- **More from the opponents**: a character for every driver, dents where you hit them, the engines of the cars beside you (`js/rivals.js`), and opponents that fill up a room with few players (`js/fill.js`).
 - **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.
 
 - **Natural collisions** with each thing's own weight, bounce and spin: `js/collide.js`.
 - **Damage that shows** (dents, broken lamps and glass, flat tyres), mud in summer and snow in winter: `dentCar()`, `grimeCar()`; in a room on everyone's car (`wearGhost()` in `js/net.js`).
 - **Four-wheel drive** (`awd`) for Järv and the two tall estates, *Bäver* and *Hermelin*: more pull and hold on loose ground.
 - **A supercar**: *Kungsfiskare*, low and wide with a twin-turbo V8 behind the seats, 320 km/h: `midKit()` in `js/world.js`.
+- **The two round old ones** with wings that stand free: *Igelkott* and, with the same nose, the working estate *Grävling* with a ladder and milk churns on its roof: `prow` in `CARS`, `oldKit()` in `js/world.js`. Slow, but they dent less (`soft`).
+- **The first little one**: *Groda*, a dark green drop with half covered wheels and a two-stroke that pops and smokes blue: `two` in `ENGINES`, `oilSmoke()` in `js/main.js`.
+- **The big rear-wheel-drive saloon** of the eighties: *Vildsvin*, long and square with a nearly upright rear window; under gas in a bend its tail comes round (`slide`): `oldKit()` in `js/world.js`.
+- **The small hatchback built in the Netherlands**: *Hare*, in black and white rallycross dress with yellow lamps. A belt instead of gears, so its revs stay up and it goes as fast backwards as forwards (`cvt`): `beltRevs()` in `js/main.js`.
 - **Gear changes you can hear**, a turbo's whistle, tyre noise per surface: `js/audio.js`.
 - **Lights at night**: `headLight` in `js/world.js`, `rallyLight` in `js/main.js`.
 - **Height on the road and real jumps**: `rise` and `jumps` in `LEVELS`.
 
 ### Tracks
 
-- **Point-to-point stages** besides the laps (`stage`): Stekenjokk, Roslagen, Göteborg, Österlen, Arjeplog, Dalsland, Gränna.
+- **Point-to-point stages** besides the laps (`stage`): Stekenjokk, Roslagen, Göteborg, Österlen, Arjeplog, Dalsland, Gränna, Riksgränsen.
 - **Towns** (`js/city.js`): Trollhättan (steel bridges, a canal lock, a waterfall, the car factory), Göteborg (the harbour, the suspension bridge, the sea) and Stockholm (Christmas Eve: the town hall, the quays, strings of lights and a Christmas market).
 - **Coasts**: Gotland (sea stacks, mills), Höga Kusten, Roslagen (skerries, boathouses, a lighthouse).
 - **The far south in May**: Österlen (`js/country.js`), with rape fields to drive through.
@@ -98,12 +91,17 @@ And for the levels there are:
 - **Kiruna in the winter sun**, a point-to-point stage: bright March snow, a long ore train that races you beside the road by the race clock (`rail`), a jump over the railway, the terraced iron mountain (`ore`) and the red wooden church (`chapel`).
 - **Öland on a spring morning**, a point-to-point stage: from Kalmar over the long, high bridge across the sound (`sound`), wind pulling at the car, past the castle's ruin and over the bare limestone heath (`alvar`) between rows of windmills, orchids and flocks of `sheep`, to the tall white lighthouse on the southern tip (`js/island.js`).
 - **Gränna on a summer morning**, a point-to-point stage along lake Vättern: from the shell of a castle on the edge of the hill, down a ladder of hairpins with hot-air balloons over the lake (`balloons`), past pear `orchards` and the meadow the balloons rise from, through a town of candy canes (`candy`) to the harbour and its ferry to the long island (`isle`): `js/vattern.js`.
+- **Riksgränsen under the midnight sun**, a point-to-point stage at midnight in June: beside the ore railway and up onto the bare fell, between walls of old snow (`cuts`), through snow galleries open to the low sun (`galleries`), on a causeway over a black lake with ice floes (`floes`), through `melt`water on the road, to the chairlift (`lift`) and the yellow border cairn (`cairn`): `js/midnight.js`.
+- **The Göta canal at Berg on a summer day**, a lap: up beside a staircase of seven locks with a boat that climbs it, over lifting bridges that open for steamers and yachts in the menu but stay down in a race (nobody should lose one by waiting for a boat), and under an aqueduct that carries the canal over the road (`canal`, `js/canal.js`).
+- **The Bay of Bothnia in the blue hour**, a winter stage from Luleå's coast to Haparanda: an ice road over the frozen sea from island to island, pressure ridges the road jumps over, and an icebreaker that cuts its channel beside the road by the race clock (`channel`, `ridges`, `js/bothnia.js`).
+- **Fårö in the mist**, a point-to-point stage on an August morning: from the yellow road ferry past grey fishing huts and through a field of limestone stacks, in fog that comes and goes, so you drive by the co-driver, until it lifts at the lighthouse with its horn (`fogs`, `stacks`, `huts`, `lambs`, `roadFerry`, `js/faro.js`).
 - **Tunnels** with an echo: `tunnels`, `tunnelEcho()`. **Waterfalls**, also a frozen one: `falls`.
 - **Rain and a misty, overcast dusk**: `rain`, `overcast`.
 - **More animals**: foxes, hares, rabbits, deer, boar, lynxes, wolves, bears, cranes, cows, horses and goats in their fields, swans, seals and gulls: `js/animals.js`.
 - **People who go about**: a busy Christmas market with a straw goat, skaters on an ice rink, dancers round the midsummer pole: `ringWalk()`, `marketFolk()`, `iceRink()`.
 - **Homes instead of lone houses**: a drive with one of our own cars, a garden with who lives there, a letterbox, a wood stack, and in winter snow lanterns and smoke from the chimney: `js/homes.js`. Houses that differ per region (red timber in Dalarna, limestone on Gotland, painted boards on the coast), with glass porches, garages and playhouses: `js/houses.js`. *(the owner's idea)*
 - **Towns, villages and farms lived in**: shops with signs and awnings on a pavement, benches, bicycles and café tables, tractors and combine harvesters, nets and lobster pots: `js/village.js`. *(the owner's idea)*
+- **People at home who do something**: waving, mowing, raking, clearing snow, cats, a tractor that ploughs, lights at dusk: `js/people.js`. *(the owner's idea)*
 - **Real Swedish forest and wildlife**: deep woods, moose and reindeer that cross behind a warning sign and run from a car: `forest`, `crosser()`, `stepFlight()`.
 
 ### Racing together

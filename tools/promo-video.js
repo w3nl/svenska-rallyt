@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `npm run video`: makes the promo video from the game itself, like Timmy's. Playwright plays short scenes: races
 // where an autopilot drives your car with the HUD on, shots filmed by the intro's cameras (js/intro.js, with a pack
-// of cars), the car picker, and a title and an end card. Every frame is drawn at the game's fixed time step and
+// of cars), the menu with its buttons pressed (cars, tracks, the garage, the championship), and a title and an end card. Every frame is drawn at the game's fixed time step and
 // taken from the page, and ffmpeg turns the frames into an MP4, with the game's own sound: its Web Audio is played
 // into an OfflineAudioContext whose clock follows the video (audioSetup()), rendered at the end and muxed in as AAC.
 //   docs/store-assets/video/rallyt-promo-<lang>.mp4         2560×1440 at 60 fps, with sound
@@ -41,49 +41,64 @@ const URL_TEXT = "w3nl.github.io/svenska-rallyt";
 
 // The video's own lines, in the game's three languages (no numbers of tracks or cars: there keep being more)
 const TEXT = {
-  tracks: { en: "Rally through real Swedish landscapes", nl: "Rally door echte Zweedse landschappen", sv: "Rally genom riktiga svenska landskap" },
-  hairpins: { en: "Hairpins up the fells of Jämtland", nl: "Haarspeldbochten de fjell op in Jämtland", sv: "Hårnålskurvor uppför fjällen i Jämtland" },
-  snow: { en: "Drift on snow and ice", nl: "Driften op sneeuw en ijs", sv: "Glid fram på snö och is" },
-  cars: { en: "A garage full of classic Swedish-style rally cars", nl: "Een garage vol klassieke Zweedse rallyauto's", sv: "Ett garage fullt av klassiska svenska rallybilar" },
-  town: { en: "Through a harbour town at sunset", nl: "Door een havenstad bij zonsondergang", sv: "Genom en hamnstad i solnedgången" },
-  coast: { en: "Point-to-point stages up the archipelago coast", nl: "Klassementsproeven langs de scherenkust", sv: "Sträckor längs skärgårdskusten" },
-  ice: { en: "An ice road across a frozen lake in Lapland", nl: "Een isväg over een bevroren meer in Lapland", sv: "En isväg över en frusen sjö i Lappland" },
-  gotland: { en: "Limestone gravel at dusk on Gotland", nl: "Kalksteengrind in de schemering op Gotland", sv: "Kalkstensgrus i skymningen på Gotland" },
-  together: { en: "Race your friends, straight from browser to browser", nl: "Race tegen je vrienden, rechtstreeks van browser naar browser", sv: "Tävla mot vänner, direkt från webbläsare till webbläsare" },
+  rivals: { en: "Race against up to seven opponents", nl: "Race tegen maximaal zeven tegenstanders", sv: "Tävla mot upp till sju motståndare" },
+  granna: { en: "Gränna: hot-air balloons over lake Vättern", nl: "Gränna: luchtballonnen boven het Vättern", sv: "Gränna: luftballonger över Vättern" },
+  kiruna: { en: "Kiruna: race the ore train", nl: "Kiruna: race tegen de ertstrein", sv: "Kiruna: kör ikapp malmtåget" },
+  cars: { en: "A garage full of Swedish-style rally cars", nl: "Een garage vol Zweedse rallyauto's", sv: "Ett garage fullt av svenska rallybilar" },
+  garage: { en: "Earn points and build your own car", nl: "Verdien punten en bouw je eigen auto", sv: "Tjäna poäng och bygg din egen bil" },
+  bohuslan: { en: "Bohuslän: waves break over the road", nl: "Bohuslän: golven slaan over de weg", sv: "Bohuslän: vågor slår över vägen" },
+  falun: { en: "Falun: down into the copper mine", nl: "Falun: de kopermijn in", sv: "Falun: ner i koppargruvan" },
+  oland: { en: "Öland: over the high bridge to the island", nl: "Öland: over de hoge brug naar het eiland", sv: "Öland: över den höga bron till ön" },
+  haparanda: { en: "Haparanda: over the frozen sea, past an icebreaker", nl: "Haparanda: over de bevroren zee, langs een ijsbreker", sv: "Haparanda: över det frusna havet, förbi en isbrytare" },
+  gotakanal: { en: "Göta kanal: under the boats", nl: "Göta kanal: onder de boten door", sv: "Göta kanal: under båtarna" },
+  levels: { en: "Pick a track, all over Sweden", nl: "Kies een baan, door heel Zweden", sv: "Välj en bana, i hela Sverige" },
+  torsby: { en: "Torsby: a night stage by torchlight", nl: "Torsby: een nachtetappe bij fakkellicht", sv: "Torsby: en nattsträcka i fackelsken" },
+  riksgransen: { en: "Riksgränsen: midnight sun between walls of snow", nl: "Riksgränsen: middernachtzon tussen sneeuwmuren", sv: "Riksgränsen: midnattssol mellan snöväggar" },
+  stockholm: { en: "Stockholm: Christmas Eve in the snow", nl: "Stockholm: kerstavond in de sneeuw", sv: "Stockholm: julafton i snön" },
+  cup: { en: "Easy or hard, one race or a championship", nl: "Makkelijk of moeilijk, één race of een kampioenschap", sv: "Lätt eller svårt, ett lopp eller ett mästerskap" },
+  together: { en: "Race your friends, straight from device to device", nl: "Race tegen je vrienden, rechtstreeks van apparaat naar apparaat", sv: "Tävla mot vänner, direkt från enhet till enhet" },
   free: { en: "Free · no ads · no account", nl: "Gratis · geen reclame · geen account", sv: "Gratis · ingen reklam · inget konto" },
   where: { en: "Play in your browser, on a computer, phone or tablet", nl: "Speel in je browser, op je computer, telefoon of tablet", sv: "Spela i webbläsaren, på dator, mobil eller surfplatta" }
 };
 
-// A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js) or `race` a race with the autopilot at
+// A scene: `film` a shot of the intro's kind (see INTRO_SHOTS in js/intro.js; `boat` the Göta canal's clock at its start, `ship` the icebreaker's,
+// so the steamer is on the aqueduct whatever the scene's place in the video) or `race` a race with the autopilot at
 // the wheel (level, car, camera, where on the lap `at`, how fast it may take the bends `pace`, `start` for the
-// countdown from the grid), or `menu` the car picker; `card` a title or end card over it; `cap` the caption (a key
+// countdown from the grid, `rivals` how many opponents, only with `start`), or `menu` the game's menu on a level with
+// a car, in which `taps` presses the real buttons: [seconds into the scene, CSS selector], shown by a dot; `card` a title or end card over it; `cap` the caption (a key
 // of TEXT, or of the game's STR with `str`), and how long it lasts (the whole promo little
 // more than a minute: PROMO_MAX); `short`: only for the Short.
 const SCENES = [
-  { id: "title", card: "title", secs: 3, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
-  { id: "start", secs: 5.2, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true }, cap: "tracks" },
-  { id: "dalarna", secs: 4, film: { lv: "dalarna", at: "bridge", lead: 2.2, secs: 4.6, cam: "front", cars: ["Järv", "Björn"] }, cap: "intro2", str: true },
-  { id: "hairpins", secs: 3.6, race: { lv: "jamtland", car: "Lodjur", cam: "high", at: 0.265, pace: 0.85 }, cap: "hairpins" },
-  { id: "snow", secs: 3.6, race: { lv: "varmland", car: "Säl", cam: "chase", at: 0.29, pace: 0.9 }, cap: "snow" },
-  { id: "cars", secs: 4, menu: { lv: "smaland", every: 0.5 }, cap: "cars" },
-  { id: "abisko", secs: 3.8, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
-  { id: "tunnel", secs: 4.4, film: { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.8, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"] }, cap: "intro5", str: true },
-  { id: "gotland", secs: 3.6, race: { lv: "gotland", car: "Gulsparv", cam: "chase", at: 0.38, pace: 0.9 }, cap: "gotland" },
-  { id: "trollhattan", secs: 3.8, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"] }, cap: "intro6", str: true },
-  { id: "town", secs: 3.6, race: { lv: "goteborg", car: "Svan", cam: "chase", at: 0.31, pace: 0.9 }, cap: "town" },
-  { id: "goteborg", short: true, secs: 4.6, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
-  { id: "osterlen", secs: 3.6, race: { lv: "osterlen", car: "Svala", cam: "chase", at: 0.75, pace: 0.9 }, cap: "intro11", str: true },
-  { id: "roslagen", secs: 3.6, race: { lv: "roslagen", car: "Älg", cam: "chase", at: 0.005, pace: 0.9 }, cap: "coast" },
-  { id: "iceroad", secs: 3.6, race: { lv: "arjeplog", car: "Järv", cam: "chase", at: 0.27, pace: 0.85 }, cap: "ice" },
-  { id: "jump", secs: 4.2, film: { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.6, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"] }, cap: "intro9", str: true },
-  { id: "together", secs: 3.6, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
-  { id: "end", card: "end", secs: 4, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
+  { id: "title", card: "title", secs: 2.8, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
+  { id: "start", secs: 5, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true, rivals: 5 }, cap: "rivals" },
+  { id: "granna", secs: 3.4, film: { lv: "granna", at: 0.639, secs: 4.8, cam: "front", cars: ["Svala", "Räv"] }, cap: "granna" },
+  { id: "kiruna", secs: 3.4, film: { lv: "kiruna", at: 0.2, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"] }, cap: "kiruna" },
+  { id: "cars", secs: 4, menu: { lv: "smaland", car: "Hermelin", taps: [0.9, 1.4, 1.9, 2.4, 2.9, 3.4].map((s) => [s, "#next"]) }, cap: "cars" },
+  { id: "garage", secs: 4.6, menu: { lv: "smaland", car: "Varg", taps: [[0.5, "#garageBtn"], [1.1, '[data-tab="look"]'], [1.7, '[data-buy="spoiler"]'], [2.3, '[data-buy="rims"]'], [2.9, '[data-tab="paint"]'], [3.4, '[data-paint="6"]'], [3.9, '[data-paint="3"]']] }, cap: "garage" },
+  { id: "abisko", secs: 3.2, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
+  { id: "bohuslan", secs: 3.6, race: { lv: "bohuslan", car: "Bäver", cam: "chase", at: 0.362, pace: 0.9 }, cap: "bohuslan" },
+  { id: "trollhattan", secs: 3.2, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Hermelin", "Säl"] }, cap: "intro6", str: true },
+  { id: "falun", secs: 3.2, film: { lv: "falun", at: 0.551, secs: 4.8, cam: "chase", cars: ["Uggla", "Järv", "Mård"] }, cap: "falun" },
+  { id: "oland", secs: 3.4, race: { lv: "oland", car: "Kungsfiskare", cam: "chase", at: 0.15, pace: 0.9 }, cap: "oland" },
+  { id: "goteborg", secs: 3.2, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
+  { id: "gotakanal", secs: 3.4, film: { lv: "gotakanal", at: 0.547, secs: 4.8, cam: "chase", cars: ["Igelkott", "Grävling", "Groda"], boat: 57 }, cap: "gotakanal" },
+  { id: "levels", secs: 4, menu: { lv: "roslagen", car: "Hermelin", taps: [0.7, 1.35, 2, 2.65, 3.3].map((s) => [s, "#lNext"]) }, cap: "levels" },
+  { id: "torsby", secs: 3.2, film: { lv: "torsby", at: 0.405, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Älg", "Lodjur"] }, cap: "torsby" },
+  { id: "riksgransen", secs: 3.6, race: { lv: "riksgransen", car: "Falk", cam: "chase", at: 0.514, pace: 0.9 }, cap: "riksgransen" },
+  { id: "stockholm", secs: 3.2, film: { lv: "stockholm", at: 0.004, secs: 4.8, cam: "chase", cars: ["Lodjur", "Svan", "Uggla"] }, cap: "stockholm" },
+  { id: "cup", secs: 4, menu: { lv: "arjeplog", car: "Järv", taps: [[0.6, "#diffBtn"], [1.6, "#cupBtn"], [2.7, '[data-cup="winter"]']] }, cap: "cup" },
+  { id: "haparanda", secs: 3.6, film: { lv: "haparanda", at: 0.424, secs: 5, cam: "chase", cars: ["Falk", "Älg"], ship: 232 }, cap: "haparanda" },
+  { id: "together", secs: 3.2, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
+  { id: "end", card: "end", secs: 3.8, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
 ];
-const PROMO_MAX = 66; // seconds
+const PROMO_MAX = 75; // seconds
 // the short: under a minute, upright
-const SHORT_SCENES = [["title", 3], ["start", 5], ["dalarna", 4], ["hairpins", 4.2], ["snow", 4.2],
-  ["abisko", 4.2], ["tunnel", 4.4], ["goteborg", 4.2], ["osterlen", 4.2], ["iceroad", 4.2], ["jump", 4.2], ["gotland", 4], ["together", 4], ["end", 4]]
-  .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }));
+// where the upright picture is too narrow for what the caption says (the balloons, the train, the icebreaker): another camera or place
+const SHORT_FILM = { granna: { cam: "chase", at: 0.631 }, kiruna: { camOff: -22, camUp: 6 }, haparanda: { ship: 241 } };
+const SHORT_SCENES = [["title", 2.8], ["start", 4.8], ["granna", 3.8], ["kiruna", 3.8], ["bohuslan", 4], ["falun", 3.8], ["gotakanal", 3.8], ["oland", 4],
+  ["abisko", 3.8], ["torsby", 3.8], ["riksgransen", 4], ["stockholm", 3.8], ["haparanda", 4.2], ["together", 3.8], ["end", 4]]
+  .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }))
+  .map((s) => (SHORT_FILM[s.id] ? { ...s, film: { ...s.film, ...SHORT_FILM[s.id] } } : s));
 
 // ---------- in the page ----------
 // Set up before the game loads: no frames of its own (the script steps and draws), the clocks follow the video, and
@@ -109,8 +124,10 @@ function pageSetup() {
       #promoCard p{margin:0;font-size:34px;font-weight:500;color:#fecc02}
       #promoCard small{font-size:26px;font-weight:500;color:#d6e4f2}
       #promoCard .url{margin-top:10px;padding:10px 28px;border-radius:14px;background:#fecc02;color:#0b1d33;font-size:34px;font-weight:800}
-      #promo.race #promoCap{bottom:120px}
-      #promo.tall.race #promoCap{bottom:25%}
+      #promo.race #promoCap{bottom:66px}
+      #promo.tall.race #promoCap{bottom:auto;top:22%}
+      #promo.menu #promoCap{left:828px;width:max-content;max-width:800px;box-sizing:border-box;white-space:normal;text-align:center;font-size:32px;line-height:1.2} /* beside the menu */
+      #promoTap{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#ffffff80;border:3px solid #fff;box-shadow:0 0 12px #0008;box-sizing:border-box;opacity:0}
       #promoFade{position:absolute;inset:0;background:#000;opacity:0}
       #promo.tall #promoCap{white-space:normal;width:84%;box-sizing:border-box;text-align:center;bottom:25%;padding:12px 18px;font-size:28px;line-height:1.2}
       #promo.tall #promoCard{padding:0 30px}
@@ -123,7 +140,7 @@ function pageSetup() {
     document.head.appendChild(st);
     const d = document.createElement("div");
     d.id = "promo";
-    d.innerHTML = '<div id="promoCard" hidden></div><div id="promoCap" hidden></div><div id="promoFade"></div>';
+    d.innerHTML = '<div id="promoCard" hidden></div><div id="promoCap" hidden></div><div id="promoTap"></div><div id="promoFade"></div>';
     document.body.appendChild(d);
   });
   // The sound on the video's clock: AC becomes an OfflineAudioContext whose currentTime is the video's time, timers
@@ -194,6 +211,7 @@ function startScene([sc, card, cap, t0, t1]) {
   c.hidden = !card; c.innerHTML = card || "";
   p.hidden = !cap; p.textContent = cap || "";
   document.getElementById("promo").classList.toggle("race", !!sc.race); // above the HUD's speed and gear
+  document.getElementById("promo").classList.toggle("menu", !!sc.menu);
   for (const k in input) input[k] = typeof input[k] === "boolean" ? false : 0;
   if (INTRO) { // the film of the scene before: put away without going back to the menu's track
     introClear(); INTRO = null;
@@ -202,12 +220,16 @@ function startScene([sc, card, cap, t0, t1]) {
   if (mode !== "menu") { mode = "menu"; st.running = false; countdown = 0; document.getElementById("big").textContent = ""; document.body.classList.add("inmenu"); showPanel("choose"); }
   window.scene = { sc, auto: null };
   if (sc.film) {
+    if (sc.film.boat) { const from = Date.now(); canalTime = () => sc.film.boat + (Date.now() - from) / 1000; }
+    if (sc.film.ship) { const from = Date.now(); chanTime = () => sc.film.ship + (Date.now() - from) / 1000; }
     openIntro(null, [sc.film]); introReady();
     return;
   }
   if (sc.menu) {
+    setCar(CARS.findIndex((d) => d.name === sc.menu.car));
     if (T.key !== sc.menu.lv || level !== sc.menu.lv) setLevel(sc.menu.lv, true); else menuPlace(true);
-    window.scene.carAt = 0;
+    SETTINGS.rivalCount = 5; difficultyInfo();
+    window.scene.taps = 0;
     return;
   }
   const r = sc.race, ci = Math.max(0, CARS.findIndex((d) => d.name === r.car));
@@ -215,8 +237,10 @@ function startScene([sc, card, cap, t0, t1]) {
   if (T.key !== r.lv || level !== r.lv) setLevel(r.lv, true);
   if (carI !== ci) setCar(ci);
   st.best = null; document.getElementById("best").textContent = fmt(null);
+  SETTINGS.rivalCount = r.start && r.rivals || 0;
   startRace(true);
-  if (!r.start) { // a flying start somewhere on the lap, in the second lap, at the speed that bend allows
+  if (r.start) for (let k = 0; k < 84; k++) clock(1 / 60); // the countdown is well on its way, so you also see them drive off
+  else { // a flying start somewhere on the lap, in the second lap, at the speed that bend allows
     const road = filmRoad(), i = Math.floor(r.at * M), v = road.vb[i] * (r.pace || 0.9) * 0.9;
     countdown = 0; document.getElementById("big").textContent = ""; st.running = true;
     place(i); st.vx = Math.sin(st.h) * v; st.vz = Math.cos(st.h) * v; st.vf = v;
@@ -250,9 +274,19 @@ function sceneDrive() {
 // In the page: one frame of a scene (f), with its steps
 function sceneFrame([f, frames, steps, fades, fade]) {
   const s = window.scene, sc = s.sc;
-  if (sc.menu) { // the car picker: a new car every so often
-    const k = Math.floor(f / (sc.menu.every * 60 / steps));
-    if (k !== s.carAt) { s.carAt = k; setCar(carI + 1); }
+  if (sc.menu) { // the buttons it is time for, with a dot where they are that fades away
+    const at = f * steps / 60, dot = document.getElementById("promoTap"), next = sc.menu.taps[s.taps];
+    if (next && at >= next[0]) {
+      const b = document.querySelector(next[1]);
+      if (!b || b.disabled) throw new Error("no button " + next[1]);
+      b.scrollIntoView({ block: "nearest" });
+      const q = b.getBoundingClientRect();
+      dot.style.left = q.left + q.width / 2 + "px"; dot.style.top = q.top + q.height / 2 + "px";
+      s.taps++; b.click();
+      ensureWorld(); hideLoading(); // a track picked in the menu is there at once, without its photo
+    }
+    const past = s.taps ? at - sc.menu.taps[s.taps - 1][0] : 9;
+    dot.style.opacity = String(Math.max(0, 1 - past / 0.45)); dot.style.transform = `scale(${1 + past})`;
   }
   for (let i = 0; i < steps; i++) { if (sc.race) window.sceneDrive(); clock(1 / 60); step(); }
   render(1, steps / 60);
@@ -279,6 +313,7 @@ async function openGame(browser, lang, secs, base, errors) {
     localStorage.clear();
     localStorage.setItem("rallyt-lang", lang);
     localStorage.setItem("rallyt-intro", "1");
+    localStorage.setItem("rallyt-garage", JSON.stringify({ points: 9000, cars: {} })); // something to spend
     localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, autoQuality: false, smooth: false, fps: false, rivalCount: 0, map: true, sound: true, volume: 80 }));
   }, [lang, QUAL]);
   await page.goto(BASE + "?lang=" + lang);
@@ -312,6 +347,8 @@ async function recordScene(browser, job) {
   fs.rmSync(stampFile(job), { force: true });
   const page = await openGame(browser, lang, secs, from / FPS, errors);
   const cdp = await page.context().newCDPSession(page);
+  // the size again on this connection: without it a newer Chromium gives the frames at the size of the layout, not times SCALE
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: SIZE.w, height: SIZE.h, deviceScaleFactor: SCALE, mobile: false });
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", String(FPS), "-i", "-",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow", "-g", String(FPS / 2), "-bf", "2", job.video],
     { stdio: ["pipe", "inherit", "inherit"] });
@@ -328,7 +365,12 @@ async function recordScene(browser, job) {
         [tm, [f, frames, STEPS_PER_FRAME, true, FADE]]);
       // straight from the browser (Playwright's screenshot does more than a video needs), PNG made for speed
       const shot = await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true });
-      await put(Buffer.from(shot.data, "base64"));
+      const png = Buffer.from(shot.data, "base64");
+      if (f === 0 || f === frames - 1) { // the size it says it is, and the page still draws at that sharpness
+        const w = png.readUInt32BE(16), h = png.readUInt32BE(20), ratio = await page.evaluate(() => devicePixelRatio);
+        if (w !== SIZE.w * SCALE || h !== SIZE.h * SCALE || ratio !== SCALE) throw new Error(`a frame of ${w}×${h} at ratio ${ratio}, not ${SIZE.w * SCALE}×${SIZE.h * SCALE} (${lang}, ${sc.id})`);
+      }
+      await put(png);
     }
     ff.stdin.end();
     await done;
