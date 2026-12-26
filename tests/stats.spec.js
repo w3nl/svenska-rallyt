@@ -36,7 +36,7 @@ test("best times per track and per car, also after a reload, with a best lap fro
     // a lap over the line, as stepCar() counts it, and the finish
     startRace(true); run(240); st.lap = LAPS; st.half = true; st.lapStart = now - 95; const i = M - 2; st.x = S[i].x; st.z = S[i].z; st.idx = i; st.h = Math.atan2(S[i].tx, S[i].tz); st.vx = S[i].tx * 30; st.vz = S[i].tz * 30;
     run(30); toMenu();
-    setCar(1); T.key; statLap(90); statDrive(3600, 40); statRace();
+    setCar(CARS.findIndex((c) => c.name === "Varg")); T.key; statLap(90); statDrive(3600, 40); statRace();
   });
   const shown = async () => {
     await page.locator("#statsBtn").click();

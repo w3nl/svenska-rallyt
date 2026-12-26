@@ -111,6 +111,7 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #lampsBtn[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
 #lampsBtn.locked { opacity: .65; }
 #result .prize { color: var(--yellow); font-weight: 700; }
+#result .feud { font-weight: 700; }
 .start { width: 100%; margin-top: 12px; border: 0; border-radius: 12px; padding: 13px; background: var(--yellow); color: #0b1d33; font-weight: 800; font-size: 20px; min-height: 48px; }
 .start:disabled { opacity: .55; cursor: default; }
 .ghost { border: 1px solid #ffffff55; border-radius: 10px; background: transparent; color: #fff; padding: 10px 12px; font-size: 15px; min-height: 44px; margin-top: 8px; }
@@ -268,7 +269,7 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 #choose[data-view="room"] #introBtn { display: none; }
 body.inintro #menu, body.inintro #fps { display: none !important; }
 #intro { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
-#introCap { position: absolute; left: 50%; bottom: max(40px, calc(env(safe-area-inset-bottom) + 28px)); transform: translateX(-50%); max-width: 86vw; padding: 10px 22px; border-radius: 14px; background: #0b1d33d0; border-left: 6px solid var(--yellow); color: #fff; font-weight: 800; font-size: clamp(16px, 2.6vw, 30px); text-align: center; opacity: 0; }
+#introCap { position: absolute; left: 50%; bottom: max(40px, calc(env(safe-area-inset-bottom) + 28px)); transform: translateX(-50%); width: max-content; max-width: 86vw; text-wrap: balance; padding: 10px 22px; border-radius: 14px; background: #0b1d33d0; border-left: 6px solid var(--yellow); color: #fff; font-weight: 800; font-size: clamp(16px, 2.6vw, 30px); text-align: center; opacity: 0; }
 #introTitle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; text-shadow: 0 4px 24px #000a; }
 #introTitle h1 { margin: 0; font-size: clamp(44px, 9vw, 120px); font-weight: 800; color: #fff; letter-spacing: 1px; border-bottom: 8px solid var(--yellow); line-height: 1.05; }
 #introTitle p { margin: 0; font-size: clamp(16px, 2.4vw, 30px); font-weight: 500; color: var(--yellow); max-width: 80vw; }

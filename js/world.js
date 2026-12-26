@@ -1027,6 +1027,7 @@ function* worldSteps(key) {
   if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr: shut, dam }, add); // cows and horses behind a fence (js/animals.js)
   placeLived({ clear, keep, sm, crowdAt, wet }, add); // what makes towns, villages and farms lived in (js/village.js)
   if (T.work) placeWork({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // a tractor that ploughs (js/people.js)
+  if (T.feud || T.tale) (T.feud ? placeFeud : placeTale)({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // the two neighbours, at home or on their rally (js/feud.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -1038,7 +1039,7 @@ function* worldSteps(key) {
     (T.walls || [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]]).forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !shut[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !shut[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8) && !(life.feud && Math.hypot(x - life.feud.box.x, z - life.feud.box.z) < life.feud.box.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -4509,6 +4510,7 @@ function stepLife(dt, t, cx, cz) {
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
   if (life.dogs.length) stepDogs(t, cx, cz);
   if (life.homes.length) { stepHomes(); stepPeople(dt, t, cx, cz); }
+  if (life.feud) stepFeud(t);
   if (life.work.length) stepWork(); // (js/people.js)
   if (life.far.length) stepLived();
   if (life.swim.length) stepSwimmers(Date.now() / 1000);

@@ -26,7 +26,7 @@ const housePane = () => mat(0x1c2733, { roughness: 0.08, shine: true, emissive: 
 
 // Builds a house. `side`: where the road lies (1 or -1; only beside the road a house has an extension or a glass porch).
 // Gives the tops of its chimney ([x, y, z]), how far its porch comes out (z) and the boxes a car bumps into beside the house itself.
-function house(x, z, rot, n, y = 0, side = 0) {
+function house(x, z, rot, n, y = 0, side = 0, pole = n % 2 === 0) { // pole: with a flagpole beside it
   const { H, col, door, trim, annex, front: want } = houseLook(n), front = side || want !== "glass" ? want : "porch", U = H.wall || 4.5, R = H.rise || 2.4, low = U < 4;
   const g = new THREE.Group(), tex = H.stone ? "rock" : H.log ? "wood" : "boards", wall = mat(col, H.stone ? { tex, tm: 3.4, tn: 0.45, round: true } : { tex }), white = mat(trim, { tex: "wood", tn: 0.5 });
   const b = (w, h, l, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -94,7 +94,7 @@ function house(x, z, rot, n, y = 0, side = 0) {
   for (const [cx, cz] of H.stone ? [[3.5, 0], [-3.5, 0]] : [[2.2, -0.8]]) { b(0.8, 1.7, 0.8, cx, U + R - 0.2, cz, brick); b(0.95, 0.14, 0.95, cx, U + R + 0.65, cz, cap); }
   if (H.stone) out.chimney = [3.5, U + R + 0.7, 0];
   fuse(g);
-  if (n % 2 === 0) {
+  if (pole) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 9, 12), mat(0xf4f1ea, { roughness: 0.5 })); p.position.set(6, 4.5, 3); p.castShadow = true; g.add(p);
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), mat(0xe0b23c, { roughness: 0.3, metalness: 0.7, shine: true })); knob.position.set(6, 9.1, 3); g.add(knob);
     addFlag(g, 6, 8.95, 3, 2.4, 1.5, rot);

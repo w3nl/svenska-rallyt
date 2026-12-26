@@ -27,8 +27,8 @@ test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season an
   await trackBuilt(page);
   expect(await page.evaluate(() => [level, T.key])).toEqual(["smaland", "smaland"]);
   await page.click("#lNext"); await page.click("#lNext");
-  await expect(page.locator("#lName")).toHaveText("Jämtland");
-  await expect(page.locator("#lDesc")).toHaveText("☀ Summer · Fells, a gravel road and reindeer");
+  await expect(page.locator("#lName")).toHaveText("Trollhättan");
+  await expect(page.locator("#lDesc")).toContainText("Göta älv, locks and falls in the mist");
   await trackBuilt(page);
   // how far the race is: the laps times a lap's length, in all three languages
   const lap = await page.evaluate(() => num(T.len / 1000, 1) + "\u00a0km = " + num(T.len * LAPS / 1000, 1) + "\u00a0km");

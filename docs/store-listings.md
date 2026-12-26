@@ -16,7 +16,7 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 | Chromebook screenshots | the same eight | 1920×1080 |
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
-- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), a race against opponents in Småland (summer), the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the bridge to Öland, the finish. Play takes at most eight, so not every track has a screenshot of its own.
+- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), past the two neighbours in Småland (summer), a race against opponents there, the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the finish with the score of the two towns. Play takes at most eight, so not every track has a screenshot of its own.
 - The promo video (optional: a YouTube link): [below](#the-promo-video-and-the-youtube-short).
 
 ## Straight to Google Play (also from a phone)
@@ -43,13 +43,15 @@ Rally Sweden
 **Short description** (at most 80 characters)
 
 ```text
-Drift classic Swedish rally cars, alone or in live multiplayer with friends.
+Two feuding neighbours, one rally through Sweden. Solo or live with friends.
 ```
 
 **Full description** (at most 4000 characters)
 
 ```text
-Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night. Race on your own, against computer opponents or in live multiplayer with your friends.
+In Småland, two neighbours live side by side. One swears by the cars of Göteborg, the other by those of Trollhättan. When one buys a new car, the other gets an even newer one. Now they settle it: a rally right through Sweden. Who wins? That is up to you.
+
+Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night. Race on your own, against computer opponents or in live multiplayer with your friends.
 
 TRACKS ACROSS SWEDEN, EACH ITS OWN LANDSCAPE
 ☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
@@ -75,16 +77,13 @@ NATURAL COLLISIONS
 A tree stops you hard and spins you round, a cottage is a wall you scrape along, a snowbank swallows your speed, a snowman or a hay bale is simply knocked over, and the railings keep you off the river.
 
 RACE AGAINST OPPONENTS
-Take on computer opponents, each with a character of their own, on easy, normal or hard. You hear their engines beside you, and every bump leaves its dents.
+Take on computer opponents, each with a character of their own, easy to hard. You hear their engines beside you, and every bump leaves its dents. Each win is a point for Göteborg or Trollhättan, and along the road you meet the two neighbours again: one waves, the other turns his back.
 
 MULTIPLAYER: RACE TOGETHER
 Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one. Too few players? Fill up the grid with opponents.
 
 EARN POINTS, BUILD YOUR CAR
-A co-driver shows with an arrow how tight the next bend is and warns you of jumps, tunnels, ice and animals. Or race yourself: a see-through ghost car drives your fastest race on the track again. Or drive a championship: a few stages against the same opponents, with damage that stays and a service in between. Every race you finish pays points: more the faster you drive, for every computer opponent you beat and on hard, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
-
-THREE LAPS AGAINST THE CLOCK
-Race alone against your best lap on each track, without internet.
+A co-driver shows with an arrow how tight the next bend is and warns you of jumps, tunnels, ice and animals. Or race yourself, also without internet: a ghost car drives your fastest race on the track again. Or drive a championship: a few stages against the same opponents, with damage that stays and a service in between. Every race you finish pays points: more the faster you drive, for every computer opponent you beat and on hard, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
 
 PLAY YOUR WAY
 Touch buttons, steering by moving your phone, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Three cameras, and a picture quality to suit your device. In English, Dutch and Swedish.
@@ -103,13 +102,15 @@ Rally van Zweden
 **Korte beschrijving**
 
 ```text
-Drift met Zweedse rallyauto's, alleen of in live multiplayer met vrienden.
+Twee ruziënde buren, één rally door Zweden. Alleen of live met vrienden.
 ```
 
 **Volledige beschrijving**
 
 ```text
-Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht. Race alleen, tegen computertegenstanders of in live multiplayer met je vrienden.
+In Småland wonen twee buren naast elkaar. De een zweert bij auto's uit Göteborg, de ander bij die uit Trollhättan. Koopt de een een nieuwe auto, dan haalt de ander een nóg nieuwere. Nu maken ze het uit: een rally door heel Zweden. Wie er wint? Dat beslis jij.
+
+Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht. Alleen, tegen de computer of in live multiplayer met je vrienden.
 
 BANEN DOOR HEEL ZWEDEN, ELK MET EEN EIGEN LANDSCHAP
 ☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
@@ -135,19 +136,16 @@ NATUURLIJKE BOTSINGEN
 Een boom houdt je hard tegen en laat je tollen, langs een huisje schuur je als langs een muur, een sneeuwwal slokt je snelheid op, een sneeuwpop of hooibaal gaat gewoon om, en de vangrails houden je uit de rivier.
 
 RACE TEGEN TEGENSTANDERS
-Neem het op tegen computertegenstanders, elk met een eigen karakter, op makkelijk, gewoon of moeilijk. Je hoort hun motor naast je, en elke botsing laat deuken achter.
+Neem het op tegen computertegenstanders met een eigen karakter, makkelijk tot moeilijk. Je hoort hun motor naast je, en elke botsing laat deuken achter. Elke winst is een punt voor Göteborg of Trollhättan, en langs de weg kom je de twee buren weer tegen: de een zwaait, de ander draait zich om.
 
 MULTIPLAYER: SAMEN RACEN
 Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee. Te weinig spelers? Vul de startgrid aan met tegenstanders.
 
 VERDIEN PUNTEN, BOUW JE AUTO
-Een bijrijder laat met een pijl zien hoe krap de volgende bocht is en waarschuwt voor sprongen, tunnels, ijs en dieren. Of race tegen jezelf: een doorzichtige spookauto rijdt je snelste race op de baan na. Of rijd een kampioenschap: een paar etappes tegen dezelfde tegenstanders, met schade die blijft en tussendoor service. Elke race die je uitrijdt levert punten op: meer als je sneller rijdt, voor elke computertegenstander die je voorblijft en op moeilijk, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
-
-DRIE RONDES TEGEN DE KLOK
-Race alleen tegen je beste ronde op elke baan, zonder internet.
+Een bijrijder wijst je bochten, sprongen en dieren. Of race tegen jezelf, ook zonder internet: een spookauto rijdt je snelste race na. Of rijd een kampioenschap: een paar etappes tegen dezelfde tegenstanders, met schade die blijft en tussendoor service. Elke race die je uitrijdt levert punten op: meer als je sneller rijdt, voor elke computertegenstander die je voorblijft en op moeilijk, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
 
 SPEEL ZOALS JIJ WILT
-Aanraakknoppen, sturen door je telefoon te bewegen, een gamecontroller (analoog gas en rem) of een toetsenbord op een Chromebook. Drie camera's, en een beeldkwaliteit die bij je apparaat past. In het Nederlands, Engels en Zweeds.
+Aanraakknoppen, sturen door je telefoon te bewegen, een gamecontroller of een toetsenbord. In het Nederlands, Engels en Zweeds.
 
 Geen advertenties, geen aankopen in de app, geen account. Gratis en open source (GPL-3.0).
 ```
@@ -163,13 +161,15 @@ Svenska Rallyt
 **Kort beskrivning**
 
 ```text
-Drifta klassiska svenska rallybilar, ensam eller i multiplayer med vänner.
+Två grannar i luven på varandra, ett rally genom Sverige. Solo eller live.
 ```
 
 **Fullständig beskrivning**
 
 ```text
-Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten. Kör ensam, mot datorstyrda motståndare eller i multiplayer live med dina vänner.
+I Småland bor två grannar bredvid varandra. Den ene svär vid bilar från Göteborg, den andre vid dem från Trollhättan. Köper den ene en ny bil hämtar den andre en ännu nyare. Nu ska det avgöras: ett rally genom hela Sverige. Vem vinner? Det avgör du.
+
+Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten. Kör ensam, mot datorstyrda motståndare eller i multiplayer live med dina vänner.
 
 BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
@@ -195,7 +195,7 @@ NATURLIGA KROCKAR
 Ett träd stoppar dig hårt och får dig att snurra, längs en stuga skrapar du som längs en vägg, en snövall slukar farten, en snögubbe eller höbal välter helt enkelt och räckena håller dig borta från älven.
 
 KÖR MOT MOTSTÅNDARE
-Möt datorstyrda motståndare, var och en med sin egen stil, på lätt, normal eller svår. Du hör deras motorer bredvid dig, och varje krock lämnar bucklor.
+Möt datorstyrda motståndare med egen stil, från lätt till svår. Du hör deras motorer bredvid dig, och varje krock lämnar bucklor. Varje seger är en poäng för Göteborg eller Trollhättan, och längs vägen möter du de två grannarna igen: den ene vinkar, den andre vänder ryggen till.
 
 MULTIPLAYER: KÖR TILLSAMMANS
 Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa. För få spelare? Fyll upp startgriden med motståndare.
@@ -204,7 +204,7 @@ TJÄNA POÄNG, BYGG DIN BIL
 En kartläsare visar med en pil hur snäv nästa kurva är och varnar för hopp, tunnlar, is och djur. Eller tävla mot dig själv: en genomskinlig spökbil kör ditt snabbaste lopp på banan igen. Eller kör ett mästerskap: några sträckor mot samma motståndare, med skador som finns kvar och service däremellan. Varje lopp du kör klart ger poäng: fler ju snabbare du kör, för varje datorstyrd motståndare du slår och på svår, och skador kostar några. Köp däck, motortrimning, en vinge eller lack i garaget. Alla bilar är gratis, och poäng får du bara genom att köra, aldrig för pengar.
 
 TRE VARV MOT KLOCKAN
-Kör ensam mot ditt bästa varv på varje bana, utan internet.
+Kör mot ditt bästa varv, utan internet.
 
 SPELA SOM DU VILL
 Pekknappar, styrning genom att röra telefonen, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Tre kameror och en bildkvalitet som passar din enhet. På svenska, engelska och nederländska.
@@ -295,6 +295,8 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 
 **YouTube:** one upload per language (the captions are in the picture), linked to each other in their descriptions. Upload the 2K files as they are: YouTube gives a 1440p upload its sharper encoding, also to people who watch at 1080p. Category *Gaming*; *altered or synthetic content*: no, everything is recorded from the game. The YouTube link can then go in Play Console's *Promo video* field.
 
+**Picture for GitHub** (`docs/store-assets/github/social-preview.jpg`, 1280×640: the feature graphic in GitHub's size; also on top of the README): shown where a link to the repository is shared. Only by hand: the repository's *Settings* → *General* → *Social preview*.
+
 **Pictures for YouTube** (`docs/store-assets/youtube/`, scenes from the game itself, made by hand):
 
 | File | For |
@@ -304,5 +306,16 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 | `thumbnail-<lang>.jpg` | a promo's thumbnail (1280×720): the blue rally car, free, with your friends |
 | `thumbnail-duel-<lang>.jpg` | another one: Göteborg vs Trollhättan |
 | `icons/icon-512.png` | the channel's picture |
+
+**The texts for YouTube**, the same story as the intro and the store page (one video per language):
+
+| | Title | First lines of the description |
+|---|---|---|
+| Promo, en | Göteborg vs Trollhättan: two neighbours, one rally through Sweden | Two neighbours in Småland. One swears by the cars of Göteborg, the other by those of Trollhättan. When one buys a new car, the other gets an even newer one. Now they settle it: a rally right through Sweden. Who wins? That is up to you. |
+| Promo, nl | Göteborg vs Trollhättan: twee buren, één rally door Zweden | Twee buren in Småland. De een zweert bij auto's uit Göteborg, de ander bij die uit Trollhättan. Koopt de een een nieuwe auto, dan haalt de ander een nóg nieuwere. Nu maken ze het uit: een rally door heel Zweden. Wie er wint? Dat beslis jij. |
+| Promo, sv | Göteborg mot Trollhättan: två grannar, ett rally genom Sverige | Två grannar i Småland. Den ene svär vid bilar från Göteborg, den andre vid dem från Trollhättan. Köper den ene en ny bil hämtar den andre en ännu nyare. Nu ska det avgöras: ett rally genom hela Sverige. Vem vinner? Det avgör du. |
+| Short | the promo's title and `#shorts` | the first two sentences |
+
+Then, in every language, the links: *Android* `https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt` and *in the browser* `https://w3nl.github.io/svenska-rallyt/`, that it is free without ads or an account, and the languages it speaks. Thumbnail: `thumbnail-duel-<lang>.jpg`.
 
 As everywhere: no real brand names in the pictures, titles or descriptions.

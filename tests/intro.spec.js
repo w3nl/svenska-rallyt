@@ -85,7 +85,7 @@ test("between two levels their photo is there while the next one is built, never
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0;
     const at = () => ({ pic: $("introPic").getAttribute("src"), k: +$("introPic").style.opacity, black: +$("introFade").style.opacity, cap: +$("introCap").style.opacity });
-    openIntro(null); introReady(); const out = {};
+    openIntro(null); introShot(2); introReady(); const out = {}; // the last shot in Småland
     run(120); render(1, 1 / 60); out.film = at();
     run(INTRO.plan.steps - INTRO.n - 1); render(1, 1 / 60); out.end = at();
     run(1); out.wait = [INTRO.i, !!INTRO.plan, at()];
@@ -96,14 +96,33 @@ test("between two levels their photo is there while the next one is built, never
     INTRO.at -= 1000; skipIntro(); out.mode = [mode, !!INTRO];
     return out;
   });
-  const pic = "icons/scenes/dalarna.webp";
+  const pic = "icons/scenes/goteborg.webp";
   expect(r.film).toMatchObject({ pic, k: 0, black: 0, cap: 1 });
   expect(r.end.pic).toBe(pic); expect(r.end.k).toBeGreaterThan(0.9); expect(r.end.black).toBe(0);
-  expect(r.wait).toMatchObject([1, false, { pic, k: 1 }]);
-  expect(r.pieces).toBeGreaterThan(10); expect(r.lv).toBe("dalarna");
+  expect(r.wait).toMatchObject([3, false, { pic, k: 1 }]);
+  expect(r.pieces).toBeGreaterThan(10); expect(r.lv).toBe("goteborg");
   expect(r.loaded).toMatchObject({ pic, k: 1, black: 0, cap: 1 });
   expect(r.start.k).toBeGreaterThan(0.9); expect(r.start.black).toBe(0);
   expect(r.mode).toEqual(["menu", false]);
+});
+
+test("the film tells of the two neighbours: at home, over coffee and with a tow rope, the camera on them and no car in the way", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    return INTRO_SHOTS.filter((s) => s.cam === "still").map((sh) => {
+      openIntro(null, [sh]); introReady(); const f = life.feud, out = { lv: sh.lv, there: !!f, told: STR[sh.cap] && Object.keys(STR[sh.cap]).length, at: [] };
+      for (const u of [0.1, 0.5, 0.9]) {
+        while (INTRO.n < INTRO.plan.steps * u) run(1);
+        render(1, 1 / 60); const v = new THREE.Vector3(f.x, groundY(f.x, f.z) + 1, f.z).project(camera);
+        out.at.push(Math.abs(v.x) < 0.5 && Math.abs(v.y) < 0.8 && v.z < 1 && !obstacles.some((o) => o.kind === "tree" && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 2) && !INTRO.cars.some((c) => c.mesh.group.visible));
+      }
+      INTRO.at -= 1000; skipIntro(); return out;
+    });
+  });
+  expect(r.map((x) => x.lv)).toEqual(["smaland", "smaland", "osterlen", "arjeplog"]);
+  for (const x of r) expect(x).toMatchObject({ there: true, told: 3, at: [true, true, true] });
 });
 
 test("a tap skips the intro; the skip button and captions speak the player's language", async ({ page }) => {
@@ -118,7 +137,7 @@ test("a tap skips the intro; the skip button and captions speak the player's lan
       return { skip: $("introSkip").textContent, cap: $("introCap").textContent, opacity: +$("introCap").style.opacity };
     });
   });
-  for (const [i, [skip, cap]] of [["Overslaan", "Zomer in Småland"], ["Hoppa över", "Sommar i Småland"], ["Skip", "Summer in Småland"]].entries()) {
+  for (const [i, [skip, cap]] of [["Overslaan", "In Småland wonen twee buren"], ["Hoppa över", "I Småland bor två grannar"], ["Skip", "In Småland, two neighbours"]].entries()) {
     expect(texts[i].skip).toContain(skip);
     expect(texts[i].cap).toContain(cap);
     expect(texts[i].opacity).toBeGreaterThan(0.5);

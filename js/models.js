@@ -77,7 +77,7 @@ function posed(m, shoulder, picture) {
 function figureCrowd(list, add) {
   const lod = fine() ? 0 : 1, meshes = [];
   figures.forEach((f, k) => {
-    const who = list.map((p, i) => i).filter((i) => (i * 5 + (i >> 3)) % figures.length === k); if (!who.length) return;
+    const who = list.map((p, i) => i).filter((i) => (list[i].who ? list[i].who === f.name : (i * 5 + (i >> 3)) % figures.length === k)); if (!who.length) return;
     const g = new THREE.InstancedBufferGeometry(); for (const a in f.geo[lod].attributes) g.setAttribute(a, f.geo[lod].attributes[a]); g.setIndex(f.geo[lod].index);
     const pose = new THREE.InstancedBufferAttribute(new Float32Array(who.length * 4), 4); pose.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iPose", pose);
     const walk = new THREE.InstancedBufferAttribute(new Float32Array(who.length), 1); walk.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iStep", walk);

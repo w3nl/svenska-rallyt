@@ -4,34 +4,35 @@
 const path = require("path"), fs = require("fs"), { spawn } = require("child_process");
 const { chromium } = require("@playwright/test");
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "icons", "scenes"), PORT = 4196, JOBS = 3;
+// (the neighbours' cars get newer along TOUR, js/data.js)
 // per level a shot as in INTRO_SHOTS, and the moment of it (when, a share of its length)
 const SHOTS = {
-  smaland: { at: 0.31, cam: "front", cars: ["Falk", "Varg", "Gulsparv"], when: 0.45 },
-  varmland: { at: "bridge", lead: 2.4, cam: "front", cars: ["Älg", "Mård"], when: 0.45 },
-  jamtland: { at: 0.5, cam: "chase", cars: ["Uggla", "Falk"], when: 0.5 },
-  dalarna: { at: "bridge", lead: 2.2, cam: "front", cars: ["Järv", "Björn"], when: 0.5 },
-  abisko: { at: 0.1, cam: "front", cars: ["Örn", "Falk", "Järv"], when: 0.45 },
-  hogakusten: { at: "tunnel", lead: 3, cam: "portal", cars: ["Grönfink", "Hjort", "Mård"], when: 0.45 },
-  gotland: { at: 0.218, cam: "chase", cars: ["Svala", "Gulsparv", "Räv"], when: 0.5 },
-  stekenjokk: { at: 0.774, cam: "chase", cars: ["Lodjur", "Hjort"], when: 0.5 },
-  trollhattan: { at: 0.0, cam: "side", camAt: 0.5, camOff: 7, cars: ["Hjort", "Säl"], when: 0.5 },
-  goteborg: { at: 0.696, cam: "front", cars: ["Älg", "Falk", "Gulsparv"], when: 0.5 },
-  stockholm: { at: 0.004, cam: "chase", cars: ["Lodjur", "Svan", "Uggla"], when: 0.4 },
-  osterlen: { at: 0.0075, cam: "chase", cars: ["Svala", "Tjäder", "Räv"], when: 0.4 },
-  tannforsen: { at: 0.192, cam: "chase", cars: ["Falk", "Hjort", "Gulsparv"], when: 0.6 },
-  dalsland: { at: 0.234, cam: "chase", cars: ["Svan", "Räv", "Tjäder"], when: 0.6 },
-  falun: { at: 0.551, cam: "chase", cars: ["Uggla", "Järv", "Mård"], when: 0.6 },
-  torsby: { at: 0.405, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Vit Älg", "Lo"], when: 0.6 },
-  bohuslan: { at: 0.384, cam: "side", camAt: 0.4, camOff: -7, camUp: 3, cars: ["Älg", "Lo"], when: 0.6, wave: 1 },
-  kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"], when: 0.6 },
-  oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Svala", "Falk", "Gulsparv"], when: 0.72 },
-  roslagen: { at: 0.012, cam: "chase", cars: ["Gulsparv", "Älg", "Varg"], when: 0.5 },
-  gotakanal: { at: 0.533, cam: "chase", cars: ["Falk", "Älg"], when: 0.5, boat: 59 },
-  faro: { at: 0.553, cam: "chase", cars: ["Lodjur", "Älg"], when: 0.5 },
-  haparanda: { at: 0.424, cam: "chase", cars: ["Falk", "Älg"], when: 0.5, ship: 232 },
-  riksgransen: { at: 0.522, cam: "chase", cars: ["Falk", "Älg"], when: 0.5 },
-  granna: { at: 0.639, cam: "front", cars: ["Svala", "Räv"], when: 0.5 },
-  arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], when: 0.6 }
+  smaland: { at: 0.31, cam: "front", cars: ["Igelkott", "Groda"], when: 0.45 },
+  varmland: { at: "bridge", lead: 2.4, cam: "front", cars: ["Svan", "Björn"], when: 0.45 },
+  jamtland: { at: 0.5, cam: "chase", cars: ["Bäver", "Järv"], when: 0.5 },
+  dalarna: { at: "bridge", lead: 2.2, cam: "front", cars: ["Svan", "Björn"], when: 0.5 },
+  abisko: { at: 0.1, cam: "front", cars: ["Falk", "Hermelin"], when: 0.45 },
+  hogakusten: { at: "tunnel", lead: 3, cam: "portal", cars: ["Gulsparv", "Säl"], when: 0.45 },
+  gotland: { at: 0.218, cam: "chase", cars: ["Älg", "Varg"], when: 0.5 },
+  stekenjokk: { at: 0.774, cam: "chase", cars: ["Grönfink", "Rödhake"], when: 0.5 },
+  trollhattan: { at: 0.0, cam: "side", camAt: 0.5, camOff: 7, cars: ["Hjort", "Mård"], when: 0.5 },
+  goteborg: { at: 0.696, cam: "front", cars: ["Räv", "Uggla"], when: 0.5 },
+  stockholm: { at: 0.004, cam: "chase", cars: ["Örn", "Svala"], when: 0.4 },
+  osterlen: { at: 0.0075, cam: "chase", cars: ["Vildsvin", "Tjäder"], when: 0.4 },
+  tannforsen: { at: 0.192, cam: "chase", cars: ["Bäver", "Järv"], when: 0.6 },
+  dalsland: { at: 0.234, cam: "chase", cars: ["Grävling", "Lodjur"], when: 0.6 },
+  falun: { at: 0.551, cam: "chase", cars: ["Svan", "Björn"], when: 0.6 },
+  torsby: { at: 0.405, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Gulsparv", "Säl"], when: 0.6 },
+  bohuslan: { at: 0.384, cam: "side", camAt: 0.4, camOff: -7, camUp: 3, cars: ["Grävling", "Lodjur"], when: 0.6, wave: 1 },
+  kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Hermelin"], when: 0.6 },
+  oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Älg", "Varg"], when: 0.72 },
+  roslagen: { at: 0.012, cam: "chase", cars: ["Örn", "Svala"], when: 0.5 },
+  gotakanal: { at: 0.533, cam: "chase", cars: ["Uggla", "Mård"], when: 0.5, boat: 59 },
+  faro: { at: 0.553, cam: "chase", cars: ["Örn", "Svala"], when: 0.5 },
+  haparanda: { at: 0.424, cam: "chase", cars: ["Falk", "Hermelin"], when: 0.5, ship: 232 },
+  riksgransen: { at: 0.522, cam: "chase", cars: ["Falk", "Hermelin"], when: 0.5 },
+  granna: { at: 0.639, cam: "front", cars: ["Räv", "Hjort"], when: 0.5 },
+  arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Hermelin"], when: 0.6 }
 };
 
 (async () => {

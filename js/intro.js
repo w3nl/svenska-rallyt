@@ -1,6 +1,7 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
-// Svenska Rallyt: the intro, a short film made in the game's own world (mode "intro"). A handful of shots, each on
-// a level of its own with a few rally cars driving it as a pack, filmed by a camera of its own kind (from a drone,
+// Svenska Rallyt: the intro, a short film made in the game's own world (mode "intro"). It tells the story of the two
+// neighbours (js/feud.js), one for the cars of Göteborg and one for those of Trollhättan, who settle their quarrel in a
+// rally through Sweden, each time in a newer car than the other's; you meet them again in the levels. A handful of shots with their cars driving, filmed by a camera of its own kind (from a drone,
 // from beside the road, from in front, from behind, rising up at the end), with a caption, and then the name of the
 // game. The film cars are no physics: before a shot starts their whole way is worked out (filmPlan()), at the game's
 // fixed step, so every frame can be drawn again exactly (the promo video, tools/promo-video.js, films them too).
@@ -9,7 +10,8 @@
 
 // A shot: the level, where on the lap the cars are (lap fraction `at`, or "bridge"/"tunnel"/"ice"/"jump": the first
 // bridge, tunnel, stretch of ice road or jump past a fifth of the lap, which the leading car reaches `lead` seconds
-// into the shot), how long, the camera (see introCam(); for the side camera `camAt` the share of the shot where the
+// into the shot; or "feud": the two neighbours, with the camera `still`, which goes from `from` to `to` and looks at `eye`,
+// each [metres towards the road, metres along it, height] seen from where they stand; no car drives there), how long, the camera (see introCam(); for the side camera `camAt` the share of the shot where the
 // leader passes it, `camOff` how far beside the road and `camUp` how high it stands), the
 // cars (names in CARS, the first leads), the caption (a key in STR) and `title` for the last shot, under which the
 // game's name appears. Shots on the same level follow each other, so it is built once (the big stages take a while).
@@ -22,17 +24,16 @@ const HOME_CARS = {
 };
 const AWAY_CARS = ["Kungsfiskare", "Hare"]; // built in a town that is no level, or abroad: never filmed in the two above
 const INTRO_SHOTS = [
-  { lv: "smaland", at: 0.31, secs: 4.2, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"], cap: "intro1" },
-  { lv: "dalarna", at: "bridge", lead: 2.2, secs: 3.8, cam: "front", cars: ["Järv", "Björn"], cap: "intro2" },
-  { lv: "trollhattan", at: 0, secs: 3.8, cam: "side", camOff: 7, cars: ["Hjort", "Tjäder", "Säl"], cap: "intro6" },
-  { lv: "abisko", at: 0.1, secs: 3.8, cam: "chase", cars: ["Örn", "Falk", "Järv"], cap: "intro4" },
-  { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Grönfink", "Rödhake", "Mård"], cap: "intro5" },
-  { lv: "goteborg", at: 0.688, secs: 4.4, cam: "front", cars: ["Svan", "Gulsparv", "Falk"], cap: "intro10" },
-  { lv: "osterlen", at: 0.07, secs: 4.2, cam: "drone", cars: ["Svala", "Tjäder", "Räv"], cap: "intro11" },
-  { lv: "roslagen", at: 0.008, secs: 3.8, cam: "drone", cars: ["Gulsparv", "Älg", "Varg"], cap: "intro7" },
-  { lv: "arjeplog", at: "ice", lead: 0.5, secs: 3.8, cam: "drone", cars: ["Lodjur", "Uggla", "Järv"], cap: "intro8" },
-  { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Järv"], cap: "intro9" },
-  { lv: "gotland", at: 0.04, secs: 6, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"], title: true }
+  { lv: "smaland", at: "feud", secs: 4.8, cam: "still", from: [19, 5, 4.6], to: [12, 1.5, 2.6], eye: [-2, 0, 1.6], cars: ["Igelkott"], cap: "story1" },
+  { lv: "smaland", at: "feud", secs: 4.6, cam: "still", from: [7.6, -0.7, 2.1], to: [6, 0.35, 1.75], eye: [1.4, 0, 1.15], cars: ["Igelkott"], cap: "story2" },
+  { lv: "smaland", at: 0.31, secs: 4.2, cam: "front", cars: ["Igelkott", "Groda"], cap: "story3" },
+  { lv: "goteborg", at: 0.688, secs: 4, cam: "front", cars: ["Räv", "Uggla"], cap: "story4" },
+  { lv: "trollhattan", at: 0.005, secs: 3.8, cam: "front", cars: ["Hjort", "Mård"], cap: "story5" },
+  { lv: "osterlen", at: "feud", secs: 4.4, cam: "still", from: [12, -5, 2.6], to: [9, 2, 1.9], eye: [0, 0, 1.1], cars: ["Vildsvin"], cap: "story7" },
+  { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Svan", "Björn"], cap: "story6" },
+  { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Bäver", "Järv"], cap: "story8" },
+  { lv: "arjeplog", at: "feud", secs: 4.8, cam: "still", from: [9, -5, 1.7], to: [11, 3, 2.6], eye: [0, 0, 1], cars: ["Falk"], cap: "story9" },
+  { lv: "riksgransen", at: 0.522, secs: 6, cam: "crane", cars: ["Hermelin", "Falk"], cap: "story10", title: true }
 ];
 const INTRO_FADE = 0.4;  // seconds of fading from and to black at the edges of a shot
 const INTRO_MELT = 0.6;  // seconds in which the photo of a level gives way to the film, and the other way round
@@ -107,7 +108,7 @@ function introStage() {
   INTRO.plan = filmPlan(sh);
   INTRO.cars = sh.cars.map((name) => {
     const def = CARS.find((c) => c.name === name) || CARS[0], mesh = makeCar(def);
-    scene.add(mesh.group);
+    mesh.group.visible = sh.cam !== "still"; scene.add(mesh.group);
     return { def, mesh, gr: gearing(def), rpm: 0, gear: 1 };
   });
   if (!INTRO.photo) INTRO.wait = 0;
@@ -152,7 +153,8 @@ function filmPlan(sh) {
   // drive the lead car from s0 for k steps; returns where it gets to
   const lead = (s0, k) => { let s = s0, v = speedAt(s0); for (let q = 0; q < k; q++) { v = Math.min(speedAt(s), v + (eng.a - eng.b * v) * dt); s += v * dt; } return s; };
   let s0 = typeof sh.at === "number" ? len[Math.round(sh.at * n) % n] : 0; // (a stage's `lap` also counts the gap back to its start)
-  if (typeof sh.at === "string") { // the first bridge, tunnel, ice road or jump past a fifth of the lap, reached `lead` seconds in
+  if (sh.at === "feud") s0 = life.feud ? len[life.feud.i] : 0;
+  else if (typeof sh.at === "string") { // the first bridge, tunnel, ice road or jump past a fifth of the lap, reached `lead` seconds in
     let K = null;
     if (sh.at === "bridge" && typeof bridgeK !== "undefined") K = bridgeK;
     else if (sh.at === "tunnel" && typeof tunnelK !== "undefined") K = tunnelK;
@@ -207,7 +209,7 @@ function stepIntro(dt) {
   const sh = INTRO.shots[INTRO.i], plan = INTRO.plan, q = Math.min(INTRO.n, plan.steps);
   INTRO.cars.forEach((c, k) => {
     const p = plan.cars[k][q];
-    const dusty = T.gravel || T.winter || Math.abs(p.h - Math.atan2(S[p.i].tx, S[p.i].tz)) > 0.18;
+    const dusty = sh.cam !== "still" && (T.gravel || T.winter || Math.abs(p.h - Math.atan2(S[p.i].tx, S[p.i].tz)) > 0.18);
     if (dusty && p.v > 8) {
       const fx = Math.sin(p.h), fz = Math.cos(p.h), rx = Math.cos(p.h), rz = -Math.sin(p.h);
       for (const side of [-1, 1]) if (Math.random() < 0.3) puff(p.x - fx * 1.7 + rx * side * 0.9, p.z - fz * 1.7 + rz * side * 0.9, T.winter || T.gravel ? 1 : 0.7, undefined, p.y);
@@ -257,11 +259,11 @@ function introFrame(dt, alpha) {
   const toCam = { x: camera.position.x - p.x, z: camera.position.z - p.z }, dl = Math.hypot(toCam.x, toCam.z) || 1;
   const vr = (Math.sin(p.h) * toCam.x + Math.cos(p.h) * toCam.z) / dl * p.v; // towards the camera: higher
   const rpm = roadRevs(c.gr, p.v) * 340 / (340 - Math.max(-60, Math.min(60, vr)));
-  const level = Math.max(sh.cam === "drone" || sh.cam === "crane" ? 0.3 : 0.12, Math.min(1, 1.4 - best / 40));
+  const level = sh.cam === "still" ? 0 : Math.max(sh.cam === "drone" || sh.cam === "crane" ? 0.3 : 0.12, Math.min(1, 1.4 - best / 40));
   return { x: cam.fx, y: cam.fy, z: cam.fz, fov: cam.fov, lead: INTRO.cars[0].mesh.group, idx: pose[0].i, eng: e, rpm, load: p.gas ? 0.9 : 0.15, level };
 }
 
-// The cameras. drone: high in front of the pack, sweeping round behind it while coming down. side: standing beside
+// The cameras. still: at the neighbours, slowly from one place to another. drone: high in front of the pack, sweeping round behind it while coming down. side: standing beside
 // the road where the cars pass, on the outside of the bend, turning to follow them. front: low on the road ahead of
 // the leader, the pack driving at it. portal: standing on the road where the cars come by, looking ahead to where
 // the leader is at the shot's `lead` (a tunnel's mouth): they rush past and drive into it. chase: low behind the last car. crane: behind the pack, rising high above it
@@ -271,7 +273,10 @@ function introCam(sh, pose, u, dt) {
   const road = (p) => Math.atan2(S[p.i].tx, S[p.i].tz);
   const mid = { x: (L.x + tail.x) / 2, y: (L.y + tail.y) / 2, z: (L.z + tail.z) / 2 };
   let pos, look, fov = CAM_FOV, ease = 0;
-  if (kind === "side") {
+  if (kind === "still") {
+    const f = life.feud, k = u * u * (3 - 2 * u), at = (e) => { if (!f) return { x: L.x, y: L.y + 9, z: L.z }; const [x, z] = f.to(e[0], e[1]); return { x, y: groundY(f.x, f.z) + e[2], z }; };
+    const e = sh.from.map((v, n) => v + (sh.to[n] - v) * k); pos = at(e); look = at(sh.eye); fov = 44; pos.y = Math.max(pos.y, heightAt(pos.x, pos.z, f ? f.i : 0) + 1);
+  } else if (kind === "side") {
     if (!INTRO.cam) { // where the leader is a little past the middle of the shot, on the outside of the bend
       const q = Math.round(INTRO.plan.steps * (sh.camAt || 0.5)), w = INTRO.plan.cars[0][q], s = S[w.i], k = INTRO.plan.kap[w.i];
       const side = k > 0 ? -1 : 1;
@@ -303,7 +308,7 @@ function introCam(sh, pose, u, dt) {
     const h = road(L), phi = h + 2.3 + 0.8 * u, D = 58 - 32 * u, H = 46 - 30 * u;
     pos = { x: L.x + Math.sin(phi) * D, y: L.y + H, z: L.z + Math.cos(phi) * D }; look = mid; ease = 3;
   }
-  if (kind !== "front" && kind !== "side" && kind !== "portal") pos.y = Math.max(pos.y, groundY(pos.x, pos.z) + 1.5);
+  if (kind !== "front" && kind !== "side" && kind !== "portal" && kind !== "still") pos.y = Math.max(pos.y, groundY(pos.x, pos.z) + 1.5);
   const target = new THREE.Vector3(pos.x, pos.y, pos.z);
   if (!INTRO.camSet || !ease) { camera.position.copy(target); INTRO.camSet = true; INTRO.look = { ...look }; }
   else {

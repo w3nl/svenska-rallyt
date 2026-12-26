@@ -270,7 +270,7 @@ test("four-wheel drive pulls and holds better on loose ground, and changes nothi
     for (const lv of ["smaland", "varmland"]) { level = lv; buildWorld(lv); for (const [k, off] of [["road", 0], ["grass", W / 2 + 8]]) out[lv + " " + k] = { two: go(false, off, 1), four: go(true, off, 1), coastTwo: go(false, off, 0), coastFour: go(true, off, 0) }; }
     C = was; return { own, out };
   });
-  expect(r.own).toEqual(["Järv", "Bäver", "Hermelin"]);
+  expect(r.own).toEqual(["Bäver", "Järv", "Hermelin"]);
   for (const k of Object.keys(r.out)) expect(r.out[k].two.on, k).toBeGreaterThan(r.out[k].coastTwo.on + 1); // the engine pulls
   expect(r.out["smaland road"].four).toEqual(r.out["smaland road"].two); // dry tarmac
   for (const k of ["smaland grass", "varmland road", "varmland grass"]) {
