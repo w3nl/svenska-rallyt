@@ -337,3 +337,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Fog belongs to the place, not to the clock.** In a race everyone must see equally far at the same bend, and a test or a replay must find the same
   fog. So it is a number per road sample, followed by the picture only. The level's own `fog` stays the clearest value, because trees, sea and light are built
   by it. Everything drawn with `fog: false` (sun, clouds, sky) has to fade along by itself, or it hangs in front of the grey.
+- **A film that stands still is seldom slow drawing.** The intro froze for seconds at every new level, although `introLoads()` was there to build it in
+  pieces: `needWorld()` in the next step or picture did the rest in one go. Measure how long each `tick()` takes, not how fast one picture is drawn.
+  And a camera that takes its place from the nearest road sample jumps 2 to 3 metres at a time; go between two samples, and plan its way at the fixed step.

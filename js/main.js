@@ -1518,8 +1518,9 @@ function menuFrame(cx, cy, cz, dt) {
 // than 80 uneven ones, and the phone stays cool, so it does not slow itself down after a few minutes. A screen of up
 // to 100 a second is left alone: half of that would be too few.
 const CAP_MS = 9.5;
+const filmWaits = () => mode === "intro" && typeof introWaits === "function" && introWaits();
 function playSteps() {
-  while (acc >= STEP) { behind = acc - STEP; step(); acc -= STEP; }
+  while (acc >= STEP && !filmWaits()) { behind = acc - STEP; step(); acc -= STEP; }
   behind = 0;
 }
 function tick(ts) {
@@ -1530,8 +1531,10 @@ function tick(ts) {
   if (layWorld()) { acc = 0; requestAnimationFrame(tick); return; } // the track is on its way, under a photo
   // after a long pause, do not try to catch up more than a quarter second; while the race stands still (paused on
   // your own) the time between steps stands still too, or the car would be drawn sliding back and forth between them
-  if (!frozen()) acc = Math.min(acc + real, 0.25);
+  // (nor in the intro a tenth: a film that jumps looks worse than one that waits a moment)
+  if (!frozen()) acc = Math.min(acc + real, mode === "intro" ? 0.1 : 0.25);
   playSteps();
+  if (filmWaits()) { acc = 0; requestAnimationFrame(tick); return; } // the intro's next level is on its way, under a photo
   render(acc / STEP, real);
   paceFps(real);
   requestAnimationFrame(tick);
