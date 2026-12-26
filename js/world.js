@@ -1027,6 +1027,7 @@ function* worldSteps(key) {
   if (T.pasture) yield* placePastures({ clear, keep, sm, wet, corr: shut, dam }, add); // cows and horses behind a fence (js/animals.js)
   placeLived({ clear, keep, sm, crowdAt, wet }, add); // what makes towns, villages and farms lived in (js/village.js)
   if (T.work) placeWork({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // a tractor that ploughs (js/people.js)
+  if (T.feud) placeFeud({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // the two neighbours (js/feud.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -4509,6 +4510,7 @@ function stepLife(dt, t, cx, cz) {
   stepAnimals(Date.now() / 1000); // the time of day, the same for every player
   if (life.dogs.length) stepDogs(t, cx, cz);
   if (life.homes.length) { stepHomes(); stepPeople(dt, t, cx, cz); }
+  if (life.feud) stepFeud(t);
   if (life.work.length) stepWork(); // (js/people.js)
   if (life.far.length) stepLived();
   if (life.swim.length) stepSwimmers(Date.now() / 1000);

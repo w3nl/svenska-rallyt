@@ -90,7 +90,7 @@ function carInfo() {
   C = myTunedCar(); // with what you bought for it in the garage (garage.js), unless you are in a room
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "");
+  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "") + (townOf(C.name) ? " · " + FEUD_TOWNS[townOf(C.name)] : "");
   lampsInfo(); walletInfo(); difficultyInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
@@ -651,6 +651,7 @@ function finish() {
   const beaten = RIVALS.length && !netOn() ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
   st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
   if (typeof ghostFinish === "function") ghostFinish(total);
+  st.feud = feudRace();
   if (st.cup) cupFinish();
   st.prize = winLamps();
   mode = "result"; document.body.classList.add("inmenu"); showResult();
@@ -697,7 +698,7 @@ function showResult() {
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof ghostLine === "function" ? ghostLine() : "") +
-      (st.points ? pointsLines(st.points) : "") + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
+      (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
 }
 $("back").onclick = () => toMenu();
 

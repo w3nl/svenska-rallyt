@@ -394,6 +394,11 @@ const STR = {
   loadTip4: { nl: "Wind mee maakt je sneller; het pijltje in beeld laat zien waar hij heen waait.", en: "A tailwind makes you faster; the arrow on screen shows where the wind goes.", sv: "Medvind gör dig snabbare; pilen på skärmen visar vart vinden blåser." },
   loadTip5: { nl: "Met C wissel je van camera, met M zet je het kaartje aan of uit.", en: "Press C for another camera, and M to switch the map on or off.", sv: "Tryck C för en annan kamera och M för att slå på eller av kartan." },
   loadTip6: { nl: "Een sneeuwwal remt je zachter af dan een boom.", en: "A snowbank stops you more gently than a tree.", sv: "En snövall stoppar dig mjukare än ett träd." },
+  loadTip7: { nl: "Göteborg of Trollhättan? Twee buren langs de weg zijn er nog niet uit. Eén van hen zwaait naar je.", en: "Göteborg or Trollhättan? Two neighbours beside the road still cannot agree. One of them waves at you.", sv: "Göteborg eller Trollhättan? Två grannar vid vägen är fortfarande oense. En av dem vinkar åt dig." },
+  // Göteborg against Trollhättan (js/feud.js)
+  feudPoint: { nl: "😤 Burenruzie: punt voor {town}! Göteborg {g} – {t} Trollhättan", en: "😤 Neighbours' feud: a point for {town}! Göteborg {g} – {t} Trollhättan", sv: "😤 Grannfejden: poäng till {town}! Göteborg {g} – {t} Trollhättan" },
+  statFeud: { nl: "De burenruzie", en: "The neighbours' feud", sv: "Grannfejden" },
+  statFeudNote: { nl: "Uit welke stad komt de auto die wint? Telt in races in je eentje met auto's uit allebei.", en: "Which town does the winning car come from? Counts in races on your own with cars from both.", sv: "Från vilken stad kommer bilen som vinner? Räknas i lopp på egen hand med bilar från båda." },
   q_low: { nl: "Laag", en: "Low", sv: "Låg" },
   q_mid: { nl: "Midden", en: "Medium", sv: "Mellan" },
   q_high: { nl: "Hoog", en: "High", sv: "Hög" },

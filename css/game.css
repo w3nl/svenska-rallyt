@@ -110,6 +110,7 @@ body.tilt #padL, body.tilt #gas { display: none; }
 #lampsBtn[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
 #lampsBtn.locked { opacity: .65; }
 #result .prize { color: var(--yellow); font-weight: 700; }
+#result .feud { font-weight: 700; }
 .start { width: 100%; margin-top: 12px; border: 0; border-radius: 12px; padding: 13px; background: var(--yellow); color: #0b1d33; font-weight: 800; font-size: 20px; min-height: 48px; }
 .start:disabled { opacity: .55; cursor: default; }
 .ghost { border: 1px solid #ffffff55; border-radius: 10px; background: transparent; color: #fff; padding: 10px 12px; font-size: 15px; min-height: 44px; margin-top: 8px; }

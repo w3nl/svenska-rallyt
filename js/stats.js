@@ -38,7 +38,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) statS
 
 // ---------- the screen ----------
 function buildStats() {
-  const cars = statRead(), names = Object.keys(cars);
+  const cars = statRead(), names = Object.keys(cars), feud = feudScore();
   if (!cars[statCar]) statCar = "";
   const sum = statCar ? cars[statCar] : names.reduce((a, n) => statAdd(a, cars[n]), statNew());
   const h = Math.floor(sum.s / 3600), min = Math.floor(sum.s / 60) % 60;
@@ -52,6 +52,7 @@ function buildStats() {
   $("statsBody").innerHTML =
     (names.length ? `<div class="seg3" id="statCars" role="group" aria-label="${esc(t("statByCar"))}">${["", ...names].map((n) => `<button data-car="${esc(n)}" aria-pressed="${n === statCar}"${n === statCar ? ' class="on"' : ""}>${n ? esc(n) : t("statAll")}</button>`).join("")}</div>` : `<p class="help">${t("statNone")}</p>`) +
     `<div class="statgrid">${box(num(sum.m / 1000, sum.m < 1e5 ? 1 : 0) + " km", "statKm")}${box(t("statHm", { h, m: min }), "statTime")}${box(sum.races, "statRaces")}${box(Math.round(sum.top * 3.6) + " " + t("kmh"), "statSpeed")}</div>` +
+    (feud.goteborg + feud.trollhattan ? `<h2>${t("statFeud")}</h2><div class="statgrid" id="statFeud">${Object.keys(FEUD_TOWNS).map((k) => `<div><b>${feud[k]}</b><span>${FEUD_TOWNS[k]}</span></div>`).join("")}</div><p class="help">${t("statFeudNote")}</p>` : "") +
     `<h2>${t("statBest")}</h2><table class="stattable"><thead><tr><th scope="col">${t("statTrack")}</th><th scope="col">${t("statTimeCol")}</th>${statCar ? "" : `<th scope="col">${t("statCarCol")}</th>`}</tr></thead><tbody>${rows}</tbody></table>` +
     `<p class="help">${t("statNote")}</p>`;
   $("statsBody").querySelectorAll("[data-car]").forEach((b) => (b.onclick = () => {

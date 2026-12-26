@@ -26,7 +26,7 @@ function showLoading(how, key, title, sub) {
   if (how !== "all") return;
   loadEl("loadTitle").textContent = title || "Svenska Rallyt";
   loadEl("loadSub").textContent = sub || "";
-  loadEl("loadTip").textContent = typeof t === "function" ? t("loadTip" + (1 + Math.floor(Math.random() * 6))) : "";
+  loadEl("loadTip").textContent = typeof t === "function" ? t("loadTip" + (1 + Math.floor(Math.random() * 7))) : "";
   loadBar(0);
 }
 function loadBar(k) { const b = loadEl("loadBar"); if (b) b.style.transform = `scaleX(${Math.max(0.04, Math.min(1, k))})`; }

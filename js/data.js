@@ -152,6 +152,7 @@ function pitDrop(P, x, z) { return -P.deep * Math.max(0, Math.min(1, (P.r - Math
 const lapHills = (u) => smooth01((u - 0.08) / 0.08) * smooth01((0.93 - u) / 0.08);
 const LEVELS = {
   smaland: {
+    feud: [0.4, 1, "Älg", "Varg"],
     name: "Småland", season: "sommar", seed: 11,
     desc: { nl: "Bossen, blauwe meren en rode huisjes", en: "Forests, blue lakes and red cottages", sv: "Skogar, blå sjöar och röda stugor" },
     wild: { roe: 4, fallow: 2, fox: 3, hare: 4, boar: 2, lynx: 1 }, swans: 3, pasture: [[0.15, 1, "cow", 5], [0.72, -1, "horse", 4]], work: [[0.3, -1]],
@@ -174,6 +175,7 @@ const LEVELS = {
   // the fells in late summer: a gravel road that climbs up a ladder of hairpins, through a tunnel in the ridge and
 // down again, over a mountain river on two wooden bridges
   jamtland: {
+    feud: [0.3, 1, "Uggla", "Lodjur"],
     name: "Jämtland", season: "sommar", seed: 47, houses: ["dala", "red"],
     desc: { nl: "Fjellen, grindweg en rendieren", en: "Fells, a gravel road and reindeer", sv: "Fjäll, grusväg och renar" },
     wild: { bear: 1, lynx: 1, fox: 2, hare: 4 }, swans: 2, whooper: true, pasture: [[0.38, 1, "cow", 5], [0.7, -1, "goat", 7]],
@@ -189,6 +191,7 @@ const LEVELS = {
   },
   // the river valley: rolling hills and a wide river that the road crosses four times on steel arch bridges
   dalarna: {
+    feud: [0.35, -1, "Svan", "Björn"],
     name: "Dalarna", season: "host", seed: 63, houses: ["dala"],
     desc: { nl: "Rivierdal met stalen bruggen", en: "A river valley with steel bridges", sv: "Älvdal med stålbroar" },
     wild: { bear: 1, lynx: 1, fox: 3, roe: 4, hare: 3 }, swans: 2, whooper: true, pasture: [[0.3, -1, "horse", 5]], work: [[0.5, 1]],
@@ -341,6 +344,7 @@ LEVELS.stockholm = {
 // inland over the pink granite hills and through the pine woods (a ladder of hairpins, a tunnel in a ridge, a
 // bridge over a stream to its mouth), and back to the coast to the finish at the lighthouse
 LEVELS.roslagen = {
+  feud: [0.3, 1, "Vildsvin", "Svala"],
   name: "Roslagen", season: "sommar", seed: 167, houses: ["painted", "red"], stage: true, samples: 3800,
   desc: { nl: "Scherenkust, boothuizen en een vuurtoren", en: "Archipelago coast, boathouses and a lighthouse", sv: "Skärgårdskust, sjöbodar och en fyr" },
   wild: { roe: 6, boar: 3, fox: 4, hare: 5 }, seals: 6, swans: 7, pasture: [[0.3, 1, "cow", 6]],
@@ -553,6 +557,7 @@ LEVELS.arjeplog = {
 // stand ready and a stream with its fall; through the town of candy canes and down to the harbour, where the ferry
 // leaves for the long island.
 LEVELS.granna = {
+  feud: [0.35, 1, "Falk", "Järv"],
   name: "Gränna", season: "sommar", seed: 373, houses: ["painted"], stage: true, samples: 3600,
   desc: { nl: "Luchtballonnen boven het Vättern en een stadje vol zuurstokken", en: "Hot-air balloons over lake Vättern and a town of candy canes", sv: "Luftballonger över Vättern och polkagrisarnas stad" },
   wild: { roe: 5, fallow: 2, fox: 3, hare: 4, boar: 2, lynx: 1 }, swans: 4, pasture: [[0.7, 1, "cow", 6], [0.42, -1, "goat", 7]],

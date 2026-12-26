@@ -61,6 +61,7 @@ And for the levels there are:
 - **More points for a better place and for driving on hard**: `beat` and `extra` in `DIFFICULTY`, `racePoints()` in `js/garage.js`.
 - **A championship**: three or four stages against the same opponents, points per place, damage that stays and a service in between: `js/cup.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
+- **Göteborg against Trollhättan**: two neighbours who argue about their cars beside five tracks, and a score of which town's car wins: `js/feud.js`.
 - **A ghost car of your best race**, with the seconds ahead or behind in the HUD: `js/ghost.js`. *(from Timmy)*
 - **More from the opponents**: a character for every driver, dents where you hit them, the engines of the cars beside you (`js/rivals.js`), and opponents that fill up a room with few players (`js/fill.js`).
 - **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.
