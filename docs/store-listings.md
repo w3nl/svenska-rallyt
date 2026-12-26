@@ -295,6 +295,8 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 
 **YouTube:** one upload per language (the captions are in the picture), linked to each other in their descriptions. Upload the 2K files as they are: YouTube gives a 1440p upload its sharper encoding, also to people who watch at 1080p. Category *Gaming*; *altered or synthetic content*: no, everything is recorded from the game. The YouTube link can then go in Play Console's *Promo video* field.
 
+**Picture for GitHub** (`docs/store-assets/github/social-preview.jpg`, 1280×640: the feature graphic in GitHub's size; also on top of the README): shown where a link to the repository is shared. Only by hand: the repository's *Settings* → *General* → *Social preview*.
+
 **Pictures for YouTube** (`docs/store-assets/youtube/`, scenes from the game itself, made by hand):
 
 | File | For |

@@ -1,5 +1,16 @@
 # Svenska Rallyt
 
+![Two neighbours argue over the fence between their houses, each with his own car: two neighbours, two car towns, one rally through Sweden](docs/store-assets/github/social-preview.jpg)
+
+**Two neighbours, two car towns, one rally through Sweden.** One swears by the cars of Göteborg, the other by those of Trollhättan. After years of arguing over the fence they settle it on the road, from home in Småland to the far north.
+
+**[▶ Play in the browser](https://w3nl.github.io/svenska-rallyt/)**: free, nothing to install, on a computer, tablet or phone.
+
+| | |
+|---|---|
+| ![Past the two neighbours in Småland](docs/store-assets/play/en/screenshot-2-neighbours.jpg) | ![A race against opponents](docs/store-assets/play/en/screenshot-3-opponents.jpg) |
+| ![The Göta canal, with a boat over the road](docs/store-assets/play/en/screenshot-5-gotakanal.jpg) | ![Between walls of snow under the midnight sun](docs/store-assets/play/en/screenshot-7-riksgransen.jpg) |
+
 A 3D rally game in the browser, set in Sweden. Pick a track somewhere in Sweden and a car from a growing garage of classic Swedish-style rally cars, and drift round a winding forest road past falu-red cottages, birches, pines, lakes and moose. Race on your own against up to seven opponents or just the clock, or together with friends, peer to peer.
 
 The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follows the browser's language, `?lang=nl|en|sv` or the NL / EN / SV buttons in the menu choose and remember it. This README and the other notes in the repository are in English (en-GB).
