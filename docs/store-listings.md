@@ -17,22 +17,24 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
 - The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), past the two neighbours in Småland (summer), a race against opponents there, the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the finish with the score of the two towns. Play takes at most eight, so not every track has a screenshot of its own.
-- The promo video (optional: a YouTube link): [below](#the-promo-video-and-the-youtube-short).
+- The promo video: the link under each language below, on YouTube with ads (monetisation) off and not age-restricted, or Google Play does not show it; how it is made: [below](#the-promo-video-and-the-youtube-short).
 
 ## Straight to Google Play (also from a phone)
 
-GitHub → *Actions → Update the store page → Run workflow*, branch `main` (or ask Claude to start it). It takes the name and descriptions below and the pictures above, in the three languages, and changes only what differs in Google Play (`tools/play-store.js`).
+GitHub → *Actions → Update the store page → Run workflow*, branch `main` (or ask Claude to start it). It takes the name, descriptions and promo video below and the pictures above, in the three languages, and changes only what differs in Google Play (`tools/play-store.js`).
 
 - **Without *Publish*** (the default) it only says what would change. Do this first: a text or picture changed by hand in Play Console is replaced by the one here. The texts it would replace are printed in the run's log.
 - **With *Publish*** the changes go to Google, which reviews them before everyone sees them (with *Managed publishing* on in Play Console, after you publish them there). While that review runs, a new app version is refused (see [`android.md`](android.md#straight-to-google-play-also-from-a-phone)): upload the app **first**.
 - It uses the same secret, `PLAY_SERVICE_ACCOUNT`, but the service account needs one permission more: Play Console → *Users and permissions* → the service account → *App permissions* → Svenska Rallyt → **Manage store presence**. Without it the run says *The caller does not have permission*.
-- Still by hand: the Chromebook screenshots (Google has no way to send them), the promo video's link, and everything under *Store settings* and *App content* below.
+- Still by hand: the Chromebook screenshots (Google has no way to send them), and everything under *Store settings* and *App content* below.
 
 `npm run check` checks the length of every text and the size of every picture. Keep the three `text` blocks per language in their order: the name, the short and the full description.
 
 ## Main store listing
 
 ### English (en-GB)
+
+**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
 
 **App name** (at most 30 characters; the owner's own choice per language, the game itself is called Svenska Rallyt everywhere)
 
@@ -93,6 +95,8 @@ No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 
 ### Nederlands (nl-NL)
 
+**Promo video** (the English one, until this language has its own): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
+
 **Naam**
 
 ```text
@@ -151,6 +155,8 @@ Geen advertenties, geen aankopen in de app, geen account. Gratis en open source 
 ```
 
 ### Svenska (sv-SE)
+
+**Promo video** (the English one, until this language has its own): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
 
 **Namn**
 
@@ -293,7 +299,7 @@ The time goes mostly into drawing each frame, so fewer frames (`FPS=30`) saves m
 
 Run it again after a visible change to the levels, the cars or the intro, and check the scenes with `SCENE=…` after changing a route: the race scenes start at fixed places on the lap (`at`, a fraction of it).
 
-**YouTube:** one upload per language (the captions are in the picture), linked to each other in their descriptions. Upload the 2K files as they are: YouTube gives a 1440p upload its sharper encoding, also to people who watch at 1080p. Category *Gaming*; *altered or synthetic content*: no, everything is recorded from the game. The YouTube link can then go in Play Console's *Promo video* field.
+**YouTube:** one upload per language (the captions are in the picture), linked to each other in their descriptions. Upload the 2K files as they are: YouTube gives a 1440p upload its sharper encoding, also to people who watch at 1080p. Category *Gaming*; *altered or synthetic content*: no, everything is recorded from the game. The YouTube link then goes in the *Promo video* line of that language under [Main store listing](#main-store-listing), and in the README.
 
 **Picture for GitHub** (`docs/store-assets/github/social-preview.jpg`, 1280×640: the feature graphic in GitHub's size; also on top of the README): shown where a link to the repository is shared. Only by hand: the repository's *Settings* → *General* → *Social preview*.
 

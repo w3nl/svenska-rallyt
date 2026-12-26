@@ -6,6 +6,8 @@
 
 **[▶ Play in the browser](https://w3nl.github.io/svenska-rallyt/)**: free, nothing to install, on a computer, tablet or phone.
 
+**[🎬 Watch the video](https://www.youtube.com/watch?v=fJFR1GlGtSc)**
+
 | | |
 |---|---|
 | ![Past the two neighbours in Småland](docs/store-assets/play/en/screenshot-2-neighbours.jpg) | ![A race against opponents](docs/store-assets/play/en/screenshot-3-opponents.jpg) |
