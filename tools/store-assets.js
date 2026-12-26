@@ -26,7 +26,7 @@ const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons",
 // before its nose), the Göta canal's clock (`boat`), and what to show (the garage, the result). Google Play takes at most eight screenshots.
 const SCENES = [
   { name: "menu", level: "granna", car: "Räv", drive: 0, turn: 0.75 },
-  { name: "neighbours", level: "smaland", car: "Varg", drive: 0.6, at: 0.386, camera: "chase" },
+  { name: "neighbours", level: "smaland", car: "Varg", drive: 0.6, at: 0.3895, camera: "chase", map: false },
   { name: "opponents", level: "smaland", car: "Varg", drive: 7, camera: "chase", rivals: 5 },
   { name: "garage", level: "varmland", car: "Lodjur", drive: 0, garage: true, turn: 0.75 },
   { name: "gotakanal", level: "gotakanal", car: "Grävling", drive: 1, at: 0.543, camera: "chase", boat: 57 },
@@ -36,9 +36,9 @@ const SCENES = [
 ];
 
 // In the page: start a race, play the countdown, drive `secs` seconds along the road, then let the camera settle.
-function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "high", at, turn, boat }) {
+function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "high", at, turn, boat, map = true }) {
   SETTINGS.rivalCount = drive ? rivals : 3; difficultyInfo();
-  SETTINGS.camera = camera;
+  SETTINGS.camera = camera; SETTINGS.map = map;
   setLevel(level, true); setCar(Math.max(0, CARS.findIndex((c) => c.name === car)));
   // the camera settles in small pictures, which are quick without a graphics card; the last one is full size
   const settle = () => { if (turn !== undefined) { const ms = (st.h + turn + 2 * Math.PI) * 4000; performance.now = () => ms; } // the menu's camera goes round by the clock

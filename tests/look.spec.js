@@ -173,7 +173,7 @@ test("a modern car's lamps and openings lie on its skin, the same on both sides;
   expect(r.every((c) => c.lamps >= 2)).toBe(true);
   // the estates with three openings in the nose: two projectors a side, and every part of the car a sound shape
   const trio = await page.evaluate(() => CARS.filter((d) => d.shape.grille === "trio").map((def) => { const car = makeCar(def); let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; }); return [def.name, car.group.userData.beams.head.length, ok]; }));
-  expect(trio).toEqual([["Järv", 4, true], ["Säl", 4, true], ["Rödhake", 4, true], ["Hermelin", 4, true]]);
+  expect(trio).toEqual([["Säl", 4, true], ["Järv", 4, true], ["Rödhake", 4, true], ["Hermelin", 4, true]]);
   // no headlight runs back as far as the wheel arch
   const back = await page.evaluate(() => CARS.filter((d) => ["trio", "broad", "c30"].includes(d.shape.lamps)).map((def) => { const car = makeCar(def), rims = carParts.get(def.name + "|lampRim"), z = []; car.group.traverse((m) => { if (m.isMesh && rims.includes(m.geometry)) z.push(new THREE.Box3().setFromObject(m).min.z); }); return [def.name, z.length, +(Math.min(...z) - def.shape.wf - def.shape.r).toFixed(3)]; }));
   expect(back.length).toBeGreaterThan(4); for (const b of back) { expect(b[1], b[0]).toBeGreaterThan(0); expect(b[2], b[0]).toBeGreaterThan(0.04); }
@@ -246,7 +246,7 @@ test("the supercar: a twin-turbo V8 behind two seats, the fastest car, low, with
     setCar(CARS.indexOf(def));
     return { back: bench(def), others: CARS.filter((d) => ["Falk", "Säl", "Älg"].includes(d.name)).map(bench), tailwing: tail(car) - tail(bare) > 0.08, cyl: e.cyl, turbo: e.turbo, fastest: CARS.every((c) => c === def || (c.kmh < def.kmh && c.t100 > def.t100)), lowest: CARS.every((c) => c === def || height(c) > height(def)), round, spec: $("spec").textContent, wing: UPGRADES.spoiler.fits(def) };
   });
-  expect(r).toEqual({ back: false, others: [true, true, true], tailwing: true, cyl: 8, turbo: true, fastest: true, lowest: true, round: 4, wing: false, spec: "320 km/h · 0-100 in 4.2 s · V8 twin-turbo · 6-speed" });
+  expect(r).toEqual({ back: false, others: [true, true, true], tailwing: true, cyl: 8, turbo: true, fastest: true, lowest: true, round: 4, wing: false, spec: "2021 · 320 km/h · 0-100 in 4.2 s · V8 twin-turbo · 6-speed" });
 });
 
 test("the two round old ones: wings that stand free of a narrow bonnet, a windscreen in two halves, and tougher than other cars", async ({ page }) => {
