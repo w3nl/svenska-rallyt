@@ -1,7 +1,7 @@
 // Puts the store page in Google Play: the name, both descriptions and the pictures in every language, with the Google Play
 // Android Developer API. Only the workflow "Update the store page" (.github/workflows/store.yml) calls it, started by hand;
-// see docs/store-listings.md. The texts are the ```text blocks under "Main store listing" there, the pictures those in
-// docs/store-assets/play/ and icons/icon-512.png. What is the same already stays as it is.
+// see docs/store-listings.md. The texts are the ```text blocks under "Main store listing" there, the promo video the
+// **Promo video** line there, the pictures those in docs/store-assets/play/ and icons/icon-512.png. What is the same already stays as it is.
 //   PLAY_SERVICE_ACCOUNT   the service account's JSON key (a secret)
 //   node tools/play-store.js            only says what would change
 //   node tools/play-store.js --publish  changes it (Google reviews it first)
@@ -36,6 +36,12 @@ function storeTexts(markdown) {
       if (!found[i] || found[i].length > max) throw new Error(`${LISTINGS}: ${language} ${field} has ${found[i].length} characters, must be 1 to ${max}`);
       return [field, found[i]];
     }));
+    const video = /^\*\*Promo video\*\*.*$/m.exec(block); // may be left out: then Google Play keeps the one it has
+    if (video) {
+      const link = /`(https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11})`/.exec(video[0]);
+      if (!link) throw new Error(`${LISTINGS}: the ${language} promo video must be \`https://www.youtube.com/watch?v=…\``);
+      texts[language].video = link[1];
+    }
   }
   if (Object.keys(texts).sort().join() !== Object.keys(LANGUAGES).sort().join()) throw new Error(`${LISTINGS} has the languages ${Object.keys(texts)}, not ${Object.keys(LANGUAGES)}`);
   return texts;
@@ -64,11 +70,11 @@ async function updateStore(keyText, page, publish) {
     const changes = [], was = [];
     for (const { language, texts, images } of page) {
       const now = there[language], at = `/listings/${language}`;
-      const fields = TEXTS.map(([f]) => f).filter((f) => plain(now && now[f]) !== texts[f]);
+      const fields = Object.keys(texts).filter((f) => plain(now && now[f]) !== texts[f]);
       if (fields.length) {
         changes.push(`${language}: ${fields.join(", ")}`);
         if (now) for (const f of fields) was.push(`${language} ${f}:\n${plain(now[f])}`); // so nothing written in Play Console is lost
-        // PATCH leaves what is not named (such as the video); a language that is not there yet is made with PUT
+        // PATCH leaves what is not named (such as a video when the document has none); a language that is not there yet is made with PUT
         if (publish) await call(`Changing the texts (${language})`, url + at, { method: now ? "PATCH" : "PUT", headers: json, body: JSON.stringify({ language, ...texts }) });
       }
       for (const [type, list] of Object.entries(images)) {

@@ -33,7 +33,7 @@ function feudRoom({ clear, keep, sm, crowdAt, wet, corr, dam }, u, side0, { a: A
     if (bad || hi - lo > slope || obstacles.some((o) => { const dx = o.x - x, dz = o.z - z; return Math.abs(dx * c - dz * q) < A + 1 + o.r && Math.abs(dx * q + dz * c - mid) < half + 1 + o.r; })) continue;
     for (const f of [-0.7, 0, 0.7]) { const e = (p, r) => keep.push({ x: to(p, f * A)[0], z: to(p, f * A)[1], r }); if (deep) e(-7, 8); e(0, 6); e(6, 5); }
     const box = { x: to(mid, 0)[0], z: to(mid, 0)[1], r: Math.hypot(A, half), kind: "rail", hx: A, hz: half, rot: road }; obstacles.push(box);
-    life.feud = { x, z, i, to, box, near: [], far: [], cat: null };
+    life.feud = { x, z, i, to, box, near: [], far: [], cat: null, flags: [], men: [], g: null, after: null };
     return { x, z, road, to, i, ahead: Math.sign(s.tx * c - s.tz * q) || 1 }; // ahead: which way along +x you drive
   }
   console.error("No room for the neighbours at " + u); return null;
@@ -49,13 +49,43 @@ function feudCar(g, name, a, y, p, turn) {
 }
 // one of the two, who stands at (px, pz) with his face to `rest`; `talk`: he argues, by turns with the other (k)
 function feudMan(px, pz, rest, town, k, talk) {
-  life.folk.push({ x: px, z: pz, y: groundY(px, pz), face: rest, flag: false, h: 1, calm: true, who: town === "goteborg" ? "male_10" : "male_05", town, lift: 0, swing: 0, reach: 0, greet: false, go: (now, q, cx, cz) => {
+  const man = { x: px, z: pz, y: groundY(px, pz), face: rest, flag: false, h: 1, calm: true, who: town === "goteborg" ? "male_10" : "male_05", town, lift: 0, swing: 0, reach: 0, greet: false, go: (now, q, cx, cz) => {
+    const A = life.feud && life.feud.after; if (A) { q.reach = q.swing = 0; A.man(q, k, now); return; }
     const d = Math.hypot(cx - px, cz - pz), sees = d < FEUD_SEES && mode !== "intro", mine = townOf(C.name) === q.town, way = Math.atan2(cx - px, cz - pz);
     q.greet = sees && mine; q.wave = false; // (posePeople() lets him wave)
     const say = talk && (now % 7 < 3.5) === !k, want = !sees ? rest + 0.08 * Math.sin(now * 0.7 + k) : mine ? way : way + Math.PI;
     q.reach = !sees && say ? 0.75 + 0.45 * Math.sin(now * 5.2) : 0; // with both hands
     q.face += Math.atan2(Math.sin(want - q.face), Math.cos(want - q.face)) * 0.09;
-  } });
+  } };
+  life.folk.push(man); life.feud.men.push(man);
+}
+// How it ended, in the film after the neighbours' rally (outroShots() in intro.js), at their houses: `won` is the one who was
+// right (0 for Göteborg, 1 for Trollhättan), `cars` what stands in the two drives now. act "flag": the other takes his
+// flag down, slowly over the shot (frame(u), u from 0 to 1); "new": a day later, his flagpole bare, he shows what he bought and it is the
+// winner who cannot believe it. Gives back a function that puts everything as it was: the level stays in use.
+function feudAfter({ won, cars, act }) {
+  const f = life.feud; if (!f || f.flags.length < 2) return null;
+  const lost = 1 - won, e = lost ? 1 : -1, pole = f.flags[lost], y = pole.position.y, near = f.near, far = f.far, was = f.men.map((p) => ({ ...p })), y0 = f.g.position.y;
+  const road = f.g.rotation.y, at = (p, a) => f.to(p, a), high = (p, a) => groundY(...at(p, a)) - y0;
+  for (const o of near.concat(far)) o.visible = false;
+  f.near = []; f.far = [];
+  cars.forEach((name, k) => { const s = k ? 1 : -1; feudCar(f.g, name, s * 4.9, high(-0.3, s * 4.9) + 0.05, -0.3, -s * Math.PI / 2 + s * 0.32); });
+  const stand = (k, p, a, face) => { const q = f.men[k]; [q.x, q.z] = at(p, a); q.y = groundY(q.x, q.z); q.face = face; };
+  if (act === "flag") { stand(won, 0.7, -e * 1.1, road); stand(lost, -4.1, e * 1.5, road + Math.PI); } else { stand(won, 0.7, -e * 0.95, road + e * Math.PI / 2); stand(lost, 1.1, e * 2.2, road); }
+  pole.visible = act === "flag";
+  f.after = {
+    frame: (u) => { if (act === "flag") pole.position.y = y - 6.6 * Math.max(0, Math.min(1, (u - 0.12) / 0.8)); },
+    man: (q, k, now) => {
+      q.arms = q.reach = q.lift = 0; q.greet = false;
+      if (act === "flag") { if (k === won) { q.arms = 2.7 + 0.2 * Math.sin(now * 7); q.lift = Math.max(0, Math.sin(now * 8)) * 0.12; } else q.reach = 1.1 + 0.4 * Math.sin(now * 5); }
+      else if (k === won) { q.reach = 0.9 + 0.5 * Math.sin(now * 6); } else q.greet = true;
+    }
+  };
+  return () => {
+    for (const o of f.near.concat(f.far)) { f.g.remove(o); o.material.dispose(); }
+    f.near = near; f.far = far; f.after = null; pole.position.y = y; pole.visible = true;
+    f.men.forEach((p, k) => { delete p.arms; Object.assign(p, was[k]); });
+  };
 }
 // the cat has heard it all before
 function feudCat(g, a, y, p) {
@@ -65,7 +95,7 @@ function feudCat(g, a, y, p) {
 // the group they stand in, and box(width, height, depth, a, up, p, colour), which gathers a still shape in l
 function feudStage({ x, z, road, to }, add) {
   const y0 = groundY(x, z), g = add(new THREE.Group()), high = (p, a) => groundY(...to(p, a)) - y0, l = [];
-  g.name = "feud"; g.position.set(x, y0, z); g.rotation.y = road; // its own +z looks at the road, +x along it
+  g.name = "feud"; life.feud.g = g; g.position.set(x, y0, z); g.rotation.y = road; // its own +z looks at the road, +x along it
   return { y0, g, high, l, box: (w, h, d, a, up, p, c) => l.push([new THREE.BoxGeometry(w, h, d).translate(a, high(p, a) + up + h / 2, p), c]), done: () => { const still = new THREE.Mesh(mergeGeo(l), mat(0xffffff, { vertexColors: true })); l.forEach(([e]) => e.dispose()); still.castShadow = still.receiveShadow = true; g.add(still); } };
 }
 function placeFeud(w, add) {
@@ -82,7 +112,7 @@ function placeFeud(w, add) {
     strip(-1.9, 1.3, e * 5.1, 6.6, 0xa89c86); strip(-5.2, -1.9, e * 6.9, 1.3, 0xb8ab93);
     box(0.08, 1.05, 0.08, e * 10.6, 0, P - 0.35, 0x6d5a44); box(0.3, 0.26, 0.42, e * 10.6, 1.05, P - 0.35, k ? 0xb8372c : 0x2f6f9f);
     const up = high(-4.6, e * 1.5); l.push([new THREE.CylinderGeometry(0.05, 0.08, 9, 10).translate(e * 1.5, up + 4.5, -4.6), 0xf4f4f0], [ball(0.11, 0.11, 0.11, e * 1.5, up + 9.05, -4.6, 10), 0xd8b23a]);
-    addFlag(g, e * 1.5, up + 8.85, -4.6, 2.4, 1.5, road);
+    addFlag(g, e * 1.5, up + 8.85, -4.6, 2.4, 1.5, road); life.feud.flags.push(life.flags[life.flags.length - 1].pivot);
   });
   const paths = add(new THREE.Mesh(mergeGeo(ground), mat(0xffffff, { vertexColors: true, tex: "gravel", polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))); ground.forEach(([e]) => e.dispose()); paths.position.set(x, y0, z); paths.receiveShadow = true; paths.name = "feudPaths";
   // and on the fence the sign that neither of them minds: no cars here

@@ -35,6 +35,23 @@ const INTRO_SHOTS = [
   { lv: "arjeplog", at: "feud", secs: 4.8, cam: "still", from: [9, -5, 1.7], to: [11, 3, 2.6], eye: [0, 0, 1], cars: ["Falk"], cap: "story9" },
   { lv: "riksgransen", at: 0.522, secs: 6, cam: "crane", cars: ["Hermelin", "Falk"], cap: "story10", title: true }
 ];
+// The outro, after the neighbours' rally (cup.js), as it really ended: `won` is the town that was right, `you` the one you
+// drove for, `cars` the last cars by town. Together home from the end of the road, a flag that comes down, and the next
+// morning a new car from neither town. `after` (feudAfter() in feud.js) changes what is to be seen at the houses.
+const OUTRO_NEW = "Kungsfiskare"; // in AWAY_CARS
+function outroShots(won, you, cars) {
+  const lost = won === "goteborg" ? "trollhattan" : "goteborg", w = won === "goteborg" ? 0 : 1, e = w ? -1 : 1; // e: the loser's side of the fence
+  const pair = [cars[won], cars[lost]], last = [cars.goteborg, cars.trollhattan], then = last.slice(); then[1 - w] = OUTRO_NEW;
+  const vars = { town: FEUD_TOWNS[won], other: FEUD_TOWNS[lost], foe: DUEL[duelOther(you)].name }, flag = { won: w, cars: last, act: "flag" }, fresh = { won: w, cars: then, act: "new" };
+  return [
+    { lv: "riksgransen", at: 0.969, secs: 4.8, cam: "front", cars: pair, cap: "outro1", vars },
+    { lv: "hogakusten", at: 0.75, secs: 4.8, cam: "drone", cars: pair, cap: "outro2" },
+    { lv: "smaland", at: "feud", secs: 6, cam: "still", from: [15, e * 4, 3.4], to: [10, e * 2.5, 2.2], eye: [-3, e * 1.2, 2.4], cars: [cars[won]], cap: won === you ? "outro3" : "outro3you", vars, after: flag },
+    { lv: "smaland", at: "feud", secs: 4.6, cam: "still", from: [8, e * 9.5, 1.6], to: [7.5, e * 6.5, 1.5], eye: [0, e * 4, 0.8], cars: [cars[won]], cap: "outro4", after: fresh },
+    { lv: "smaland", at: "feud", secs: 5, cam: "still", from: [9, -e * 1, 2.2], to: [14, e * 1, 3.2], eye: [-0.5, e * 1.5, 1.2], cars: [cars[won]], cap: "outro5", vars, after: fresh },
+    { lv: "smaland", at: 0.31, secs: 6, cam: "crane", cars: [OUTRO_NEW, cars[won]], cap: "outro6", title: true }
+  ];
+}
 const INTRO_FADE = 0.4;  // seconds of fading from and to black at the edges of a shot
 const INTRO_MELT = 0.6;  // seconds in which the photo of a level gives way to the film, and the other way round
 const INTRO_HOLD = 900;  // ms the photo stays at least, so it never flashes by
@@ -70,7 +87,7 @@ function introShot(i) {
   // a level of its own: its photo is there (the shot before faded it in), and stays until the level is
   INTRO.photo = !prev || prev.lv !== sh.lv; INTRO.wait = performance.now();
   if (INTRO.photo) introPhoto(sh.lv, 1);
-  opt("introCap", (el) => { el.textContent = sh.cap ? t(sh.cap) : ""; el.style.opacity = "0"; });
+  opt("introCap", (el) => { el.textContent = sh.cap ? t(sh.cap, sh.vars) : ""; el.style.opacity = "0"; });
   opt("introTitle", (el) => { el.hidden = !sh.title; el.style.opacity = "0"; });
   if (!worldReady(sh.lv)) beginWorld(sh.lv); else if (!INTRO.photo) introStage();
 }
@@ -106,6 +123,7 @@ function introStage() {
   const sh = INTRO.shots[INTRO.i];
   if (typeof resetDebris === "function") resetDebris();
   INTRO.plan = filmPlan(sh);
+  if (sh.after) INTRO.undo = feudAfter(sh.after);
   INTRO.cars = sh.cars.map((name) => {
     const def = CARS.find((c) => c.name === name) || CARS[0], mesh = makeCar(def);
     mesh.group.visible = sh.cam !== "still"; scene.add(mesh.group);
@@ -118,6 +136,7 @@ function introClear() {
   if (!INTRO) return;
   for (const c of INTRO.cars) { scene.remove(c.mesh.group); disposeTree(c.mesh.group); }
   INTRO.cars = [];
+  if (INTRO.undo) INTRO.undo(); INTRO.undo = null;
 }
 
 // The road of the level that is built, for driving it: the length up to every sample (len, and the lap), the
@@ -242,6 +261,7 @@ function introFrame(dt, alpha) {
   });
   const time = (INTRO.n - 1 + a) / 60, u = Math.max(0, Math.min(1, time / sh.secs));
   const cam = introCam(sh, pose, u, dt);
+  if (sh.after && life.feud && life.feud.after) life.feud.after.frame(u);
   // fades, the caption and the title, all from the shot's own time, so a recorded frame looks the same
   // a photo at an edge where the level changes (after the last shot: the menu's own track), black at the others
   const next = INTRO.shots[INTRO.i + 1], to = next ? next.lv : INTRO.back, melt = to !== sh.lv, left = sh.secs - time;
@@ -327,10 +347,10 @@ function skipIntro() {
 }
 function endIntro() {
   if (!INTRO) return;
-  const then = INTRO.then, back = INTRO.back;
+  const then = INTRO.then, back = INTRO.back, own = INTRO.shots !== INTRO_SHOTS;
   introClear();
   INTRO = null;
-  try { localStorage.setItem("rallyt-intro", "1"); } catch (_) { /* no storage */ }
+  if (!own) try { localStorage.setItem("rallyt-intro", "1"); } catch (_) { /* no storage */ }
   opt("intro", (el) => (el.hidden = true));
   document.body.classList.remove("inintro");
   mode = "menu";

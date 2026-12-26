@@ -134,3 +134,13 @@ test("the store page: a text that is too long or missing is refused before anyth
   expect(() => store.storeTexts(md("x".repeat(81)))).toThrow("81 characters");
   expect(() => store.storeTexts("nothing")).toThrow("languages");
 });
+
+test("the store page: the promo video goes along, on its own too, and only as a whole YouTube address", async () => {
+  const there = asItIs(); there["nl-NL"].video = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+  const { calls, done } = await storeAt(there, true), page = store.storePage().find((p) => p.language === "nl-NL");
+  expect(done.changes).toEqual(["nl-NL: video"]);
+  expect(JSON.parse(calls.find((c) => c.at === "PATCH /e1/listings/nl-NL").body).video).toBe(page.texts.video);
+  const doc = require("fs").readFileSync("docs/store-listings.md", "utf8");
+  expect(() => store.storeTexts(doc.replace("https://www.youtube.com/watch?v=", "https://youtu.be/"))).toThrow(/promo video/);
+  expect(store.storeTexts(doc.replace(/^\*\*Promo video\*\*.*$/gm, ""))["en-GB"]).not.toHaveProperty("video");
+});
