@@ -16,7 +16,7 @@
 // cars (names in CARS, the first leads), the caption (a key in STR) and `title` for the last shot, under which the
 // game's name appears. Shots on the same level follow each other, so it is built once (the big stages take a while).
 // In Trollhättan and Göteborg only cars in the spirit of those built in that town drive (HOME_CARS), in the videos too.
-// Between two levels the next one's photo (scenePic()) fades in over the end of the shot, the level is built under it a
+// Between two levels a photo of the next shot's first picture (shotPic()) fades in over the end of the shot, the level is built under it a
 // few milliseconds per picture (introLoads()), and the photo fades into the film again: it never stands still on black.
 const HOME_CARS = {
   trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin", "Groda"],
@@ -24,16 +24,16 @@ const HOME_CARS = {
 };
 const AWAY_CARS = ["Kungsfiskare", "Hare"]; // built in a town that is no level, or abroad: never filmed in the two above
 const INTRO_SHOTS = [
-  { lv: "smaland", at: "feud", secs: 4.8, cam: "still", from: [19, 5, 4.6], to: [12, 1.5, 2.6], eye: [-2, 0, 1.6], cars: ["Igelkott"], cap: "story1" },
+  { pic: "home", lv: "smaland", at: "feud", secs: 4.8, cam: "still", from: [19, 5, 4.6], to: [12, 1.5, 2.6], eye: [-2, 0, 1.6], cars: ["Igelkott"], cap: "story1" },
   { lv: "smaland", at: "feud", secs: 4.6, cam: "still", from: [7.6, -0.7, 2.1], to: [6, 0.35, 1.75], eye: [1.4, 0, 1.15], cars: ["Igelkott"], cap: "story2" },
   { lv: "smaland", at: 0.31, secs: 4.2, cam: "front", cars: ["Igelkott", "Groda"], cap: "story3" },
-  { lv: "goteborg", at: 0.688, secs: 4, cam: "front", cars: ["Räv", "Uggla"], cap: "story4" },
-  { lv: "trollhattan", at: 0.005, secs: 3.8, cam: "front", cars: ["Hjort", "Mård"], cap: "story5" },
-  { lv: "osterlen", at: "feud", secs: 4.4, cam: "still", from: [12, -5, 2.6], to: [9, 2, 1.9], eye: [0, 0, 1.1], cars: ["Vildsvin"], cap: "story7" },
-  { lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Svan", "Björn"], cap: "story6" },
-  { lv: "arjeplog", at: "jump", lead: 2.4, secs: 4.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Bäver", "Järv"], cap: "story8" },
+  { pic: "goteborg", lv: "goteborg", at: 0.688, secs: 4, cam: "front", cars: ["Räv", "Uggla"], cap: "story4" },
+  { pic: "trollhattan", lv: "trollhattan", at: 0.005, secs: 3.8, cam: "front", cars: ["Hjort", "Mård"], cap: "story5" },
+  { pic: "coffee", lv: "osterlen", at: "feud", secs: 4.4, cam: "still", from: [12, -5, 2.6], to: [9, 2, 1.9], eye: [0, 0, 1.1], cars: ["Vildsvin"], cap: "story7" },
+  { pic: "tunnel", lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Svan", "Björn"], cap: "story6" },
+  { pic: "jump", lv: "arjeplog", at: "jump", lead: 1.6, secs: 4.2, cam: "side", camAt: 0.56, camOff: 7, camUp: 2, cars: ["Bäver", "Järv"], cap: "story8" },
   { lv: "arjeplog", at: "feud", secs: 4.8, cam: "still", from: [9, -5, 1.7], to: [11, 3, 2.6], eye: [0, 0, 1], cars: ["Falk"], cap: "story9" },
-  { lv: "riksgransen", at: 0.522, secs: 6, cam: "crane", cars: ["Hermelin", "Falk"], cap: "story10", title: true }
+  { pic: "title", lv: "riksgransen", at: 0.522, secs: 6, cam: "crane", cars: ["Hermelin", "Falk"], cap: "story10", title: true }
 ];
 // The outro, after the neighbours' rally (cup.js), as it really ended: `won` is the town that was right, `you` the one you
 // drove for, `cars` the last cars by town. Together home from the end of the road, a flag that comes down, and the next
@@ -44,9 +44,9 @@ function outroShots(won, you, cars) {
   const pair = [cars[won], cars[lost]], last = [cars.goteborg, cars.trollhattan], then = last.slice(); then[1 - w] = OUTRO_NEW;
   const vars = { town: FEUD_TOWNS[won], other: FEUD_TOWNS[lost], foe: DUEL[duelOther(you)].name }, flag = { won: w, cars: last, act: "flag" }, fresh = { won: w, cars: then, act: "new" };
   return [
-    { lv: "riksgransen", at: 0.969, secs: 4.8, cam: "front", cars: pair, cap: "outro1", vars },
-    { lv: "hogakusten", at: 0.75, secs: 4.8, cam: "drone", cars: pair, cap: "outro2" },
-    { lv: "smaland", at: "feud", secs: 6, cam: "still", from: [15, e * 4, 3.4], to: [10, e * 2.5, 2.2], eye: [-3, e * 1.2, 2.4], cars: [cars[won]], cap: won === you ? "outro3" : "outro3you", vars, after: flag },
+    { pic: "end-" + won, lv: "riksgransen", at: 0.969, secs: 4.8, cam: "front", cars: pair, cap: "outro1", vars },
+    { pic: "way-home", lv: "hogakusten", at: 0.75, secs: 4.8, cam: "drone", cars: pair, cap: "outro2" },
+    { pic: "flag-" + won, lv: "smaland", at: "feud", secs: 6, cam: "still", from: [15, e * 4, 3.4], to: [10, e * 2.5, 2.2], eye: [-3, e * 1.2, 2.4], cars: [cars[won]], cap: won === you ? "outro3" : "outro3you", vars, after: flag },
     { lv: "smaland", at: "feud", secs: 4.6, cam: "still", from: [8, e * 9.5, 1.6], to: [7.5, e * 6.5, 1.5], eye: [0, e * 4, 0.8], cars: [cars[won]], cap: "outro4", after: fresh },
     { lv: "smaland", at: "feud", secs: 5, cam: "still", from: [9, -e * 1, 2.2], to: [14, e * 1, 3.2], eye: [-0.5, e * 1.5, 1.2], cars: [cars[won]], cap: "outro5", vars, after: fresh },
     { lv: "smaland", at: 0.31, secs: 6, cam: "crane", cars: [OUTRO_NEW, cars[won]], cap: "outro6", title: true }
@@ -87,14 +87,17 @@ function introShot(i) {
   INTRO.i = i; INTRO.n = 0; INTRO.plan = null; INTRO.tries = null;
   // a level of its own: its photo is there (the shot before faded it in), and stays until the level is
   INTRO.photo = !prev || prev.lv !== sh.lv; INTRO.wait = performance.now();
-  if (INTRO.photo) { introPhoto(sh.lv, 1); introPixels(); }
+  if (INTRO.photo) { introPhoto(shotPic(sh), 1); introPixels(); }
   opt("introCap", (el) => { el.textContent = sh.cap ? t(sh.cap, sh.vars) : ""; el.style.opacity = "0"; });
   opt("introTitle", (el) => { el.hidden = !sh.title; el.style.opacity = "0"; });
   if (!worldReady(sh.lv)) beginWorld(sh.lv); else if (!INTRO.photo) introStage();
 }
-function introPhoto(lv, k) {
+// The photo before a shot on a new level: its own first picture (`pic`: icons/film/, made by tools/scenes.js), so the
+// photo comes to life in the same place; else (a list of shots without one) the level's photo of the loading screen.
+const shotPic = (sh) => (sh.pic ? `icons/film/${sh.pic}.webp` : scenePic(sh.lv));
+function introPhoto(src, k) {
   opt("introPic", (el) => {
-    if (lv && el.getAttribute("src") !== scenePic(lv)) { el.setAttribute("src", scenePic(lv)); el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; }
+    if (src && el.getAttribute("src") !== src) el.setAttribute("src", src);
     el.style.opacity = String(Math.max(0, Math.min(1, k)));
   });
 }
@@ -312,14 +315,15 @@ function introFrame(dt, alpha) {
   const time = (INTRO.n - 1 + a) / 60, u = Math.max(0, Math.min(1, time / sh.secs));
   const c0 = plan.cam[q0], c1 = plan.cam[q1], cam = { x: lerp(c0.lx, c1.lx), y: lerp(c0.ly, c1.ly), z: lerp(c0.lz, c1.lz), fov: c1.fov };
   camera.position.set(lerp(c0.x, c1.x), lerp(c0.y, c1.y), lerp(c0.z, c1.z)); camera.lookAt(cam.x, cam.y, cam.z);
+  if (camera.fov !== cam.fov) { camera.fov = cam.fov; camera.updateProjectionMatrix(); } // at once: a cut does not zoom, and the photo before it fits
   if (dt > 0 && !INTRO.wait) { INTRO.frames++; INTRO.time += dt; }
   if (sh.after && life.feud && life.feud.after) life.feud.after.frame(u);
   // fades, the caption and the title, all from the shot's own time, so a recorded frame looks the same
   // a photo at an edge where the level changes (after the last shot: the menu's own track), black at the others
   if (!INTRO.wait) { // (not while the shots are tried out under the photo)
-  const next = INTRO.shots[INTRO.i + 1], to = next ? next.lv : INTRO.back, melt = to !== sh.lv, left = sh.secs - time;
+  const next = INTRO.shots[INTRO.i + 1], melt = (next ? next.lv : INTRO.back) !== sh.lv, to = next ? shotPic(next) : scenePic(INTRO.back), left = sh.secs - time;
   const into = INTRO.photo ? 1 - time / INTRO_MELT : 0, out = melt ? 1 - left / INTRO_MELT : 0;
-  introPhoto(time > INTRO_MELT ? (melt ? to : "") : INTRO.photo ? sh.lv : "", Math.max(into, out)); // (the next photo is fetched early)
+  introPhoto(time > INTRO_MELT ? (melt ? to : "") : INTRO.photo ? shotPic(sh) : "", Math.max(into, out)); // (the next photo is fetched early)
   const edge = Math.min(INTRO.photo ? 9 : time, melt ? 9 : left);
   opt("introFade", (el) => (el.style.opacity = String(Math.max(0, 1 - edge / INTRO_FADE))));
   const capOn = Math.max(0, Math.min(1, INTRO.photo ? 1 : (time - 0.5) / 0.4, (sh.secs - 0.6 - time) / 0.4));

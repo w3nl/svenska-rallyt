@@ -1630,6 +1630,7 @@ async function startGame() {
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
   for (const k of PHOTOS) chore(() => surface(k));
   for (const k in LEVELS) chore(() => { new Image().src = scenePic(k); });
+  if (typeof shotPic === "function") for (const s of INTRO_SHOTS) if (s.pic) chore(() => { new Image().src = shotPic(s); });
   if (updateReady) newVersionReady(); // a new release came in while this one was starting
 }
 function versionMismatch(theirs) {

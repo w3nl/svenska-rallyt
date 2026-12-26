@@ -1,0 +1,244 @@
+{
+ "home": {
+  "pic": "home",
+  "lv": "smaland",
+  "at": "feud",
+  "secs": 4.8,
+  "cam": "still",
+  "from": [
+   19,
+   5,
+   4.6
+  ],
+  "to": [
+   12,
+   1.5,
+   2.6
+  ],
+  "eye": [
+   -2,
+   0,
+   1.6
+  ],
+  "cars": [
+   "Igelkott"
+  ],
+  "cap": "story1"
+ },
+ "goteborg": {
+  "pic": "goteborg",
+  "lv": "goteborg",
+  "at": 0.688,
+  "secs": 4,
+  "cam": "front",
+  "cars": [
+   "Räv",
+   "Uggla"
+  ],
+  "cap": "story4"
+ },
+ "trollhattan": {
+  "pic": "trollhattan",
+  "lv": "trollhattan",
+  "at": 0.005,
+  "secs": 3.8,
+  "cam": "front",
+  "cars": [
+   "Hjort",
+   "Mård"
+  ],
+  "cap": "story5"
+ },
+ "coffee": {
+  "pic": "coffee",
+  "lv": "osterlen",
+  "at": "feud",
+  "secs": 4.4,
+  "cam": "still",
+  "from": [
+   12,
+   -5,
+   2.6
+  ],
+  "to": [
+   9,
+   2,
+   1.9
+  ],
+  "eye": [
+   0,
+   0,
+   1.1
+  ],
+  "cars": [
+   "Vildsvin"
+  ],
+  "cap": "story7"
+ },
+ "tunnel": {
+  "pic": "tunnel",
+  "lv": "hogakusten",
+  "at": "tunnel",
+  "lead": 3,
+  "secs": 4.2,
+  "cam": "portal",
+  "cars": [
+   "Svan",
+   "Björn"
+  ],
+  "cap": "story6"
+ },
+ "jump": {
+  "pic": "jump",
+  "lv": "arjeplog",
+  "at": "jump",
+  "lead": 1.6,
+  "secs": 4.2,
+  "cam": "side",
+  "camAt": 0.56,
+  "camOff": 7,
+  "camUp": 2,
+  "cars": [
+   "Bäver",
+   "Järv"
+  ],
+  "cap": "story8"
+ },
+ "title": {
+  "pic": "title",
+  "lv": "riksgransen",
+  "at": 0.522,
+  "secs": 6,
+  "cam": "crane",
+  "cars": [
+   "Hermelin",
+   "Falk"
+  ],
+  "cap": "story10",
+  "title": true
+ },
+ "end-goteborg": {
+  "pic": "end-goteborg",
+  "lv": "riksgransen",
+  "at": 0.969,
+  "secs": 4.8,
+  "cam": "front",
+  "cars": [
+   "Falk",
+   "Järv"
+  ],
+  "cap": "outro1",
+  "vars": {
+   "town": "Göteborg",
+   "other": "Trollhättan",
+   "foe": "Arvid"
+  }
+ },
+ "way-home": {
+  "pic": "way-home",
+  "lv": "hogakusten",
+  "at": 0.75,
+  "secs": 4.8,
+  "cam": "drone",
+  "cars": [
+   "Järv",
+   "Falk"
+  ],
+  "cap": "outro2"
+ },
+ "flag-goteborg": {
+  "pic": "flag-goteborg",
+  "lv": "smaland",
+  "at": "feud",
+  "secs": 6,
+  "cam": "still",
+  "from": [
+   15,
+   4,
+   3.4
+  ],
+  "to": [
+   10,
+   2.5,
+   2.2
+  ],
+  "eye": [
+   -3,
+   1.2,
+   2.4
+  ],
+  "cars": [
+   "Falk"
+  ],
+  "cap": "outro3",
+  "vars": {
+   "town": "Göteborg",
+   "other": "Trollhättan",
+   "foe": "Arvid"
+  },
+  "after": {
+   "won": 0,
+   "cars": [
+    "Falk",
+    "Järv"
+   ],
+   "act": "flag"
+  }
+ },
+ "end-trollhattan": {
+  "pic": "end-trollhattan",
+  "lv": "riksgransen",
+  "at": 0.969,
+  "secs": 4.8,
+  "cam": "front",
+  "cars": [
+   "Järv",
+   "Falk"
+  ],
+  "cap": "outro1",
+  "vars": {
+   "town": "Trollhättan",
+   "other": "Göteborg",
+   "foe": "Gustav"
+  }
+ },
+ "flag-trollhattan": {
+  "pic": "flag-trollhattan",
+  "lv": "smaland",
+  "at": "feud",
+  "secs": 6,
+  "cam": "still",
+  "from": [
+   15,
+   -4,
+   3.4
+  ],
+  "to": [
+   10,
+   -2.5,
+   2.2
+  ],
+  "eye": [
+   -3,
+   -1.2,
+   2.4
+  ],
+  "cars": [
+   "Järv"
+  ],
+  "cap": "outro3",
+  "vars": {
+   "town": "Trollhättan",
+   "other": "Göteborg",
+   "foe": "Gustav"
+  },
+  "after": {
+   "won": 1,
+   "cars": [
+    "Falk",
+    "Järv"
+   ],
+   "act": "flag"
+  }
+ }
+}
