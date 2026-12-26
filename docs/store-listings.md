@@ -43,13 +43,13 @@ Svenska Rallyt
 **Short description** (at most 80 characters)
 
 ```text
-Drift classic Swedish rally cars from summer lakes to the northern lights.
+Drift classic Swedish rally cars, alone or in live multiplayer with friends.
 ```
 
 **Full description** (at most 4000 characters)
 
 ```text
-Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night.
+Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night. Race on your own, against computer opponents or in live multiplayer with your friends.
 
 TRACKS ACROSS SWEDEN, EACH ITS OWN LANDSCAPE
 ☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
@@ -77,7 +77,7 @@ A tree stops you hard and spins you round, a cottage is a wall you scrape along,
 RACE AGAINST OPPONENTS
 Take on computer opponents, each with a character of their own, on easy, normal or hard. You hear their engines beside you, and every bump leaves its dents.
 
-RACE TOGETHER
+MULTIPLAYER: RACE TOGETHER
 Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one. Too few players? Fill up the grid with opponents.
 
 EARN POINTS, BUILD YOUR CAR
@@ -103,13 +103,13 @@ Svenska Rallyt
 **Korte beschrijving**
 
 ```text
-Drift met Zweedse rallyauto's van zomermeren tot onder het noorderlicht.
+Drift met Zweedse rallyauto's, alleen of in live multiplayer met vrienden.
 ```
 
 **Volledige beschrijving**
 
 ```text
-Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht.
+Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht. Race alleen, tegen computertegenstanders of in live multiplayer met je vrienden.
 
 BANEN DOOR HEEL ZWEDEN, ELK MET EEN EIGEN LANDSCHAP
 ☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
@@ -137,7 +137,7 @@ Een boom houdt je hard tegen en laat je tollen, langs een huisje schuur je als l
 RACE TEGEN TEGENSTANDERS
 Neem het op tegen computertegenstanders, elk met een eigen karakter, op makkelijk, gewoon of moeilijk. Je hoort hun motor naast je, en elke botsing laat deuken achter.
 
-SAMEN RACEN
+MULTIPLAYER: SAMEN RACEN
 Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee. Te weinig spelers? Vul de startgrid aan met tegenstanders.
 
 VERDIEN PUNTEN, BOUW JE AUTO
@@ -163,13 +163,13 @@ Svenska Rallyt
 **Kort beskrivning**
 
 ```text
-Drifta klassiska svenska rallybilar från sommarsjöar till norrskenet.
+Drifta klassiska svenska rallybilar, ensam eller i multiplayer med vänner.
 ```
 
 **Fullständig beskrivning**
 
 ```text
-Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten.
+Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten. Kör ensam, mot datorstyrda motståndare eller i multiplayer live med dina vänner.
 
 BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
@@ -197,7 +197,7 @@ Ett träd stoppar dig hårt och får dig att snurra, längs en stuga skrapar du 
 KÖR MOT MOTSTÅNDARE
 Möt datorstyrda motståndare, var och en med sin egen stil, på lätt, normal eller svår. Du hör deras motorer bredvid dig, och varje krock lämnar bucklor.
 
-KÖR TILLSAMMANS
+MULTIPLAYER: KÖR TILLSAMMANS
 Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa. För få spelare? Fyll upp startgriden med motståndare.
 
 TJÄNA POÄNG, BYGG DIN BIL
