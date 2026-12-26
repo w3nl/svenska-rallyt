@@ -1,6 +1,6 @@
 // The championship (js/cup.js): stages in a row against the same opponents, points per place, damage that stays, the service.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors } = require("./helpers");
+const { seed, noErrors, inMenu } = require("./helpers");
 
 test.afterEach(async ({ page }) => noErrors(page));
 
@@ -301,6 +301,29 @@ test("a longer championship: a run that began with the old stages goes on with t
     openCup(); cupChange(cupRead().run.id, (r) => { r.done = [cupIds()]; }); stage(0); out.town = raceLaps(); return out;
   });
   expect(laps).toEqual({ canal: ["gotakanal", 2, "1 / 2", true, true, "gotakanal-2"], alone: [3, "1 / 3", "gotakanal"], town: 1 });
+});
+
+test("once you have finished the neighbours' rally, the menu has the outro for good, as it really ended", async ({ page }) => {
+  await seed(page);
+  await expect(page.locator("#outroBtn")).toBeHidden();
+  const r = await page.evaluate(() => {
+    const out = {}, seen = () => !$("outroBtn").hidden, order = ["rival0", "me", "rival1", "rival2", "rival3", "rival4"];
+    cupBegin("duel", "trollhattan"); const id = cupRead().run.id;
+    cupChange(id, (x) => { x.done = x.stages.slice(1).map(() => order.slice()); }); out.before = seen(); // one stage to go
+    cupChange(id, (x) => { x.done.push(order.slice()); x.film = true; }); out.over = [seen(), cupRead().outro];
+    cupChange(id, (_, g) => { g.cup.run = null; }); out.gone = [seen(), cupRead().outro];
+    // another championship leaves it, odd values do not
+    cupBegin("winter"); out.next = cupRead().outro;
+    const put = (cup) => { localStorage.setItem("rallyt-garage", JSON.stringify({ points: 5, cars: {}, cup })); walletInfo(); return [seen(), cupRead().outro]; };
+    out.odd = put({ run: null, best: {}, outro: { won: "constructor", town: "goteborg" } }); out.old = put({ run: null, best: { duel: 2 } });
+    put({ run: null, best: { duel: 2 }, outro: out.over[1] }); return out;
+  });
+  const end = { won: "goteborg", town: "trollhattan" };
+  expect(r).toEqual({ before: false, over: [true, end], gone: [true, end], next: end, odd: [false, undefined], old: [true, { won: "trollhattan", town: "trollhattan" }] });
+  await page.reload(); await inMenu(page);
+  await page.locator("#outroBtn").click();
+  const film = await page.evaluate(() => { const o = [mode, INTRO.shots.length, INTRO.shots[0].pic, INTRO.shots[0].cars.join(), INTRO.shots[2].cap]; INTRO.at -= 1000; skipIntro(); return [o, mode, $("choose").hidden, document.activeElement.id]; });
+  expect(film).toEqual([["intro", 6, "end-goteborg", "Falk,Järv", "outro3you"], "menu", false, "outroBtn"]);
 });
 
 test("the outro after the neighbours' rally: once by itself, as it really ended, again with its button, and it leaves the neighbours as they were", async ({ page }) => {

@@ -160,7 +160,7 @@ function paintCar(i) {
 }
 
 // ---------- the screen ----------
-function walletInfo() { opt("garageBtn", (b) => { b.textContent = t("garageBtn", { n: pts(garage().points) }); }); }
+function walletInfo() { opt("garageBtn", (b) => { b.textContent = t("garageBtn", { n: pts(garage().points) }); }); if (typeof outroInfo === "function") outroInfo(); }
 // One thing at a time: a tab for what makes the car faster, one for its looks and one for its paint
 const GARAGE_TABS = ["fast", "look", "paint"];
 let garageTab = "fast";
