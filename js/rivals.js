@@ -90,7 +90,7 @@ function placeRivals() {
   clearRivals();
   const n = rivalTotal(); if (!n) return;
   const B = netOn() ? NET.bots : null;
-  const foes = B ? botFoes(B) : st.cup ? st.cup.foes.map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge })) : pickRivals(n); // the same ones all championship long
+  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge })) : pickRivals(n); // the same ones all championship long
   const R = rivalRoad();
   for (let k = 0; k < foes.length; k++) {
     const slot = gridSlot(k, B ? NET.order.length : n + 1), { name, def, edge } = foes[k];
