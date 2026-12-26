@@ -106,6 +106,29 @@ test("between two levels their photo is there while the next one is built, never
   expect(r.mode).toEqual(["menu", false]);
 });
 
+test("the film runs smoothly: the camera glides, and no level, car or whole plan is made while it runs", async ({ page }) => {
+  test.setTimeout(240_000); // it builds three levels
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; const out = { jolt: [], made: 0 };
+    openIntro(null); introShot(2);
+    // the game's own loop at 25 pictures a second, so that several steps go in one: the next level is not built in one go
+    const build = workWorld, car = makeCar; let ts = performance.now() + 100, whole = 0, film = false;
+    workWorld = (ms) => { if (ms > 1000) whole++; return build(ms); };
+    makeCar = (...a) => { if (film) out.made++; return car(...a); };
+    const until = (ok) => { const from = performance.now(); while (!ok() && performance.now() - from < 60000) { film = !introWaits(); last = ts; tick(ts += 40); } };
+    until(() => INTRO.i === 3 && !introWaits()); out.whole = whole; out.lv = [T.key, INTRO.i];
+    const cut = () => { until(() => !introWaits()); INTRO.n = INTRO.plan.steps - 2; };
+    introClear(); introShot(7); cut(); until(() => INTRO.i === 8); out.cut = [introWaits(), INTRO.cars.map((c) => c.def.name).join(), Object.values(INTRO.pool).filter((c) => c.mesh.group.visible).length];
+    workWorld = build; makeCar = car;
+    // how much the camera's speed changes from one picture to the next, in metres (it was 0.2 when it went from sample to sample)
+    for (const i of [3, 4]) { introClear(); introShot(i); introReady(); const c = INTRO.plan.cam; let m = 0; for (let q = 4; q < c.length; q++) m = Math.max(m, Math.hypot(...["x", "y", "z"].map((k) => c[q][k] - 2 * c[q - 1][k] + c[q - 2][k]))); out.jolt.push(m); }
+    INTRO.at -= 1000; skipIntro(); return out;
+  });
+  expect(r).toMatchObject({ whole: 0, made: 0, lv: ["goteborg", 3], cut: [false, "Falk", 0] });
+  for (const m of r.jolt) expect(m).toBeLessThan(0.08);
+});
+
 test("the film tells of the two neighbours: at home, over coffee and with a tow rope, the camera on them and no car in the way", async ({ page }) => {
   test.setTimeout(120_000);
   await seed(page);

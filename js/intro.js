@@ -56,6 +56,7 @@ const INTRO_FADE = 0.4;  // seconds of fading from and to black at the edges of 
 const INTRO_MELT = 0.6;  // seconds in which the photo of a level gives way to the film, and the other way round
 const INTRO_HOLD = 900;  // ms the photo stays at least, so it never flashes by
 const INTRO_WARM = 2000; // ms of warming up (warmUp() in main.js) at most
+const INTRO_TRY = 1500;  // ms of trying the shots out under the photo at most (introTry())
 const INTRO_GAP = 13;    // metres between the cars of the pack
 const INTRO_LEN = INTRO_SHOTS.reduce((n, s) => n + Math.round(s.secs * 60), 0); // the whole film, in steps
 
@@ -70,7 +71,7 @@ function wantIntro() {
 // shots: another list of shots to play (the promo video films its own); INTRO_SHOTS by default
 function openIntro(then, shots) {
   if (INTRO || (typeof netOn === "function" && netOn())) return;
-  INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], cam: null, shots: shots || INTRO_SHOTS };
+  INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], shots: shots || INTRO_SHOTS, pool: {}, plans: {}, tries: null, frames: 0, time: 0, pixels: typeof paceScale === "number" ? paceScale : 1 };
   clearTimeout(pickT); pickT = covered = 0; hideLoading();
   mode = "intro";
   document.body.classList.add("inmenu", "inintro");
@@ -81,12 +82,12 @@ function openIntro(then, shots) {
 
 // the next shot: its level, its cars and their whole way
 function introShot(i) {
-  introClear();
-  INTRO.i = i; INTRO.n = 0; INTRO.cam = null; INTRO.camSet = false; INTRO.plan = null;
   const sh = INTRO.shots[i], prev = INTRO.shots[i - 1];
+  introClear(T.key === sh.lv && worldReady(sh.lv)); // (on the same level what was made for this shot already is kept)
+  INTRO.i = i; INTRO.n = 0; INTRO.plan = null; INTRO.tries = null;
   // a level of its own: its photo is there (the shot before faded it in), and stays until the level is
   INTRO.photo = !prev || prev.lv !== sh.lv; INTRO.wait = performance.now();
-  if (INTRO.photo) introPhoto(sh.lv, 1);
+  if (INTRO.photo) { introPhoto(sh.lv, 1); introPixels(); }
   opt("introCap", (el) => { el.textContent = sh.cap ? t(sh.cap, sh.vars) : ""; el.style.opacity = "0"; });
   opt("introTitle", (el) => { el.hidden = !sh.title; el.style.opacity = "0"; });
   if (!worldReady(sh.lv)) beginWorld(sh.lv); else if (!INTRO.photo) introStage();
@@ -97,18 +98,26 @@ function introPhoto(lv, k) {
     el.style.opacity = String(Math.max(0, Math.min(1, k)));
   });
 }
-// while the photo is there: a piece of the level, then the cars, then the materials; true as long as it takes (tick())
+// While the photo is there: a piece of the level, then the cars and ways of every shot on it, then the materials, then the
+// shots tried out; true as long as it takes. tick() asks this before anything that draws or steps: needWorld() there would
+// do all that is left at once, and the film would stand still on it (introWaits()).
+const introWaits = () => !!INTRO && !(INTRO.plan && !INTRO.wait);
 function introLoads() {
-  if (!INTRO || (INTRO.plan && !INTRO.wait)) return false;
-  const ms = performance.now() - INTRO.wait;
+  if (!introWaits()) return false;
+  const now0 = performance.now(), ms = now0 - INTRO.wait;
   if (typeof engineVoice === "function") engineVoice(ENGINES.i4, ENGINES.i4.idle, 0, 0);
   opt("introFade", (el) => (el.style.opacity = "0"));
   opt("introCap", (el) => (el.style.opacity = String(el.textContent ? Math.min(1, ms / 350) : 0)));
-  if (!INTRO.plan) { if (ms > 60 && workWorld(LAY_MS)) { introStage(); INTRO.warm = performance.now(); } return true; }
-  if (warmLeft() && performance.now() - INTRO.warm < INTRO_WARM) { warmSome(); return true; }
+  if (!worldReady(INTRO.shots[INTRO.i].lv)) { if (ms > 60) workWorld(LAY_MS); return true; }
+  if (!INTRO.plan) { introStage(); return true; }
+  const next = introSame().find((i) => !INTRO.plans[i]);
+  if (next !== undefined) { introMake(next); INTRO.warm = performance.now(); return true; }
+  if (warmLeft() && now0 - INTRO.warm < INTRO_WARM) { warmSome(); return true; }
+  if (introTry()) return true;
   if (ms < INTRO_HOLD) return true;
-  INTRO.wait = 0;
-  render(0, 0); // the first whole picture takes longest: under the photo still
+  introGo();
+  render(0, 0); // the first whole picture: under the photo still
+  last = performance.now(); // what it took is not caught up with a jump in the film
   return true;
 }
 // the same all at once, for whoever cannot wait (the tests and the video step the film themselves)
@@ -116,27 +125,67 @@ function introReady() {
   if (!INTRO) return;
   workWorld(Infinity);
   if (!INTRO.plan) introStage();
-  INTRO.wait = 0;
+  introGo();
+}
+function introGo() { INTRO.wait = 0; introShow(); }
+// this shot and the ones after it on the same level
+function introSame() {
+  const out = []; for (let i = INTRO.i; i < INTRO.shots.length && INTRO.shots[i].lv === INTRO.shots[INTRO.i].lv; i++) out.push(i);
+  return out;
+}
+// the cars of shot i (each made once per level) and their whole way: tenths of a second of work, so under the photo
+function introMake(i) {
+  const sh = INTRO.shots[i];
+  if (!INTRO.plans[i]) INTRO.plans[i] = filmPlan(sh);
+  return sh.cars.map((name) => {
+    if (!INTRO.pool[name]) {
+      const def = CARS.find((c) => c.name === name) || CARS[0], mesh = makeCar(def);
+      scene.add(mesh.group); INTRO.pool[name] = { def, mesh, gr: gearing(def), rpm: 0, gear: 1 };
+    }
+    return INTRO.pool[name];
+  });
+}
+// only the cars of this shot (while the photo is there all of them, so that warmUp() has them too)
+function introShow() {
+  const still = INTRO.shots[INTRO.i].cam === "still";
+  for (const c of Object.values(INTRO.pool)) c.mesh.group.visible = !still && INTRO.cars.includes(c);
 }
 // the level is there: the cars and their whole way
 function introStage() {
   const sh = INTRO.shots[INTRO.i];
   if (typeof resetDebris === "function") resetDebris();
-  INTRO.plan = filmPlan(sh);
+  INTRO.cars = introMake(INTRO.i); INTRO.plan = INTRO.plans[INTRO.i]; INTRO.warm = performance.now();
   if (sh.after) INTRO.undo = feudAfter(sh.after);
-  INTRO.cars = sh.cars.map((name) => {
-    const def = CARS.find((c) => c.name === name) || CARS[0], mesh = makeCar(def);
-    mesh.group.visible = sh.cam !== "still"; scene.add(mesh.group);
-    return { def, mesh, gr: gearing(def), rpm: 0, gear: 1 };
-  });
-  if (!INTRO.photo) INTRO.wait = 0;
+  if (!INTRO.photo) introGo();
   if (typeof last !== "undefined") last = performance.now(); // a long build is not caught up with a jump in the film
 }
-function introClear() {
+// Trying out: a few moments of every shot on this level are drawn under the photo, one per picture. What comes into view
+// for the first time (its shader, shadow and textures) then costs its time here and not in the film.
+function introTry() {
+  if (!INTRO.tries) {
+    INTRO.tries = introSame().filter((i) => i === INTRO.i || !INTRO.shots[i].after).flatMap((i) => [0.02, 0.35, 0.7, 1].map((u) => [i, u])); INTRO.tryAt = performance.now();
+  }
+  if (!INTRO.tries.length || performance.now() - INTRO.tryAt > INTRO_TRY) return false;
+  const [i, u] = INTRO.tries.shift(), own = [INTRO.i, INTRO.plan, INTRO.cars];
+  INTRO.i = i; INTRO.plan = INTRO.plans[i]; INTRO.cars = introMake(i); INTRO.n = Math.round(INTRO.plan.steps * u);
+  introShow(); render(0, 0);
+  [INTRO.i, INTRO.plan, INTRO.cars] = own; INTRO.n = 0;
+  return true;
+}
+// A device that does not keep up gets fewer pixels, as in a race (paceFps()), but only under a photo: changing it empties
+// the picture. endIntro() gives the old number back.
+function introPixels() {
+  const fps = INTRO.time > 2 ? INTRO.frames / INTRO.time : 60; INTRO.frames = INTRO.time = 0;
+  if (!SETTINGS.smooth || fps > 50 || paceScale <= 0.5) return;
+  paceScale = Math.max(0.5, paceScale * (fps < 28 ? 0.7 : 0.85)); applyPixels();
+}
+function introClear(keep) {
   if (!INTRO) return;
-  for (const c of INTRO.cars) { scene.remove(c.mesh.group); disposeTree(c.mesh.group); }
-  INTRO.cars = [];
   if (INTRO.undo) INTRO.undo(); INTRO.undo = null;
+  INTRO.cars = [];
+  if (keep) return;
+  for (const c of Object.values(INTRO.pool)) { scene.remove(c.mesh.group); disposeTree(c.mesh.group); }
+  INTRO.pool = {}; INTRO.plans = {};
 }
 
 // The road of the level that is built, for driving it: the length up to every sample (len, and the lap), the
@@ -168,7 +217,7 @@ function filmPlan(sh) {
   const slow = defs.reduce((a, c) => (c.kmh < a.kmh ? c : a)), eng = carEngine(slow), top = slow.kmh / 3.6 * 0.95;
   const idxAt = (s) => { s = ((s % lap) + lap) % lap; let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (len[m] <= s) lo = m; else hi = m - 1; } return lo; };
   const speedAt = (s) => Math.min(top, vb[idxAt(s)] * 0.92);
-  const steps = Math.round(sh.secs * 60), dt = 1 / 60;
+  const steps = Math.round(sh.secs * 60), dt = 1 / 60, more = 45; // (a little further than the shot: the front camera drives ahead)
   // drive the lead car from s0 for k steps; returns where it gets to
   const lead = (s0, k) => { let s = s0, v = speedAt(s0); for (let q = 0; q < k; q++) { v = Math.min(speedAt(s), v + (eng.a - eng.b * v) * dt); s += v * dt; } return s; };
   let s0 = typeof sh.at === "number" ? len[Math.round(sh.at * n) % n] : 0; // (a stage's `lap` also counts the gap back to its start)
@@ -192,10 +241,10 @@ function filmPlan(sh) {
   const cars = defs.map((def, c) => {
     const way = [];
     let s = s0 - c * INTRO_GAP, v = speedAt(s), drift = 0, i = idxAt(s), cy = null, vy = 0, gy0 = null;
-    for (let q = 0; q <= steps; q++) {
+    for (let q = 0; q <= steps + more; q++) {
       i = idxAt(s);
       const a = S[i], b = S[(i + 1) % n], f = Math.max(0, Math.min(1, (((s % lap) + lap) % lap - len[i]) / Math.max(0.01, len[i + 1] - len[i])));
-      const k = kap[i], off = lanes[c] + Math.sin(q * 0.011 + c * 2.1) * 0.5 - Math.max(-1.4, Math.min(1.4, k * 60)); // a little towards the inside of a bend
+      const k = kap[i] + (kap[(i + 1) % n] - kap[i]) * f, off = lanes[c] + Math.sin(q * 0.011 + c * 2.1) * 0.5 - Math.max(-1.4, Math.min(1.4, k * 60)); // a little towards the inside of a bend
       const nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f;
       const x = a.x + (b.x - a.x) * f + nx * off, z = a.z + (b.z - a.z) * f + nz * off;
       let road = ang[i] + Math.atan2(Math.sin(ang[(i + 1) % n] - ang[i]), Math.cos(ang[(i + 1) % n] - ang[i])) * f;
@@ -210,14 +259,15 @@ function filmPlan(sh) {
         if (cy <= gy) { cy = gy; vy = vg; } else pitch = -Math.atan2(vy, Math.max(5, v)) * 0.7;
         y = cy;
       }
-      way.push({ x, z, y, pitch, h: road + drift, steer: Math.max(-0.8, Math.min(0.8, -drift * 1.3 + k * 8)), roll: Math.max(-0.07, Math.min(0.07, k * v * v * 0.004)), v, i, gas: 0 });
+      way.push({ x, z, y, pitch, road, mx: a.x + (b.x - a.x) * f, mz: a.z + (b.z - a.z) * f, my: a.y + (b.y - a.y) * f, h: road + drift, steer: Math.max(-0.8, Math.min(0.8, -drift * 1.3 + k * 8)), roll: Math.max(-0.07, Math.min(0.07, k * v * v * 0.004)), v, i, gas: 0 });
       const nv = Math.min(speedAt(s), v + (eng.a - eng.b * v) * dt);
       way[way.length - 1].gas = nv >= v ? 1 : 0;
       v = nv; s += v * dt;
     }
     return way;
   });
-  return { cars, steps, kap };
+  const plan = { cars, steps, kap }; plan.cam = filmCam(sh, plan);
+  return plan;
 }
 
 // the film's fixed step (from step() in main.js): count, puff dust behind the cars, change shots, and end
@@ -260,10 +310,13 @@ function introFrame(dt, alpha) {
     c.mesh.wheels.forEach((w) => { w.children[0].rotation.x += p.v * dt / (c.def.shape.r || 0.42); });
   });
   const time = (INTRO.n - 1 + a) / 60, u = Math.max(0, Math.min(1, time / sh.secs));
-  const cam = introCam(sh, pose, u, dt);
+  const c0 = plan.cam[q0], c1 = plan.cam[q1], cam = { x: lerp(c0.lx, c1.lx), y: lerp(c0.ly, c1.ly), z: lerp(c0.lz, c1.lz), fov: c1.fov };
+  camera.position.set(lerp(c0.x, c1.x), lerp(c0.y, c1.y), lerp(c0.z, c1.z)); camera.lookAt(cam.x, cam.y, cam.z);
+  if (dt > 0 && !INTRO.wait) { INTRO.frames++; INTRO.time += dt; }
   if (sh.after && life.feud && life.feud.after) life.feud.after.frame(u);
   // fades, the caption and the title, all from the shot's own time, so a recorded frame looks the same
   // a photo at an edge where the level changes (after the last shot: the menu's own track), black at the others
+  if (!INTRO.wait) { // (not while the shots are tried out under the photo)
   const next = INTRO.shots[INTRO.i + 1], to = next ? next.lv : INTRO.back, melt = to !== sh.lv, left = sh.secs - time;
   const into = INTRO.photo ? 1 - time / INTRO_MELT : 0, out = melt ? 1 - left / INTRO_MELT : 0;
   introPhoto(time > INTRO_MELT ? (melt ? to : "") : INTRO.photo ? sh.lv : "", Math.max(into, out)); // (the next photo is fetched early)
@@ -272,6 +325,7 @@ function introFrame(dt, alpha) {
   const capOn = Math.max(0, Math.min(1, INTRO.photo ? 1 : (time - 0.5) / 0.4, (sh.secs - 0.6 - time) / 0.4));
   opt("introCap", (el) => { el.style.opacity = String(sh.cap ? capOn : 0); });
   if (sh.title) opt("introTitle", (el) => (el.style.opacity = String(Math.max(0, Math.min(1, (time - 1.4) / 0.8, (sh.secs - 0.3 - time) / 0.3)))));
+  }
   // the engine you hear: the car nearest the camera, with its revs (gear picked like a driver would) and Doppler
   let near = 0, best = Infinity;
   pose.forEach((p, k) => { const d = Math.hypot(p.x - camera.position.x, p.y - camera.position.y, p.z - camera.position.z); if (d < best) { best = d; near = k; } });
@@ -280,7 +334,7 @@ function introFrame(dt, alpha) {
   const vr = (Math.sin(p.h) * toCam.x + Math.cos(p.h) * toCam.z) / dl * p.v; // towards the camera: higher
   const rpm = roadRevs(c.gr, p.v) * 340 / (340 - Math.max(-60, Math.min(60, vr)));
   const level = sh.cam === "still" ? 0 : Math.max(sh.cam === "drone" || sh.cam === "crane" ? 0.3 : 0.12, Math.min(1, 1.4 - best / 40));
-  return { x: cam.fx, y: cam.fy, z: cam.fz, fov: cam.fov, lead: INTRO.cars[0].mesh.group, idx: pose[0].i, eng: e, rpm, load: p.gas ? 0.9 : 0.15, level };
+  return { x: cam.x, y: cam.y, z: cam.z, fov: cam.fov, lead: INTRO.cars[0].mesh.group, idx: pose[0].i, eng: e, rpm, load: p.gas ? 0.9 : 0.15, level };
 }
 
 // The cameras. still: at the neighbours, slowly from one place to another. drone: high in front of the pack, sweeping round behind it while coming down. side: standing beside
@@ -288,34 +342,45 @@ function introFrame(dt, alpha) {
 // the leader, the pack driving at it. portal: standing on the road where the cars come by, looking ahead to where
 // the leader is at the shot's `lead` (a tunnel's mouth): they rush past and drive into it. chase: low behind the last car. crane: behind the pack, rising high above it
 // while the cars drive off into the landscape.
-function introCam(sh, pose, u, dt) {
+// The camera's whole way is worked out before the shot, step by step like the cars', and introFrame() takes it between two
+// steps: so it glides, however uneven the pictures come.
+function filmCam(sh, plan) {
+  const out = [], keep = {};
+  for (let q = 0; q <= plan.steps; q++) {
+    const c = introCam(sh, plan, q, keep), o = out[q - 1], e = o && c.ease ? 1 - Math.exp(-c.ease / 60) : 1, l = o && c.ease ? 1 - Math.exp(-c.ease * 1.5 / 60) : 1;
+    const go = (a, b, k) => a + (b - a) * k;
+    out.push(o ? { x: go(o.x, c.x, e), y: go(o.y, c.y, e), z: go(o.z, c.z, e), lx: go(o.lx, c.lx, l), ly: go(o.ly, c.ly, l), lz: go(o.lz, c.lz, l), fov: c.fov } : c);
+  }
+  return out;
+}
+function introCam(sh, plan, q, keep) {
+  const pose = plan.cars.map((way) => way[q]), u = q / plan.steps;
   const L = pose[0], tail = pose[pose.length - 1], kind = sh.cam;
-  const road = (p) => Math.atan2(S[p.i].tx, S[p.i].tz);
+  const road = (p) => p.road;
   const mid = { x: (L.x + tail.x) / 2, y: (L.y + tail.y) / 2, z: (L.z + tail.z) / 2 };
   let pos, look, fov = CAM_FOV, ease = 0;
   if (kind === "still") {
     const f = life.feud, k = u * u * (3 - 2 * u), at = (e) => { if (!f) return { x: L.x, y: L.y + 9, z: L.z }; const [x, z] = f.to(e[0], e[1]); return { x, y: groundY(f.x, f.z) + e[2], z }; };
     const e = sh.from.map((v, n) => v + (sh.to[n] - v) * k); pos = at(e); look = at(sh.eye); fov = 44; pos.y = Math.max(pos.y, heightAt(pos.x, pos.z, f ? f.i : 0) + 1);
   } else if (kind === "side") {
-    if (!INTRO.cam) { // where the leader is a little past the middle of the shot, on the outside of the bend
-      const q = Math.round(INTRO.plan.steps * (sh.camAt || 0.5)), w = INTRO.plan.cars[0][q], s = S[w.i], k = INTRO.plan.kap[w.i];
+    if (!keep.cam) { // where the leader is a little past the middle of the shot, on the outside of the bend
+      const q = Math.round(plan.steps * (sh.camAt || 0.5)), w = plan.cars[0][q], s = S[w.i], k = plan.kap[w.i];
       const side = k > 0 ? -1 : 1;
       let off = W / 2 + (sh.camOff || 9), x, z; // nearer the road when it would stand among a tree's branches
       for (; ; off -= 0.7) { x = s.x + s.nx * side * off; z = s.z + s.nz * side * off; if (off < W / 2 + 2.5 || !obstacles.some((o) => o.kind === "tree" && Math.hypot(o.x - x, o.z - z) < 4.5)) break; }
-      INTRO.cam = { x, z, y: Math.max(s.y, groundY(x, z)) + (sh.camUp || 3) };
+      keep.cam = { x, z, y: Math.max(s.y, groundY(x, z)) + (sh.camUp || 3) };
     }
-    pos = INTRO.cam; look = { x: L.x, y: L.y + 0.9, z: L.z }; fov = 42;
+    pos = keep.cam; look = { x: L.x, y: L.y + 0.9, z: L.z }; fov = 42;
   } else if (kind === "front") {
-    const plan = INTRO.plan.cars[0], ahead = Math.min(plan.length - 1, Math.round((INTRO.n || 0) + 60 * (0.62 - 0.22 * u)));
-    const s = S[plan[ahead].i], cx = s.x, cz = s.z;
-    pos = { x: cx, y: s.y + 1.1, z: cz }; look = { x: mid.x, y: L.y + 0.8, z: mid.z }; fov = 46; ease = 5;
+    const way = plan.cars[0], at = Math.min(way.length - 1, q + 60 * (0.62 - 0.22 * u)), a = way[Math.floor(at)], b = way[Math.ceil(at)], f = at - Math.floor(at);
+    pos = { x: a.mx + (b.mx - a.mx) * f, y: a.my + (b.my - a.my) * f + 1.1, z: a.mz + (b.mz - a.mz) * f }; look = { x: mid.x, y: L.y + 0.8, z: mid.z }; fov = 46; ease = 5;
   } else if (kind === "portal") {
-    if (!INTRO.cam) {
-      const way = INTRO.plan.cars[0], a = way[Math.round(way.length * 0.12)], b = way[Math.min(way.length - 1, Math.round((sh.lead || 2) * 60))];
-      const s = S[a.i], side = INTRO.plan.kap[a.i] > 0 ? -1 : 1;
-      INTRO.cam = { x: s.x + s.nx * side * 3.2, z: s.z + s.nz * side * 3.2, y: s.y + 2.2, look: { x: b.x, y: b.y + 1.5, z: b.z } };
+    if (!keep.cam) {
+      const way = plan.cars[0], a = way[Math.round(plan.steps * 0.12)], b = way[Math.min(plan.steps, Math.round((sh.lead || 2) * 60))];
+      const s = S[a.i], side = plan.kap[a.i] > 0 ? -1 : 1;
+      keep.cam = { x: s.x + s.nx * side * 3.2, z: s.z + s.nz * side * 3.2, y: s.y + 2.2, look: { x: b.x, y: b.y + 1.5, z: b.z } };
     }
-    pos = INTRO.cam; look = INTRO.cam.look; fov = 48;
+    pos = keep.cam; look = keep.cam.look; fov = 48;
   } else if (kind === "chase") {
     const h = road(tail);
     pos = { x: tail.x - Math.sin(h) * 7.5, y: tail.y + 2.3, z: tail.z - Math.cos(h) * 7.5 };
@@ -329,16 +394,7 @@ function introCam(sh, pose, u, dt) {
     pos = { x: L.x + Math.sin(phi) * D, y: L.y + H, z: L.z + Math.cos(phi) * D }; look = mid; ease = 3;
   }
   if (kind !== "front" && kind !== "side" && kind !== "portal" && kind !== "still") pos.y = Math.max(pos.y, groundY(pos.x, pos.z) + 1.5);
-  const target = new THREE.Vector3(pos.x, pos.y, pos.z);
-  if (!INTRO.camSet || !ease) { camera.position.copy(target); INTRO.camSet = true; INTRO.look = { ...look }; }
-  else {
-    camera.position.lerp(target, Math.min(1, dt * ease));
-    for (const k of ["x", "y", "z"]) INTRO.look[k] += (look[k] - INTRO.look[k]) * Math.min(1, dt * ease * 1.5);
-  }
-  if (INTRO.n <= 1) { camera.position.copy(target); INTRO.look = { ...look }; }
-  const lk = ease ? INTRO.look : look;
-  camera.lookAt(lk.x, lk.y, lk.z);
-  return { fx: lk.x, fy: lk.y, fz: lk.z, fov };
+  return { x: pos.x, y: pos.y, z: pos.z, lx: look.x, ly: look.y, lz: look.z, fov, ease };
 }
 
 function skipIntro() {
@@ -347,9 +403,10 @@ function skipIntro() {
 }
 function endIntro() {
   if (!INTRO) return;
-  const then = INTRO.then, back = INTRO.back, own = INTRO.shots !== INTRO_SHOTS;
+  const then = INTRO.then, back = INTRO.back, pixels = INTRO.pixels, own = INTRO.shots !== INTRO_SHOTS;
   introClear();
   INTRO = null;
+  if (typeof paceScale === "number" && paceScale !== pixels) { paceScale = pixels; applyPixels(); }
   if (!own) try { localStorage.setItem("rallyt-intro", "1"); } catch (_) { /* no storage */ }
   opt("intro", (el) => (el.hidden = true));
   document.body.classList.remove("inintro");
