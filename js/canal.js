@@ -114,7 +114,7 @@ function stepCanal(sec) {
     const q = liftAt(c, sec, shut);
     c.leaf.rotation.x = 1.28 * q.up;
     for (const a of c.arms) a.rotation.z = a.userData.way * 1.4 * (1 - q.boom);
-    c.lamp.color.setHex(q.warn ? (sec % 1 < 0.5 ? 0xff2a18 : 0x5a120c) : 0x2c3a2e);
+    c.lamp.color.setHex(q.warn ? (SETTINGS.calm || sec % 1 < 0.5 ? 0xff2a18 : 0x5a120c) : 0x2c3a2e);
   }
   const put = (g, s, side, y, turn, now) => { const p = canalPos(s); g.position.set(p.x + p.tz * side, y + 0.05 * Math.sin(now * 1.2 + s), p.z - p.tx * side); g.rotation.y = g.userData.flag.yaw = Math.atan2(p.tx, p.tz) + turn; };
   for (const b of CANAL.boats) { const q = boatAt(b, sec, shut), a = q.turn * Math.PI + (q.dir < 0 ? Math.PI : 0); put(b.g, q.s, -2.2 * Math.cos(a), canalLevel(q.s), a, sec); b.at = q.s; }
