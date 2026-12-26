@@ -179,7 +179,7 @@ BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
 🌅 Gotland: en sommarkväll på ön, grusvägar av kalksten mellan stenmurar, väderkvarnar och raukar.
-🚢 Göta kanal: slussar, klaffbroar och en ångbåt som går över vägen.
+🚢 Göta kanal: slussar, öppningsbara broar och en ångbåt som går över vägen.
 ☀ Riksgränsen: midnattssolen mellan höga snöväggar.
 🧊 Haparanda: över det frusna havet bredvid en isbrytare.
 🌫 Fårö: genom dimman, efter kartläsarens anvisningar.
