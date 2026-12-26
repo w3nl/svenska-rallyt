@@ -36,14 +36,24 @@ const CUP_FIX = {
 };
 
 // ---------- what is kept ----------
-// { run, best }: the run going on (null: none) and the best place in each championship. It is kept in the garage's own
+// { run, best, outro }: the run going on (null: none), the best place in each championship, and how your last finished
+// neighbours' rally ended (cupOutro()). It is kept in the garage's own
 // record (garage() in garage.js), so a repair and its price, or the prize and that it was paid, are always stored
 // together or not at all, and what could not be stored is tried again with the points.
 function cupRead() { return garage().cup; }
 function cupClean(o) {
   o = o && typeof o === "object" ? o : {};
   const best = {}; for (const k in CUPS) { const n = o.best && o.best[k]; if (Number.isInteger(n) && n > 0 && n <= CUP_FOES + 1) best[k] = n; }
-  return { run: cupRun(o.run), best };
+  const run = cupRun(o.run), outro = cupOutro(run, o.outro, best);
+  return { run, best, ...(outro ? { outro } : {}) };
+}
+// { won, town }: the town that won the neighbours' rally and yours, so that the outro can be seen again for good, also when
+// that run is gone. Of a rally from before this was kept only your place is known: then a win for Trollhättan's neighbour.
+function cupOutro(run, o, best) {
+  if (run && run.town && cupOver(run)) return { won: duelAhead(cupTable(run).map((r) => r.id)) ? run.town : duelOther(run.town), town: run.town };
+  const town = (k) => k === "goteborg" || k === "trollhattan";
+  if (o && town(o.won) && town(o.town)) return { won: o.won, town: o.town };
+  return best.duel ? { won: "trollhattan", town: "trollhattan" } : null;
 }
 const cupCopy = (o) => JSON.parse(JSON.stringify(o));
 // a run as it was stored, or null when anything about it is wrong
@@ -250,9 +260,17 @@ function refreshCup(focus) {
 // your car behind the screen, as damaged as it is now
 function cupShow() { const run = cupRead().run; if (run && run.town) duelCar(run); else duelBack(); repairCar(); if (run && !run.town && !cupOver(run) && run.car === CARS[carI].name) cupDress(run); }
 // The film of how it ended: once by itself after the last stage, and again with its button
+function outroFilm(end, then) {
+  openIntro(then, outroShots(end.won, end.town, { goteborg: DUEL.goteborg.cars.at(-1), trollhattan: DUEL.trollhattan.cars.at(-1) })); // (every run ends on the last stage)
+}
+// its button in the menu, there once you have finished their rally: before that it would give the end away
+function outroInfo() {
+  const end = cupRead().outro;
+  opt("outroBtn", (b) => { b.hidden = !end; b.onclick = () => outroFilm(end, () => b.focus({ preventScroll: true })); });
+  opt("setRow", (el) => el.classList.toggle("five", !!end));
+}
 function duelFilm(run) {
-  const right = duelAhead(cupTable(run).map((r) => r.id)), won = right ? run.town : duelOther(run.town), foe = cupFoes(run)[0].car;
-  openIntro(openCup, outroShots(won, run.town, { [run.town]: cupCar(run), [duelOther(run.town)]: foe }));
+  outroFilm(cupOutro(run), openCup);
   if (INTRO) INTRO.back = "smaland"; // it ends there, so nothing is built again
 }
 function openCup() {

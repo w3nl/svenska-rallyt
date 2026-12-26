@@ -228,6 +228,9 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 
 /* the intro (js/intro.js): a film in the game's own world, with a caption, the game's name at the end and fades */
 #setRow { grid-template-columns: 1fr 1fr; }
+#choose:not([data-view="room"]) #setRow.five { grid-template-columns: repeat(6, minmax(0, 1fr)); } /* with the outro: two and three in a row */
+#choose:not([data-view="room"]) #setRow.five button { grid-column: span 2; padding-left: 2px; padding-right: 2px; font-size: 13px; }
+#choose:not([data-view="room"]) #setRow.five :is(#settingsBtn, #helpBtn) { grid-column: span 3; }
 /* the statistics (js/stats.js) */
 .statgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; margin-top: 12px; }
 .statgrid div { background: #ffffff14; border-radius: 10px; padding: 8px 10px; }
@@ -276,7 +279,7 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 #paints button:disabled { opacity: .5; }
 #result .points b { display: block; color: var(--yellow); font-size: 22px; }
 #result .points small { display: block; opacity: .85; line-height: 1.45; }
-#choose[data-view="room"] #introBtn { display: none; }
+#choose[data-view="room"] :is(#introBtn, #outroBtn) { display: none; }
 body.inintro #menu, body.inintro #fps { display: none !important; }
 #intro { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
 #introCap { position: absolute; left: 50%; bottom: max(40px, calc(env(safe-area-inset-bottom) + 28px)); transform: translateX(-50%); width: max-content; max-width: 86vw; text-wrap: balance; padding: 10px 22px; border-radius: 14px; background: #0b1d33d0; border-left: 6px solid var(--yellow); color: #fff; font-weight: 800; font-size: clamp(16px, 2.6vw, 30px); text-align: center; opacity: 0; }
