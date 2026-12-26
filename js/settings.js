@@ -16,6 +16,7 @@ const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
   quality: "auto", autoQuality: true, smooth: true,
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
+  calm: matchMedia("(prefers-reduced-motion: reduce)").matches, // less shaking and flashing (applyCalm())
   fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false,
   difficulty: "normal", rivalCount: 3, roomFill: 0, // DIFFICULTY, and how many opponents (rivals.js); roomFill: a room you host is filled up to this many cars (fill.js)
   ghost: true, // your best race drives along (ghost.js)
@@ -131,6 +132,8 @@ function buildSettings() {
     `<p class="help">${t("smoothHelp")}</p>` +
     sw("setCap60", "cap60", "cap60") +
     `<p class="help">${t("cap60Help")}</p>` +
+    sw("setCalm", "calm", "calm") +
+    `<p class="help">${t("calmHelp")}</p>` +
     `<div class="setrow"><span>${t("camera")}</span><div class="seg3" id="setCamera">${cam}</div></div>` +
     `<p class="help">${t("cameraHelp")}</p>` +
     sw("setMap", "map", "showMap") +
@@ -156,6 +159,7 @@ function buildSettings() {
   toggle("setFps", "fps", applyFps);
   toggle("setSmooth", "smooth", () => setPace(1));
   toggle("setCap60", "cap60");
+  toggle("setCalm", "calm", applyCalm);
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
   document.querySelectorAll("#setQuality button").forEach((b) => (b.onclick = () => {
@@ -247,6 +251,11 @@ function paceMenu() {
 }
 
 let fpsFrames = 0, fpsTime = 0;
+// Less shaking and flashing, for who is sensitive to it: the camera keeps still and its view does not widen with speed
+// (render() in main.js), warning lamps shine steadily, and fires and the lighthouse's beam move slowly. Only to look at.
+// Anything new that shakes, blinks or flashes asks SETTINGS.calm too; in the CSS it is body.calm.
+function applyCalm() { document.body.classList.toggle("calm", SETTINGS.calm); }
+applyCalm();
 function applyFps() { $("fps").hidden = !SETTINGS.fps; }
 function countFps(real) {
   if (!SETTINGS.fps) return;

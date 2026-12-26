@@ -4532,7 +4532,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.wheel) life.wheel.rotation.z -= dt * 0.35;
   for (const m of life.mills) m.rotation.z += dt * (0.15 + wn.ms * 0.09);
   // the lighthouse's beam turns; the boats sail slow rounds, heeled over by the wind, their sails let out to it
-  if (life.beacon) life.beacon.rotation.y += dt * 0.9;
+  if (life.beacon) life.beacon.rotation.y += dt * (SETTINGS.calm ? 0.25 : 0.9);
   const now = Date.now() / 1000, wa = Math.atan2(wn.x, wn.z);
   for (const b of (life.boats || [])) {
     const a = (b.r ? (now * (b.canoe ? 1.1 : 2.3) / b.r) % (Math.PI * 2) : 0) + b.ph; // metres a second, however big its round (0: it lies at anchor)
@@ -4551,7 +4551,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.train) stepTrain(trainTime(cx, cz));
   if (life.surf) stepSurf(cx, cz);
   if (life.fires) stepFires(t);
-  if (life.bridgeLamp) life.bridgeLamp.color.setHex(t % 1.6 < 0.8 ? 0xff3020 : 0x4a100c);
+  if (life.bridgeLamp) life.bridgeLamp.color.setHex(SETTINGS.calm || t % 1.6 < 0.8 ? 0xff3020 : 0x4a100c);
   if (life.mist && life.mist.length) stepMist(t, wn.x, wn.z);
   stepFalls(t);
   stepSmoke(t, wn.x, wn.z);

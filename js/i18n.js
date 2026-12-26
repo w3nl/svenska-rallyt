@@ -384,6 +384,12 @@ const STR = {
     en: "For a 120 Hz screen: a calmer picture, and your phone stays cooler and its battery lasts longer.",
     sv: "För en skärm på 120 Hz: lugnare bild, och telefonen håller sig svalare och batteriet räcker längre."
   },
+  calm: { nl: "Minder schudden en flitsen", en: "Less shaking and flashing", sv: "Mindre skakningar och blinkningar" },
+  calmHelp: {
+    nl: "De camera blijft rustig, waarschuwingen en lampen knipperen niet, en vuren en de vuurtoren bewegen langzaam.",
+    en: "The camera keeps still, warnings and lamps do not blink, and fires and the lighthouse move slowly.",
+    sv: "Kameran är stilla, varningar och lampor blinkar inte, och eldar och fyren rör sig långsamt."
+  },
   smoothHelp: {
     nl: "Tekent met minder beeldpunten zodra het spel te traag wordt, en weer met meer als het kan.",
     en: "Draws fewer pixels as soon as the game gets too slow, and more again when it can.",

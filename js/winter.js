@@ -58,11 +58,12 @@ function placeFires(spots, off, len, add) {
     for (let q = 0; q < 4; q++) { const m = new THREE.Sprite(smoke.clone()); add(m); life.smoke.push({ m, x, y: y + 2.4, z, ph: q / 4 + i * 0.13 }); }
   }
 }
-// the flames flicker; the halo with them
+// the flames flicker; the halo with them (calm: slowly, and the halo is steady)
 function stepFires(sec) {
+  if (SETTINGS.calm) sec *= 0.15;
   for (const f of life.fires) {
     f.flames.forEach((m, i) => { const w = Math.sin(sec * (9 + i * 2.3) + f.ph + i) * 0.5 + Math.sin(sec * (15 - i) + f.ph * 2) * 0.5; m.scale.set(1 - w * 0.12, 1 + w * 0.2, 1 - w * 0.12); m.rotation.z = Math.sin(sec * 5 + i * 2 + f.ph) * 0.12; });
-    f.halo.scale.setScalar(9 + Math.sin(sec * 11 + f.ph) * 0.5 + Math.sin(sec * 7.3) * 0.4);
+    f.halo.scale.setScalar(SETTINGS.calm ? 9 : 9 + Math.sin(sec * 11 + f.ph) * 0.5 + Math.sin(sec * 7.3) * 0.4);
   }
 }
 // Torches (marschaller) along [[from, to], …] on both sides, stuck in the snowbank every 14 m: a little flame and its halo
