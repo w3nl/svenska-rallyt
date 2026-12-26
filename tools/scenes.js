@@ -35,12 +35,23 @@ const SHOTS = {
   arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, cars: ["Falk", "Hermelin"], when: 0.6 }
 };
 
+// The photos between two levels in the intro and the outro, icons/film/<pic>.webp: the first picture of every shot with a `pic`
+// (`npm run scenes -- film` makes only these). As wide as the widest screen: the sides are cut off on others, so photo and
+// film are equally large everywhere. The shots they were made from are kept in shots.json, which a test compares.
+const FILM = path.join(ROOT, "icons", "film"), WIDE = { width: 1440, height: 600 };
+const filmShots = () => {
+  const out = {}, last = { goteborg: DUEL.goteborg.cars.at(-1), trollhattan: DUEL.trollhattan.cars.at(-1) };
+  for (const s of [INTRO_SHOTS, outroShots("goteborg", "goteborg", last), outroShots("trollhattan", "trollhattan", last)].flat()) if (s.pic) out[s.pic] = s;
+  return out;
+};
+
 (async () => {
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   try {
     fs.mkdirSync(OUT, { recursive: true });
-    const keys = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SHOTS);
-    await Promise.all(Array.from({ length: Math.min(JOBS, keys.length) }, async () => {
+    const keys = process.argv.slice(2).length ? process.argv.slice(2).filter((k) => k !== "film") : Object.keys(SHOTS);
+    const film = !process.argv[2] || process.argv.includes("film"); let pics = null;
+    await Promise.all(Array.from({ length: film ? JOBS : Math.min(JOBS, keys.length) }, async () => {
       const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"], ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
       const page = await browser.newPage({ viewport: { width: 1200, height: 600 }, serviceWorkers: "block" });
       for (let n = 0; ; n++) { try { await page.goto(`http://127.0.0.1:${PORT}/manifest.webmanifest`); break; } catch (e) { if (n > 50) throw e; await new Promise((r) => setTimeout(r, 100)); } }
@@ -61,6 +72,20 @@ const SHOTS = {
         }, [key, SHOTS[key]]);
         fs.writeFileSync(path.join(OUT, key + ".webp"), Buffer.from(url.split(",")[1], "base64"));
         console.log(key, Math.round(url.length * 0.75 / 1024) + " KB");
+      }
+      if (film) {
+        const shots = await page.evaluate(`(${filmShots})()`);
+        if (!pics) { pics = Object.keys(shots); fs.mkdirSync(FILM, { recursive: true }); fs.writeFileSync(path.join(FILM, "shots.json"), JSON.stringify(shots, null, 1) + "\n"); }
+        await page.setViewportSize(WIDE); await page.evaluate(() => resize());
+        for (let pic; (pic = pics.shift());) {
+          const url = await page.evaluate(async (shot) => {
+            openIntro(null, [shot]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
+            render(0, 0); render(0, 0);
+            const url = renderer.domElement.toDataURL("image/webp", 0.66); endIntro(); return url;
+          }, shots[pic]);
+          fs.writeFileSync(path.join(FILM, pic + ".webp"), Buffer.from(url.split(",")[1], "base64"));
+          console.log("film", pic, Math.round(url.length * 0.75 / 1024) + " KB");
+        }
       }
       await browser.close();
     }));

@@ -96,7 +96,7 @@ test("between two levels their photo is there while the next one is built, never
     INTRO.at -= 1000; skipIntro(); out.mode = [mode, !!INTRO];
     return out;
   });
-  const pic = "icons/scenes/goteborg.webp";
+  const pic = "icons/film/goteborg.webp";
   expect(r.film).toMatchObject({ pic, k: 0, black: 0, cap: 1 });
   expect(r.end.pic).toBe(pic); expect(r.end.k).toBeGreaterThan(0.9); expect(r.end.black).toBe(0);
   expect(r.wait).toMatchObject([3, false, { pic, k: 1 }]);
@@ -127,6 +127,26 @@ test("the film runs smoothly: the camera glides, and no level, car or whole plan
   });
   expect(r).toMatchObject({ whole: 0, made: 0, lv: ["goteborg", 3], cut: [false, "Falk", 0] });
   for (const m of r.jolt) expect(m).toBeLessThan(0.08);
+});
+
+test("before every shot on a new level, in the intro and the outro, stands a photo of that very shot", async ({ page }) => {
+  await seed(page);
+  const made = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "icons", "film", "shots.json"), "utf8"));
+  const r = await page.evaluate(async () => {
+    const last = { goteborg: DUEL.goteborg.cars.at(-1), trollhattan: DUEL.trollhattan.cars.at(-1) }, pics = {}, without = [], size = {};
+    for (const film of [INTRO_SHOTS, outroShots("goteborg", "goteborg", last), outroShots("trollhattan", "trollhattan", last)])
+      film.forEach((s, i) => { if (s.pic) pics[s.pic] = JSON.parse(JSON.stringify(s)); if (!s.pic !== !!(i && film[i - 1].lv === s.lv)) without.push(s.cap); });
+    for (const p in pics) { const im = new Image(); im.src = shotPic(pics[p]); await im.decode(); size[p] = im.naturalWidth / im.naturalHeight; }
+    // the zoom is right from the first picture on, whatever the shot before it had
+    openIntro(null, [INTRO_SHOTS[2]]); introReady(); camera.fov = 70; render(0, 0); const fov = [camera.fov, INTRO.plan.cam[0].fov];
+    endIntro(); return { pics, without, size, fov };
+  });
+  expect(r.without).toEqual([]);
+  // (made from other shots: run `npm run scenes -- film`, and look at the pictures)
+  const same = (o) => Object.fromEntries(Object.entries(o).map(([k, s]) => { const c = { ...s }; delete c.cap; delete c.vars; return [k, c]; }));
+  expect(same(made)).toEqual(same(r.pics));
+  for (const k in r.size) expect(r.size[k]).toBeCloseTo(2.4, 2);
+  expect(r.fov[0]).toBe(r.fov[1]);
 });
 
 test("the film tells of the two neighbours: at home, over coffee and with a tow rope, the camera on them and no car in the way", async ({ page }) => {
