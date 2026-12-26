@@ -1294,10 +1294,10 @@ function render(alpha, real) {
     }
     camera.position.lerp(want, Math.min(1, dt * 6));
     // speed you can feel: a little shake, more on gravel and grass, and a wider view the faster you go
-    const v = mode === "race" ? Math.abs(st.vf || 0) : 0, shake = Math.min(1, v / 50) * (st.surf === 1 || st.surf === 2 ? 0.09 : T.gravel || T.winter ? 0.05 : 0.025);
+    const v = mode === "race" ? Math.abs(st.vf || 0) : 0, shake = SETTINGS.calm ? 0 : Math.min(1, v / 50) * (st.surf === 1 || st.surf === 2 ? 0.09 : T.gravel || T.winter ? 0.05 : 0.025);
     camera.lookAt(cx + Math.sin(ch) * cv.ahead + (Math.random() - 0.5) * shake, cy + cv.up + (Math.random() - 0.5) * shake, cz + Math.cos(ch) * cv.ahead);
   }
-  const fov = film ? film.fov : CAM_FOV + CAM_FOV_FAST * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
+  const fov = film ? film.fov : CAM_FOV + (SETTINGS.calm ? 0 : CAM_FOV_FAST) * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   const sa = T.sunAt || [-40, 70, -30];
   const fx = film ? film.x : cx, fy = film ? film.y : cy, fz = film ? film.z : cz;

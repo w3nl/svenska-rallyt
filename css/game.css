@@ -34,6 +34,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 #splash small { font-size: 15px; opacity: .9; }
 #wrongWay { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); padding: 10px 22px; border-radius: 12px; background: #b3261ee6; box-shadow: 0 10px 40px #0005; animation: wrongBlink 1s steps(2, start) infinite; }
 #wrongWay b { font-size: 30px; font-weight: 800; color: #fff; white-space: nowrap; }
+body.calm #wrongWay, body.calm #loadPic, body.calm #introPic { animation: none !important; }
 @keyframes wrongBlink { 50% { opacity: .55; } }
 #dmgBox { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(66px, calc(env(safe-area-inset-top) + 60px)); display: grid; gap: 3px; background: #0009; border-radius: 8px; padding: 6px 10px; text-shadow: 0 1px 3px #0008; }
 #dmgBox small { font-size: 12px; opacity: .9; }

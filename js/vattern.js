@@ -90,7 +90,7 @@ function stepBalloons(now) {
   for (const b of life.balloons) {
     if (b.tied) { b.g.rotation.x = Math.sin(now * 0.5 + b.ph) * 0.012; b.g.rotation.z = Math.sin(now * 0.37 + b.ph) * 0.014; }
     else { const w = (b.u + now * b.ms) % b.L - b.L / 2; b.g.position.set(b.x + b.dx * w, b.y + 5 * Math.sin(now * 0.05 + b.ph), b.dz * w); }
-    const q = (now + b.ph) % 9; b.fire.visible = q < 2.2; b.fire.scale.set(1, 0.85 + 0.2 * Math.sin(now * 31), 1);
+    const q = (now + b.ph) % 9; b.fire.visible = q < 2.2; b.fire.scale.set(1, SETTINGS.calm ? 0.95 : 0.85 + 0.2 * Math.sin(now * 31), 1);
   }
 }
 
