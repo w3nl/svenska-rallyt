@@ -688,7 +688,7 @@ function standings() {
 }
 function resultList(rows) {
   return `<ol class="standings">${rows.map((r, i) => r.driving
-    ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${T.stage ? t("stillStage", { km: lapText(1, r.i) }) : t("stillDriving", { lap: r.lap + " / " + LAPS })}</small></li>`
+    ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${T.stage ? t("stillStage", { km: lapText(1, r.i) }) : t("stillDriving", { lap: r.lap + " / " + raceLaps() })}</small></li>`
     : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc([r.car, driverLine(r.name)].filter(Boolean).join(" · "))}</small>` : ""} ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
 }
 function showResult() {
@@ -1117,9 +1117,10 @@ function tyreSurface(surf) {
 function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + idx; }
 // A point-to-point stage (T.stage) is driven once, from its start to its finish; a lap level LAPS times. Instead of
 // the lap the HUD shows how far along the stage you are (stageKm()), and the best time is the stage's.
-function raceLaps() { return T && T.stage ? 1 : LAPS; }
+// (In a championship a long lap only twice, so that no stage takes twice as long as the others.)
+function raceLaps() { return T && T.stage ? 1 : st.cup && T.len > CUP_LONG ? 2 : LAPS; }
 function stageKm(i) { return num(Math.max(0, Math.min(i, T.fin)) / T.fin * T.len / 1000, 1); }
-function lapText(lap, i) { return T && T.stage ? stageKm(i) + " / " + num(T.len / 1000, 1) + " km" : Math.min(lap, LAPS) + " / " + LAPS; }
+function lapText(lap, i) { return T && T.stage ? stageKm(i) + " / " + num(T.len / 1000, 1) + " km" : Math.min(lap, raceLaps()) + " / " + raceLaps(); }
 // the HUD's labels follow the level: Lap and Best lap, or Stage and Best time
 function stageLabels() {
   const set = (el, key) => { if (el && el.dataset.i18n !== key) { el.dataset.i18n = key; el.textContent = t(key); } };
