@@ -194,7 +194,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"]);
+  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"].sort());
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
 });
 
@@ -212,7 +212,7 @@ test("tail lights that climb beside the rear window lie in one smooth curve, who
     const c = car.shell[0].geometry.attributes.color, p = car.shell[0].geometry.attributes.position;
     return { name: def.name, rough: rough / area[0], seams, area, even: Math.abs(area[0] - area[1]) < 1e-3, clad: def.shape.clad !== 2 || (!!c && c.count === p.count && new Set(Array.from(c.array, (q) => q.toFixed(1))).size > 1) };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Falk", "Grönfink", "Järv", "Gulsparv", "Säl", "Svan", "Bäver", "Hermelin"]);
+  expect(r.map((c) => c.name).sort()).toEqual(["Falk", "Grönfink", "Järv", "Gulsparv", "Säl", "Svan", "Bäver", "Hermelin"].sort());
   for (const c of r) { expect(c, c.name).toMatchObject({ even: true, clad: true, seams: 0 }); expect(c.rough, c.name).toBeLessThan(0.01); expect(c.area[0], c.name).toBeGreaterThan(0.02); }
 });
 
@@ -285,7 +285,7 @@ test("the first little one: wheels half covered, a rear window like a letterbox,
     setCar(CARS.indexOf(def));
     return { front: covered(def, car, def.shape.wf), rear: covered(def, car, def.shape.wr), open: covered(other, oc, other.shape.wf), middle: glass(0.2), side: glass(0.52), slowest: CARS.every((q) => q === def || (q.kmh > def.kmh && q.t100 < def.t100)), more: pull.length > idle.length * 2 && idle.length > 0, tail: pull.every(([z]) => z < -1.5), blue: c.b > c.r, none: smoke(other, 1).length, note: engineNote(e, 3000), four: engineNote(ENGINES.i4, 3000), spec: $("spec").textContent };
   });
-  expect(r).toMatchObject({ front: true, rear: true, open: false, side: 0, slowest: true, more: true, tail: true, blue: true, none: 0, note: 100, four: 100, spec: "105 km/h · 0-100 in 32.0 s · two-cylinder two-stroke · 3-speed" });
+  expect(r).toMatchObject({ front: true, rear: true, open: false, side: 0, slowest: true, more: true, tail: true, blue: true, none: 0, note: 100, four: 100, spec: "1950 · 105 km/h · 0-100 in 32.0 s · two-cylinder two-stroke · 3-speed · Trollhättan" });
   expect(r.middle).toBeGreaterThan(0);
 });
 
@@ -310,7 +310,7 @@ test("the classics' tail lights lie on the body, the heads stay under the roof a
     let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; });
     return { name: def.name, tails: tail.length, near: tail.every(near), heads: heads.length === 2 && heads.every((q) => q.max.y < roof.max.y - 0.01), window: hit.object.material.transparent === true, ok };
   }));
-  expect(r.map((c) => c.name)).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"]);
+  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"].sort());
   for (const c of r) { expect(c, c.name).toMatchObject({ near: true, heads: true, window: true, ok: true }); expect(c.tails).toBeGreaterThanOrEqual(2); }
 });
 

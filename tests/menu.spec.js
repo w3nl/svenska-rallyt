@@ -6,15 +6,28 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
-  await expect(page.locator("#cName")).toHaveText("Lodjur");
+  await page.evaluate(() => setCar(CARS.findIndex((c) => c.name === "Älg")));
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#cName")).toHaveText("Varg");
-  await expect(page.locator("#spec")).toHaveText("220 km/h · 0-100 in 8.7 s · four-cylinder turbo · 5-speed");
+  await expect(page.locator("#spec")).toHaveText("1990 · 220 km/h · 0-100 in 8.7 s · four-cylinder turbo · 5-speed · Trollhättan");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#cName")).toHaveText("Lodjur");
+  await expect(page.locator("#cName")).toHaveText("Älg");
   await page.keyboard.press("ArrowDown");
-  expect(await page.evaluate(() => level)).toBe("varmland");
-  await expect(page.locator("#lName")).toHaveText("Värmland");
+  expect(await page.evaluate(() => level)).toBe("goteborg");
+  await expect(page.locator("#lName")).toHaveText("Göteborg");
+});
+
+test("the order tells the neighbours' story: from home in Småland to the far north, the two towns' cars by turns and ever newer", async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem("rallyt-car")); await page.reload(); await inMenu(page);
+  await expect(page.locator("#cName")).toHaveText("Igelkott"); // a new player starts where the story does
+  const r = await page.evaluate(() => {
+    const by = (town) => CARS.filter((c) => townOf(c.name) === town), keys = Object.keys(LEVELS), at = keys.map((k) => (LEVELS[k].feud ? LEVELS[k].feud.slice(2) : (LEVELS[k].tale || []).slice(3))).filter((l) => l.length);
+    const shown = (town) => at.map((l) => CARS.find((c) => l.includes(c.name) && townOf(c.name) === town).year), film = INTRO_SHOTS.flatMap((x) => (x.cam === "still" ? [] : [Math.max(...x.cars.map((n) => CARS.find((c) => c.name === n).year))]));
+    return { tour: TOUR.length === keys.length && TOUR.every((k, i) => k === keys[i]), ends: [keys[0], keys[keys.length - 1]], turns: CARS.map((c) => townOf(c.name)), rising: [...Object.keys(FEUD_TOWNS).flatMap((t) => [by(t).map((c) => c.year), shown(t)]), film] };
+  });
+  expect(r.tour).toBe(true); expect(r.ends).toEqual(["smaland", "riksgransen"]);
+  r.turns.slice(0, 24).forEach((t, i) => expect(t).toBe(i % 2 ? "trollhattan" : "goteborg"));
+  for (const l of r.rising) expect(l).toEqual([...l].sort((a, b) => a - b));
 });
 
 test("every car builds: a shaped body, four wheels on the ground, and its description in three languages", async ({ page }) => {
@@ -46,9 +59,9 @@ test("the two tall estates stand higher over their wheels, and the menu says the
 });
 
 for (const [lang, start, settings, spec] of [
-  ["nl", "Start", "⚙ Instellingen", "145 km/u · 0-100 in 14,5 s · V4 · 4 versnellingen"],
-  ["en", "Start", "⚙ Settings", "145 km/h · 0-100 in 14.5 s · V4 · 4-speed"],
-  ["sv", "Starta", "⚙ Inställningar", "145 km/h · 0–100 på 14,5 s · V4 · 4-växlad"]
+  ["nl", "Start", "⚙ Instellingen", "1967 · 145 km/u · 0-100 in 14,5 s · V4 · 4 versnellingen · Trollhättan"],
+  ["en", "Start", "⚙ Settings", "1967 · 145 km/h · 0-100 in 14.5 s · V4 · 4-speed · Trollhättan"],
+  ["sv", "Starta", "⚙ Inställningar", "1967 · 145 km/h · 0–100 på 14,5 s · V4 · 4-växlad · Trollhättan"]
 ]) {
   test(`the menu in ${lang}`, async ({ page }) => {
     await seed(page, { lang });

@@ -13,9 +13,9 @@ const PORT = 4193, BASE = `http://127.0.0.1:${PORT}/`;
 const LANGS = ["en", "nl", "sv"];
 const ONLY = process.env.SCENE ? process.env.SCENE.split(",") : null; // to try: only these scenes (or "feature"), in English, in docs/store-assets/try/
 const TAGLINE = {
-  en: "Rally through Sweden, from summer lakes to the northern lights",
-  nl: "Rally door Zweden, van zomermeren tot het noorderlicht",
-  sv: "Rally genom Sverige, från sommarsjöar till norrskenet"
+  en: "Two neighbours, two car towns, one rally through Sweden",
+  nl: "Twee buren, twee autosteden, één rally door Zweden",
+  sv: "Två grannar, två bilstäder, ett rally genom Sverige"
 };
 const font = (w) => `@font-face{font-family:Rubik;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, "vendor", "fonts", `rubik-${w}.woff2`)).toString("base64")}) format("woff2")}`;
 const FONTS = font(500) + font(800);
@@ -26,12 +26,12 @@ const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons",
 // before its nose), the Göta canal's clock (`boat`), and what to show (the garage, the result). Google Play takes at most eight screenshots.
 const SCENES = [
   { name: "menu", level: "granna", car: "Räv", drive: 0, turn: 0.75 },
+  { name: "neighbours", level: "smaland", car: "Varg", drive: 0.6, at: 0.386, camera: "chase" },
   { name: "opponents", level: "smaland", car: "Varg", drive: 7, camera: "chase", rivals: 5 },
   { name: "garage", level: "varmland", car: "Lodjur", drive: 0, garage: true, turn: 0.75 },
   { name: "gotakanal", level: "gotakanal", car: "Grävling", drive: 1, at: 0.543, camera: "chase", boat: 57 },
   { name: "abisko", level: "abisko", car: "Järv", drive: 14, camera: "chase" },
   { name: "riksgransen", level: "riksgransen", car: "Falk", drive: 2, at: 0.514, camera: "chase" },
-  { name: "oland", level: "oland", car: "Kungsfiskare", drive: 2, at: 0.15, camera: "chase" },
   { name: "result", level: "smaland", car: "Örn", drive: 4, result: true, rivals: 3, turn: 2.8 }
 ];
 
@@ -94,23 +94,23 @@ async function main() {
       }
 
       if (ONLY && !ONLY.includes("feature")) return;
-      // the feature graphic: the Småland road without HUD or menu, the car to the right of the icon, the name and a line of text
+      // the feature graphic: the two neighbours of the intro (js/feud.js) above the icon, the name and a line of text
       await page.evaluate(() => toMenu());
-      await page.evaluate(play, { level: "smaland", car: "Varg", drive: 6, camera: "chase" });
-      await page.addStyleTag({ content: "#hud, #tools, #map, #menu, .pad, #fps { display: none !important; }" });
+      await page.evaluate(() => { setLevel("smaland", true); const sh = { ...INTRO_SHOTS[0], cap: "" }; sh.from = sh.to = [12.4, 1, 2.6]; sh.eye = [-2, 0, -0.1]; openIntro(null, [sh]); introReady(); const draw = renderer.render; renderer.render = () => {}; run(150, () => render(1, 1 / 60)); renderer.render = draw; });
+      await page.addStyleTag({ content: "#hud, #tools, #map, #menu, #intro, .pad, #fps { display: none !important; }" });
       await page.setViewportSize({ width: 1024, height: 500 });
-      await page.evaluate(() => { dispatchEvent(new Event("resize")); camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.24, 0, innerWidth, innerHeight); for (let i = 0; i < 10; i++) render(1, 0.05); });
+      await page.evaluate(() => { dispatchEvent(new Event("resize")); for (let i = 0; i < 10; i++) render(1, 0.05); });
       const shot = "data:image/png;base64," + (await page.screenshot({ type: "png" })).toString("base64");
       const card = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });
       card.setDefaultTimeout(300_000);
       await card.setContent(`<!doctype html><meta charset="utf-8">
         <style>${FONTS}html,body{margin:0;width:1024px;height:500px;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
         .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-        .shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b1d33f0,#0b1d33b0 46%,#0b1d3300 75%)}
-        .brand{position:absolute;left:56px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:28px}
-        .icon{width:150px;height:150px;border-radius:30px;box-shadow:0 8px 30px #0006}
+        .shade{position:absolute;inset:0;background:linear-gradient(0deg,#0b1d33f5 24%,#0b1d3300 46%)}
+        .brand{position:absolute;left:0;right:0;bottom:22px;display:flex;align-items:center;justify-content:center;gap:26px}
+        .icon{width:124px;height:124px;border-radius:26px;box-shadow:0 8px 30px #0006}
         h1{margin:0;font-weight:800;font-size:64px;line-height:1;border-left:10px solid #fecc02;padding-left:16px}
-        p{margin:14px 0 0 26px;font-weight:500;font-size:26px;color:#fecc02;max-width:440px;line-height:1.2}</style>
+        p{margin:12px 0 0 26px;font-weight:500;font-size:26px;color:#fecc02;white-space:nowrap;line-height:1.2}</style>
         <img class="bg" src="${shot}"><div class="shade"></div>
         <div class="brand"><img class="icon" src="${ICON}"><div><h1>Svenska Rallyt</h1><p>${TAGLINE[lang]}</p></div></div>`);
       await card.evaluate(() => document.fonts.ready);

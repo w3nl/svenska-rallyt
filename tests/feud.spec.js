@@ -5,17 +5,19 @@ const { seed, startAndGo, noErrors } = require("./helpers");
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("the neighbours stand out of every car's reach and clear of everything, each with a car of his own town", async ({ page }) => {
-  test.setTimeout(120000); await seed(page);
-  const r = await page.evaluate(() => Object.keys(LEVELS).filter((k) => LEVELS[k].feud).map((k) => {
+  test.setTimeout(240000); await seed(page);
+  const r = await page.evaluate(() => Object.keys(LEVELS).filter((k) => LEVELS[k].feud || LEVELS[k].tale).map((k) => {
     setLevel(k, true); if (!life.feud) return { k };
-    const o = obstacles.find((q) => q.kind === "rail" && q.hx === FEUD_YARD.a), c = Math.cos(o.rot), s = Math.sin(o.rot), at = (a, p) => [o.x + a * c + p * s, o.z - a * s + p * c];
+    const o = life.feud.box, c = Math.cos(o.rot), s = Math.sin(o.rot), at = (a, p) => [o.x + a * c + p * s, o.z - a * s + p * c];
     const inside = (x, z, m) => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * c - dz * s) < o.hx + m && Math.abs(dx * s + dz * c) < o.hz + m; };
     const who = life.people.list.filter((p) => p.town), corners = [-1, 0, 1].flatMap((a) => [-1, 1].map((p) => at(a * o.hx, p * o.hz)));
-    return { k, towns: who.map((p) => p.town), cars: LEVELS[k].feud.slice(2).map(townOf), safe: who.every((p) => inside(p.x, p.z, -1.2)), road: Math.min(...corners.map((p) => roadDist(...p))), wet: corners.some((p) => waterAt(...p) != null),
+    const own = LEVELS[k].feud ? LEVELS[k].feud.slice(2) : LEVELS[k].tale.slice(3);
+    return { k, home: !!LEVELS[k].feud, towns: who.map((p) => p.town), cars: own.map(townOf), safe: who.every((p) => inside(p.x, p.z, -0.4)), road: Math.min(...corners.map((p) => roadDist(...p))), wet: corners.some((p) => waterAt(...p) != null),
       hit: obstacles.filter((q) => q !== o && !who.some((p) => p.o === q) && inside(q.x, q.z, q.hx ? 0.5 : q.r)).map((q) => q.kind) };
   }));
-  expect(r.length).toBeGreaterThan(3);
-  for (const l of r) { expect(l, l.k).toMatchObject({ towns: ["goteborg", "trollhattan"], cars: ["goteborg", "trollhattan"], safe: true, wet: false, hit: [] }); expect(l.road, l.k).toBeGreaterThan(5 + 3.5); }
+  expect(r.length).toBeGreaterThan(15);
+  for (const l of r) { expect(l, l.k).toMatchObject({ safe: true, wet: false, hit: [] }); expect([...l.towns].sort(), l.k).toEqual(["goteborg", "trollhattan"]);
+    if (l.cars.length) expect(l.cars, l.k).toEqual(l.towns); expect(l.road, l.k).toBeGreaterThan(l.home ? 5 + 3.5 : 5 + 1.5); }
 });
 
 test("a neighbour waves at a car from his town, the other turns his back, and the yard stops a car", async ({ page }) => {

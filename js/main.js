@@ -90,7 +90,7 @@ function carInfo() {
   C = myTunedCar(); // with what you bought for it in the garage (garage.js), unless you are in a room
   $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
-  $("spec").textContent = t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "") + (townOf(C.name) ? " · " + FEUD_TOWNS[townOf(C.name)] : "");
+  $("spec").textContent = (C.year ? C.year + " · " : "") + t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "") + (townOf(C.name) ? " · " + FEUD_TOWNS[townOf(C.name)] : "");
   lampsInfo(); walletInfo(); difficultyInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
@@ -1611,7 +1611,7 @@ const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
 // the race will show, the other seasons' textures, the pictures of the other tracks and the copy for offline play.
 async function startGame() {
   if (invite && !(inviteV && inviteV !== GAME_VERSION) && Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel)) level = inviteLevel;
-  showLoading("all", level); await painted();
+  showLoading("all", "feud"); await painted();
   applyQuality(false); applyFps(); buildMyCar(); loadBar(0.2); await painted();
   setLevel(level, true); st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; loadBar(0.55); await painted();
   await arrived(2500); loadBar(0.75); await painted();

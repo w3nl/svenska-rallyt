@@ -2,7 +2,7 @@
 // Svenska Rallyt: the loading screen, and work that is done ahead while nothing is happening. This file is loaded
 // right after its element in index.html, before all others, so there is a picture while the rest comes in.
 
-// The picture of a level (icons/scenes/, made in the game itself by tools/scenes.js).
+// The picture of a level (icons/scenes/, made in the game itself by tools/scenes.js); "feud" is the one at the start.
 const scenePic = (key) => `icons/scenes/${key}.webp`;
 const loadEl = (id) => document.getElementById(id);
 
@@ -26,7 +26,7 @@ function showLoading(how, key, title, sub) {
   if (how !== "all") return;
   loadEl("loadTitle").textContent = title || "Svenska Rallyt";
   loadEl("loadSub").textContent = sub || "";
-  loadEl("loadTip").textContent = typeof t === "function" ? t("loadTip" + (1 + Math.floor(Math.random() * 7))) : "";
+  loadEl("loadTip").textContent = typeof t === "function" ? t("loadTip" + (1 + Math.floor(Math.random() * 8))) : "";
   loadBar(0);
 }
 function loadBar(k) { const b = loadEl("loadBar"); if (b) b.style.transform = `scaleX(${Math.max(0.04, Math.min(1, k))})`; }
@@ -58,10 +58,6 @@ function nextChore() {
   if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 1000 }); else setTimeout(go, 120);
 }
 
-// the picture of the track you played last (or are invited to), at once
-{
-  let key = "smaland";
-  try { key = new URLSearchParams(location.search).get("level") || localStorage.getItem("rallyt-level") || key; } catch (_) { /* no storage */ }
-  showLoading("all", /^[a-z]+$/.test(key) ? key : "smaland");
-}
+// at once, while the game starts: the two neighbours, Göteborg against Trollhättan (js/feud.js)
+showLoading("all", "feud");
 // @license-end

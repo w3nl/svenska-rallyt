@@ -4,21 +4,21 @@
 const { test, expect } = require("@playwright/test");
 const { seed, inMenu, trackBuilt, noErrors } = require("./helpers");
 
-test("a picture of your track shows while the game starts, then the menu; the rest comes later, in quiet moments", async ({ page }) => {
+test("the picture of the two neighbours shows while the game starts, then the menu; the rest comes later, in quiet moments", async ({ page }) => {
   test.setTimeout(120_000);
   await seed(page);
   await page.evaluate(() => localStorage.setItem("rallyt-level", "dalarna"));
   const asked = []; page.on("request", (r) => asked.push(new URL(r.url()).pathname));
   await page.goto("/?lang=sv", { waitUntil: "commit" });
   await expect(page.locator("#loading")).toBeVisible();
-  await expect(page.locator("#loadPic")).toHaveAttribute("src", "icons/scenes/dalarna.webp");
+  await expect(page.locator("#loadPic")).toHaveAttribute("src", "icons/scenes/feud.webp");
   await expect(page.locator("#loadTitle")).toHaveText("Svenska Rallyt");
   await inMenu(page);
   await expect(page.locator("#loading")).toBeHidden();
   expect(await page.evaluate(() => [level, T.key])).toEqual(["dalarna", "dalarna"]);
   // the picture comes before the big files, and the spectators only after the menu is there
   const at = (n) => asked.findIndex((u) => u.endsWith(n));
-  expect(at("dalarna.webp")).toBeLessThan(at("asphalt.webp"));
+  expect(at("feud.webp")).toBeLessThan(at("asphalt.webp"));
   await expect.poll(() => at("people.bin")).toBeGreaterThan(at("asphalt.webp"));
   await expect.poll(() => at("roslagen.webp"), { timeout: 60_000 }).toBeGreaterThan(at("people.bin")); // the other tracks' pictures
   noErrors(page);
@@ -31,11 +31,11 @@ test("going through the tracks shows their pictures, and builds only the one you
     const out = []; for (let i = 0; i < 3; i++) { stepLevel(1); out.push([level, $("loadPic").getAttribute("src"), $("loading").className]); }
     return out;
   });
-  expect(r.map((x) => x[0])).toEqual(["varmland", "jamtland", "dalarna"]);
-  expect(r[2]).toEqual(["dalarna", "icons/scenes/dalarna.webp", "scene"]);
+  expect(r.map((x) => x[0])).toEqual(["goteborg", "trollhattan", "bohuslan"]);
+  expect(r[2]).toEqual(["bohuslan", "icons/scenes/bohuslan.webp", "scene"]);
   await expect(page.locator("#menu")).toBeVisible();
   await trackBuilt(page);
-  expect(await page.evaluate(() => window.built)).toEqual(["dalarna"]);
+  expect(await page.evaluate(() => window.built)).toEqual(["bohuslan"]);
   await expect(page.locator("#loading")).toBeHidden();
   noErrors(page);
 });
@@ -68,9 +68,9 @@ test("Start right after picking a track: its picture and name, and then the race
   // noted at the start itself: on a slow machine the countdown can be over before the test gets to look
   await page.evaluate(() => { const start = startRace; window.startRace = (...a) => { const v = start(...a); window.began = [T.key, st.running]; return v; }; });
   await page.evaluate(() => { stepLevel(1); $("go").click(); });
-  await expect(page.locator("#loadTitle")).toHaveText("Värmland");
+  await expect(page.locator("#loadTitle")).toHaveText("Göteborg");
   await page.waitForFunction(() => mode === "race", null, { timeout: 30_000 });
-  expect(await page.evaluate(() => window.began)).toEqual(["varmland", false]);
+  expect(await page.evaluate(() => window.began)).toEqual(["goteborg", false]);
   await expect(page.locator("#loading")).toBeHidden();
   noErrors(page);
 });
@@ -85,7 +85,7 @@ test("how far a race is shows before its track is built, and is what the track t
 
 test("a race that starts by itself (a room) never waits for the picture", async ({ page }) => {
   await seed(page);
-  expect(await page.evaluate(() => { stepLevel(1); startRace(true); return [mode, T.key, $("loading").classList.contains("away")]; })).toEqual(["race", "varmland", true]);
+  expect(await page.evaluate(() => { stepLevel(1); startRace(true); return [mode, T.key, $("loading").classList.contains("away")]; })).toEqual(["race", "goteborg", true]);
 });
 
 test("every level has its picture, small enough to be there at once", async ({ page, request }) => {

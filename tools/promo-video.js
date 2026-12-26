@@ -41,20 +41,17 @@ const URL_TEXT = "w3nl.github.io/svenska-rallyt";
 
 // The video's own lines, in the game's three languages (no numbers of tracks or cars: there keep being more)
 const TEXT = {
-  rivals: { en: "Race against up to seven opponents", nl: "Race tegen maximaal zeven tegenstanders", sv: "Tävla mot upp till sju motståndare" },
+  settle: { en: "They settle it: a rally right through Sweden", nl: "Ze maken het uit: een rally door heel Zweden", sv: "Det ska avgöras: ett rally genom hela Sverige" },
   granna: { en: "Gränna: hot-air balloons over lake Vättern", nl: "Gränna: luchtballonnen boven het Vättern", sv: "Gränna: luftballonger över Vättern" },
   kiruna: { en: "Kiruna: race the ore train", nl: "Kiruna: race tegen de ertstrein", sv: "Kiruna: kör ikapp malmtåget" },
   cars: { en: "A garage full of Swedish-style rally cars", nl: "Een garage vol Zweedse rallyauto's", sv: "Ett garage fullt av svenska rallybilar" },
   garage: { en: "Earn points and build your own car", nl: "Verdien punten en bouw je eigen auto", sv: "Tjäna poäng och bygg din egen bil" },
   bohuslan: { en: "Bohuslän: waves break over the road", nl: "Bohuslän: golven slaan over de weg", sv: "Bohuslän: vågor slår över vägen" },
-  falun: { en: "Falun: down into the copper mine", nl: "Falun: de kopermijn in", sv: "Falun: ner i koppargruvan" },
   oland: { en: "Öland: over the high bridge to the island", nl: "Öland: over de hoge brug naar het eiland", sv: "Öland: över den höga bron till ön" },
   haparanda: { en: "Haparanda: over the frozen sea, past an icebreaker", nl: "Haparanda: over de bevroren zee, langs een ijsbreker", sv: "Haparanda: över det frusna havet, förbi en isbrytare" },
   gotakanal: { en: "Göta kanal: under the boats", nl: "Göta kanal: onder de boten door", sv: "Göta kanal: under båtarna" },
   levels: { en: "Pick a track, all over Sweden", nl: "Kies een baan, door heel Zweden", sv: "Välj en bana, i hela Sverige" },
-  torsby: { en: "Torsby: a night stage by torchlight", nl: "Torsby: een nachtetappe bij fakkellicht", sv: "Torsby: en nattsträcka i fackelsken" },
   riksgransen: { en: "Riksgränsen: midnight sun between walls of snow", nl: "Riksgränsen: middernachtzon tussen sneeuwmuren", sv: "Riksgränsen: midnattssol mellan snöväggar" },
-  stockholm: { en: "Stockholm: Christmas Eve in the snow", nl: "Stockholm: kerstavond in de sneeuw", sv: "Stockholm: julafton i snön" },
   cup: { en: "Easy or hard, one race or a championship", nl: "Makkelijk of moeilijk, één race of een kampioenschap", sv: "Lätt eller svårt, ett lopp eller ett mästerskap" },
   together: { en: "Race your friends, straight from device to device", nl: "Race tegen je vrienden, rechtstreeks van apparaat naar apparaat", sv: "Tävla mot vänner, direkt från enhet till enhet" },
   free: { en: "Free · no ads · no account", nl: "Gratis · geen reclame · geen account", sv: "Gratis · ingen reklam · inget konto" },
@@ -69,34 +66,34 @@ const TEXT = {
 // of TEXT, or of the game's STR with `str`), and how long it lasts (the whole promo little
 // more than a minute: PROMO_MAX); `short`: only for the Short.
 const SCENES = [
-  { id: "title", card: "title", secs: 2.8, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Falk", "Varg", "Gulsparv"] } },
-  { id: "start", secs: 5, race: { lv: "smaland", car: "Tjäder", cam: "chase", start: true, rivals: 5 }, cap: "rivals" },
+  { id: "title", card: "title", secs: 2.8, film: { lv: "smaland", at: 0.31, secs: 4, cam: "drone", cars: ["Igelkott", "Groda"] } },
+  { id: "home", secs: 3.4, film: { lv: "smaland", at: "feud", secs: 4.8, cam: "still", from: [19, 5, 4.6], to: [12, 1.5, 2.6], eye: [-2, 0, 1.6], cars: ["Älg"] }, cap: "story1", str: true },
+  { id: "feud", secs: 3.4, film: { lv: "smaland", at: "feud", secs: 4.6, cam: "still", from: [7.6, -0.7, 2.1], to: [6, 0.35, 1.75], eye: [1.4, 0, 1.15], cars: ["Älg"] }, cap: "story2", str: true },
+  { id: "start", secs: 5, race: { lv: "smaland", car: "Igelkott", cam: "chase", start: true, rivals: 5 }, cap: "settle" },
+  { id: "goteborg", secs: 3.2, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Räv", "Uggla"] }, cap: "story4", str: true },
+  { id: "trollhattan", secs: 3.2, film: { lv: "trollhattan", at: 0.005, secs: 4.6, cam: "front", cars: ["Hjort", "Mård"] }, cap: "story5", str: true },
   { id: "granna", secs: 3.4, film: { lv: "granna", at: 0.639, secs: 4.8, cam: "front", cars: ["Svala", "Räv"] }, cap: "granna" },
   { id: "kiruna", secs: 3.4, film: { lv: "kiruna", at: 0.2, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Järv"] }, cap: "kiruna" },
   { id: "cars", secs: 4, menu: { lv: "smaland", car: "Hermelin", taps: [0.9, 1.4, 1.9, 2.4, 2.9, 3.4].map((s) => [s, "#next"]) }, cap: "cars" },
   { id: "garage", secs: 4.6, menu: { lv: "smaland", car: "Varg", taps: [[0.5, "#garageBtn"], [1.1, '[data-tab="look"]'], [1.7, '[data-buy="spoiler"]'], [2.3, '[data-buy="rims"]'], [2.9, '[data-tab="paint"]'], [3.4, '[data-paint="6"]'], [3.9, '[data-paint="3"]']] }, cap: "garage" },
-  { id: "abisko", secs: 3.2, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Örn", "Falk", "Järv"] }, cap: "intro4", str: true },
+  { id: "abisko", secs: 3.2, film: { lv: "abisko", at: 0.1, secs: 4.8, cam: "chase", cars: ["Älg", "Varg"] }, cap: "intro4", str: true },
   { id: "bohuslan", secs: 3.6, race: { lv: "bohuslan", car: "Bäver", cam: "chase", at: 0.362, pace: 0.9 }, cap: "bohuslan" },
-  { id: "trollhattan", secs: 3.2, film: { lv: "trollhattan", at: 0, secs: 4.6, cam: "side", camOff: 7, cars: ["Hjort", "Hermelin", "Säl"] }, cap: "intro6", str: true },
-  { id: "falun", secs: 3.2, film: { lv: "falun", at: 0.551, secs: 4.8, cam: "chase", cars: ["Uggla", "Järv", "Mård"] }, cap: "falun" },
   { id: "oland", secs: 3.4, race: { lv: "oland", car: "Kungsfiskare", cam: "chase", at: 0.15, pace: 0.9 }, cap: "oland" },
-  { id: "goteborg", secs: 3.2, film: { lv: "goteborg", at: 0.688, secs: 4.8, cam: "front", cars: ["Svan", "Gulsparv", "Falk"] }, cap: "intro10", str: true },
   { id: "gotakanal", secs: 3.4, film: { lv: "gotakanal", at: 0.547, secs: 4.8, cam: "chase", cars: ["Igelkott", "Grävling", "Groda"], boat: 57 }, cap: "gotakanal" },
   { id: "levels", secs: 4, menu: { lv: "roslagen", car: "Hermelin", taps: [0.7, 1.35, 2, 2.65, 3.3].map((s) => [s, "#lNext"]) }, cap: "levels" },
-  { id: "torsby", secs: 3.2, film: { lv: "torsby", at: 0.405, secs: 4.8, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Älg", "Lodjur"] }, cap: "torsby" },
   { id: "riksgransen", secs: 3.6, race: { lv: "riksgransen", car: "Falk", cam: "chase", at: 0.514, pace: 0.9 }, cap: "riksgransen" },
-  { id: "stockholm", secs: 3.2, film: { lv: "stockholm", at: 0.004, secs: 4.8, cam: "chase", cars: ["Lodjur", "Svan", "Uggla"] }, cap: "stockholm" },
   { id: "cup", secs: 4, menu: { lv: "arjeplog", car: "Järv", taps: [[0.6, "#diffBtn"], [1.6, "#cupBtn"], [2.7, '[data-cup="winter"]']] }, cap: "cup" },
   { id: "haparanda", secs: 3.6, film: { lv: "haparanda", at: 0.424, secs: 5, cam: "chase", cars: ["Falk", "Älg"], ship: 232 }, cap: "haparanda" },
   { id: "together", secs: 3.2, film: { lv: "smaland", at: 0.62, secs: 4.8, cam: "drone", cars: ["Svala", "Varg", "Lodjur", "Falk"] }, cap: "together" },
-  { id: "end", card: "end", secs: 3.8, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Svala", "Gulsparv", "Räv"] } }
+  { id: "tow", secs: 3.2, film: { lv: "gotland", at: "feud", secs: 4.8, cam: "still", from: [9, -5, 1.7], to: [11, 3, 2.6], eye: [0, 0, 1], cars: ["Älg"] }, cap: "story9", str: true },
+  { id: "end", card: "end", secs: 3.4, film: { lv: "gotland", at: 0.04, secs: 5, cam: "crane", cars: ["Hermelin", "Falk"] } }
 ];
 const PROMO_MAX = 75; // seconds
 // the short: under a minute, upright
 // where the upright picture is too narrow for what the caption says (the balloons, the train, the icebreaker): another camera or place
 const SHORT_FILM = { granna: { cam: "chase", at: 0.631 }, kiruna: { camOff: -22, camUp: 6 }, haparanda: { ship: 241 } };
-const SHORT_SCENES = [["title", 2.8], ["start", 4.8], ["granna", 3.8], ["kiruna", 3.8], ["bohuslan", 4], ["falun", 3.8], ["gotakanal", 3.8], ["oland", 4],
-  ["abisko", 3.8], ["torsby", 3.8], ["riksgransen", 4], ["stockholm", 3.8], ["haparanda", 4.2], ["together", 3.8], ["end", 4]]
+const SHORT_SCENES = [["title", 2.8], ["feud", 3.8], ["start", 4.8], ["goteborg", 3.4], ["trollhattan", 3.4], ["granna", 3.8], ["kiruna", 3.8], ["bohuslan", 4], ["gotakanal", 3.8],
+  ["abisko", 3.8], ["riksgransen", 4], ["haparanda", 4.2], ["together", 3.8], ["tow", 3.8], ["end", 4]]
   .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }))
   .map((s) => (SHORT_FILM[s.id] ? { ...s, film: { ...s.film, ...SHORT_FILM[s.id] } } : s));
 

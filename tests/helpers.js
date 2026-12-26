@@ -23,6 +23,7 @@ async function seed(page, { lang = "en", settings = null, wildlife = false } = {
   await page.evaluate(([lang, settings]) => {
     localStorage.clear();
     localStorage.setItem("rallyt-lang", lang);
+    localStorage.setItem("rallyt-car", "Lodjur"); // the car the tests drive (a new player starts in the first of CARS)
     localStorage.setItem("rallyt-intro", "1"); // the intro was seen: the first Start races (tests/intro.spec.js plays it)
     // no opponents (tests/rivals.spec.js asks for them), and
     // low picture quality unless a test asks for another: CI draws in software, and shadows and grass on every frame
