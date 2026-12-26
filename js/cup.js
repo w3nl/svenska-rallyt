@@ -56,7 +56,7 @@ function cupRun(r) {
   const d = r.dmg || {}, tyre = Array.isArray(d.tyre) ? d.tyre : [];
   const dent = (x) => x && [x.lx, x.lz, x.nx, x.nz, x.d].every(Number.isFinite);
   return {
-    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes: r.foes, done: r.done, paid: !!r.paid, stages: stages.slice(), ...(r.town ? { town: r.town } : {}),
+    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes: r.foes, done: r.done, paid: !!r.paid, film: !!r.film, stages: stages.slice(), ...(r.town ? { town: r.town } : {}),
     dmg: { f: frac(d.f), r: frac(d.r), l: frac(d.l), rt: frac(d.rt), glass: frac(d.glass), tyre: [0, 1, 2, 3].map((i) => frac(tyre[i])) },
     dents: (Array.isArray(r.dents) ? r.dents : []).filter(dent).slice(-CUP_DENTS)
   };
@@ -219,7 +219,7 @@ function buildCup() {
       (over ? `<p class="cupEnd">${t("placeOf", { medal: cupMedal(place), n: place, of: table.length })}</p>` + (prize ? `<p class="prize">${t("cupPrize", { n: pts(prize) })}</p>` : "")
         : `<button class="start" id="cupGo">${t("cupGo", { k: k + 1, name: esc(LEVELS[run.stages[k]].name) })}</button>`) +
       (k ? `<ol class="standings">${table.map((r, i) => `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${esc(r.me ? r.car : r.car + " · " + driverLine(r.name))}</small> ${t("cupPts", { n: r.pts })}</li>`).join("")}</ol>` : "") +
-      (over ? `<button class="start" id="cupNew">${t("cupNew")}</button>`
+      (over ? (run.town ? `<button class="ghost wide" id="cupFilm">${t("outroBtn")}</button>` : "") + `<button class="start" id="cupNew">${t("cupNew")}</button>`
         : (k && !run.town ? `<h3>${t("cupService")}</h3>` + (sum ? `<p class="help">⭐ ${t("wallet", { n: pts(have) })}</p>` + fix.map((x) => row(...x)).join("") + (fix.length > 1 ? row("all", sum) : "") : `<p class="help">${t("cupWhole")}</p>`) : "") +
           `<p class="help">${t("cupNow", { car: esc(cupCar(run)), how: t("diff_" + run.diff).toLowerCase() })}</p>` +
           `<button class="ghost wide" id="cupStop">${t(cupQuitting ? "cupSure" : "cupStop")}</button>`);
@@ -228,7 +228,7 @@ function buildCup() {
   body.querySelectorAll("[data-cup]").forEach((b) => (b.onclick = () => { cupBegin(b.dataset.cup, b.dataset.town); refreshCup("cupGo"); }));
   body.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => { cupRepair(b.dataset.fix); refreshCup("cupGo"); }));
   const end = () => { cupChange(run.id, (_, g) => { g.cup.run = null; }); refreshCup(); };
-  on("cupGo", cupDrive); on("cupNew", end);
+  on("cupGo", cupDrive); on("cupNew", end); on("cupFilm", () => duelFilm(run));
   on("cupStop", () => { if (cupQuitting) end(); else { cupQuitting = true; refreshCup("cupStop"); } });
 }
 // draw it again; the focus goes to this button, else to the first one there is
@@ -239,6 +239,16 @@ function refreshCup(focus) {
 }
 // your car behind the screen, as damaged as it is now
 function cupShow() { const run = cupRead().run; if (run && run.town) duelCar(run); else duelBack(); repairCar(); if (run && !run.town && !cupOver(run) && run.car === CARS[carI].name) cupDress(run); }
-function openCup() { cupSettle(); mode = "cup"; showPanel("cupPanel"); refreshCup(); }
+// The film of how it ended: once by itself after the last stage, and again with its button
+function duelFilm(run) {
+  const right = duelAhead(cupTable(run).map((r) => r.id)), won = right ? run.town : duelOther(run.town), foe = cupFoes(run)[0].car;
+  openIntro(openCup, outroShots(won, run.town, { [run.town]: cupCar(run), [duelOther(run.town)]: foe }));
+  if (INTRO) INTRO.back = "smaland"; // it ends there, so nothing is built again
+}
+function openCup() {
+  cupSettle();
+  const run = cupRead().run;
+  if (run && run.town && cupOver(run) && !run.film && typeof outroShots === "function" && !netOn()) { cupChange(run.id, (r) => { r.film = true; }); duelFilm(run); return; }
+  levelInfo(); mode = "cup"; showPanel("cupPanel"); refreshCup(); }
 function closeCup() { duelBack(); repairCar(); mode = "menu"; showPanel("choose"); onNetChange(); $("cupBtn").focus({ preventScroll: true }); }
 // @license-end

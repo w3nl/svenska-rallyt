@@ -256,7 +256,7 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   for (const [mine, head] of [[true, "You were right!"], [false, "The other one was right"]]) {
     await page.evaluate((mine) => {
       const id = cupRead().run.id, order = mine ? cupIds() : ["rival0", "me", "rival1", "rival2", "rival3", "rival4"];
-      cupChange(id, (r) => { r.done = r.stages.map(() => order.slice()); r.paid = false; }); openCup();
+      cupChange(id, (r) => { r.done = r.stages.map(() => order.slice()); r.paid = false; r.film = true; }); openCup();
     }, mine);
     await expect(page.locator("#cupTale")).toContainText(head);
     expect(await page.evaluate(() => cupRead().best.duel)).toBe(1);
@@ -267,4 +267,40 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   await page.locator('[data-town="goteborg"]').click();
   await page.locator("#cupBack").click();
   expect(await page.evaluate(() => [C.name, localStorage["rallyt-car"], cupRead().run.town])).toEqual(["Lodjur", "Lodjur", "goteborg"]);
+});
+
+test("the outro after the neighbours' rally: once by itself, as it really ended, again with its button, and it leaves the neighbours as they were", async ({ page }) => {
+  test.setTimeout(240_000); // it builds three levels
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    const out = { shots: [] };
+    cupBegin("duel", "trollhattan"); const order = ["rival0", "me", "rival1", "rival2", "rival3", "rival4"]; // Göteborg was right
+    cupChange(cupRead().run.id, (x) => { x.done = x.stages.map(() => order.slice()); });
+    localStorage.removeItem("rallyt-intro");
+    openCup(); out.plays = [mode, cupRead().run.film, INTRO.shots.length];
+    const spot = () => ({ y: life.feud.flags.map((f) => f.position.y), men: life.feud.men.map((m) => [m.x, m.z]), cars: life.feud.far.length, seen: life.feud.flags.every((f) => f.visible), after: !!life.feud.after });
+    for (let k = 0; mode === "intro" && k < 5000; k++) {
+      introReady(); const sh = INTRO.shots[INTRO.i];
+      run(Math.max(1, Math.round(INTRO.plan.steps * 0.9) - INTRO.n)); if (mode !== "intro") break;
+      render(1, 1 / 60);
+      const e = { lv: T.key, cap: $("introCap").textContent, cars: INTRO.cars.map((c) => c.def.name) };
+      if (sh.after) { const f = life.feud; e.act = sh.after.act; e.down = f.flags.map((g) => Math.round(g.position.y - f.flags[0].position.y)); e.flags = f.flags.map((g) => g.visible); e.arms = f.men.map((m) => (m.arms > 2 ? "up" : m.greet ? "waves" : m.reach > 0 ? "hands" : "")); }
+      out.shots.push(e); run(INTRO.plan.steps - INTRO.n);
+    }
+    out.end = [mode, level, localStorage["rallyt-intro"] === undefined, $("cupTale").textContent.includes("The other one was right"), !!INTRO];
+    out.left = spot(); beginWorld("smaland"); workWorld(Infinity); out.fresh = spot();
+    openCup(); out.again = mode; $("cupFilm").click(); out.button = mode; INTRO.at -= 1000; skipIntro(); out.skipped = mode;
+    localStorage["rallyt-intro"] = "1"; return out;
+  });
+  expect(r.plays).toEqual(["intro", true, 6]);
+  expect(r.shots.map((s) => s.lv)).toEqual(["riksgransen", "hogakusten", "smaland", "smaland", "smaland", "smaland"]);
+  expect(r.shots[0]).toMatchObject({ cap: "The end of the road, and Göteborg has won", cars: ["Falk", "Järv"] });
+  expect(r.shots[2]).toMatchObject({ act: "flag", cap: "You take your flag down in silence. Gustav enjoys it", flags: [true, true], arms: ["up", "hands"] });
+  expect(r.shots[2].down[1]).toBeLessThan(-5);
+  for (const s of r.shots.slice(3, 5)) expect(s).toMatchObject({ act: "new", flags: [true, false], arms: ["hands", "waves"] });
+  expect(r.shots[5].cars[0]).toBe("Kungsfiskare");
+  expect(r.end).toEqual(["cup", "smaland", true, true, false]);
+  expect(r.left).toEqual(r.fresh); // the flags, the men and the cars as in a world that was just built
+  expect([r.again, r.button, r.skipped]).toEqual(["cup", "intro", "cup"]);
 });

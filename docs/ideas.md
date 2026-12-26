@@ -59,7 +59,7 @@ And for the levels there are:
 - **Points per race, and a garage to spend them in**: tyres, engine, brakes, spoiler, roof box, paint and more for every car, and every car stays free: `js/garage.js`.
 - **More points for a better place and for driving on hard**: `beat` and `extra` in `DIFFICULTY`, `racePoints()` in `js/garage.js`.
 - **A championship**: three or four stages against the same opponents, points per place, damage that stays and a service in between: `js/cup.js`.
-- **The neighbours' rally**: the intro's story as a championship of six stages, as one neighbour against the other, both in a newer car every time: `DUEL` in `js/cup.js`.
+- **The neighbours' rally**: the intro's story as a championship of six stages, as one neighbour against the other, both in a newer car every time: `DUEL` in `js/cup.js`, with an outro that shows how it ended: `outroShots()` in `js/intro.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
 - **Göteborg against Trollhättan**: two neighbours who argue about their cars, whose rally the intro tells and whom you meet beside most tracks, and a score of which town's car wins: `js/feud.js`, `js/intro.js`.
 - **A ghost car of your best race**, with the seconds ahead or behind in the HUD: `js/ghost.js`. *(from Timmy)*
