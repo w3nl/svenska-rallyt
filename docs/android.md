@@ -33,7 +33,7 @@ It only happens for a run started by hand on `main`, never after a merge or on a
 1. [Google Cloud console](https://console.cloud.google.com/): pick or make a project, search for **Google Play Android Developer API** and press **Enable**.
 2. In the same project *IAM & Admin → Service Accounts → Create service account*, for example `rallyt-play`. Give it **no** roles in the project. Copy its e-mail address.
 3. Open the service account → *Keys → Add key → Create new key → JSON*. A file is downloaded: that is the key. Never put it in the repository or a chat.
-4. [Play Console](https://play.google.com/console) → *Users and permissions → Invite new users*: the service account's e-mail address. Under *App permissions* add only Svenska Rallyt, with only **View app information** and **Release apps to testing tracks**. Not production: then this key can never publish to everyone.
+4. [Play Console](https://play.google.com/console) → *Users and permissions → Invite new users*: the service account's e-mail address. Under *App permissions* add only Svenska Rallyt, with only **View app information** and **Release apps to testing tracks** (and **Manage store presence** if the [store page](store-listings.md#straight-to-google-play-also-from-a-phone) should go there too). Not production: then this key can never publish to everyone.
 5. GitHub → the repository's *Settings → Secrets and variables → Actions → New repository secret*: name `PLAY_SERVICE_ACCOUNT`, value the whole contents of the JSON file. Then delete the file.
 6. *Testing → Internal testing → Testers* in Play Console: make sure you are on the list yourself, and open the link there once on your phone.
 

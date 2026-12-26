@@ -10,6 +10,8 @@ test("documents need no tests, a page or a tool its own, and anything of the gam
   expect(plan("docs/ideas.md", "README.md", "AGENTS.md", "docs/screenshots/a.webp")).toEqual([]);
   expect(plan("docs/ideas.md", "docs/wildlife.md")).toEqual(["animals"]);
   expect(plan("android/release-notes/nl-NL.txt", "android/build.gradle.kts")).toEqual(["play"]);
+  expect(plan("docs/store-listings.md")).toEqual(["play"]);
+  expect(plan("docs/store-assets/play/nl/feature-graphic.jpg", "tools/play-store.js", ".github/workflows/store.yml")).toEqual(["play"]);
   expect(plan("tests/wind.spec.js", "cloudflare/turn/worker.mjs", "docs/turn.md")).toEqual(["connection", "wind"]);
   for (const f of ["js/cup.js", "css/game.css", "index.html", "sw.js", "vendor/three.min.js", "icons/icon.png", "tests/helpers.js", "package-lock.json",
     "playwright.config.js", "tools/serve.js", "tools/test-plan.js", "tools/test-shard.js", ".github/workflows/tests.yml", "something/new.txt"]) expect(plan("README.md", f), f).toBe(ALL);

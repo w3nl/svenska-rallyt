@@ -48,6 +48,9 @@ try {
   if (got !== "en-GB,nl-NL,sv-SE") fail(`android/release-notes has ${got}, not en-GB, nl-NL and sv-SE`);
 } catch (e) { fail(e.message); }
 
+// The store page: texts and pictures for each language, within Google Play's limits
+try { require("./play-store.js").storePage(); } catch (e) { fail(e.message); }
+
 // The table of the levels (docs/levels.md) matches the game's data
 try {
   const { levelsTable, OUT } = require("./levels.js");

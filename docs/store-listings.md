@@ -19,6 +19,17 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 - The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), a race against opponents in Småland (summer), the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the bridge to Öland, the finish. Play takes at most eight, so not every track has a screenshot of its own.
 - The promo video (optional: a YouTube link): [below](#the-promo-video-and-the-youtube-short).
 
+## Straight to Google Play (also from a phone)
+
+GitHub → *Actions → Update the store page → Run workflow*, branch `main` (or ask Claude to start it). It takes the name and descriptions below and the pictures above, in the three languages, and changes only what differs in Google Play (`tools/play-store.js`).
+
+- **Without *Publish*** (the default) it only says what would change. Do this first: a text or picture changed by hand in Play Console is replaced by the one here. The texts it would replace are printed in the run's log.
+- **With *Publish*** the changes go to Google, which reviews them before everyone sees them (with *Managed publishing* on in Play Console, after you publish them there). While that review runs, a new app version is refused (see [`android.md`](android.md#straight-to-google-play-also-from-a-phone)): upload the app **first**.
+- It uses the same secret, `PLAY_SERVICE_ACCOUNT`, but the service account needs one permission more: Play Console → *Users and permissions* → the service account → *App permissions* → Svenska Rallyt → **Manage store presence**. Without it the run says *The caller does not have permission*.
+- Still by hand: the Chromebook screenshots (Google has no way to send them), the promo video's link, and everything under *Store settings* and *App content* below.
+
+`npm run check` checks the length of every text and the size of every picture. Keep the three `text` blocks per language in their order: the name, the short and the full description.
+
 ## Main store listing
 
 ### English (en-GB)
@@ -32,13 +43,13 @@ Svenska Rallyt
 **Short description** (at most 80 characters)
 
 ```text
-Drift classic Swedish rally cars from summer lakes to the northern lights.
+Drift classic Swedish rally cars, alone or in live multiplayer with friends.
 ```
 
 **Full description** (at most 4000 characters)
 
 ```text
-Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night.
+Rally through Sweden! Drift a classic rally car along winding roads past red cottages, birches, pines, lakes, moose and reindeer, from a summer evening to the polar night. Race on your own, against computer opponents or in live multiplayer with your friends.
 
 TRACKS ACROSS SWEDEN, EACH ITS OWN LANDSCAPE
 ☀ Småland: green meadows, blue lakes with jetties, midsummer poles and Swedish flags.
@@ -48,7 +59,11 @@ TRACKS ACROSS SWEDEN, EACH ITS OWN LANDSCAPE
 ✨ Abisko: a polar night under the stars and the northern lights, with only your headlights to see the road.
 🌊 Höga Kusten: a steep coast by the sea, two tunnels through the rock and a hard sea wind.
 🌅 Gotland: a summer evening on the island, limestone gravel roads between stone walls, windmills and sea stacks.
-🏁 And more: point-to-point stages over the fells, up the archipelago coast and across a frozen lake, a harbour town at sunset, and new ones on the way.
+🚢 Göta kanal: locks, lifting bridges and a steamer that sails over the road.
+☀ Riksgränsen: the midnight sun between high walls of snow.
+🧊 Haparanda: over the frozen sea beside an icebreaker.
+🌫 Fårö: through the mist, by the co-driver's notes.
+🏁 And more: down into a copper mine, across the long bridge to Öland, along a stormy coast at night, a harbour town at sunset, and new ones on the way.
 
 A GARAGE FULL OF CARS, EACH WITH ITS OWN CHARACTER
 From the small, forgiving Lodjur to turbo estates that do 250 km/h. Every car has its own top speed, acceleration, grip, steering and weight, and the physics really reaches them. The cars are original designs in the spirit of classic Swedish rally cars.
@@ -59,8 +74,11 @@ The car slides through corners. Brake before the bend, accelerate through it, an
 NATURAL COLLISIONS
 A tree stops you hard and spins you round, a cottage is a wall you scrape along, a snowbank swallows your speed, a snowman or a hay bale is simply knocked over, and the railings keep you off the river.
 
-RACE TOGETHER
-Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one.
+RACE AGAINST OPPONENTS
+Take on computer opponents, each with a character of their own, on easy, normal or hard. You hear their engines beside you, and every bump leaves its dents.
+
+MULTIPLAYER: RACE TOGETHER
+Make a room, share the code or the link, and race your friends live on the same track: on phones, tablets and computers together, directly from device to device. The room's maker picks the track, everyone lines up on the grid and counts down together. Whoever joins during a race watches it and races the next one. Too few players? Fill up the grid with opponents.
 
 EARN POINTS, BUILD YOUR CAR
 A co-driver shows with an arrow how tight the next bend is and warns you of jumps, tunnels, ice and animals. Or race yourself: a see-through ghost car drives your fastest race on the track again. Or drive a championship: a few stages against the same opponents, with damage that stays and a service in between. Every race you finish pays points: more the faster you drive, for every computer opponent you beat and on hard, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
@@ -85,13 +103,13 @@ Svenska Rallyt
 **Korte beschrijving**
 
 ```text
-Drift met Zweedse rallyauto's van zomermeren tot onder het noorderlicht.
+Drift met Zweedse rallyauto's, alleen of in live multiplayer met vrienden.
 ```
 
 **Volledige beschrijving**
 
 ```text
-Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht.
+Rally door Zweden! Drift met een klassieke rallyauto over kronkelende wegen, langs rode huisjes, berken, dennen, meren, elanden en rendieren, van een zomeravond tot de poolnacht. Race alleen, tegen computertegenstanders of in live multiplayer met je vrienden.
 
 BANEN DOOR HEEL ZWEDEN, ELK MET EEN EIGEN LANDSCHAP
 ☀ Småland: groene weides, blauwe meren met steigers, midzomerpalen en Zweedse vlaggen.
@@ -101,7 +119,11 @@ BANEN DOOR HEEL ZWEDEN, ELK MET EEN EIGEN LANDSCHAP
 ✨ Abisko: een poolnacht onder de sterren en het noorderlicht, met alleen je koplampen om de weg te zien.
 🌊 Höga Kusten: een steile kust aan zee, twee tunnels door de rots en een harde zeewind.
 🌅 Gotland: een zomeravond op het eiland, kalkstenen grindwegen tussen stenen muurtjes, molens en zeezuilen.
-🏁 En meer: klassementsproeven over het fjell, langs de scherenkust en over een bevroren meer, een havenstad bij zonsondergang, en er komen er nog bij.
+🚢 Göta kanal: sluizen, ophaalbruggen en een stoomboot die over de weg heen vaart.
+☀ Riksgränsen: de middernachtzon tussen hoge sneeuwmuren.
+🧊 Haparanda: over de bevroren zee, naast een ijsbreker.
+🌫 Fårö: door de mist, op de aanwijzingen van je bijrijder.
+🏁 En meer: een kopermijn in, over de lange brug naar Öland, 's nachts langs een stormachtige kust, een havenstad bij zonsondergang, en er komen er nog bij.
 
 EEN GARAGE VOL AUTO'S, ELK MET EEN EIGEN KARAKTER
 Van de kleine, vergevingsgezinde Lodjur tot turbo-stationwagens die 250 km/u halen. Elke auto heeft zijn eigen topsnelheid, acceleratie, grip, besturing en gewicht, en de natuurkunde haalt ze echt. De auto's zijn eigen ontwerpen in de geest van klassieke Zweedse rallyauto's.
@@ -112,8 +134,11 @@ De auto glijdt door de bochten. Rem vóór de bocht, geef gas erdoorheen, en tik
 NATUURLIJKE BOTSINGEN
 Een boom houdt je hard tegen en laat je tollen, langs een huisje schuur je als langs een muur, een sneeuwwal slokt je snelheid op, een sneeuwpop of hooibaal gaat gewoon om, en de vangrails houden je uit de rivier.
 
-SAMEN RACEN
-Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee.
+RACE TEGEN TEGENSTANDERS
+Neem het op tegen computertegenstanders, elk met een eigen karakter, op makkelijk, gewoon of moeilijk. Je hoort hun motor naast je, en elke botsing laat deuken achter.
+
+MULTIPLAYER: SAMEN RACEN
+Maak een kamer, deel de code of de link, en race live tegen je vrienden op dezelfde baan: met telefoons, tablets en computers door elkaar, rechtstreeks van apparaat naar apparaat. Wie de kamer maakte kiest de baan, iedereen staat samen op de startgrid en telt samen af. Wie tijdens een race binnenkomt, kijkt mee en rijdt de volgende race mee. Te weinig spelers? Vul de startgrid aan met tegenstanders.
 
 VERDIEN PUNTEN, BOUW JE AUTO
 Een bijrijder laat met een pijl zien hoe krap de volgende bocht is en waarschuwt voor sprongen, tunnels, ijs en dieren. Of race tegen jezelf: een doorzichtige spookauto rijdt je snelste race op de baan na. Of rijd een kampioenschap: een paar etappes tegen dezelfde tegenstanders, met schade die blijft en tussendoor service. Elke race die je uitrijdt levert punten op: meer als je sneller rijdt, voor elke computertegenstander die je voorblijft en op moeilijk, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
@@ -138,13 +163,13 @@ Svenska Rallyt
 **Kort beskrivning**
 
 ```text
-Drifta klassiska svenska rallybilar från sommarsjöar till norrskenet.
+Drifta klassiska svenska rallybilar, ensam eller i multiplayer med vänner.
 ```
 
 **Fullständig beskrivning**
 
 ```text
-Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten.
+Rally genom Sverige! Drifta en klassisk rallybil längs slingrande vägar, förbi röda stugor, björkar, tallar, sjöar, älgar och renar, från en sommarkväll till polarnatten. Kör ensam, mot datorstyrda motståndare eller i multiplayer live med dina vänner.
 
 BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ☀ Småland: gröna ängar, blå sjöar med bryggor, midsommarstänger och svenska flaggor.
@@ -154,7 +179,11 @@ BANOR GENOM HELA SVERIGE, VAR OCH EN MED SITT LANDSKAP
 ✨ Abisko: en polarnatt under stjärnorna och norrskenet, med bara strålkastarna för att se vägen.
 🌊 Höga Kusten: en brant kust vid havet, två tunnlar genom berget och en hård havsvind.
 🌅 Gotland: en sommarkväll på ön, grusvägar av kalksten mellan stenmurar, väderkvarnar och raukar.
-🏁 Och mer: sträckor över fjället, längs skärgårdskusten och över en frusen sjö, en hamnstad i solnedgång, och fler är på väg.
+🚢 Göta kanal: slussar, öppningsbara broar och en ångbåt som går över vägen.
+☀ Riksgränsen: midnattssolen mellan höga snöväggar.
+🧊 Haparanda: över det frusna havet bredvid en isbrytare.
+🌫 Fårö: genom dimman, efter kartläsarens anvisningar.
+🏁 Och mer: ner i en koppargruva, över den långa bron till Öland, längs en stormig kust om natten, en hamnstad i solnedgång, och fler är på väg.
 
 ETT GARAGE FULLT AV BILAR, VAR OCH EN MED SIN EGEN KARAKTÄR
 Från den lilla, förlåtande Lodjur till turbokombi som gör 250 km/h. Varje bil har sin egen toppfart, acceleration, väggrepp, styrning och vikt, och fysiken når dem på riktigt. Bilarna är egna konstruktioner i andan av klassiska svenska rallybilar.
@@ -165,8 +194,11 @@ Bilen glider genom kurvorna. Bromsa före kurvan, gasa genom den och tryck lätt
 NATURLIGA KROCKAR
 Ett träd stoppar dig hårt och får dig att snurra, längs en stuga skrapar du som längs en vägg, en snövall slukar farten, en snögubbe eller höbal välter helt enkelt och räckena håller dig borta från älven.
 
-KÖR TILLSAMMANS
-Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa.
+KÖR MOT MOTSTÅNDARE
+Möt datorstyrda motståndare, var och en med sin egen stil, på lätt, normal eller svår. Du hör deras motorer bredvid dig, och varje krock lämnar bucklor.
+
+MULTIPLAYER: KÖR TILLSAMMANS
+Skapa ett rum, dela koden eller länken och kör live mot dina vänner på samma bana: med telefoner, surfplattor och datorer om vartannat, direkt från enhet till enhet. Den som skapade rummet väljer bana, alla ställer upp på startgriden och räknar ner tillsammans. Den som kommer in under ett lopp tittar på och kör med i nästa. För få spelare? Fyll upp startgriden med motståndare.
 
 TJÄNA POÄNG, BYGG DIN BIL
 En kartläsare visar med en pil hur snäv nästa kurva är och varnar för hopp, tunnlar, is och djur. Eller tävla mot dig själv: en genomskinlig spökbil kör ditt snabbaste lopp på banan igen. Eller kör ett mästerskap: några sträckor mot samma motståndare, med skador som finns kvar och service däremellan. Varje lopp du kör klart ger poäng: fler ju snabbare du kör, för varje datorstyrd motståndare du slår och på svår, och skador kostar några. Köp däck, motortrimning, en vinge eller lack i garaget. Alla bilar är gratis, och poäng får du bara genom att köra, aldrig för pengar.
