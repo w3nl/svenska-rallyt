@@ -294,3 +294,15 @@ The time goes mostly into drawing each frame, so fewer frames (`FPS=30`) saves m
 Run it again after a visible change to the levels, the cars or the intro, and check the scenes with `SCENE=…` after changing a route: the race scenes start at fixed places on the lap (`at`, a fraction of it).
 
 **YouTube:** one upload per language (the captions are in the picture), linked to each other in their descriptions. Upload the 2K files as they are: YouTube gives a 1440p upload its sharper encoding, also to people who watch at 1080p. Category *Gaming*; *altered or synthetic content*: no, everything is recorded from the game. The YouTube link can then go in Play Console's *Promo video* field.
+
+**Pictures for YouTube** (`docs/store-assets/youtube/`, scenes from the game itself, made by hand):
+
+| File | For |
+|---|---|
+| `banner-duel.jpg` | the channel's banner (2560×1440; name and cars within the middle 1546×423 that every device shows): two neighbours, their cars, Göteborg vs Trollhättan |
+| `banner-balloon.jpg` | another banner: Gränna with a balloon |
+| `thumbnail-<lang>.jpg` | a promo's thumbnail (1280×720): the blue rally car, free, with your friends |
+| `thumbnail-duel-<lang>.jpg` | another one: Göteborg vs Trollhättan |
+| `icons/icon-512.png` | the channel's picture |
+
+As everywhere: no real brand names in the pictures, titles or descriptions.
