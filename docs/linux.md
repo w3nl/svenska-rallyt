@@ -20,7 +20,7 @@ Every version is a [release](https://github.com/w3nl/svenska-rallyt/releases) `l
 
 ## Building
 
-The workflow *Build the Linux app* (`.github/workflows/linux.yml`) builds all three for both kinds of computer with electron-builder (`linux/electron-builder.json`), plays the app (`linux/test.js`: the menu, a race, links, what is stored) and starts every package. It runs on pull requests that change the app itself, and on `main` whenever the game changes; there a new `GAME_VERSION` becomes a release. On a pull request the packages are artifacts of the run, for 14 days.
+The workflow *Build the Linux app* (`.github/workflows/linux.yml`) builds all three for both kinds of computer with electron-builder (`linux/electron-builder.json`), plays the app (`linux/app-test.js`: the menu, a race, links, what is stored) and starts every package. It runs on pull requests that change the app itself, and on `main` whenever the game changes; there a new `GAME_VERSION` becomes a release. On a pull request the packages are artifacts of the run, for 14 days.
 
 On your own Linux computer, from the top folder:
 

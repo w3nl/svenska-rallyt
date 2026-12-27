@@ -1,5 +1,5 @@
 # Builds the Linux app: a snap, a Flatpak and an AppImage, for ordinary computers (x64) and ARM (arm64), and plays it for a
-# moment (linux/test.js). On main every new version of the game becomes the release "linux-v1.<GAME_VERSION>.0" with all
+# moment (linux/app-test.js). On main every new version of the game becomes the release "linux-v1.<GAME_VERSION>.0" with all
 # of them; with the secret SNAPCRAFT_STORE_CREDENTIALS the snaps also go to the Snap Store. See docs/linux.md.
 name: Build the Linux app
 
@@ -58,7 +58,7 @@ jobs:
 
       - name: Play it
         working-directory: linux
-        run: SHOT="$PWD/dist/race.png" xvfb-run -a node test.js dist/${{ matrix.unpacked }}/svenska-rallyt
+        run: SHOT="$PWD/dist/race.png" xvfb-run -a node app-test.js dist/${{ matrix.unpacked }}/svenska-rallyt
 
       - name: Build the snap
         working-directory: linux
@@ -93,7 +93,10 @@ jobs:
           }
           try AppImage ./svenska-rallyt-*.AppImage
           try Flatpak dbus-run-session -- flatpak run --user nl.w3nl.svenskarallyt
-          try Snap dbus-run-session -- snap run svenska-rallyt
+          # a snap only runs in a session of systemd's own, as on a real desktop
+          sudo loginctl enable-linger "$USER"; sudo systemctl start "user@$(id -u).service"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"; export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          try Snap snap run svenska-rallyt
 
       - uses: actions/upload-artifact@v7
         with:

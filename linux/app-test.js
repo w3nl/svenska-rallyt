@@ -1,5 +1,5 @@
 // Plays the Linux app for a moment, as linux.yml does with the built one:
-//   npm test (electron on main.js), or: node test.js dist/linux-unpacked/svenska-rallyt
+//   npm test (electron on main.js), or: node app-test.js dist/linux-unpacked/svenska-rallyt
 // It needs a screen (xvfb-run -a npm test without one) and, for Playwright, npm ci in the folder above.
 const { _electron } = require("@playwright/test");
 const assert = require("assert"), fs = require("fs"), os = require("os"), path = require("path");

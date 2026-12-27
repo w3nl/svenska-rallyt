@@ -58,7 +58,7 @@ And for the levels there are:
 
 [Turbolag](https://turbolag.se/) (looked at in December 2026) is a free racing game with twenty cars from Trollhättan in four Swedish towns, for Windows, Mac and Linux. Its code is not public, so this comes from its site and pictures. It is built in Unreal Engine and a download of 1.2 GB; ours is some 8 MB, plays in the browser and on a phone, and has the longer stages, the story and racing together. So we learn from its details and its ways to play, not from its engine. In the order we would build them:
 
-1. **Text on the number plates** *(next)*: every car there carries one, yours with a word of your own, a rival's with his name (*INGRID*, *GUNNAR*). Ours are blank. The name of the driver on opponents and other players, one to choose in the garage for yourself. Small, and you see it in every race.
+1. **Text on the number plates** *(built, version 117)*: a word of your own (garage, *Looks*), an opponent's name, else a number each car has from itself.
 2. **Bad weather by choice**: every track in good or bad weather (rain, storm, fog, sleet). We have rain, fog, wind and snow, but fixed per level: a button beside the difficulty would nearly double the tracks. Wet roads and puddles belong to it. In a room it is part of the start, for everyone the same.
 3. **Medals per track** (bronze, silver, gold) against the clock, next to the ghost car: a reason to drive a track again on your own.
 4. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
@@ -67,11 +67,11 @@ And for the levels there are:
 7. **Races by year**: only cars of one time against each other. The cars already have their `year`.
 8. **Worn cars**: the faults a model is known for (rust, a warning lamp, a smoking turbo), as a wink.
 
-What makes its cars look good, for when we draw ours again: clear lamp glass with the reflectors deep behind it and a soft glow round a lit lamp, grey rubbing strips and sills with a shade of their own, thin shut lines (ours are thick and black), tyres with a visible side wall, and drivers with a face. For the levels: real street plans from open map data (OpenStreetMap; that needs its credit in the game), and near the road guard rails, tyre stacks, cones and warning signs that make a road into a course: that fits *Rally day* in `docs/roadmap.md`.
+What makes its cars look good, for when we draw ours again (the lamp glass, the glow and the shut lines are built, version 117): clear lamp glass with the reflectors deep behind it and a soft glow round a lit lamp, grey rubbing strips and sills with a shade of their own, thin shut lines, tyres with a visible side wall, and drivers with a face. For the levels: real street plans from open map data (OpenStreetMap; that needs its credit in the game), and near the road guard rails, tyre stacks, cones and warning signs that make a road into a course: that fits *Rally day* in `docs/roadmap.md`.
 
 ## Being worked on
 
-- **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a nickname on the number plate, a colour for the wheels of your choice, stickers and number roundels.
+- **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a colour for the wheels of your choice, stickers and number roundels.
 
 ## Built
 

@@ -17,7 +17,7 @@ const RULES = [ // [which files, the tests that read or open them]
   [/^android\/release-notes\//, ["play"]],
   [/^tools\/play-(upload|store)\.js$/, ["play"]],
   [/^android\//, []], // the app itself is built by android.yml; the android tests are about the game's side
-  [/^linux\//, []], // linux.yml builds the app and plays it (linux/test.js)
+  [/^linux\//, []], // linux.yml builds the app and plays it (linux/app-test.js)
   [/^cloudflare\/turn\/worker\.mjs$/, ["connection"]],
   [/^cloudflare\//, []],
   [/^relays\.html$/, ["relays", "connection", "pwa"]],

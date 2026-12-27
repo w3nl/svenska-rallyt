@@ -383,7 +383,8 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
 #ifdef LK_PAINT
   {
     // the shut lines of the doors, the bonnet and the boot
-    vec3 lkO = abs( vLN ); float lkW = 0.006 + 0.5 * fwidth( vLP.z ), lkY = 0.006 + 0.5 * fwidth( vLP.y ), lkE = 0.0;
+    // (as thin as on a real car, some 5 mm: further away than a dot is wide they fade instead of growing)
+    vec3 lkO = abs( vLN ); float lkW = 0.0032 + 0.6 * fwidth( vLP.z ), lkY = 0.0032 + 0.6 * fwidth( vLP.y ), lkE = 0.0;
     float lkSide = step( 0.6, lkO.x );
     float lkIn = step( uDoor.z, vLP.y ), lkIz = step( uDoor.y, vLP.z ) * step( vLP.z, uDoor.x );
     lkE = max( lkE, lkSide * lkIn * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.y ) ) ) );
@@ -391,7 +392,8 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
     lkE = max( lkE, lkSide * lkIn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor2.y ) ) );
     lkE = max( lkE, lkSide * step( uDoor2.y, vLP.z ) * step( vLP.z, uDoor2.x ) * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
     lkE = max( lkE, step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ) * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.y ) ) ) );
-    diffuseColor.rgb *= 1.0 - 0.75 * lkE; lkR = 1.0 + lkE * 2.0;
+    lkE *= min( 1.0, 0.011 / max( lkW, lkY ) );
+    diffuseColor.rgb *= 1.0 - 0.85 * lkE; lkR = 1.0 + lkE * 2.0;
   }
 #endif
 #ifdef LK_WATER
@@ -450,6 +452,25 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 // a headlight that is off costs nothing (by day, both are)
 const LK_SPOTS = THREE.ShaderChunk.lights_fragment_begin.replace(/(getSpotDirectLightIrradiance\([\s\S]*?RE_Direct\([^;]*;)/, "if ( spotLight.color.r > 0.0 ) {\n\t\t$1\n\t\t}")
   .replace(LK_SUNNY, LK_SUNNY.replace("receiveShadow ) )", "receiveShadow ) ) && dot( geometry.normal, directLight.direction ) > 0.0"));
+// a lamp's inside (LK_DEEP): its picture lies a little way behind the glass, so it moves as you go by, but
+// for its edge, which stays where the glass is set in the car. Not at low quality.
+const deepLamp = () => (SETTINGS.quality === "low" ? undefined : ["LK_DEEP"]);
+const LK_DEEP_MAP = `
+#ifdef LK_DEEP
+  float lkBowl = 1.0;
+  {
+    vec3 lkP0 = - dFdx( vViewPosition ), lkP1 = - dFdy( vViewPosition ), lkG = cross( lkP0, lkP1 ), lkVv = normalize( vViewPosition ); float lkD2 = max( dot( lkG, lkG ), 1e-20 );
+    vec3 lkGn = lkG / sqrt( lkD2 ); float lkC = dot( lkVv, lkGn ); if ( lkC < 0.0 ) { lkGn = - lkGn; lkC = - lkC; }
+    vec3 lkS = - ( lkVv - lkGn * lkC ) * 0.017 / max( lkC, 0.35 );
+    vec2 lkO = dot( cross( lkS, lkP1 ), lkG ) / lkD2 * dFdx( vUv ) + dot( cross( lkP0, lkS ), lkG ) / lkD2 * dFdy( vUv );
+    vec2 lkX = abs( vUv - 0.5 ); lkO = clamp( lkO, - 0.3, 0.3 ) * smoothstep( 0.0, 0.18, 0.5 - max( lkX.x, lkX.y ) );
+    vec4 texelColor = mapTexelToLinear( texture2D( map, vUv + lkO ) );
+    diffuseColor *= texelColor; lkBowl = texelColor.g;
+  }
+#else
+  #include <map_fragment>
+#endif
+`;
 THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) {
   Object.assign(sh.uniforms, LOOK, this.userData.look || {});
   sh.vertexShader = LK_VERT + sh.vertexShader.replace("#include <project_vertex>", LK_VERT_MAIN + "\n#include <project_vertex>");
@@ -458,6 +479,7 @@ THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) {
     .replace("vec3 totalEmissiveRadiance = emissive;", "vec3 totalEmissiveRadiance = lkLin( emissive );")
     .replace("#include <envmap_physical_pars_fragment>", THREE.ShaderChunk.envmap_physical_pars_fragment.replace("return PI * envMapColor.rgb * envMapIntensity", "return PI * envMapColor.rgb * 0.3 * uEnvK").replace("return envMapColor.rgb * envMapIntensity", "return envMapColor.rgb * envMapIntensity * uEnvK"))
     .replace("#include <lights_physical_pars_fragment>", LK_LIGHTS).replace("#include <lights_fragment_begin>", LK_SPOTS)
+    .replace("#include <map_fragment>", LK_DEEP_MAP).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef LK_DEEP\n  totalEmissiveRadiance *= 0.3 + 0.7 * lkBowl;\n#endif")
     .replace("#include <color_fragment>", "#include <color_fragment>\n" + LK_COLOUR)
     .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + LK_NORMAL)
     .replace("#include <tonemapping_fragment>", LK_OUT).replace("#include <encodings_fragment>", "")
@@ -589,12 +611,17 @@ function softSpot() {
   return (softTex = dataTex(px, S, S));
 }
 
-// the glass of a lamp: a bright reflector behind ribbed glass
+// the inside of a round lamp behind clear glass (LK_DEEP): a chrome bowl with the bulb in its middle, dark round its edge
 let lensT = null;
 function lensTex() {
   if (lensT) return lensT;
-  const S = 64, px = new Uint8Array(S * S * 4);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const d = Math.hypot(x - 31.5, y - 31.5) / 32, v = 150 + 85 * Math.exp(-d * d * 7) + 26 * Math.sin(x * 0.98) * (0.4 + 0.6 * d) - 45 * Math.max(0, d - 0.72) * 3.5; px.set([v, v, Math.min(255, v * 1.04), 255], (y * S + x) * 4); }
+  const S = 128, px = new Uint8Array(S * S * 4), up = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = (x - 63.5) / 64, w = (y - 63.5) / 64, d = Math.hypot(u, w), a = Math.atan2(w, u);
+    let v = 178 + 52 * w - 46 * Math.exp(-(((d - 0.5) / 0.12) ** 2)) + 12 * Math.sin(a * 24) * up(0.28, 0.5, d); // the bowl: the sky above in it, a darker ring, fine facets
+    v = v * up(0.2, 0.27, d) + 104 * (1 - up(0.2, 0.27, d)); v += (255 - v) * (1 - up(0.1, 0.17, d)); v *= 1 - 0.62 * up(0.84, 1.0, d);
+    v = Math.min(255, Math.max(0, v)); px.set([v, v, Math.min(255, v * 1.04), 255], (y * S + x) * 4);
+  }
   return (lensT = dataTex(px, S, S));
 }
 // the shadow under a car: dark in the middle, soft towards its edge

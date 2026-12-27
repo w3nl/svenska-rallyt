@@ -368,6 +368,8 @@ const STR = {
   up_studs_d: { nl: "Veel meer grip op sneeuw en ijs; alleen op winterbanen", en: "Much more grip on snow and ice; only on winter tracks", sv: "Mycket mer grepp på snö och is; bara på vinterbanor" },
   up_armour: { nl: "Versterkte carrosserie", en: "Reinforced body", sv: "Förstärkt kaross" },
   up_armour_d: { nl: "Gaat minder snel stuk", en: "Breaks less easily", sv: "Går inte sönder lika lätt" },
+  plate: { nl: "Kenteken", en: "Number plate", sv: "Registreringsskylt" },
+  plate_d: { nl: "Je eigen tekst, hoogstens {n} letters en cijfers. Leeg: het nummer van de auto.", en: "Your own text, at most {n} letters and digits. Empty: the car's own number.", sv: "Din egen text, högst {n} bokstäver och siffror. Tomt: bilens eget nummer." },
   up_spoiler: { nl: "Spoiler", en: "Spoiler", sv: "Vinge" },
   up_spoiler_d: { nl: "Staat stoer, en geeft meer grip als je hard rijdt", en: "Looks the part, and gives more grip at speed", sv: "Ser tuff ut och ger mer grepp i hög fart" },
   up_rims: { nl: "Gouden velgen", en: "Golden wheels", sv: "Guldfälgar" },

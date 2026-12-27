@@ -103,7 +103,14 @@ function tunedCar(def, p, fast, winter) {
   if (p.paint) c.col = c.roof = PAINTS[p.paint];
   return c;
 }
-function myTunedCar() { return tunedCar(CARS[carI], partsOf(CARS[carI]), !netOn(), !!SEASONS[LEVELS[level].season].winter); }
+function myTunedCar() { return Object.assign(tunedCar(CARS[carI], partsOf(CARS[carI]), !netOn(), !!SEASONS[LEVELS[level].season].winter), { plate: myPlate() }); }
+// what stands on your number plates: a text of your own (for every car, localStorage["rallyt-plate"]), else the car's own number
+let ownPlate = null;
+function myPlate() { if (ownPlate == null) ownPlate = plateText(store.get("plate", ""), PLATE_OWN); return ownPlate || regNo(CARS[carI].name); }
+function setPlate(v) {
+  const p = plateText(v, PLATE_OWN); if (p === ownPlate) return;
+  ownPlate = p; store.set("plate", p); buildMyCar(); netSend("hello", myHello()); sfx("tick");
+}
 // what the others in a room see of it (hello's `up`)
 function myLooks() {
   const p = partsOf(CARS[carI]), up = {};
@@ -185,9 +192,11 @@ function buildGarage() {
       return `<button data-paint="${i}" style="--c:${hex(i ? c : def.col)}" aria-pressed="${p.paint === i}" ${!own && have < PAINT_PRICE ? "disabled" : ""} aria-label="${esc(t(i ? "paintN" : "paintOwn", { n: i }))}">${!own && have < PAINT_PRICE ? "🔒" : ""}</button>`;
     }).join("") + "</div>"
     : (garageTab === "fast" ? `<p class="help">${t("garageRoom")}</p>` : "") +
+      (garageTab === "look" ? `<div class="part"><div><b>${t("plate")}</b><small>${t("plate_d", { n: PLATE_OWN })}</small></div><input id="plate" maxlength="${PLATE_OWN}" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="${esc(t("plate"))}" placeholder="${regNo(def.name)}" value="${esc(ownPlate || "")}"></div>` : "") +
       Object.keys(UPGRADES).filter((id) => !!UPGRADES[id].fast === (garageTab === "fast") && (!UPGRADES[id].fits || UPGRADES[id].fits(def))).map(row).join("");
   const wire = (data, fn) => $("garagePanel").querySelectorAll(`[data-${data}]`).forEach((b) => (b.onclick = () => { fn(b.dataset[data]); refreshGarage(data, b.dataset[data]); }));
   wire("tab", (g) => { garageTab = g; }); wire("buy", buyPart); wire("toggle", togglePart); wire("paint", (i) => paintCar(+i));
+  if (garageTab === "look") $("plate").onchange = (e) => { setPlate(e.target.value); e.target.value = ownPlate; };
   $("gPrev").onclick = () => { setCar(carI - 1); refreshGarage("", "gPrev"); };
   $("gNext").onclick = () => { setCar(carI + 1); refreshGarage("", "gNext"); };
 }

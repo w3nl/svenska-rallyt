@@ -271,6 +271,7 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 #cupPanel .cupEnd { font-size: 22px; font-weight: 800; margin: 12px 0 0; }
 #garagePanel { align-self: stretch; } /* the tabs stay in the same place, however long a tab is */
 #garageTabs { margin-top: 10px; }
+#plate { width: 9.5em; flex: none; text-align: center; text-transform: uppercase; font-weight: 700; letter-spacing: 1px; }
 #garageTabs button { flex: 1; }
 #wallet { margin: 10px 0 0; font-weight: 800; color: var(--yellow); }
 .part { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #ffffff1c; }

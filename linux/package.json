@@ -13,7 +13,7 @@
   "scripts": {
     "game": "cd .. && node tools/build-site.js && rm -rf linux/game && cp -r _site linux/game",
     "start": "electron .",
-    "test": "node test.js"
+    "test": "node app-test.js"
   },
   "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" }
 }
