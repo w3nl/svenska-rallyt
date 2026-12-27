@@ -9,7 +9,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Trystero's built-in relay list goes stale.** Trystero 0.21.6 picks 5 Nostr relays from a list of 2024; many are
   gone, so two players could sit in the same room and never meet. We keep our own list (`RELAYS` in `js/net.js`), every
   player uses all of it, so one living relay in common is enough. Check it with `relays.html` from a real browser
-  before changing it, and raise `NET_PROTO` with every change, or old and new games no longer meet.
+  before changing it. A dead relay can go without raising `NET_PROTO`: older games still share all the living ones, and
+  raising it would only keep them apart (nostr-pub.wellorder.net went this way). Raise it when hardly any would be shared.
 - **Every player must build exactly the same world.** A knock is shared as "obstacle number i", which only works when
   every obstacle has the same number everywhere. The lupins and grass drew more or fewer numbers from `rnd()` by
   picture quality, so everything placed after them (hay bales, spectators) stood elsewhere for a player on low quality.

@@ -35,10 +35,10 @@ const APP_ID = "nl.w3nl.svenska-rallyt";
 // The public Nostr relays through which players in a room find each other (after that the game goes browser to
 // browser). Trystero would pick 5 from its own list, and relays come and go, so two players could sit in the same
 // room and never meet. These come from Trystero's list (0.27); everyone uses all of them, so one living relay in
-// common is enough. Changing the list changes where rooms meet: raise
-// NET_PROTO with it.
+// common is enough. A dead relay can simply go. Only when an older game would keep hardly any living relay in
+// common with this list, raise NET_PROTO.
 const RELAYS = [
-  "relay.primal.net", "relay.nostr.net", "relay.snort.social", "relay.ditto.pub", "nostr-pub.wellorder.net",
+  "relay.primal.net", "relay.nostr.net", "relay.snort.social", "relay.ditto.pub",
   "nostr.azzamo.net", "relay.nostr.com", "bucket.coracle.social", "nostr.data.haus", "nostr.sathoarder.com",
   "relay.mostro.network", "yabu.me"
 ].map((h) => "wss://" + h);
