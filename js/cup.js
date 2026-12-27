@@ -18,8 +18,8 @@ const CUPS = {
 };
 // the two neighbours by town (names of DRIVERS in rivals.js, both stubborn) and their cars, one a stage, ever newer
 const DUEL = {
-  goteborg: { name: "Gustav", cars: ["Igelkott", "Uggla", "Räv", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Falk"] },
-  trollhattan: { name: "Arvid", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Svala", "Björn", "Säl", "Järv"] }
+  goteborg: { name: "Gustav", cars: ["Igelkott", "Uggla", "Räv", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Vessla"] },
+  trollhattan: { name: "Arvid", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Svala", "Björn", "Säl", "Duvhök"] }
 };
 const DUEL_EDGE = 1.03; // how well the other neighbour drives: a little better than most (pickRivals())
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];

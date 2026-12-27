@@ -69,7 +69,7 @@ And for the levels there are:
 
 - **Natural collisions** with each thing's own weight, bounce and spin: `js/collide.js`.
 - **Damage that shows** (dents, broken lamps and glass, flat tyres), mud in summer and snow in winter: `dentCar()`, `grimeCar()`; in a room on everyone's car (`wearGhost()` in `js/net.js`).
-- **Four-wheel drive** (`awd`) for Järv and the two tall estates, *Bäver* and *Hermelin*: more pull and hold on loose ground.
+- **Four-wheel drive** (`awd`) for *Järv*, *Duvhök*, *Vessla* and the two tall estates, *Bäver* and *Hermelin*: more pull and hold on loose ground.
 - **A supercar**: *Kungsfiskare*, low and wide with a twin-turbo V8 behind the seats, 320 km/h: `midKit()` in `js/world.js`.
 - **The two round old ones** with wings that stand free: *Igelkott* and, with the same nose, the working estate *Grävling* with a ladder and milk churns on its roof: `prow` in `CARS`, `oldKit()` in `js/world.js`. Slow, but they dent less (`soft`).
 - **The first little one**: *Groda*, a dark green drop with half covered wheels and a two-stroke that pops and smokes blue: `two` in `ENGINES`, `oilSmoke()` in `js/main.js`.

@@ -290,7 +290,7 @@ test("a longer championship: a run that began with the old stages goes on with t
       odd: [put({ ...good, stages: six.slice(1) }), put({ ...good, stages: six, done: Array(7).fill(cupIds()) }), put({ ...good, stages: five(six) })] };
     function five(s) { return s.map((x) => (x === "osterlen" ? "gotland" : x)); }
   });
-  expect(old).toEqual({ up: true, rape: true, end: true, cars: ["Järv", "Falk"], over: true, odd: [null, null, null] });
+  expect(old).toEqual({ up: true, rape: true, end: true, cars: ["Duvhök", "Vessla"], over: true, odd: [null, null, null] });
 
   await open(page);
   const laps = await page.evaluate(() => {
@@ -323,7 +323,7 @@ test("once you have finished the neighbours' rally, the menu has the outro for g
   await page.reload(); await inMenu(page);
   await page.locator("#outroBtn").click();
   const film = await page.evaluate(() => { const o = [mode, INTRO.shots.length, INTRO.shots[0].pic, INTRO.shots[0].cars.join(), INTRO.shots[2].cap]; INTRO.at -= 1000; skipIntro(); return [o, mode, $("choose").hidden, document.activeElement.id]; });
-  expect(film).toEqual([["intro", 6, "end-goteborg", "Falk,Järv", "outro3you"], "menu", false, "outroBtn"]);
+  expect(film).toEqual([["intro", 6, "end-goteborg", "Vessla,Duvhök", "outro3you"], "menu", false, "outroBtn"]);
 });
 
 test("the outro after the neighbours' rally: once by itself, as it really ended, again with its button, and it leaves the neighbours as they were", async ({ page }) => {
@@ -352,7 +352,7 @@ test("the outro after the neighbours' rally: once by itself, as it really ended,
   });
   expect(r.plays).toEqual(["intro", true, 6]);
   expect(r.shots.map((s) => s.lv)).toEqual(["riksgransen", "hogakusten", "smaland", "smaland", "smaland", "smaland"]);
-  expect(r.shots[0]).toMatchObject({ cap: "The end of the road, and Göteborg has won", cars: ["Falk", "Järv"] });
+  expect(r.shots[0]).toMatchObject({ cap: "The end of the road, and Göteborg has won", cars: ["Vessla", "Duvhök"] });
   expect(r.shots[2]).toMatchObject({ act: "flag", cap: "You take your flag down in silence. Gustav enjoys it", flags: [true, true], arms: ["up", "hands"] });
   expect(r.shots[2].down[1]).toBeLessThan(-5);
   for (const s of r.shots.slice(3, 5)) expect(s).toMatchObject({ act: "new", flags: [true, false], arms: ["hands", "waves"] });

@@ -125,7 +125,7 @@ test("the film runs smoothly: the camera glides, and no level, car or whole plan
     for (const i of [3, 4]) { introClear(); introShot(i); introReady(); const c = INTRO.plan.cam; let m = 0; for (let q = 4; q < c.length; q++) m = Math.max(m, Math.hypot(...["x", "y", "z"].map((k) => c[q][k] - 2 * c[q - 1][k] + c[q - 2][k]))); out.jolt.push(m); }
     INTRO.at -= 1000; skipIntro(); return out;
   });
-  expect(r).toMatchObject({ whole: 0, made: 0, lv: ["goteborg", 3], cut: [false, "Falk", 0] });
+  expect(r).toMatchObject({ whole: 0, made: 0, lv: ["goteborg", 3], cut: [false, "Grönfink", 0] });
   for (const m of r.jolt) expect(m).toBeLessThan(0.08);
 });
 
