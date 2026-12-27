@@ -301,6 +301,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **What fits in a link needs no server.** A race of seven minutes was 23 kB as the ghost keeps it. One place a second, written as how far it lies from where the car was
   heading, through a small coder that learns, is some 1,500 letters: short enough for a message, behind the `#` where no server sees it. Measure before
   you build a service.
+- **Only stepping down is half the work.** *Keep it smooth* took pixels away and never gave more than the quality began with, and the automatic quality only ever went down. A phone that
+  once was too slow (an older version, a warm day) then drew a third of its pixels for good, at 90 pictures a second. What adapts must also try the way up, and remember where it ended.
 - **Speech is a guest.** `speechSynthesis` is missing in Android's WebView (the app lends the game Android's own), may have no voice for the language, talks only after a tap in some
   browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and nothing
   waits in a queue: what to say is worked out once the voice is free, so what is behind you by then is not said any more.

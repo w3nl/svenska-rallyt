@@ -55,7 +55,7 @@ function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "h
     let d = Math.atan2(s.x - st.x, s.z - st.z) - st.h; d = Math.atan2(Math.sin(d), Math.cos(d));
     input.steer = Math.max(-1, Math.min(1, d * 2.5)); input.gas = st.vf > 22 ? 0.4 : 1; input.brake = 0; input.hand = false;
   });
-  if (result) { st.laps = [61.84, 59.27, 58.93]; st.best = 58.93; finish(); for (const r of RIVALS) r.mesh.group.traverse((o) => { if (o.isSprite) o.visible = false; }); } // a name close to this camera fills the picture
+  if (result) { st.laps = [61.84, 59.27, 58.93]; st.best = 58.93; finish(); $("names").hidden = true; } // a name close to this camera fills the picture
   settle();
 }
 

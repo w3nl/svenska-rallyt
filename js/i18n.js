@@ -435,9 +435,9 @@ const STR = {
     sv: "Kameran är stilla, varningar och lampor blinkar inte, och eldar och fyren rör sig långsamt."
   },
   smoothHelp: {
-    nl: "Tekent met minder beeldpunten zodra het spel te traag wordt, en weer met meer als het kan.",
-    en: "Draws fewer pixels as soon as the game gets too slow, and more again when it can.",
-    sv: "Ritar färre bildpunkter så snart spelet går för långsamt, och fler igen när det går."
+    nl: "Tekent met minder beeldpunten zodra het spel te traag wordt, en scherper zolang je apparaat het aankan.",
+    en: "Draws fewer pixels as soon as the game gets too slow, and a sharper picture as long as your device keeps up.",
+    sv: "Ritar färre bildpunkter så snart spelet går för långsamt, och en skarpare bild så länge enheten hänger med."
   },
   loadTip1: { nl: "Tik de handrem aan om de staart om een krappe bocht te gooien.", en: "Tap the handbrake to swing the tail round a tight bend.", sv: "Nyp i handbromsen för att få runt bakdelen i en snäv kurva." },
   loadTip2: { nl: "Op ijs en sneeuw rem je eerder en stuur je minder.", en: "On ice and snow, brake earlier and steer less.", sv: "På is och snö: bromsa tidigare och styr mindre." },
