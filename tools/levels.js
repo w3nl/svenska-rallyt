@@ -1,8 +1,9 @@
 // npm run levels: writes docs/levels.md, a table of every level with one row each, from the game's own data (LEVELS in
-// js/data.js). `npm run check` fails while the table is older than the data (levelsTable() is compared with the file).
+// js/data.js), and docs/neighbours-rally.md, the stages and cars of the neighbours' rally (DUEL in js/cup.js).
+// `npm run check` fails while a table is older than the data (levelsTable() and duelTable() are compared with the files).
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const OUT = path.join(ROOT, "docs/levels.md");
+const OUT = path.join(ROOT, "docs/levels.md"), DUEL_OUT = path.join(ROOT, "docs/neighbours-rally.md");
 
 function levelsTable() {
   const game = {};
@@ -37,5 +38,25 @@ ${[line(head), line(head.map((_, i) => (right.has(i) ? "---:" : "---"))), ...row
 `;
 }
 
-module.exports = { levelsTable, OUT };
-if (require.main === module) { fs.writeFileSync(OUT, levelsTable()); console.log(path.relative(ROOT, OUT)); }
+// the neighbours' rally: which car each of the two drives on which stage
+function duelTable() {
+  const game = {}, read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+  vm.runInNewContext(read("js/data.js") + "\n" + read("js/cup.js") + "\n;Object.assign(game, { LEVELS, CARS, CUPS, DUEL });", { game, Math });
+  const { LEVELS, CARS, CUPS, DUEL } = game, G = DUEL.goteborg, A = DUEL.trollhattan, line = (c) => `| ${c.join(" | ")} |`;
+  const car = (n) => { const c = CARS.find((q) => q.name === n); return [`*${n}*`, c.year, `${c.kmh} km/h`, `${c.t100.toFixed(1)} s`]; };
+  const place = (k) => `[${LEVELS[k].name}](maps/${k}.webp)`;
+  const rows = CUPS.duel.stages.map((k, i) => [i + 1, i === 1 ? `${place("goteborg")} or ${place("trollhattan")}` : place(k), ...car(G.cars[i]), ...car(A.cars[i])]);
+  return `# The neighbours' rally
+
+The championship between the two neighbours: ${G.name} from Göteborg against ${A.name} from Trollhättan. You pick a town and
+drive as its neighbour; the other one and four more opponents race against you. On every stage both have a newer car
+of their own town. The second stage is in the town you drive for.
+
+This table is made from the game's own data by \`npm run levels\` (\`tools/levels.js\`): do not edit it by hand.
+
+${[line(["Stage", "Level", `${G.name} (Göteborg)`, "Year", "Top speed", "0-100", `${A.name} (Trollhättan)`, "Year", "Top speed", "0-100"]), line(["---:", "---", "---", "---:", "---:", "---:", "---", "---:", "---:", "---:"]), ...rows.map(line)].join("\n")}
+`;
+}
+
+module.exports = { levelsTable, OUT, duelTable, DUEL_OUT };
+if (require.main === module) for (const [f, text] of [[OUT, levelsTable()], [DUEL_OUT, duelTable()]]) { fs.writeFileSync(f, text); console.log(path.relative(ROOT, f)); }

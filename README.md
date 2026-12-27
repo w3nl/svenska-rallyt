@@ -36,6 +36,7 @@ The game is in **Dutch (nl-NL), English (en-GB) and Swedish (sv-SE)**: it follow
 - **Safe crowds**: every group of spectators stands in a pen of straw bales and a rail fence, so no car can reach them.
 - **Wrong way**: drive against the lap and a warning appears.
 - **All levels in one table** (route, length, season, time of day and more): [`docs/levels.md`](docs/levels.md).
+- **The neighbours' rally, stage by stage** (who drives which car where): [`docs/neighbours-rally.md`](docs/neighbours-rally.md).
 - **Maps** of every level (height, river, lakes, bridges, tunnels, spectators) are in `docs/maps/`, drawn by `npm run maps`.
 - **An intro**: the first time you press Start, a short film made in the game's own world tells of the two neighbours and their rally across Sweden; any key, tap or button skips it, and 🎬 Intro in the menu plays it again.
 - **A promo video** made from the game itself (`npm run video`, and a vertical YouTube Short with `npm run short`), in English, Dutch and Swedish; see `docs/store-listings.md`.
