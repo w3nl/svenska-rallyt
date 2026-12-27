@@ -75,7 +75,7 @@ function buildNetOpts(focus, kept) {
   box.innerHTML = `<p class="help">${t("netOptsHelp")}</p>` +
     `<div class="nethead" id="netWayLabel">${t("netWay")}</div><div id="netWay" role="group" aria-labelledby="netWayLabel">${ways}</div>` + note("wayNote") +
     `<details id="netMore"${(server && ownTurn) || ownRelays || (more && more.open) ? " open" : ""}><summary>${t(server ? "netMore" : "netMoreDirect")}</summary>${server ? turnBox : ""}${relayBox}</details>` +
-    `<a class="ghost" id="netTest" target="_blank" rel="noopener" href="${ANDROID_APP ? SITE_URL : ""}connection.html?lang=${LANG}">${t("netTest")}</a><p class="help">${t("netTestHelp")}</p>` +
+    `<a class="ghost" id="netTest" target="_blank" rel="noopener" href="${IN_APP ? SITE_URL : ""}connection.html?lang=${LANG}">${t("netTest")}</a><p class="help">${t("netTestHelp")}</p>` +
     (changed ? `<button id="netReset" class="ghost wide">${t("netReset")}</button>` : "");
   const say = (id, bad, key, vars) => { const n = $(id); n.classList.toggle("bad", bad); n.classList.toggle("wait", key === "netTyping"); n.textContent = key ? t(key, vars) : ""; };
   const saved = (id, change) => { const ok = saveNetOpts(change); say(id, !ok, ok ? "netSaved" : "netNoSave"); showNetNow(); return ok; };
@@ -129,7 +129,7 @@ function buildNetOpts(focus, kept) {
     $("netMore").open = false; buildNetOpts('[data-way="auto"]');
   };
   // the app's test page opens on the website, which cannot read the app's choices
-  if (ANDROID_APP) $("netTest").onclick = (e) => { e.currentTarget.href = `${SITE_URL}connection.html?lang=${LANG}#` + testHash(); };
+  if (IN_APP) $("netTest").onclick = (e) => { e.currentTarget.href = `${SITE_URL}connection.html?lang=${LANG}#` + testHash(); };
   if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
 }
 {

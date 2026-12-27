@@ -73,6 +73,10 @@ The same game as an Android app (phone, tablet, Chromebook), always in landscape
 
 On a phone or tablet the game is played sideways: the app and the installed web app are locked to landscape, and in a browser held upright the game asks you to turn the screen (with a button for full screen in landscape where the browser allows it).
 
+## Linux app
+
+The same game as an AppImage, a Flatpak and a snap, for ordinary computers and 64-bit ARM: download it from the [latest Linux release](https://github.com/w3nl/svenska-rallyt/releases/latest). `docs/linux.md` says which file you need, how it is built and how it gets into the Snap Store.
+
 ## Working on it
 
 See `docs/blueprint.md` for what the game stands for and the pull-request agreements, `AGENTS.md` for how the code fits together, and `docs/ideas.md` for saved ideas and the lessons from Timmy.

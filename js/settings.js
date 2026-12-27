@@ -2,15 +2,18 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 116;
+const GAME_VERSION = 117;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
 // inside the Android app (android/): the game's files come from the app itself at this address
 const ANDROID_APP = location.hostname === "appassets.androidplatform.net";
-// the public address of the game: invitation links and the privacy policy point here, also from the Android app
+// inside the Linux app (linux/main.js): the same, at an address of its own
+const LINUX_APP = location.protocol === "app:";
+const IN_APP = ANDROID_APP || LINUX_APP;
+// the public address of the game: invitation links and the privacy policy point here, also from the apps
 const SITE_URL = "https://w3nl.github.io/svenska-rallyt/";
-const STANDALONE = ANDROID_APP || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
+const STANDALONE = IN_APP || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
 
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
@@ -151,7 +154,7 @@ function buildSettings() {
     `<button id="installBtn" class="ghost wide">${STANDALONE ? t("installedAlready") : t("install")}</button>` +
     `<div id="installInfo" class="help" hidden></div>` +
     (CAN_UPDATE ? `<button id="checkUpdate" class="ghost wide"></button><div id="checkInfo" class="help" role="status" hidden></div>` : "") +
-    `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${ANDROID_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>`;
+    `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${IN_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>`;
 
   const toggle = (id, key, after) => {
     $(id).onclick = () => { SETTINGS[key] = !SETTINGS[key]; saveSettings(); after && after(); refreshSettings(id); };
@@ -311,12 +314,12 @@ function installHelp() {
   return t("installDesktop");
 }
 
-// the service worker: installable and playable offline (not in a frame or the Android app, and only over https or on this computer)
+// the service worker: installable and playable offline (not in a frame or an app, and only over https or on this computer)
 // It serves one whole release from its cache (offline first); here the page asks for a newer release: when the
 // game opens (sw.js fetched past every HTTP cache), when it comes back to the front or online, every half hour, and
 // when the player asks for it in the settings (checkUpdate()).
 // A new release installs in the background and takes over: newVersionReady() then reloads, or offers to.
-const CAN_UPDATE = "serviceWorker" in navigator && !EMBEDDED && !ANDROID_APP && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost");
+const CAN_UPDATE = "serviceWorker" in navigator && !EMBEDDED && !IN_APP && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost");
 const registerWorker = () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
 if (CAN_UPDATE) {
   let hadWorker = !!navigator.serviceWorker.controller; // the first install of all is no update, the next one is

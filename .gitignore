@@ -18,3 +18,7 @@ test-results/
 docs/store-assets/video/sheet-*.jpg
 # some store pictures to try (SCENE=… npm run store)
 docs/store-assets/try/
+
+# Linux app: the game is copied in; the packages stay out
+/linux/game/
+/linux/dist/

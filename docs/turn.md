@@ -58,6 +58,7 @@ What counts now stands beside the heading *Connection*, also while it is closed.
 - **Abuse:** the Worker answers only the game's own addresses (`ORIGINS` in `worker.mjs`) and at most 60 times a minute
   per IP address. A program outside a browser can pretend to be the game. If the usage looks odd, delete the TURN key in
   the dashboard: the game goes on without TURN.
+- **The Linux app** asks from `app://svenska-rallyt` (in `ORIGINS` since version 117): deploy the Worker once more for it.
 - **A new address for the game** (another domain) must be added to `ORIGINS`, then deploy again.
 - `connection.html` tests, step by step, whether a network can race together: relays, a direct connection (STUN), and each
   TURN address by really sending a message through it.

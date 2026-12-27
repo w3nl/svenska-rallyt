@@ -7,6 +7,7 @@ const ORIGINS = [
   /^https:\/\/w3nl\.github\.io$/,                         // the live game
   /^https:\/\/([\w-]+\.)?svenska-rallyt\.pages\.dev$/,    // the previews of pull requests
   /^https:\/\/appassets\.androidplatform\.net$/,          // the Android app
+  /^app:\/\/svenska-rallyt$/,                             // the Linux app
   /^http:\/\/(localhost|127\.0\.0\.1):4191$/              // npm start
 ];
 // Of all addresses Cloudflare names, the fast one and the one that looks like ordinary web traffic: more only makes
