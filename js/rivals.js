@@ -95,7 +95,7 @@ function placeRivals() {
   for (let k = 0; k < foes.length; k++) {
     const slot = gridSlot(k, B ? NET.order.length : n + 1), { name, def, edge } = foes[k];
     const r = {
-      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: makeCar(def, name),
+      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: raceCar(def, name),
       edge, char: driverChar(name), like: B ? B.like : carI, off: RIVAL_OFF, dmg: newDamage(), dents: [],
       s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
       lap: 1, back: 0, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35 * driverChar(name).wait, skid: 0, skidTo: 0, vy: 0, y: null

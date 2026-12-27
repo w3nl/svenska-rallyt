@@ -142,7 +142,7 @@ function introMake(i) {
   if (!INTRO.plans[i]) INTRO.plans[i] = filmPlan(sh);
   return sh.cars.map((name) => {
     if (!INTRO.pool[name]) {
-      const def = CARS.find((c) => c.name === name) || CARS[0], mesh = makeCar(def);
+      const def = CARS.find((c) => c.name === name) || CARS[0], mesh = raceCar(def);
       scene.add(mesh.group); INTRO.pool[name] = { def, mesh, gr: gearing(def), rpm: 0, gear: 1 };
     }
     return INTRO.pool[name];

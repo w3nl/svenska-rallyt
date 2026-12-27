@@ -226,6 +226,11 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   longest level that was 3 million triangles a picture, five times what was in sight. Count draw calls and triangles per kind before
   guessing what is slow (wrap `gl.drawElements…` and `renderer.renderBufferDirect`): without a graphics card the time
   per picture says little about a phone.
+- **Parts for the builder, one mesh for the graphics card.** A car of 125 parts is pleasant to build, dent and test, but five
+  opponents were 60% of all draw calls. Keep the parts, out of the camera's sight, and draw a copy that shares one set of
+  points, with colour and roughness in the points: 1,100 draw calls became some 450, and near by the picture is the same.
+  A second list of triangles over those same points is a cheaper car for far away that has the same dents. Compare old and
+  new side by side, dented too: the copy once moved along with a dent as if it were a part itself.
 - **A phone with a 120 Hz screen draws twice as often as needed**, gets warm, and slows itself down after some minutes.
 - **Work out the end speed of a drag.** Off the road the drag looked mild in the code, but full gas on grass came to 8 km/h.
 - **`creaseNormals()` takes degrees.** And a rock face needs sharp edges at its ledges: with smooth normals the photo of

@@ -104,6 +104,36 @@ function stepSight() {
   }
 }
 
+// Where everything in the world is, is worked out again by three.js for every picture, for thousands of things that never
+// move. Here only what was moved since the last picture is (or whose group was): a flat list of all of them with the
+// place, turn and size each had, made again when something was added or taken away.
+function stillWorld(world) {
+  let list = [], from = [], kids = [], top = -1, was = new Float64Array(0), moved = new Uint8Array(0), fresh = true;
+  const collect = () => {
+    list = []; from = []; kids = []; top = world.children.length;
+    const walk = (o, k) => { for (const c of o.children) { const n = list.push(c) - 1; from.push(k); kids.push(c.children.length); if (c.children.length) walk(c, n); } };
+    walk(world, -1); was = new Float64Array(list.length * 10); moved = new Uint8Array(list.length); fresh = true;
+  };
+  world.updateMatrixWorld = () => {
+    let same = top === world.children.length;
+    for (let i = 0; same && i < list.length; i++) same = kids[i] === list[i].children.length && list[i].parent === (from[i] < 0 ? world : list[from[i]]);
+    if (!same) collect();
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], p = o.position, q = o.quaternion, s = o.scale, j = i * 10; let go = fresh || from[i] >= 0 && moved[from[i]] === 1;
+      if (o.matrixAutoUpdate) {
+        if (fresh || was[j] !== p.x || was[j + 1] !== p.y || was[j + 2] !== p.z || was[j + 3] !== q.x || was[j + 4] !== q.y || was[j + 5] !== q.z || was[j + 6] !== q.w || was[j + 7] !== s.x || was[j + 8] !== s.y || was[j + 9] !== s.z) {
+          was[j] = p.x; was[j + 1] = p.y; was[j + 2] = p.z; was[j + 3] = q.x; was[j + 4] = q.y; was[j + 5] = q.z; was[j + 6] = q.w; was[j + 7] = s.x; was[j + 8] = s.y; was[j + 9] = s.z;
+          o.matrix.compose(p, q, s); go = true;
+        }
+      } else if (o.matrixWorldNeedsUpdate) go = true;
+      moved[i] = go ? 1 : 0; if (!go) continue;
+      if (from[i] < 0) o.matrixWorld.copy(o.matrix); else o.matrixWorld.multiplyMatrices(list[from[i]].matrixWorld, o.matrix); // (the world itself stands at 0, 0, 0)
+      o.matrixWorldNeedsUpdate = false;
+    }
+    fresh = false;
+  };
+}
+
 // The land in square pieces that share its points, so that only those in the picture are drawn: g is a grid of N by N
 // squares (THREE.PlaneGeometry), side how many pieces across.
 function landPieces(g, N, side) {
