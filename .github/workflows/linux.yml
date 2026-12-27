@@ -153,4 +153,5 @@ jobs:
 
       - name: Say so when there is no Snap Store login
         if: env.HAS_STORE != 'true'
-        run: echo "::notice::Not uploaded to the Snap Store: the secret SNAPCRAFT_STORE_CREDENTIALS is not set (docs/linux.md)."
+        run: |
+          echo "::notice::Not uploaded to the Snap Store: the secret SNAPCRAFT_STORE_CREDENTIALS is not set (docs/linux.md)."
