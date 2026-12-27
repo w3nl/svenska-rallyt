@@ -88,7 +88,7 @@ function placeGhost() {
   // outside and not every part behind it
   const car = makeCar(tunedCar(run.def, run.up, false, false)), parts = [];
   car.group.updateMatrixWorld(true);
-  car.group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !(o.parent && o.parent.isMesh) && o.geometry.attributes.normal) parts.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
+  car.group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !(o.parent && o.parent.isMesh) && !o.material.alphaTest && o.geometry.attributes.normal) parts.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
   const geo = mergeGeo(parts), group = new THREE.Group(); parts.forEach((g) => g.dispose()); disposeTree(car.group);
   const look = { transparent: true, opacity: 0, side: THREE.DoubleSide, emissive: 0x1577c0, emissiveIntensity: 0.6, roughness: 0.6 };
   [{ colorWrite: false }, { depthWrite: false }].forEach((o, k) => { const m = new THREE.Mesh(geo, mat(GHOST_COL, Object.assign({}, look, o))); m.renderOrder = 6 + k; group.add(m); });
