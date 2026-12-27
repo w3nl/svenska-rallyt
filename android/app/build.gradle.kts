@@ -42,7 +42,7 @@ android {
         // The release bundle (.aab) for Google Play, signed with the same fixed key (the upload key).
         getByName("release") {
             signingConfigs.findByName("upload")?.let { signingConfig = it }
-            // R8: the app is one WebView without a JavaScript bridge, so nothing is lost.
+            // R8: one WebView and its small bridge to the game, which proguard-rules.pro keeps.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -297,7 +297,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   road, as those with mountains did. Look at a new level at `high` quality with all textures loaded: a black colour looks like a texture still missing.
 - **Read notes from the road, do not write them by hand.** The co-driver's notes come from the curvature and the level's own lists, so a new or
   changed level has them at once, and a test checks on every level that each bend really goes to the side it is called.
-- **Speech is a guest.** `speechSynthesis` is missing in Android's WebView, may have no voice for the language, talks only after a tap in some
+- **What fits in a link needs no server.** A race of seven minutes was 23 kB as the ghost keeps it. One place a second, written as how far it lies from where the car was
+  heading, through a small coder that learns, is some 1,500 letters: short enough for a message, behind the `#` where no server sees it. Measure before
+  you build a service.
+- **Speech is a guest.** `speechSynthesis` is missing in Android's WebView (the app lends the game Android's own), may have no voice for the language, talks only after a tap in some
   browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and nothing
   waits in a queue: what to say is worked out once the voice is free, so what is behind you by then is not said any more.
 - **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the

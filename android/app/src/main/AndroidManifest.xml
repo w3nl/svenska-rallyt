@@ -6,6 +6,13 @@
          from jsDelivr and the font. The game itself is inside the app and plays without internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The co-driver talks with the device's own speech: since Android 11 an app has to say that it looks for it. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <!-- Mouse, touchpad and keyboard on ChromeOS, without making PC hardware a requirement on phones. -->

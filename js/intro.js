@@ -65,6 +65,7 @@ let INTRO = null;
 
 function wantIntro() {
   if (typeof netOn === "function" && netOn()) return false;
+  if (typeof dareRun === "function" && dareRun()) return false; // who comes in by a friend's challenge drives at once
   try { return !localStorage.getItem("rallyt-intro"); } catch (_) { return false; }
 }
 

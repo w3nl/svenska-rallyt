@@ -8,8 +8,8 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
 
 ### Driving
 
-- **Share your ghost**: send a friend the ghost of your best race to drive against (a code or a link), or race the ghosts of the others in a room.
-- **More from the co-driver**: his voice in the Android app (the WebView has no speech of its own, so there you see only the arrow: a small bridge to Android's text-to-speech), distances on long straights ("left 3, 200"), "tightens" and "don't cut", and a comment after a hard hit.
+- **More with a friend's ghost**: open a challenge in the Android app itself instead of the browser, or race the ghosts of the others in a room.
+- **More from the co-driver**: distances on long straights ("left 3, 200"), "tightens" and "don't cut", and a comment after a hard hit.
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 
 ### Cars
@@ -69,6 +69,8 @@ And for the levels there are:
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
 - **Göteborg against Trollhättan**: two neighbours who argue about their cars, whose rally the intro tells and whom you meet beside most tracks, and a score of which town's car wins: `js/feud.js`, `js/intro.js`.
 - **A ghost car of your best race**, with the seconds ahead or behind in the HUD: `js/ghost.js`. *(from Timmy)*
+- **Dare a friend**: your best race as a link with the whole race in it, no server needed, and the race against it: `js/dare.js`.
+- **The co-driver's voice in the Android app**, through Android's own speech: `Bridge` in `MainActivity.java`.
 - **More from the opponents**: a character for every driver, dents where you hit them, the engines of the cars beside you (`js/rivals.js`), and opponents that fill up a room with few players (`js/fill.js`).
 - **A setting for less shaking and flashing**, on by itself when the device asks for less motion: `calm` in `SETTINGS`, `applyCalm()` in `js/settings.js`. *(from Timmy)*
 - **Easy, normal and hard**: how well the opponents drive and how fast your own car breaks: `DIFFICULTY` in `js/settings.js`.

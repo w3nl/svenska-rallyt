@@ -7,15 +7,19 @@ import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.hardware.input.InputManager;
+import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
@@ -42,6 +46,9 @@ import java.util.Locale;
  * because the WebView does not pass on the Gamepad API on every device. The triggers are analogue (gas and brake).
  * The Back button (and the back gesture) asks the game for one step back (window.appBack); in the main menu the app
  * closes. Links to other sites open in the browser.
+ *
+ * window.RallytApp gives the game what a WebView lacks: a voice for the co-driver (js/codriver.js) and Android's share
+ * sheet (js/dare.js). Only the game's own pages run in this WebView, so nothing else can call it.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -61,6 +68,8 @@ public class MainActivity extends Activity {
     private boolean padQueued = false;
     private InputManager inputs;
     private OnBackInvokedCallback backCallback;
+    private TextToSpeech speech;
+    private volatile boolean speechReady = false;
 
     /** A controller that goes away (unplugged, switched off) leaves nothing held: no gas pedal stuck down. */
     private final InputManager.InputDeviceListener devices = new InputManager.InputDeviceListener() {
@@ -74,6 +83,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        startSpeech();
         web = makeWeb();
         setContentView(web);
         hideSystemBars();
@@ -138,12 +148,89 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        w.addJavascriptInterface(new Bridge(), "RallytApp");
         w.setFocusable(true);
         w.setFocusableInTouchMode(true);
         return w;
     }
 
+    /** Android's own speech, for the co-driver. It takes a moment to start; until then the game shows only the arrow. */
+    private void startSpeech() {
+        speech = new TextToSpeech(getApplicationContext(), status -> speechReady = status == TextToSpeech.SUCCESS);
+        speech.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+        speech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) { }
+            @Override public void onDone(String id) { said(id); }
+            @Override @SuppressWarnings("deprecation") public void onError(String id) { said(id); }
+            @Override public void onError(String id, int code) { said(id); }
+            @Override public void onStop(String id, boolean interrupted) { said(id); }
+        });
+    }
+
+    /** Tell the game these words are out (or never will be), so it can say the next ones. The id is the game's number. */
+    private void said(String id) {
+        if (id == null || !id.matches("\\d{1,9}")) return;
+        runOnUiThread(() -> {
+            if (web != null && !isDestroyed()) web.evaluateJavascript("window.coAppSaid&&coAppSaid(" + id + ")", null);
+        });
+    }
+
+    /** What the game can ask of the app, as window.RallytApp. These run on a thread of the WebView, not on the main one. */
+    private final class Bridge {
+        /** Whether Android's speech has started. */
+        @JavascriptInterface
+        public boolean ready() { return speechReady; }
+
+        /** Whether there is a voice for this language ("nl-NL") on the device. */
+        @JavascriptInterface
+        public boolean voice(String lang) {
+            if (!speechReady || lang == null) return false;
+            try {
+                return speech.isLanguageAvailable(Locale.forLanguageTag(lang)) >= TextToSpeech.LANG_AVAILABLE;
+            } catch (RuntimeException e) { // a speech engine that fell over: then no voice
+                return false;
+            }
+        }
+
+        /** Say this now, instead of what is still being said; said() tells the game when it is out. */
+        @JavascriptInterface
+        public void speak(String text, String lang, float volume, float rate, int id) {
+            int ok = TextToSpeech.ERROR;
+            if (speechReady && text != null && lang != null) {
+                try {
+                    speech.setLanguage(Locale.forLanguageTag(lang));
+                    speech.setSpeechRate(rate);
+                    Bundle how = new Bundle();
+                    how.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, clamp(volume));
+                    ok = speech.speak(text, TextToSpeech.QUEUE_FLUSH, how, Integer.toString(id));
+                } catch (RuntimeException e) {
+                    ok = TextToSpeech.ERROR;
+                }
+            }
+            if (ok != TextToSpeech.SUCCESS) said(Integer.toString(id));
+        }
+
+        @JavascriptInterface
+        public void hush() { if (speechReady) speech.stop(); }
+
+        /** Android's share sheet with this text: you pick the app and who gets it. */
+        @JavascriptInterface
+        public void share(String text) {
+            if (text == null || text.length() > 20000) return;
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                try {
+                    startActivity(Intent.createChooser(send, null));
+                } catch (ActivityNotFoundException e) {
+                    // nothing to share with
+                }
+            });
+        }
+    }
+
     private void restartWeb() {
+        if (speechReady) speech.stop();
         WebView old = web;
         web = makeWeb();
         setContentView(web);
@@ -241,6 +328,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         releaseAll(); // nothing stays held while another app is in front
+        if (speechReady) speech.stop();
         // Another app in front: the WebView stops its timers, and the game hears the page is hidden (a race on your
         // own pauses, the sound stops).
         web.onPause();
@@ -377,6 +465,7 @@ public class MainActivity extends Activity {
         if (inputs != null) inputs.unregisterInputDeviceListener(devices);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null)
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+        if (speech != null) speech.shutdown();
         if (web != null) web.destroy();
         super.onDestroy();
     }

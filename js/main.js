@@ -169,6 +169,7 @@ function levelInfo() {
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
   opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
   opt("lLen", (el) => (el.textContent = lenLine(L)));
+  if (typeof dareInfo === "function") dareInfo();
 }
 // how far the race is: a stage's distance from start to finish, or the laps times a lap's length
 const ROAD_LEN = {}; // per level, the T.len buildWorld() found
@@ -410,7 +411,7 @@ opt("mpBack", (b) => (b.onclick = closeTogether));
 
 function onNetChange() {
   const on = netOn();
-  showView();
+  showView(); if (typeof dareInfo === "function") dareInfo();
   $("mpOff").hidden = on; $("mpOn").hidden = !on;
   $("roomCode").textContent = NET.code;
   $("netStatus").textContent = NET.status || (on ? searchNote() : "");
@@ -651,6 +652,7 @@ function finish() {
   const beaten = RIVALS.length && !netOn() ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
   st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
   if (typeof ghostFinish === "function") ghostFinish(total);
+  if (typeof dareFinish === "function") dareFinish(total);
   st.feud = feudRace();
   if (st.cup) cupFinish();
   st.prize = winLamps();
@@ -697,10 +699,14 @@ function showResult() {
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
-    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof ghostLine === "function" ? ghostLine() : "") +
+    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") +
       (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
+  if (typeof dareButton === "function") dareButton();
 }
 $("back").onclick = () => toMenu();
+if (typeof dareShare === "function") { // a friend's challenge, and yours to a friend (dare.js)
+  opt("dareGo", (b) => (b.onclick = dareGo)); opt("dareDrop", (b) => (b.onclick = dareDrop)); opt("dareBtn", (b) => (b.onclick = dareShare));
+}
 
 // Menu actions from the keyboard and the controller (input.js). In the settings, controls, pause and result
 // screens ↑ ↓ move the focus, ← → change a slider or move along a row, OK presses, back closes.
@@ -1617,6 +1623,7 @@ const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
 // the race will show, the other seasons' textures, the pictures of the other tracks and the copy for offline play.
 async function startGame() {
   if (invite && !(inviteV && inviteV !== GAME_VERSION) && Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel)) level = inviteLevel;
+  else if (typeof dareOpen === "function") { const lv = dareOpen(); if (lv) level = lv; } // a friend's challenge (dare.js)
   showLoading("all", "feud"); await painted();
   applyQuality(false); applyFps(); buildMyCar(); loadBar(0.2); await painted();
   setLevel(level, true); st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; loadBar(0.55); await painted();

@@ -32,7 +32,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 
 | Step | What | Size |
 |---|---|---|
-| 8 | **More from the co-driver**: his voice in the Android app, distances, "tightens" and "don't cut" | M |
+| 8 | **More from the co-driver**: his voice in the Android app ✓, distances, "tightens" and "don't cut" | M |
 | 9 ✓ | **Opponents with a character**, engines you hear beside you, dents where you hit them | M |
 | 10 | **More for the garage**: gears, springs, horn, number roundels | M |
 
@@ -42,7 +42,7 @@ Size: S is a small change, M a normal pull request, L more than one part of the 
 |---|---|---|
 | 11 | **More cars with an engine** first: *Hare* ✓, then *Myskoxe* ([ideas](ideas.md)); the electric ones, *Ripa* first, later | M |
 | 12 | **Riksgränsen under the midnight sun**, a new stage with high walls of snow | L |
-| 13 | **Fill a room with opponents** ✓ (`js/fill.js`), and race a friend's ghost | L |
+| 13 | **Fill a room with opponents** ✓ (`js/fill.js`), and race a friend's ghost ✓ (`js/dare.js`) | L |
 
 After round 1 one step from each of the other rounds by turns works well too: that way there is something new to drive, to see and to race against every time.
 

@@ -6,7 +6,9 @@
 
 // "voice" the card and the voice, "arrow" only the card, "off"
 const CODRIVER = ["voice", "arrow", "off"];
-const CAN_SPEAK = typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined"; // not in the Android app
+// the Android app has Android's own speech for it (window.RallytApp, MainActivity.java), as its WebView has none
+const CO_APP = typeof RallytApp !== "undefined" && RallytApp && RallytApp.speak ? RallytApp : null;
+const CAN_SPEAK = !!CO_APP || typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
 if (!CODRIVER.includes(SETTINGS.codriver)) SETTINGS.codriver = "voice";
 function coMode() { return SETTINGS.codriver === "voice" && !CAN_SPEAK ? "arrow" : SETTINGS.codriver; }
 
@@ -121,34 +123,41 @@ function coShow(list) {
 // read by an English voice is worse than none.
 function coFindVoice() {
   if (!CAN_SPEAK) return null;
+  if (CO_APP) return CO_APP.voice(LANGS_SPEAK[LANG]) ? { lang: LANGS_SPEAK[LANG] } : null;
   const all = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(LANG));
   const want = (LANGS_SPEAK[LANG] || LANG).toLowerCase(), good = (v) => (v.localService ? 2 : 0) + (v.lang.toLowerCase().replace("_", "-") === want ? 1 : 0);
   return all.sort((a, b) => good(b) - good(a))[0] || null;
 }
 const LANGS_SPEAK = { nl: "nl-NL", en: "en-GB", sv: "sv-SE" };
+// whether there is a voice at all, but none for this language (it takes a moment before a device knows its voices)
+function coNoVoice() { return CAN_SPEAK && (CO_APP ? CO_APP.ready() : speechSynthesis.getVoices().length > 0) && !coFindVoice(); }
+const coStop = () => (CO_APP ? CO_APP.hush() : speechSynthesis.cancel());
+let coNumber = 0;
 function coSpeak(text) {
   coVoice = coFindVoice(); if (!coVoice || !SETTINGS.sound || !SETTINGS.volume || document.hidden) return false;
-  const u = new SpeechSynthesisUtterance(text), done = () => { if (coTalk === u) { coTalk = null; applySound(); } };
+  const u = CO_APP ? {} : new SpeechSynthesisUtterance(text), done = () => { if (coTalk === u) { coTalk = null; applySound(); } };
   u.voice = coVoice; u.lang = coVoice.lang; u.rate = 1.2; u.volume = SETTINGS.volume / 100; u.onend = u.onerror = done; u.at = performance.now(); u.was = coSaid;
-  coTalk = u; speechSynthesis.speak(u);
+  coTalk = u;
+  if (CO_APP) { u.id = ++coNumber; CO_APP.speak(text, u.lang, u.volume, u.rate, u.id); } else speechSynthesis.speak(u);
   if (AC && SETTINGS.engine) engineBus.gain.setTargetAtTime(0.45, AC.currentTime, 0.05); // the engine a little softer while it talks
   return true;
 }
 // stop talking; what was cut off is said again if it is still ahead by then
-function coHush() { if (coTalk) { coSaid = Math.min(coSaid, coTalk.was); coTalk = null; speechSynthesis.cancel(); applySound(); } }
+function coHush() { if (coTalk) { coSaid = Math.min(coSaid, coTalk.was); coTalk = null; coStop(); applySound(); } }
+window.coAppSaid = (id) => { if (coTalk && coTalk.id === id) coTalk.onend(); }; // the app: these words are out
 // from applySound() (audio.js): words on their way cannot get another volume, so they stop
 function coSound() { if (coTalk && (!SETTINGS.sound || coTalk.volume !== SETTINGS.volume / 100)) coHush(); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) coHush(); }); // no pictures are drawn then, so not from drawCodriver()
 // say what must be called by now and is still ahead, in one breath, as soon as the last words are out
 function coTell(list, done) {
-  if (coTalk && performance.now() - coTalk.at > 6000) { coTalk = null; speechSynthesis.cancel(); applySound(); } // a browser that never says it is done
+  if (coTalk && performance.now() - coTalk.at > 6000) { coTalk = null; coStop(); applySound(); } // a browser that never says it is done
   if (coTalk) return;
   const now1 = list.filter((a) => a.k > coSaid && a.from > done); if (!now1.length) return;
   coSpeak(now1.map((a, k) => (k && coClose(now1[k - 1], a) ? t("co_into") + " " : "") + coText(a.note)).join(", "));
   coSaid = now1[now1.length - 1].k;
 }
 // some browsers only talk after they were asked to in a tap or a key press, and load their voices then
-if (CAN_SPEAK) {
+if (CAN_SPEAK && !CO_APP) {
   const wake = () => { removeEventListener("pointerdown", wake, true); removeEventListener("keydown", wake, true); if (coMode() !== "voice") return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (_) {} };
   addEventListener("pointerdown", wake, true); addEventListener("keydown", wake, true);
 }
