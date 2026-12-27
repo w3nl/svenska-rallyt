@@ -28,7 +28,7 @@ function playerName() { return ($("name").value || "").trim().slice(0, 16) || t(
 // ---------- the car ----------
 function buildMyCar() {
   if (me) { scene.remove(me.group); disposeTree(me.group); }
-  C = myTunedCar(); me = makeCar(C, undefined, extraljus()); scene.add(me.group);
+  C = myTunedCar(); me = raceCar(C, undefined, extraljus()); scene.add(me.group);
   repairCar();
   carInfo();
 }
@@ -247,7 +247,7 @@ function warmLeft() {
   if (warmWorld !== world) {
     warmWorld = world; warmList = []; const seen = new Set();
     scene.traverse((o) => {
-      if (!o.material || Array.isArray(o.material)) return;
+      if (!o.material || Array.isArray(o.material) || !o.layers.test(camera.layers)) return;
       const k = o.material.uuid + !!o.isInstancedMesh + !!o.instanceColor + !!o.receiveShadow; if (!seen.has(k)) { seen.add(k); warmList.push(o); }
     });
   }

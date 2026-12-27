@@ -69,6 +69,7 @@ function stepFlags(t, wx, wz, ms) {
 function disposeTree(o) {
   o.traverse((n) => {
     if (n.geometry) n.geometry.dispose();
+    if (n.userData.nets) n.userData.nets.forEach((g) => g.dispose()); // (a car's, near and far: carmesh.js)
     if (n.material) [].concat(n.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
   });
 }
@@ -131,7 +132,7 @@ function* worldSteps(key) {
   flagTex.tex = flagTex.mat = null; // a new texture with the new world (the old one went with disposeTree())
   const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
   sampleArrays(samplesOf(L));
-  world = new THREE.Group(); scene.add(world);
+  world = new THREE.Group(); scene.add(world); stillWorld(world);
   fogPlan(); skyColours(); sky = buildSky(); if (sky) world.add(sky);
   scene.background.setHex(T.sky); scene.fog.color.setHex(T.sky);
   [scene.fog.near, scene.fog.far] = T.fog;
@@ -2964,7 +2965,7 @@ function dentCar(car, dents, dmg, repair) {
   }
   // the loose parts (bumpers, grille, lamps, mirrors, …) move with the dent where they sit
   for (const c of car.body.children) {
-    if (car.shell.includes(c)) continue;
+    if (car.shell.includes(c) || car.whole && c === car.whole.group) continue;
     if (!c.userData.p0) { if (repair) continue; c.userData.p0 = c.position.clone(); }
     const o = c.userData.p0;
     if (repair) { c.position.copy(o); continue; }
@@ -3003,6 +3004,7 @@ function dentCar(car, dents, dmg, repair) {
     const flat = !repair && dmg && dmg.tyre && dmg.tyre[i] > TYRE_FLAT;
     w.position.y = w.userData.y0 * (flat ? 0.72 : 1);
   });
+  wholeFresh(car); // what is drawn of it (carmesh.js)
 }
 
 // Mud or snow on a car: a see-through layer over the body, thickest low down and rising up the doors as uAmt (0…1)

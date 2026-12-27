@@ -381,7 +381,7 @@ function removePeer(id) {
 function ghostMesh(p) {
   if (p.mesh) { scene.remove(p.mesh.group); disposeTree(p.mesh.group); }
   const def = p.up ? tunedCar(CARS[p.car], p.up, false, false) : CARS[p.car];
-  p.col = def.col; p.mesh = makeCar(def, p.name, p.xl);
+  p.col = def.col; p.mesh = raceCar(def, p.name, p.xl);
   p.mesh.group.visible = false;
   scene.add(p.mesh.group);
 }
