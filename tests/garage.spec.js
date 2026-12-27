@@ -183,7 +183,7 @@ test("a roof box instead of the roof rack: only one of them on the roof, on ever
   expect(r.both.off).toHaveLength(1); // both at once, from another player: one of them
 });
 
-test("a Christmas tree on the roof: instead of the box and the rack, on every car they fit, its lights glowing in the dark", async ({ page }) => {
+test("a Christmas tree on the roof: instead of the box and the rack, on every car they fit, and in the back of an open one; its lights glowing in the dark", async ({ page }) => {
   await open(page, rich(2000));
   await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); });
   await page.locator("#garageBtn").click(); await page.locator('[data-tab="look"]').click();
@@ -196,14 +196,15 @@ test("a Christmas tree on the roof: instead of the box and the rack, on every ca
       const p = cleanParts(def, { tree: 1, spoiler }); if (!p.tree) continue;
       const car = raceCar(tunedCar(def, p, true, false)), tree = car.group.getObjectByName("roofTree"), b = new THREE.Box3().setFromObject(tree); n++;
       const roof = Math.max(...def.shape.cab.map((q) => q[1])) + (def.shape.lift || 0), rear = Math.min(...def.shape.body.map((q) => q[0]));
-      if (b.min.y < roof - 0.16 || b.max.y > roof + 0.95 || b.max.x > def.wid / 2 || b.min.x < -def.wid / 2 || b.max.z - b.min.z < 1.1 || b.min.z < rear || !tree.layers.test(camera.layers)) bad.push([def.name, spoiler, b.min.y - roof, b.max.y - roof, b.max.x, b.max.z - b.min.z, b.min.z - rear].join(" "));
+      if (def.shape.open ? b.min.y < 0.4 || b.max.y < 1.4 || b.max.y > 2.1 || b.max.x > 0.65 || b.min.x < -0.65 || b.max.z > -0.3 || b.min.z < rear - 0.5 || car.group.getObjectByName("roofbox") : b.min.y < roof - 0.16 || b.max.y > roof + 0.95 || b.max.x > def.wid / 2 || b.min.x < -def.wid / 2 || b.max.z - b.min.z < 1.1 || b.min.z < rear || !tree.layers.test(camera.layers)) bad.push([def.name, spoiler, b.min.y - roof, b.max.y - roof, b.max.x, b.max.z - b.min.z, b.min.z - rear].join(" "));
       // the glow comes and goes with the headlights
       const glow = car.group.getObjectByName("treeGlow"), drawn = (k) => { car.lampM.emissiveIntensity = k; glow.onBeforeRender(renderer, new THREE.Scene(), camera); return glow.geometry.drawRange.count; };
       lit.push(drawn(0) === 0 && drawn(2) > 20); disposeTree(car.group);
     }
-    return { bad, n, lit: lit.every(Boolean), open: CARS.filter((c) => c.shape.open).some((c) => cleanParts(c, { tree: 1 }).tree) };
+    return { bad, n, lit: lit.every(Boolean), open: CARS.filter((c) => c.shape.open).map((c) => { const p = cleanParts(c, { tree: 1, roofbox: 1, rack: 1 }); return [p.tree, p.roofbox, p.rack]; }) };
   });
-  expect(r.bad).toEqual([]); expect(r.n).toBeGreaterThan(20); expect(r.lit).toBe(true); expect(r.open).toBe(false);
+  expect(r.bad).toEqual([]); expect(r.n).toBeGreaterThan(20); expect(r.lit).toBe(true);
+  expect(r.open.length).toBeGreaterThan(2); for (const o of r.open) expect(o).toEqual([1, undefined, undefined]); // a tree, but nothing that needs a roof
 });
 
 test("in a room the car drives as it comes; the others see only its looks, checked", async ({ page }) => {

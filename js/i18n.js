@@ -379,7 +379,7 @@ const STR = {
   up_roofbox: { nl: "Dakkoffer", en: "Roof box", sv: "Takbox" },
   up_roofbox_d: { nl: "Voor op wintersport; in plaats van het imperiaal", en: "For the skiing holiday; instead of the roof rack", sv: "För skidsemestern; i stället för takräcket" },
   up_tree: { nl: "Kerstboom", en: "Christmas tree", sv: "Julgran" },
-  up_tree_d: { nl: "Vastgesjord op het dak, met lichtjes die gloeien in het donker", en: "Strapped to the roof, with lights that glow in the dark", sv: "Fastspänd på taket, med ljus som glöder i mörkret" },
+  up_tree_d: { nl: "Op het dak, of achterin een cabrio; de lichtjes gloeien in het donker", en: "On the roof, or in the back of an open car; its lights glow in the dark", sv: "På taket, eller bak i en cabriolet; ljusen glöder i mörkret" },
   up_flaps: { nl: "Spatlappen", en: "Mud flaps", sv: "Stänklappar" },
   up_flaps_d: { nl: "Achter alle vier de wielen", en: "Behind all four wheels", sv: "Bakom alla fyra hjulen" },
   ptsWon: { nl: "⭐ +{n} punten", en: "⭐ +{n} points", sv: "⭐ +{n} poäng" },

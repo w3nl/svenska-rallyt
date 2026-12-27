@@ -27,7 +27,7 @@ const UPGRADES = {
   rims: { price: [500], look: true, tune: (c) => { c.hub = GOLD; if (c.spokes) c.spokes = GOLD; } },
   rack: { price: [400], look: true, place: "roof", fits: (c) => !c.shape.open && !hasExtra(c, "rack") && !["brick", "van"].includes(c.shape.kit), tune: (c) => addExtra(c, "rack") },
   roofbox: { price: [600], look: true, place: "roof", fits: (c) => UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "roofbox") },
-  tree: { price: [500], look: true, place: "roof", fits: (c) => UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "tree") },
+  tree: { price: [500], look: true, place: "roof", fits: (c) => c.shape.open || UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "tree") },
   flaps: { price: [200], look: true, fits: (c) => !hasExtra(c, "flaps"), tune: (c) => addExtra(c, "flaps") }
 };
 const GOLD = 0xc79a35;
