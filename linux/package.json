@@ -1,0 +1,19 @@
+{
+  "name": "svenska-rallyt",
+  "productName": "Svenska Rallyt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A rally right through Sweden, on your own or live against your friends.",
+  "homepage": "https://github.com/w3nl/svenska-rallyt",
+  "license": "GPL-3.0-or-later",
+  "author": { "name": "w3nl", "email": "w3nl@users.noreply.github.com", "url": "https://github.com/w3nl" },
+  "repository": { "type": "git", "url": "https://github.com/w3nl/svenska-rallyt.git" },
+  "main": "main.js",
+  "desktopName": "svenska-rallyt.desktop",
+  "scripts": {
+    "game": "cd .. && node tools/build-site.js && rm -rf linux/game && cp -r _site linux/game",
+    "start": "electron .",
+    "test": "node app-test.js"
+  },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" }
+}

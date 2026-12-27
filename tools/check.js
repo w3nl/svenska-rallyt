@@ -37,6 +37,10 @@ const wanted = FILES.map((f) => (fs.statSync(path.join(ROOT, f)).isDirectory() ?
 for (const w of wanted) if (!watch.includes(w)) fail(`${w} is built but not in the Cloudflare watch paths in docs/cloudflare-pages.md`);
 for (const w of watch) if (!wanted.includes(w)) fail(`docs/cloudflare-pages.md watches ${w}, which the build does not copy`);
 
+// The scripts share one scope: a function with a name that another file has already silently takes its place.
+const names = new Map();
+for (const f of scripts) if (f !== "sw.js") for (const m of read(f).matchAll(/^(?:async )?function\*? ?([\w$]+)/gm)) { if (names.has(m[1])) fail(`${f}: function ${m[1]}() is in ${names.get(m[1])} too`); names.set(m[1], f); }
+
 // Every text key in STR (js/i18n.js) once: a second entry with the same key silently replaces the first.
 const strKeys = (read("js/i18n.js").match(/^  [A-Za-z_][\w]*:/gm) || []).map((k) => k.trim().slice(0, -1));
 const seenKeys = new Set();

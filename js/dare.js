@@ -108,7 +108,7 @@ function dareLink() {
   const o = { ghost: dareWrite(run.way), level: T.key, car: run.def.name, t: run.total.toFixed(3), road: ghostRoad(), up: Object.keys(UPGRADES).filter((id) => run.up[id] && !run.up.off.includes(id)).join("."), paint: run.up.paint ? String(run.up.paint) : "", by: dareName() };
   const q = new URLSearchParams(); for (const k of DARE_FIELDS) if (o[k]) q.set(k, o[k]);
   q.set("c", dareSum((k) => o[k]));
-  return (ANDROID_APP ? SITE_URL : location.origin + location.pathname) + "#" + q;
+  return (IN_APP ? SITE_URL : location.origin + location.pathname) + "#" + q;
 }
 // what a link says; null when it is no challenge at all
 function dareParse(hash) {

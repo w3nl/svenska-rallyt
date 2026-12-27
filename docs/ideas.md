@@ -52,11 +52,26 @@ And for the levels there are:
 - **More upgrades as prizes**: a roof rack, studded tyres, mud flaps, won by finishing stages or beating a time.
 - **Save codes**: copy your best times to another device.
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
-- **More places to play**: itch.io first (a zip of the built site, and people find games there), then a Chrome and Firefox extension and a Linux snap. *(from Timmy)*
+- **More places to play**: itch.io first (a zip of the built site, and people find games there), then a Chrome and Firefox extension. *(from Timmy)*
+
+### Cars, weather and ways to play
+
+In the order we would build them:
+
+1. **Text on the number plates** *(built, version 117)*: a word of your own (garage, *Looks*), an opponent's name, else a number each car has from itself.
+2. **Bad weather by choice**: every track in good or bad weather (rain, storm, fog, sleet). We have rain, fog, wind and snow, but fixed per level: a button beside the difficulty would nearly double the tracks. Wet roads and puddles belong to it. In a room it is part of the start, for everyone the same.
+3. **Medals per track** (bronze, silver, gold) against the clock, next to the ghost car: a reason to drive a track again on your own.
+4. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
+5. **Looking back at the race**: a replay with the intro's cameras, and a photo mode. The ghost already writes down where you drove, and the free camera flies.
+6. **The driver's seat** as a camera: dashboard, hands on the wheel, mirror, wipers. The biggest one: our cabins are made to be seen from outside.
+7. **Races by year**: only cars of one time against each other. The cars already have their `year`.
+8. **Worn cars**: the faults a model is known for (rust, a warning lamp, a smoking turbo), as a wink.
+
+What makes its cars look good, for when we draw ours again (the lamp glass, the glow and the shut lines are built, version 117): clear lamp glass with the reflectors deep behind it and a soft glow round a lit lamp, grey rubbing strips and sills with a shade of their own, thin shut lines, tyres with a visible side wall, and drivers with a face. For the levels: real street plans from open map data (OpenStreetMap; that needs its credit in the game), and near the road guard rails, tyre stacks, cones and warning signs that make a road into a course: that fits *Rally day* in `docs/roadmap.md`.
 
 ## Being worked on
 
-- **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a nickname on the number plate, a colour for the wheels of your choice, stickers and number roundels.
+- **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a colour for the wheels of your choice, stickers and number roundels.
 
 ## Built
 
@@ -125,6 +140,7 @@ And for the levels there are:
 - **The first prize**: the spotlights on the bumper, `extraljus()`.
 - **An intro film, promo videos and a loading picture per track**: `js/intro.js`, `tools/promo-video.js`, `js/loading.js`.
 - **The Android app**: `android/`, `docs/android.md`.
+- **The Linux app**: an AppImage, a Flatpak and a snap: `linux/`, `docs/linux.md`. *(from Timmy)*
 - **A co-driver with pace notes** (`js/codriver.js`): bends from 1 to 6, hairpins, jumps, tunnels, bridges, ice, waves and animals, read from the road itself, on a card and by voice in three languages.
 - **Statistics** (`js/stats.js`): kilometres, time, races, top speed, and the best time per track and car. On the device only.
 

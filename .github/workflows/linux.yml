@@ -1,0 +1,160 @@
+# Builds the Linux app: a snap, a Flatpak and an AppImage, for ordinary computers (x64) and ARM (arm64), and plays it for a
+# moment (linux/app-test.js). On main every new version of the game becomes the release "linux-v1.<GAME_VERSION>.0" with all
+# of them; with the secret SNAPCRAFT_STORE_CREDENTIALS the snaps also go to the Snap Store. See docs/linux.md.
+name: Build the Linux app
+
+on:
+  push:
+    branches: [main]
+    paths: ["linux/**", "index.html", "LICENSE", "css/**", "js/**", "vendor/**", "icons/**", "tools/build-site.js", ".github/workflows/linux.yml"]
+  pull_request: # only for the app itself: the game's own tests see to the rest, and this downloads a lot
+    paths: ["linux/**", "tools/build-site.js", ".github/workflows/linux.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the Linux app (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, unpacked: linux-unpacked }
+          - { arch: arm64, runner: ubuntu-24.04-arm, unpacked: linux-arm64-unpacked }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Put the game in the app
+        run: |
+          npm --prefix linux run game
+          V=$(grep -oP 'GAME_VERSION = \K[0-9]+' js/settings.js)
+          cd linux && npm version "1.$V.0" --no-git-tag-version --allow-same-version
+
+      - name: Install the tools
+        run: |
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
+          npm --prefix linux ci --no-audit --no-fund
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder elfutils xvfb
+          # Ubuntu 24.04 keeps ordinary programs from making the sandbox that flatpak-builder works in
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 org.electronjs.Electron2.BaseApp//25.08
+
+      - name: Build the AppImage and the Flatpak
+        working-directory: linux
+        run: npx electron-builder --linux AppImage flatpak --${{ matrix.arch }} --publish never
+
+      - name: Play it
+        working-directory: linux
+        run: SHOT="$PWD/dist/race.png" xvfb-run -a node app-test.js dist/${{ matrix.unpacked }}/svenska-rallyt
+
+      - name: Build the snap
+        working-directory: linux
+        run: |
+          sudo snap install snapcraft --classic
+          sudo snap install lxd || sudo snap refresh lxd
+          sudo lxd init --auto
+          sudo usermod -aG lxd "$USER"
+          # Docker on the runner drops what LXD forwards, and the snap's build would have no network
+          sudo iptables -P FORWARD ACCEPT
+          sg lxd -c "npx electron-builder --linux snap --${{ matrix.arch }} --publish never"
+
+      - name: Look at what was built
+        working-directory: linux/dist
+        run: |
+          ls -l
+          test "$(ls svenska-rallyt-*.AppImage svenska-rallyt-*.flatpak svenska-rallyt-*.snap | wc -l)" = 3
+          unsquashfs -cat svenska-rallyt-*.snap meta/snap.yaml
+
+      # the Flatpak and the snap are installed and started for real, as a player would
+      - name: Start the packages
+        working-directory: linux/dist
+        run: |
+          flatpak install --user -y --noninteractive ./svenska-rallyt-*.flatpak
+          sudo snap install --dangerous ./svenska-rallyt-*.snap
+          chmod +x svenska-rallyt-*.AppImage
+          try() { # it has to be still running after 25 seconds
+            echo "::group::$1"; shift
+            local code=0; timeout 25 xvfb-run -a "$@" || code=$?
+            echo "::endgroup::"
+            test "$code" = 124 || { echo "::error::$* stopped by itself ($code)"; return 1; }
+          }
+          try AppImage ./svenska-rallyt-*.AppImage
+          try Flatpak dbus-run-session -- flatpak run --user nl.w3nl.svenskarallyt
+          # a snap only runs in a session of systemd's own, as on a real desktop
+          sudo loginctl enable-linger "$USER"; sudo systemctl start "user@$(id -u).service"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"; export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          try Snap snap run svenska-rallyt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: svenska-rallyt-linux-${{ matrix.arch }}
+          path: |
+            linux/dist/svenska-rallyt-*.AppImage
+            linux/dist/svenska-rallyt-*.flatpak
+            linux/dist/svenska-rallyt-*.snap
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish the Linux app
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      HAS_STORE: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: svenska-rallyt-linux-*
+          merge-multiple: true
+          path: packages
+
+      # All files in one go (a published release may be immutable); a version that has its release is left as it is.
+      # Marked as the latest, so .../releases/latest/download/<file> always works (the Android releases never are).
+      - name: Publish the packages as a release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'GAME_VERSION = \K[0-9]+' js/settings.js); TAG="linux-v1.$V.0"
+          test "$(ls packages | wc -l)" = 6 || { ls packages; echo "::error::Expected six packages"; exit 1; }
+          (cd packages && sha256sum svenska-rallyt-* > SHA256SUMS)
+          if DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$DRAFT" = false ]; then echo "::notice::The release $TAG already exists; raise GAME_VERSION for a new one."; exit 0; fi
+            gh release delete "$TAG" --yes --cleanup-tag
+          fi
+          gh release create "$TAG" packages/* --target "$GITHUB_SHA" --latest --title "Linux app 1.$V.0" \
+            --notes "Svenska Rallyt for Linux. Which file you need and how to start it: https://github.com/w3nl/svenska-rallyt/blob/main/docs/linux.md"
+          echo "new=true" >> "$GITHUB_OUTPUT"
+
+      # To the channel "edge", or the repository variable SNAP_CHANNEL; once per version
+      - name: Upload to the Snap Store
+        if: env.HAS_STORE == 'true' && (steps.release.outputs.new == 'true' || github.event_name == 'workflow_dispatch')
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          CHANNEL: ${{ vars.SNAP_CHANNEL || 'edge' }}
+        run: |
+          sudo snap install snapcraft --classic
+          for f in packages/*.snap; do snapcraft upload --release="$CHANNEL" "$f"; done
+
+      - name: Say so when there is no Snap Store login
+        if: env.HAS_STORE != 'true'
+        run: |
+          echo "::notice::Not uploaded to the Snap Store: the secret SNAPCRAFT_STORE_CREDENTIALS is not set (docs/linux.md)."

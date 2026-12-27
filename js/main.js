@@ -347,7 +347,7 @@ opt("updateBtn", (el) => (el.onclick = () => location.reload()));
 // A guest's link carries the host's track too, also while the guest still looks at a result on the old one.
 function roomLink(publicLink = false) {
   const L = netOn() && leader(), lv = L && L.level ? L.level : level;
-  const base = publicLink && typeof ANDROID_APP !== "undefined" && ANDROID_APP ? SITE_URL : location.origin + location.pathname;
+  const base = publicLink && typeof IN_APP !== "undefined" && IN_APP ? SITE_URL : location.origin + location.pathname;
   return base + "?room=" + NET.code + "&level=" + encodeURIComponent(lv) + "&v=" + GAME_VERSION;
 }
 // the address bar shows the invitation link while in a room, so a link copied from there is right as well

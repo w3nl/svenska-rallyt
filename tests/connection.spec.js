@@ -143,7 +143,8 @@ test("the key service gives the game short-lived keys, refuses other sites and n
     expect(body).not.toContain("secret");
     expect(asked).toEqual([["https://rtc.live.cloudflare.com/v1/turn/keys/kid/credentials/generate-ice-servers", "Bearer secret", 86400]]);
     expect((await ask("https://my-branch.svenska-rallyt.pages.dev")).status).toBe(200);
-    for (const o of ["", "https://evil.test", "https://w3nl.github.io.evil.test", "https://evilsvenska-rallyt.pages.dev"]) expect((await ask(o)).status, o).toBe(403);
+    expect((await ask("app://svenska-rallyt")).status).toBe(200); // the Linux app
+    for (const o of ["", "app://other", "https://evil.test", "https://w3nl.github.io.evil.test", "https://evilsvenska-rallyt.pages.dev"]) expect((await ask(o)).status, o).toBe(403);
     expect((await ask("https://w3nl.github.io", {})).status).toBe(503);
     expect((await ask("https://w3nl.github.io", { ...env, LIMIT: { limit: async () => ({ success: false }) } })).status).toBe(429);
     status = 401;

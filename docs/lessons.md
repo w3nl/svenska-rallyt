@@ -351,3 +351,5 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A film that stands still is seldom slow drawing.** The intro froze for seconds at every new level, although `introLoads()` was there to build it in
   pieces: `needWorld()` in the next step or picture did the rest in one go. Measure how long each `tick()` takes, not how fast one picture is drawn.
   And a camera that takes its place from the nearest road sample jumps 2 to 3 metres at a time; go between two samples, and plan its way at the fixed step.
+- **A browser is more than its window.** In Electron the game had no picture at all without a graphics driver (Chromium no longer draws 3D in software by itself), no voice for the co-driver
+  (`enable-speech-dispatcher`), and it fetched spelling dictionaries from Google at the start. Start the packaged app itself on a bare machine and look at what it asks the network, not only at the page in it.

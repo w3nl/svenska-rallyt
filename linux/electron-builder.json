@@ -1,0 +1,32 @@
+{
+  "appId": "nl.w3nl.svenskarallyt",
+  "productName": "Svenska Rallyt",
+  "files": ["main.js", "game/**"],
+  "artifactName": "svenska-rallyt-${arch}.${ext}",
+  "toolsets": { "appimage": "1.0.3" },
+  "linux": {
+    "target": ["AppImage", "flatpak", "snap"],
+    "executableName": "svenska-rallyt",
+    "syncDesktopName": true,
+    "category": "Game",
+    "icon": "game/icons/icon-512.png",
+    "synopsis": "Two feuding neighbours, one rally through Sweden",
+    "description": "Rally right through Sweden, from Småland in summer to the polar night, past lakes, moose and two neighbours who cannot agree on cars. On your own, in a championship, or live against your friends. In English, Dutch and Swedish. Free, without ads or an account.",
+    "desktop": { "entry": { "Name": "Svenska Rallyt", "Keywords": "game;racing;rally;Sweden;multiplayer;" } }
+  },
+  "flatpak": {
+    "runtimeVersion": "25.08",
+    "baseVersion": "25.08",
+    "finishArgs": ["--share=ipc", "--share=network", "--socket=wayland", "--socket=fallback-x11", "--socket=pulseaudio", "--device=all"]
+  },
+  "snapcraft": {
+    "base": "core24",
+    "core24": {
+      "summary": "Two feuding neighbours, one rally through Sweden",
+      "grade": "stable",
+      "confinement": "strict",
+      "useLXD": true,
+      "plugs": ["browser-support", "network", "audio-playback", "joystick"]
+    }
+  }
+}
