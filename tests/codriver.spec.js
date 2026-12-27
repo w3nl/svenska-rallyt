@@ -153,7 +153,7 @@ test("the setting: arrow and voice, arrow only or off, kept, with a word to hear
   expect(await page.evaluate(() => voiceBox.said.map((s) => s.text))).toEqual(["left 3"]);
 });
 
-test("without speech, as in the Android app, there is only the arrow", async ({ page }) => {
+test("without speech there is only the arrow", async ({ page }) => {
   await page.addInitScript(() => { delete window.speechSynthesis; Object.defineProperty(window, "speechSynthesis", { value: undefined }); });
   await seed(page);
   expect(await page.evaluate(() => [CAN_SPEAK, coMode()])).toEqual([false, "arrow"]);

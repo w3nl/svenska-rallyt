@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 113;
+const GAME_VERSION = 114;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -124,7 +124,7 @@ function buildSettings() {
     sw("setGhost", "ghost", "ghostCar") +
     `<p class="help">${t("ghostHelp")}</p>` +
     (typeof CODRIVER === "undefined" ? "" : `<div class="setrow stack"><span>${t("codriver")}</span><div class="seg3" id="setCodriver">${seg("co", CODRIVER.filter((k) => k !== "voice" || CAN_SPEAK), coMode(), (k) => t("co_" + k))}</div></div>` +
-    `<p class="help">${t("codriverHelp")}${CAN_SPEAK && coMode() === "voice" && speechSynthesis.getVoices().length && !coFindVoice() ? " <b>" + t("coNoVoice") + "</b>" : ""}</p>`) +
+    `<p class="help">${t("codriverHelp")}${coMode() === "voice" && coNoVoice() ? " <b>" + t("coNoVoice") + "</b>" : ""}</p>`) +
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +

@@ -82,7 +82,8 @@ function clearGhost() {
 // from beginRace(), when the car stands on the grid
 function placeGhost() {
   clearGhost(); ghostWay = []; st.ghostBy = null;
-  const run = netOn() || !SETTINGS.ghost ? null : ghostRead(); if (!run) return;
+  const dare = typeof dareRun === "function" ? dareRun() : null; // a friend's race instead of your own (dare.js)
+  const run = dare || (netOn() || !SETTINGS.ghost ? null : ghostRead()); if (!run) return;
   // the whole car as one shape in one pale colour. It is drawn twice: first only how near it is, so that you see its
   // outside and not every part behind it
   const car = makeCar(tunedCar(run.def, run.up, false, false)), parts = [];
@@ -96,9 +97,10 @@ function placeGhost() {
   const way = run.way, far = []; let i = nearest(way[0], way[1], st.idx, 60), sum = i > M / 2 && !T.stage ? i - M : i;
   for (let k = 0; k < way.length; k += 4) {
     const j = nearest(way[k], way[k + 1], i, 40); let d = j - i; if (!T.stage) d = d > M / 2 ? d - M : d < -M / 2 ? d + M : d;
+    if (dare) { const y = heightAt(way[k], way[k + 1], j); if (Math.abs(way[k + 2] - y) < 0.4) way[k + 2] = y; } // its heights are rounded in the link: on the ground, unless it flies
     sum += d; i = j; far.push(Math.max(far.length ? far[far.length - 1] : -M, sum + roadPart(way[k], way[k + 1], j)));
   }
-  ghostCar = { run, group, far, idx: st.idx };
+  ghostCar = { run, group, far, idx: st.idx, dare: !!dare };
   drawGhost(0, 1);
 }
 // how far a place lies past road sample i, in samples
@@ -132,7 +134,7 @@ function ghostGap(sec) {
 // from render(), between two steps
 function drawGhost(alpha, dt) {
   if (!ghostCar) return;
-  const now0 = raceSec(), g = ghostCar.group, on = now0 != null && SETTINGS.ghost; g.visible = on;
+  const now0 = raceSec(), g = ghostCar.group, on = now0 != null && (SETTINGS.ghost || ghostCar.dare); g.visible = on;
   let gap = null;
   if (on) {
     const p = ghostAt(ghostCar.run.way, now0 - (st.running ? (1 - alpha) * STEP : 0));
