@@ -2922,6 +2922,8 @@ function haloTex() {
   return (haloT = dataTex(px, S, S));
 }
 const GLOW_HEAD = new THREE.Color(0xfff0c8), GLOW_TAIL = new THREE.Color(0xff2a1c);
+// a glow stands a little towards the camera, or half of it would lie inside the car
+const nearer = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n mvPosition.xyz *= 1.0 - min( 0.5, 0.35 / length( mvPosition.xyz ) ); gl_Position = projectionMatrix * mvPosition;"); };
 function lampGlow(body, head, tail, lampM) {
   const at = [];
   for (const l of [head, tail]) for (const k of [-1, 1]) {
@@ -2929,8 +2931,7 @@ function lampGlow(body, head, tail, lampM) {
     at.push(...(up.length ? up.reduce((s, m) => [s[0] + m.position.x / up.length, s[1] + m.position.y / up.length, s[2] + m.position.z / up.length], [0, 0, 0]) : [k * 0.6, 0.65, l === head ? 2 : -2]));
   }
   const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)), m = new THREE.PointsMaterial({ map: haloTex(), size: 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), o = new THREE.Points(g, m), v = new V3();
-  // a little towards the camera, or half of it would lie inside the car
-  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n mvPosition.xyz *= 1.0 - min( 0.5, 0.35 / length( mvPosition.xyz ) ); gl_Position = projectionMatrix * mvPosition;"); };
+  m.onBeforeCompile = nearer;
   o.name = "glow"; o.position.y = body.position.y; o.renderOrder = 4;
   o.onBeforeRender = (r, s, cam) => {
     const e = o.matrixWorld.elements, d = v.set(cam.matrixWorld.elements[12] - e[12], 0, cam.matrixWorld.elements[14] - e[14]).length(), f = (v.x * e[8] + v.z * e[10]) / (d || 1), front = f > 0;
@@ -3691,6 +3692,64 @@ function roofBox({ add, box, black, roof, half, zs, feet, up }) {
   }
 }
 
+// A Christmas tree strapped to the roof (the extra word "tree", from the garage), the foot of its trunk to the front so
+// that the wind lays its branches back: branches with the needles of the forest's spruces round a dark core, two straps,
+// a string of coloured lights and a gold star on its top, which you see from behind. Its lights glow when the headlights
+// burn. zs: [front, rear]; low: how high over the roof its lowest branches lie. at: in an open car it leans out over the
+// tail instead, from the floor before the rear seats: [y, z] of its foot and how steep. Gives the lights' glow, for the car's group
+function roofTree({ add: put0, roof, half, zs, low, at: lean0 }) {
+  const [zf, zr] = zs, L = zf - zr, R = Math.min(0.42, half - 0.06), FLAT = lean0 ? 1 : 0.72, r = ownRnd(24), foot = L * 0.09, tip = zr + 0.1;
+  const rad = (z) => R * Math.min(1, Math.max(0.04, (z - tip) / (zf - foot - tip)) ** 0.8), y0 = Math.max(roof(zf - foot), roof((zf + zr) / 2)) + low, axis = (z) => y0 + 0.05 + rad(z) * FLAT * 0.86;
+  const turnTo = new THREE.Matrix4(); if (lean0) turnTo.makeRotationX(lean0[2]).setPosition(0, lean0[0], lean0[1]);
+  const add = (g, m) => put0(g.applyMatrix4(turnTo), m, 0, 0, 0);
+  const pos = [], nor = [], uv = [];
+  for (let k = 0, n = Math.round(L * 9); k < n; k++) {
+    const z0 = zf - foot + (tip - zf + foot) * (k / (n - 1)) ** 0.95, l = rad(z0) + 0.07, per = Math.round(6 + 7 * rad(z0) / R), turn = r() * 6.28, lean = Math.min(1, 0.1 + k * 0.3); // (the lowest stand straight out, over the end of the core)
+    for (let i = 0; i < per; i++) {
+      const a = turn + (i + (r() - 0.5) * 0.5) / per * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), len = l * (0.85 + r() * 0.28), w = len * 0.34 + 0.05, h = i % 2 ? 0.5 : 0, z1 = z0 + (r() - 0.5) * 0.08;
+      const put = (f, side) => { const o = len * f, q = side * w; pos.push(c * o - s * q, axis(z1) + (s * o + c * q) * FLAT, z1 - len * (0.35 * f + 0.4 * f * f) * lean); const m = Math.hypot(1, 0.45 * side, 0.3); nor.push((c - s * side * 0.45) / m, (s + c * side * 0.45) / m, 0.3 / m); uv.push(h + 0.25 + side * 0.245, 1 - f); };
+      for (const [f0, f1] of [[0, 0.5], [0.5, 1]]) for (const e of [-1, 1]) { put(f0, 0); put(f1, 0); put(f1, e); put(f0, 0); put(f1, e); put(f0, e); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); for (const [n, a, q] of [["position", pos, 3], ["normal", nor, 3], ["uv", uv, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, q));
+  const green = add(g, leafMat("spruce", 0xd8ffd0, { sway: 0 })); green.name = "roofTree"; green.customDepthMaterial = leafShadow("spruce"); green.onBeforeRender = () => {}; // (so that raceCar() draws it by itself)
+  // the core: what you would see through the needles, and the sawn-off trunk
+  const zc = zf - foot - 0.2, core = new THREE.ConeGeometry(R * 0.6, zc - tip, 12); core.rotateX(-Math.PI / 2); core.scale(1, FLAT, 1);
+  core.rotateX(-Math.atan2(axis(zf - foot) - axis(tip), zf - foot - tip)); core.translate(0, axis((zc + tip) / 2) - 0.02, (zc + tip) / 2); add(core, mat(0x16301d, { roughness: 1 }));
+  const stem = new THREE.CylinderGeometry(0.04, 0.045, foot + 0.2, 12); stem.rotateX(Math.PI / 2); stem.translate(0, axis(zf - foot), zf - (foot + 0.2) / 2); add(stem, mat(0x8a6a45));
+  if (!lean0) for (const f of [0.24, 0.62]) { // the straps, over the tree and down to the edges of the roof
+    const z = zf - L * f, w = rad(z) * 0.86, y = axis(z), e = half - 0.03, V = (a, b) => new THREE.Vector3(a, b, z);
+    const over = [V(-e, roof(z)), ...[-1, -0.7, 0, 0.7, 1].map((x) => V(x * w, y + Math.sqrt(1 - x * x * 0.98) * w * FLAT)), V(e, roof(z))], band = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(over, false, "centripetal"), 36, 0.014, 6);
+    add(band, mat(0xc8541c, { roughness: 0.7 }));
+  }
+  // the lights, in a spiral, and the star: colours of their own that need no lamp
+  const COL = [0xffe2a0, 0xff4a36, 0xffc233, 0x4fa8ff, 0x5fe07a], list = [], at = [], col = [], n = Math.round(L * 30);
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n, z = zf - foot - 0.1 + (tip + 0.12 - zf + foot) * f, a = f * L * 26, w = rad(z) * 1.02 + 0.015; if (Math.sin(a) < -0.45) continue;
+    const p = [Math.cos(a) * w, axis(z) + Math.sin(a) * w * FLAT, z - w * 0.5], c = new THREE.Color(COL[i % 5]), b = new THREE.IcosahedronGeometry(0.024, 1); b.translate(...p); list.push([b, COL[i % 5]]); at.push(...p); col.push(c.r, c.g, c.b);
+  }
+  const balls = []; // glass balls between them
+  for (let i = 0, k = Math.round(L * 15); i < k; i++) {
+    const f = (i + 0.4) / k, z = zf - foot - 0.12 + (tip + 0.2 - zf + foot) * f, a = i * 2.4, w = rad(z) + 0.02; if (Math.sin(a) < -0.5) continue;
+    const b = new THREE.SphereGeometry(0.034 + 0.012 * (1 - f), 12, 8); b.translate(Math.cos(a) * w, axis(z) + Math.sin(a) * w * FLAT, z - w * 0.55); balls.push([b, [0xc4161c, 0xe0a92e, 0xc4161c, 0xd9dde2][i % 4]]);
+  }
+  add(mergeGeo(balls), mat(0xffffff, { vertexColors: true, roughness: 0.18, metalness: 0.35, shine: true }));
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 0.055 : 0.13; sh[i ? "lineTo" : "moveTo"](Math.cos(a) * q, Math.sin(a) * q); }
+  const star = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1 }), ys = lean0 ? axis(tip) : Math.max(axis(tip), roof(zr) + 0.17); if (lean0) star.rotateX(-lean0[2]); star.translate(0, ys, zr - 0.02); list.push([star, 0xffcf3f]); at.push(0, ys, zr); col.push(1, 0.75, 0.3);
+  add(mergeGeo(list), new THREE.MeshBasicMaterial({ vertexColors: true })).name = "treeLights";
+  const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); pg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  return pg.applyMatrix4(turnTo);
+}
+function treeGlow(body, geo, lampM) {
+  const m = new THREE.PointsMaterial({ map: haloTex(), size: 0.7, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), o = new THREE.Points(geo, m), v = new V3();
+  m.onBeforeCompile = nearer; o.name = "treeGlow"; o.position.y = body.position.y; o.renderOrder = 4; const n = geo.attributes.position.count;
+  o.onBeforeRender = (r, s, cam) => {
+    const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(cam.position), far = s.fog && s.fog.far ? 1 - smooth01((d - s.fog.near) / (s.fog.far - s.fog.near)) : 1, k = Math.min(1, Math.max(0, (lampM.emissiveIntensity - 0.12) / 2)) * far;
+    geo.setDrawRange(0, k > 0.01 ? n : 0); m.color.setScalar(k * 0.85);
+  };
+  return o;
+}
+
 function makeCar(def, label, extraljus = false) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body); body.position.y = def.shape.lift || 0; // a tall car: its body stands higher over the wheels
@@ -4342,6 +4401,12 @@ function makeCar(def, label, extraljus = false) {
     const L = Math.max(1.3, Math.min(1.95, front - rear)), zf = front - Math.max(0, front - rear - L) / 2;
     roofBox({ add, box, black, roof, half: gx(roofY) - 0.02, zs: [zf, zf - L], feet: [Math.min(roofF - 0.12, zf - L * 0.25), Math.max(roofR + 0.12, zf - L * 0.78)], up: ex2.includes("rails") ? 0.13 : 0.1 });
   }
+  let lit = null; // the lights of a Christmas tree on the roof
+  if (ex2.includes("tree") && open) lit = roofTree({ add, roof: () => 0, half: 0.5, zs: [0, -1.95], low: 0, at: [0.68, -0.54, 0.44] });
+  else if (ex2.includes("tree")) { // clear of the same things; without them its top reaches out behind the roof
+    const roof = (z) => profileTop(cab, Math.max(z, roofR)) + (neat ? 0.03 : roofUp), front = ex2.includes("searchlight") ? cab[2][0] - 0.24 : roofF + 0.2, rear = roofR + (/wing/.test(def.extra) ? 0.24 : -0.25), L = Math.max(1.3, Math.min(2.15, front - rear));
+    lit = roofTree({ add, roof, half: gx(roofY) - 0.02, zs: [front, front - L], low: ex2.includes("rails") ? 0.06 : 0.02 });
+  }
   if (ex2.includes("flaps")) for (const k of [-1, 1]) for (const w of [P.wf, P.wr]) box(P.old ? 0.25 : 0.34, P.old ? 0.22 : 0.34, P.old ? 0.015 : 0.03, mat(def.flap != null ? def.flap : 0xc8102e), k * (Wd / 2 - (P.old ? 0.16 : 0.2)), P.old ? 0.19 : 0.2, w - R - (P.old ? 0.07 : 0.12));
   if (ex2.includes("rails") && !kit) for (const k of [-1, 1]) { // rails along the roof in one bow, down to it at both ends
     const zs = [roofF + 0.02, roofF - 0.16, (roofF + roofR) / 2, roofR + 0.22, roofR - 0.02], L = zs.map((z, i) => new V3(k * (gx(roofY) - 0.045), profileTop(cab, z) + [0.015, 0.07, 0.085, 0.07, 0.015][i], z));
@@ -4438,6 +4503,7 @@ function makeCar(def, label, extraljus = false) {
   const meshesOf = (m) => body.children.filter((c) => c.material === m);
   group.userData.beams = { head: meshesOf(lampM), rally: meshesOf(rallyM) };
   if (!def.parked) group.add(lampGlow(body, group.userData.beams.head, meshesOf(tailM), lampM));
+  if (lit) group.add(treeGlow(body, lit, lampM));
   // at night every car on the road drives with its lamps burning; your own are up to render() in main.js
   shell[0].onBeforeRender = () => { if (typeof me === "undefined" || !me || me.lampM !== lampM) lampM.emissiveIntensity = rallyM.emissiveIntensity = T.lamps ? 1 + 2.2 * T.lamps : 0.12; };
   return { group, body, wheels, shell, lamps, brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM, rallyM, grime };
