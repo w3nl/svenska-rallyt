@@ -126,3 +126,21 @@ test("too slow: fewer pixels; when that does not help, all of them back and a lo
   expect(r.capped).toEqual([1, false]); // a screen that shows 30 a second is no slow game
   expect(r.quality).toBe("low"); expect(r.off).toBe(1);
 });
+
+test("time to spare: sharper step by step, back when a step costs pictures, remembered, and a higher automatic quality", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; mode = "race"; Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 2.75 });
+    guessQuality = () => "mid"; SETTINGS.quality = "low"; SETTINGS.autoQuality = true; setPace(1);
+    const at = (fps, secs) => { for (let i = 0; i < fps * secs + 1; i++) paceFps(1 / fps); return +paceScale.toFixed(2); }, out = {};
+    out.first = at(90, 4.1); out.top = at(90, 40); out.pixels = pixelRatio(); out.kept = JSON.parse(localStorage["rallyt-settings"]).sharp; out.again = sharpKept();
+    out.hot = at(50, 2.1); out.cooled = at(90, 30); out.keptHot = SETTINGS.sharp.low; // too much after all: it does not go to and fro
+    delete SETTINGS.sharp; setPace(1); at(90, 4.1); out.dear = at(70, 2.1); out.stays = at(90, 30); // a step that costs pictures
+    SETTINGS.smooth = false; out.off = sharpKept(); SETTINGS.smooth = true;
+    applyQuality = () => {}; setPace(1); at(90, 70); out.higher = pace.higher; mode = "menu"; paceMenu(); out.up = SETTINGS.quality;
+    pace.lower = true; paceMenu(); out.down = SETTINGS.quality; mode = "race"; at(90, 70); mode = "menu"; paceMenu(); out.once = SETTINGS.quality; // not to and fro
+    SETTINGS.lowered = GAME_VERSION - 1; mode = "race"; setPace(1); at(90, 70); mode = "menu"; paceMenu(); out.later = SETTINGS.quality;
+    Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1 }); SETTINGS.quality = "low"; mode = "race"; setPace(1); out.plain = at(60, 40); return out;
+  });
+  expect(r).toMatchObject({ first: 1.25, top: 2, pixels: 2, kept: { low: 2 }, again: 2, hot: 1.7, cooled: 1.7, keptHot: 1.7, dear: 1, stays: 1, off: 1, higher: true, up: "mid", down: "low", once: "low", later: "mid", plain: 1 });
+});

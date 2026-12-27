@@ -1404,6 +1404,7 @@ function render(alpha, real) {
   if (typeof stormVoice === "function" && typeof life !== "undefined") stormVoice(T.storm && (mode === "race" || mode === "watch" || film) ? 1 : 0, life.surfNear || 0);
   countFps(real);
   if (typeof stepSight === "function") stepSight();
+  if (typeof drawNames === "function") drawNames();
   renderer.render(scene, camera);
 }
 

@@ -2,7 +2,7 @@
 // Svenska Rallyt: the 3D scene, the track and its surroundings, the cars, dust and snow.
 
 const V3 = THREE.Vector3;
-const renderer = new THREE.WebGLRenderer({ antialias: SETTINGS.quality !== "low", powerPreference: "high-performance" });
+const renderer = new THREE.WebGLRenderer({ antialias: SETTINGS.quality !== "low" || sharpKept() > 1, powerPreference: "high-performance" });
 // how soft the edge of a shadow is read: 16 places per pixel, or at middle quality 9 (LK_SHADOW in look.js)
 function shadowKind() { renderer.shadowMap.type = fine() ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; }
 renderer.setPixelRatio(pixelRatio());
@@ -2804,18 +2804,6 @@ function taperBox(w, h, L, ft, rt, pinch = 0.9) {
   return g;
 }
 
-function textSprite(text) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 64;
-  const x = c.getContext("2d");
-  x.font = "800 34px Rubik, sans-serif";
-  const w = Math.min(250, x.measureText(text).width + 28);
-  x.fillStyle = "#0b1d33cc"; x.beginPath(); x.roundRect ? x.roundRect(128 - w / 2, 8, w, 48, 14) : x.rect(128 - w / 2, 8, w, 48); x.fill();
-  x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 128, 33);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
-  s.scale.set(6, 1.5, 1); s.position.y = 4;
-  return s;
-}
-
 // ---- car shapes: a side profile extruded across the car's width ----
 // where a horizontal line at height y crosses the outline (front: the largest z, else the smallest)
 function profileZ(pts, y, front) {
@@ -4386,7 +4374,7 @@ function makeCar(def, label, extraljus = false) {
     w.castShadow = true; spin.add(w, rim);
     piv.add(spin); group.add(piv); wheels.push(piv);
   });
-  if (label) group.add(textSprite(label));
+  if (label) group.userData.tag = label; // drawn by names.js
   // mud or snow on the car (grimeCar() in main.js): an overlay on the body and roof that shares their geometry, so
   // it follows the dents
   const grime = shell.map((m) => { const g = new THREE.Mesh(m.geometry, grimeMat()); g.renderOrder = 1; m.add(g); return g; });

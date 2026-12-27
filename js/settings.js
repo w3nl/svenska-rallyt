@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 115;
+const GAME_VERSION = 116;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -55,8 +55,14 @@ const SETTINGS = (() => {
 if (!Object.prototype.hasOwnProperty.call(QUALITY, SETTINGS.quality)) { SETTINGS.autoQuality = true; SETTINGS.quality = guessQuality(); }
 const Q = () => QUALITY[SETTINGS.quality];
 const fine = () => SETTINGS.quality === "high" || SETTINGS.quality === "ultra"; // the full shapes and lacquer
-let paceScale = 1; // how much of its resolution is left when the game is too slow (paceFps())
-const pixelRatio = () => Math.max(0.4, Math.min(devicePixelRatio * Q().over, Q().ratio) * paceScale);
+// how many pixels per CSS pixel a quality starts with, and how many times that a device with time to spare may get
+// (paceFps()): all that the screen shows, but no more than two
+const baseRatio = () => Math.min(devicePixelRatio * Q().over, Q().ratio);
+const sharpest = () => Math.max(1, Math.min(devicePixelRatio, 2) / baseRatio());
+// what this device has shown to keep up with at this quality (SETTINGS.sharp), so a race starts that sharp
+const sharpKept = () => { const k = SETTINGS.smooth && SETTINGS.sharp ? +SETTINGS.sharp[SETTINGS.quality] : 1; return k > 1 ? Math.min(k, sharpest()) : 1; };
+let paceScale = sharpKept(); // the share of baseRatio() that is drawn: less when the game is too slow, more when it is easy
+const pixelRatio = () => Math.max(0.4, baseRatio() * paceScale);
 // the race camera: D metres behind the car, H above it, looking at a point ahead metres in front and up metres up;
 // on a screen held upright it stands further back (port). C in a race goes to the next one.
 const CAMS = {
@@ -157,7 +163,7 @@ function buildSettings() {
   toggle("setMap", "map");
   toggle("setWind", "wind");
   toggle("setFps", "fps", applyFps);
-  toggle("setSmooth", "smooth", () => setPace(1));
+  toggle("setSmooth", "smooth", () => setPace(sharpKept()));
   toggle("setCap60", "cap60");
   toggle("setCalm", "calm", applyCalm);
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
@@ -165,8 +171,8 @@ function buildSettings() {
   document.querySelectorAll("#setQuality button").forEach((b) => (b.onclick = () => {
     const auto = b.dataset.q === "auto", was = SETTINGS.quality;
     if (auto ? SETTINGS.autoQuality : !SETTINGS.autoQuality && was === b.dataset.q) return;
-    SETTINGS.autoQuality = auto; SETTINGS.quality = auto ? guessQuality() : b.dataset.q; saveSettings(); paceScale = 1;
-    if (SETTINGS.quality !== was) applyQuality(true); else setPace(1); refreshSettings("q:" + b.dataset.q);
+    SETTINGS.autoQuality = auto; SETTINGS.quality = auto ? guessQuality() : b.dataset.q; delete SETTINGS.lowered; saveSettings(); paceScale = sharpKept();
+    if (SETTINGS.quality !== was) applyQuality(true); setPace(sharpKept()); refreshSettings("q:" + b.dataset.q);
   }));
   document.querySelectorAll("#setCamera button").forEach((b) => (b.onclick = () => { SETTINGS.camera = b.dataset.cam; saveSettings(); refreshSettings("c:" + b.dataset.cam); }));
   document.querySelectorAll("#setDamage button").forEach((b) => (b.onclick = () => { SETTINGS.damage = b.dataset.dmg; saveSettings(); refreshSettings("d:" + b.dataset.dmg); }));
@@ -219,17 +225,24 @@ function applyQuality(rebuild) {
 }
 
 // Keeping it smooth (SETTINGS.smooth): when the frames come too slowly the picture is drawn with fewer pixels, and with
-// more again when there is time to spare. When fewer pixels do not help, it is not the pixels: then it goes back to all
+// more again when there is time to spare: up to sharpest(), a step at a time, and a step back when a step costs pictures.
+// What a device keeps up with is remembered. When even the sharpest is easy, the automatic quality goes up in the menu. When fewer pixels do not help, it is not the pixels: then it goes back to all
 // of them, and with the automatic quality the next menu takes a step down. A screen that shows 30 a second (a phone
 // saving its battery) looks the same as a slow game, but nothing helps there: it is left alone.
-const pace = { n: 0, time: 0, good: 0, before: 0, from: 1, top: 1, off: false, lower: false };
-function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0 }); if (k === 1) Object.assign(pace, { top: 1, off: false, lower: false }); applyPixels(); }
+const pace = { n: 0, time: 0, good: 0, before: 0, up: 0, from: 1, top: Infinity, off: false, lower: false, higher: false };
+function keepSharp() { SETTINGS.sharp = Object.assign({}, SETTINGS.sharp, { [SETTINGS.quality]: Math.max(1, paceScale) }); saveSettings(); }
+function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0, up: 0 }); if (k >= 1) Object.assign(pace, { top: Infinity, off: false, lower: false, higher: false }); applyPixels(); }
 function applyPixels() { if (Math.abs(renderer.getPixelRatio() - pixelRatio()) > 0.01) renderer.setPixelRatio(pixelRatio()); }
 function paceFps(real) {
   if (!SETTINGS.smooth || pace.off || real > 1 || document.hidden || (mode !== "race" && mode !== "watch")) { pace.n = pace.time = 0; return; }
   pace.n++; pace.time += real;
   if (pace.time < 2) return;
   const fps = pace.n / pace.time; pace.n = pace.time = 0;
+  if (pace.up) { // did the last step up cost pictures? Then that is too much for this device
+    const cost = fps < pace.up * 0.95; pace.up = 0;
+    if (cost) { paceScale = pace.top = pace.from; pace.good = 0; applyPixels(); keepSharp(); return; }
+    keepSharp();
+  }
   if (pace.before) { // did the last step down help?
     const helped = fps > pace.before * 1.08; pace.before = 0;
     if (!helped && fps < 54) { const capped = fps > 28 && fps < 31.5; paceScale = pace.from; pace.off = true; pace.lower = !capped && fps < 45; applyPixels(); return; }
@@ -237,16 +250,27 @@ function paceFps(real) {
   if (fps < 45 && paceScale > 0.5 || fps < 54 && paceScale > 0.7) { // (just short of 60: a little less sharp)
     pace.before = fps; pace.from = paceScale; pace.top = Math.min(pace.top, paceScale); pace.good = 0;
     paceScale = Math.max(0.5, paceScale * (fps < 28 ? 0.7 : 0.85)); applyPixels();
+    if (pace.from > 1) { pace.top = Math.max(1, paceScale); keepSharp(); } // that sharp was too much after all
   } else if (fps < 35) { pace.lower = true; pace.good = 0; }
-  else if (fps > 57 && paceScale < pace.top - 0.05) { if (++pace.good >= 4) { pace.good = 0; paceScale = Math.min(pace.top - 0.05, paceScale + 0.1); applyPixels(); } }
+  else if (fps > 57 && pace.top > 1 && paceScale >= 1) { // nothing wrong so far: is there room for more?
+    if (++pace.good < 2) return;
+    if (paceScale < Math.min(pace.top, sharpest()) - 0.01) { pace.good = 0; pace.up = fps; pace.from = paceScale; paceScale = Math.min(pace.top, sharpest(), paceScale + 0.25); applyPixels(); }
+    else if (pace.top === Infinity && pace.good >= 10) pace.higher = true; // 20 seconds at its sharpest, and still easy
+  } else if (fps > 57 && paceScale < pace.top - 0.05) { if (++pace.good >= 4) { pace.good = 0; paceScale = Math.min(pace.top - 0.05, paceScale + 0.1); applyPixels(); } }
   else pace.good = 0;
 }
-// back in the menu: a step down that the automatic quality needs
+// back in the menu: a step that the automatic quality needs. After a step down it only tries a step up again in a later
+// version of the game, which may be quicker, so it never goes to and fro
 function paceMenu() {
-  if (!pace.lower || !SETTINGS.autoQuality) return;
+  if (!SETTINGS.autoQuality || !pace.lower && !pace.higher) return;
+  if (!pace.lower) {
+    const all = Object.keys(QUALITY), i = all.indexOf(SETTINGS.quality); pace.higher = false;
+    if (SETTINGS.lowered === GAME_VERSION || i >= all.indexOf(guessQuality())) return;
+    SETTINGS.quality = all[i + 1]; saveSettings(); setPace(sharpKept()); applyQuality(true); return;
+  }
   const steps = Object.keys(QUALITY), i = steps.indexOf(SETTINGS.quality); pace.lower = false;
   if (i < 1) return;
-  SETTINGS.quality = steps[i - 1]; saveSettings(); paceScale = 1; Object.assign(pace, { top: 1, off: false, before: 0, good: 0 });
+  SETTINGS.quality = steps[i - 1]; SETTINGS.lowered = GAME_VERSION; saveSettings(); setPace(sharpKept());
   applyQuality(true);
 }
 
