@@ -39,10 +39,10 @@ test.beforeEach(async ({ page }) => {
 test("the relay page lists the game's relays and tells working, refusing, silent and unreachable relays apart", async ({ page }) => {
   await page.goto("/relays.html?lang=nl");
   await expect(page.locator("h1")).toHaveText("Relays testen");
-  // the game's own list, read from js/net.js, with two well-known relays to compare
+  // the game's own list, read from js/net.js, with a well-known relay to compare
   const list = await page.locator("#list").inputValue();
   expect(list.split("\n")).toContain("relay.primal.net");
-  expect(list.split("\n")).toContain("relay.damus.io");
+  expect(list.split("\n")).toContain("nos.lol");
   await page.locator("#list").fill("good.test\nrefuse.test\nmute.test\ndead.test");
   await page.click("#go");
   await expect(page.locator("#summary")).toContainText("1 van de 4 relays werken", { timeout: 20000 });

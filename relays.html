@@ -48,7 +48,7 @@
 // the room. A relay works when it lets the message through from the one to the other. The game's
 // own list (RELAYS) is read from js/net.js, so this page always tests what the game uses.
 const SECP_URL = "https://cdn.jsdelivr.net/npm/@noble/secp256k1@1.7.1/+esm";
-const APP = "nl.w3nl.svenska-rallyt", WAIT = 8000, EXTRA = ["relay.damus.io", "nos.lol"];
+const APP = "nl.w3nl.svenska-rallyt", WAIT = 8000, EXTRA = ["nos.lol"];
 const S = {
   title: { nl: "Relays testen", en: "Test the relays", sv: "Testa reläerna" },
   intro: { nl: "Spelers in een kamer vinden elkaar via publieke Nostr-relays; daarna gaat het spel rechtstreeks van browser naar browser. Deze pagina test welke relays dat vinden nu echt doorlaten, vanuit jouw browser en netwerk.",
