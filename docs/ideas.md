@@ -54,9 +54,9 @@ And for the levels there are:
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
 - **More places to play**: itch.io first (a zip of the built site, and people find games there), then a Chrome and Firefox extension. *(from Timmy)*
 
-### Learned from Turbolag
+### Cars, weather and ways to play
 
-[Turbolag](https://turbolag.se/) (looked at in December 2026) is a free racing game with twenty cars from Trollhättan in four Swedish towns, for Windows, Mac and Linux. Its code is not public, so this comes from its site and pictures. It is built in Unreal Engine and a download of 1.2 GB; ours is some 8 MB, plays in the browser and on a phone, and has the longer stages, the story and racing together. So we learn from its details and its ways to play, not from its engine. In the order we would build them:
+In the order we would build them:
 
 1. **Text on the number plates** *(built, version 117)*: a word of your own (garage, *Looks*), an opponent's name, else a number each car has from itself.
 2. **Bad weather by choice**: every track in good or bad weather (rain, storm, fog, sleet). We have rain, fog, wind and snow, but fixed per level: a button beside the difficulty would nearly double the tracks. Wet roads and puddles belong to it. In a room it is part of the start, for everyone the same.
