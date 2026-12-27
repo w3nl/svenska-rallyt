@@ -111,8 +111,8 @@
   "secs": 6,
   "cam": "crane",
   "cars": [
-   "Hermelin",
-   "Falk"
+   "Duvhök",
+   "Vessla"
   ],
   "cap": "story10",
   "title": true
@@ -124,8 +124,8 @@
   "secs": 4.8,
   "cam": "front",
   "cars": [
-   "Falk",
-   "Järv"
+   "Vessla",
+   "Duvhök"
   ],
   "cap": "outro1",
   "vars": {
@@ -141,8 +141,8 @@
   "secs": 4.8,
   "cam": "drone",
   "cars": [
-   "Järv",
-   "Falk"
+   "Duvhök",
+   "Vessla"
   ],
   "cap": "outro2"
  },
@@ -168,7 +168,7 @@
    2.4
   ],
   "cars": [
-   "Falk"
+   "Vessla"
   ],
   "cap": "outro3",
   "vars": {
@@ -179,8 +179,8 @@
   "after": {
    "won": 0,
    "cars": [
-    "Falk",
-    "Järv"
+    "Vessla",
+    "Duvhök"
    ],
    "act": "flag"
   }
@@ -192,8 +192,8 @@
   "secs": 4.8,
   "cam": "front",
   "cars": [
-   "Järv",
-   "Falk"
+   "Duvhök",
+   "Vessla"
   ],
   "cap": "outro1",
   "vars": {
@@ -224,7 +224,7 @@
    2.4
   ],
   "cars": [
-   "Järv"
+   "Duvhök"
   ],
   "cap": "outro3",
   "vars": {
@@ -235,8 +235,8 @@
   "after": {
    "won": 1,
    "cars": [
-    "Falk",
-    "Järv"
+    "Vessla",
+    "Duvhök"
    ],
    "act": "flag"
   }

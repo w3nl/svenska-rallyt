@@ -1098,6 +1098,15 @@ function rimGeo(R, w, spokes, col, dark, style, fill = 0.66) {
       s.computeVertexNormals(); s.translate(h * up, r * (0.48 + from / 2), 0); s.rotateX(i * Math.PI * 2 / n); list.push([s, c]);
     }
     lathe([[r * 0.88, h * 0.6], [r * 0.95, h * 0.94], [r * 1.0, h * 0.9]], col); lathe([[0.001, h * 0.95], [r * 0.2, h * 0.92], [r * 0.29, h * 0.7], [r * 0.29, h * 0.4]], col);
+  } else if (style === "turbine") {
+    // ten slim blades, wider and turned a little towards the rim, like a turbine's
+    lathe([[0.001, h * 0.05], [r * 0.9, h * 0.05]], dark);
+    for (let i = 0; i < 10; i++) {
+      const s = roundBox(0.05, r * 0.94, r * 0.26, 0.016), q = s.attributes.position;
+      for (let j = 0; j < q.count; j++) { const k = q.getY(j) / (r * 0.94) + 0.5; q.setZ(j, q.getZ(j) * (0.42 + 0.95 * k * (1.25 - 0.45 * k)) + (k - 0.3) * r * 0.13); }
+      s.computeVertexNormals(); s.translate(h * 0.66, r * 0.48, 0); s.rotateX(i * Math.PI / 5); list.push([s, col]);
+    }
+    lathe([[r * 0.88, h * 0.6], [r * 0.95, h * 0.94], [r * 1.0, h * 0.9]], col); lathe([[0.001, h * 0.95], [r * 0.17, h * 0.92], [r * 0.23, h * 0.7], [r * 0.23, h * 0.4]], col);
   } else if (style === "slots") {
     // a flat face with a ring of narrow slots
     lathe([[0.001, h * 0.96], [r * 0.3, h * 0.92], [r * 0.4, h * 0.72], [r * 0.93, h * 0.68]], col);

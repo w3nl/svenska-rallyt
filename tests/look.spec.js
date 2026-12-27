@@ -173,9 +173,9 @@ test("a modern car's lamps and openings lie on its skin, the same on both sides;
   expect(r.every((c) => c.lamps >= 2)).toBe(true);
   // the estates with three openings in the nose: two projectors a side, and every part of the car a sound shape
   const trio = await page.evaluate(() => CARS.filter((d) => d.shape.grille === "trio").map((def) => { const car = makeCar(def); let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; }); return [def.name, car.group.userData.beams.head.length, ok]; }));
-  expect(trio).toEqual([["Säl", 4, true], ["Järv", 4, true], ["Rödhake", 4, true], ["Hermelin", 4, true]]);
+  expect(trio).toEqual([["Järv", 4, true], ["Säl", 4, true], ["Hermelin", 4, true], ["Rödhake", 4, true]]);
   // no headlight runs back as far as the wheel arch
-  const back = await page.evaluate(() => CARS.filter((d) => ["trio", "broad", "c30"].includes(d.shape.lamps)).map((def) => { const car = makeCar(def), rims = carParts.get(def.name + "|lampRim"), z = []; car.group.traverse((m) => { if (m.isMesh && rims.includes(m.geometry)) z.push(new THREE.Box3().setFromObject(m).min.z); }); return [def.name, z.length, +(Math.min(...z) - def.shape.wf - def.shape.r).toFixed(3)]; }));
+  const back = await page.evaluate(() => CARS.filter((d) => ["trio", "broad", "c30", "sweep", "slant"].includes(d.shape.lamps)).map((def) => { const car = makeCar(def), rims = carParts.get(def.name + "|lampRim"), z = []; car.group.traverse((m) => { if (m.isMesh && rims.includes(m.geometry)) z.push(new THREE.Box3().setFromObject(m).min.z); }); return [def.name, z.length, +(Math.min(...z) - def.shape.wf - def.shape.r).toFixed(3)]; }));
   expect(back.length).toBeGreaterThan(4); for (const b of back) { expect(b[1], b[0]).toBeGreaterThan(0); expect(b[2], b[0]).toBeGreaterThan(0.04); }
   const seal = await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); return [C.gears.length, C.kmh, ENGINES[C.engine].turbo, ENGINES[C.engine].cyl]; });
   expect(seal).toEqual([6, 240, true, 4]);
@@ -194,7 +194,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"].sort());
+  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare", "Duvhök", "Utter", "Vessla", "Ejder"].sort());
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
 });
 
@@ -212,8 +212,40 @@ test("tail lights that climb beside the rear window lie in one smooth curve, who
     const c = car.shell[0].geometry.attributes.color, p = car.shell[0].geometry.attributes.position;
     return { name: def.name, rough: rough / area[0], seams, area, even: Math.abs(area[0] - area[1]) < 1e-3, clad: def.shape.clad !== 2 || (!!c && c.count === p.count && new Set(Array.from(c.array, (q) => q.toFixed(1))).size > 1) };
   }));
-  expect(r.map((c) => c.name).sort()).toEqual(["Falk", "Grönfink", "Järv", "Gulsparv", "Säl", "Svan", "Bäver", "Hermelin"].sort());
+  expect(r.map((c) => c.name).sort()).toEqual(["Falk", "Grönfink", "Järv", "Gulsparv", "Säl", "Svan", "Bäver", "Hermelin", "Ejder"].sort());
   for (const c of r) { expect(c, c.name).toMatchObject({ even: true, clad: true, seams: 0 }); expect(c.rough, c.name).toBeLessThan(0.01); expect(c.area[0], c.name).toBeGreaterThan(0.02); }
+});
+
+test("the last big saloon: long, black front pillars, a bar of light from lamp to lamp, a V6 and four driven wheels", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Duvhök"), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const red = car.body.children.filter((m) => m.material === car.tailM).map((m) => new THREE.Box3().setFromObject(m)), bar = red.find((b) => b.min.x < -0.3 && b.max.x > 0.3), lamps = red.filter((b) => b.max.y > 0.9 && b.max.z - b.min.z > 0.15);
+    // from the front quarter onto the pillar beside the windscreen: black, not the car's paint
+    const [z1, y1] = def.shape.cab[0], [z2, y2] = def.shape.cab[1], ray = new THREE.Raycaster(new THREE.Vector3(3, (y1 + y2) / 2, (z1 + z2) / 2 - 0.06), new THREE.Vector3(-1, 0, 0)), hit = ray.intersectObjects(car.body.children, false)[0];
+    return { longest: CARS.every((c) => c.len <= def.len), bar: !!bar && lamps.length === 2 && lamps.every((b) => (b.min.x > 0 ? b.min.x < bar.max.x : b.max.x > bar.min.x)), pillar: hit.object.material.color.getHex() !== def.col, e: [ENGINES[def.engine].cyl, ENGINES[def.engine].turbo, def.awd, def.gears.length], town: townOf("Duvhök") };
+  });
+  expect(r).toEqual({ longest: true, bar: true, pillar: true, e: [6, true, true, 6], town: "trollhattan" });
+  // its estate sister: the same nose, no bar of red light but a window of its own behind the rear doors, which you can see through
+  const est = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Utter"), big = CARS.find((c) => c.name === "Duvhök"), out = {};
+    const paint = (d, z, y) => { const car = makeCar(d); car.group.updateMatrixWorld(true); const hit = new THREE.Raycaster(new THREE.Vector3(3, y, z), new THREE.Vector3(-1, 0, 0)).intersectObjects(car.body.children, false)[0]; return !hit.object.material.transparent; };
+    out.panes = [[def, 0, 1.25], [def, -0.8, 1.25], [def, -1.75, 1.25], [big, 0, 1.25], [big, -0.8, 1.25]].map(([d, z, y]) => paint(d, z, y)); out.pillar = paint(def, -1.43, 1.22);
+    const car = makeCar(def); car.group.updateMatrixWorld(true); out.bar = car.body.children.filter((m) => m.material === car.tailM).some((m) => { const b = new THREE.Box3().setFromObject(m); return b.min.x < -0.3 && b.max.x > 0.3 && b.max.y < 1.1; });
+    return { ...out, same: def.shape.grille === big.shape.grille && def.shape.lamps === big.shape.lamps, town: townOf("Utter") };
+  });
+  expect(est).toEqual({ panes: [false, false, false, false, false], pillar: true, bar: false, same: true, town: "trollhattan" });
+});
+
+test("their rivals from the other town: a red saloon with a straight six and its blue estate sister, one nose, each its own tail", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => ["Vessla", "Ejder"].map((n) => {
+    const def = CARS.find((c) => c.name === n), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const body = new THREE.Box3().setFromObject(car.shell[0]), red = car.body.children.filter((m) => m.material === car.tailM).map((m) => new THREE.Box3().setFromObject(m));
+    return { n, town: townOf(n), nose: def.shape.lamps + " " + def.shape.grille, cyl: ENGINES[def.engine].cyl, turbo: ENGINES[def.engine].turbo, awd: !!def.awd, top: +Math.max(...red.filter((b) => b.min.x > 0.3).map((b) => b.max.y)).toFixed(1), on: red.every((b) => b.min.z > body.min.z - 0.06), text: ["nl", "en", "sv"].every((l) => STR["eng_" + def.engine][l] && def.desc[l]) };
+  }));
+  const both = { town: "goteborg", nose: "slant broad", turbo: true, on: true, text: true };
+  expect(r).toEqual([{ ...both, n: "Vessla", cyl: 6, awd: true, top: 1 }, { ...both, n: "Ejder", cyl: 4, awd: false, top: 1.3 }]);
 });
 
 test("the cream estate has straight sides: no shoulder under the windows, and tail lights of one width up its rear corners", async ({ page }) => {

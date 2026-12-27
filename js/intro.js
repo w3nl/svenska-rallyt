@@ -19,8 +19,8 @@
 // Between two levels a photo of the next shot's first picture (shotPic()) fades in over the end of the shot, the level is built under it a
 // few milliseconds per picture (introLoads()), and the photo fades into the film again: it never stands still on black.
 const HOME_CARS = {
-  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin", "Groda"],
-  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver", "Igelkott", "Grävling", "Vildsvin"]
+  trollhattan: ["Lodjur", "Mård", "Hjort", "Varg", "Tjäder", "Svala", "Järv", "Björn", "Säl", "Rödhake", "Hermelin", "Groda", "Duvhök", "Utter"],
+  goteborg: ["Uggla", "Räv", "Älg", "Örn", "Svan", "Gulsparv", "Falk", "Grönfink", "Bäver", "Igelkott", "Grävling", "Vildsvin", "Vessla", "Ejder"]
 };
 const AWAY_CARS = ["Kungsfiskare", "Hare"]; // built in a town that is no level, or abroad: never filmed in the two above
 const INTRO_SHOTS = [
@@ -32,8 +32,8 @@ const INTRO_SHOTS = [
   { pic: "coffee", lv: "osterlen", at: "feud", secs: 4.4, cam: "still", from: [12, -5, 2.6], to: [9, 2, 1.9], eye: [0, 0, 1.1], cars: ["Vildsvin"], cap: "story7" },
   { pic: "tunnel", lv: "hogakusten", at: "tunnel", lead: 3, secs: 4.2, cam: "portal", cars: ["Svan", "Björn"], cap: "story6" },
   { pic: "jump", lv: "arjeplog", at: "jump", lead: 1.6, secs: 4.2, cam: "side", camAt: 0.56, camOff: 7, camUp: 2, cars: ["Bäver", "Järv"], cap: "story8" },
-  { lv: "arjeplog", at: "feud", secs: 4.8, cam: "still", from: [9, -5, 1.7], to: [11, 3, 2.6], eye: [0, 0, 1], cars: ["Falk"], cap: "story9" },
-  { pic: "title", lv: "riksgransen", at: 0.522, secs: 6, cam: "crane", cars: ["Hermelin", "Falk"], cap: "story10", title: true }
+  { lv: "arjeplog", at: "feud", secs: 4.8, cam: "still", from: [9, -5, 1.7], to: [11, 3, 2.6], eye: [0, 0, 1], cars: ["Grönfink"], cap: "story9" },
+  { pic: "title", lv: "riksgransen", at: 0.522, secs: 6, cam: "crane", cars: ["Duvhök", "Vessla"], cap: "story10", title: true }
 ];
 // The outro, after the neighbours' rally (cup.js), as it really ended: `won` is the town that was right, `you` the one you
 // drove for, `cars` the last cars by town. Together home from the end of the road, a flag that comes down, and the next

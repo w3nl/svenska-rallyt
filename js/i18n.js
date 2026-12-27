@@ -131,6 +131,7 @@ const STR = {
   eng_i4t: { nl: "4-cilinder turbo", en: "four-cylinder turbo", sv: "fyrcylindrig turbo" },
   eng_i5: { nl: "2,4 5-cilinder", en: "2.4 five-cylinder", sv: "2,4 femcylindrig" },
   eng_i5t: { nl: "5-cilinder turbo", en: "five-cylinder turbo", sv: "femcylindrig turbo" },
+  eng_i6t: { nl: "6-cilinder turbo", en: "straight-six turbo", sv: "rak sexa med turbo" },
   eng_v6t: { nl: "V6 turbo", en: "V6 turbo", sv: "V6 turbo" },
   eng_v8t: { nl: "V8 biturbo", en: "V8 twin-turbo", sv: "V8 biturbo" },
   awd: { nl: "vierwielaandrijving", en: "four-wheel drive", sv: "fyrhjulsdrift" },
