@@ -46,16 +46,28 @@ function duelTable() {
   const car = (n) => { const c = CARS.find((q) => q.name === n); return [`*${n}*`, c.year, `${c.kmh} km/h`, `${c.t100.toFixed(1)} s`]; };
   const place = (k) => `[${LEVELS[k].name}](maps/${k}.webp)`;
   const rows = CUPS.duel.stages.map((k, i) => [i + 1, i === 1 ? `${place("goteborg")} or ${place("trollhattan")}` : place(k), ...car(G.cars[i]), ...car(A.cars[i])]);
+  // a picture per stage with both cars in it (`npm run scenes -- rally`)
+  const year = (n) => `*${n}* (${CARS.find((q) => q.name === n).year})`;
+  const pics = CUPS.duel.stages.flatMap((k, i) => (i === 1 ? ["goteborg", "trollhattan"] : [k]).map((l) => {
+    if (!fs.existsSync(path.join(ROOT, `docs/rally/${l}.webp`))) throw new Error(`no picture docs/rally/${l}.webp: run npm run scenes -- rally ${l}`);
+    return `### ${i + 1}. ${LEVELS[l].name}\n\n${LEVELS[l].desc.en}. ${G.name}: ${year(G.cars[i])}; ${A.name}: ${year(A.cars[i])}.\n\n![${G.cars[i]} and ${A.cars[i]} in ${LEVELS[l].name}](rally/${l}.webp)\n`;
+  }));
   return `# The neighbours' rally
 
 The championship between the two neighbours: ${G.name} from Göteborg against ${A.name} from Trollhättan. You pick a town and
 drive as its neighbour; the other one and four more opponents race against you. On every stage both have a newer car
 of their own town. The second stage is in the town you drive for.
 
-This table is made from the game's own data by \`npm run levels\` (\`tools/levels.js\`): do not edit it by hand.
+This page is made from the game's own data by \`npm run levels\` (\`tools/levels.js\`): do not edit it by hand.
 
 ${[line(["Stage", "Level", `${G.name} (Göteborg)`, "Year", "Top speed", "0-100", `${A.name} (Trollhättan)`, "Year", "Top speed", "0-100"]), line(["---:", "---", "---", "---:", "---:", "---:", "---", "---:", "---:", "---:"]), ...rows.map(line)].join("\n")}
-`;
+
+## Stage by stage
+
+On the left the car of ${G.name}, on the right that of ${A.name}. The pictures are made in the game itself by
+\`npm run scenes -- rally\`: make them again after a change to these cars or levels.
+
+${pics.join("\n")}`;
 }
 
 module.exports = { levelsTable, OUT, duelTable, DUEL_OUT };

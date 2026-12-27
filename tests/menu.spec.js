@@ -6,12 +6,12 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
-  await page.evaluate(() => setCar(CARS.findIndex((c) => c.name === "Älg")));
+  await page.evaluate(() => setCar(CARS.findIndex((c) => c.name === "Vildsvin")));
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#cName")).toHaveText("Varg");
   await expect(page.locator("#spec")).toHaveText("1990 · 220 km/h · 0-100 in 8.7 s · four-cylinder turbo · 5-speed · Trollhättan");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#cName")).toHaveText("Älg");
+  await expect(page.locator("#cName")).toHaveText("Vildsvin");
   await page.keyboard.press("ArrowDown");
   expect(await page.evaluate(() => level)).toBe("goteborg");
   await expect(page.locator("#lName")).toHaveText("Göteborg");

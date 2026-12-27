@@ -1053,6 +1053,7 @@ const ENGINES = {
   i4t: { cyl: 4, lope: 0.15, smooth: 0.6, turbo: true, idle: 850, red: 6200 },
   i5: { cyl: 5, lope: 0.55, smooth: 0.5, turbo: false, idle: 750, red: 6500 },
   i5t: { cyl: 5, lope: 0.55, smooth: 0.5, turbo: true, idle: 750, red: 6500 },
+  i6: { cyl: 6, lope: 0.1, smooth: 0.9, turbo: false, idle: 700, red: 6000 }, // a straight six
   i6t: { cyl: 6, lope: 0.1, smooth: 0.9, turbo: true, idle: 700, red: 6500 },
   v6t: { cyl: 6, lope: 0.25, smooth: 0.8, turbo: true, idle: 750, red: 6500 },
   v8t: { cyl: 8, lope: 0.5, smooth: 0.8, turbo: true, idle: 850, red: 7500 }

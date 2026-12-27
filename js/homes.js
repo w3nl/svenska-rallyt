@@ -35,7 +35,7 @@ function inYard(h, x, z) {
 
 // How often a car that is not an everyday one stands on a drive, next to 1 for those that are not named here: sports cars,
 // open ones and very old ones are a rare sight (and then one of its kind on a level), a supercar never stands in the woods.
-const HOME_RARE = { Kungsfiskare: 0, Falk: 0.15, Mård: 0.15, Räv: 0.15, Groda: 0.15, Igelkott: 0.15, Grävling: 0.15, Tjäder: 0.2, Svala: 0.2, Rödhake: 0.2, Hjort: 0.25, Örn: 0.25, Järv: 0.25, Duvhök: 0.25, Utter: 0.15, Vessla: 0.25 };
+const HOME_RARE = { Kungsfiskare: 0, Falk: 0.15, Mård: 0.15, Räv: 0.15, Groda: 0.15, Igelkott: 0.15, Grävling: 0.15, Tjäder: 0.2, Svala: 0.2, Rödhake: 0.2, Hjort: 0.25, Örn: 0.25, Järv: 0.25, Duvhök: 0.25, Utter: 0.15, Vessla: 0.25, Fasan: 0.2 };
 const homeShare = (d) => (d.name in HOME_RARE ? HOME_RARE[d.name] : 1);
 // Which of our cars are parked on this level, two everyday ones first: other ones on every level (in a car town those built there), and no open one
 // but on a summer's day. By the level's seed alone, so everyone in a room bumps into the same car.

@@ -7,19 +7,20 @@
 // service. Between the stages a picture and a few lines tell the story, and at the end one of the two is right.
 
 // stages: in the order of the journey (TOUR in data.js). old: the stages before there were more of them, each of which is
-// still a stage today; a run that began with those drives them to its end, and one that stored no stages has this order
+// still a stage today, a list for every time there came more, the first one first; a run that began with one of those
+// drives it to its end, and one that stored no stages has the first
 const CUPS = {
   duel: { icon: "🏡", // the second in the town you drive for
-    stages: ["smaland", "goteborg", "gotakanal", "osterlen", "faro", "falun", "hogakusten", "arjeplog", "haparanda", "riksgransen"],
-    old: ["smaland", "goteborg", "osterlen", "hogakusten", "arjeplog", "riksgransen"] },
-  winter: { icon: "❄️", stages: ["stockholm", "torsby", "arjeplog", "haparanda", "kiruna"], old: ["torsby", "kiruna", "arjeplog"] },
-  coast: { icon: "🌊", stages: ["goteborg", "bohuslan", "oland", "faro", "roslagen"], old: ["bohuslan", "goteborg", "oland", "roslagen"] },
-  mountain: { icon: "⛰️", stages: ["jamtland", "tannforsen", "stekenjokk", "abisko"], old: ["jamtland", "stekenjokk", "tannforsen"] }
+    stages: ["smaland", "goteborg", "gotakanal", "granna", "osterlen", "faro", "stockholm", "falun", "hogakusten", "arjeplog", "haparanda", "riksgransen"],
+    old: [["smaland", "goteborg", "osterlen", "hogakusten", "arjeplog", "riksgransen"], ["smaland", "goteborg", "gotakanal", "osterlen", "faro", "falun", "hogakusten", "arjeplog", "haparanda", "riksgransen"]] },
+  winter: { icon: "❄️", stages: ["stockholm", "torsby", "arjeplog", "haparanda", "kiruna"], old: [["torsby", "kiruna", "arjeplog"]] },
+  coast: { icon: "🌊", stages: ["goteborg", "bohuslan", "oland", "faro", "roslagen"], old: [["bohuslan", "goteborg", "oland", "roslagen"]] },
+  mountain: { icon: "⛰️", stages: ["jamtland", "tannforsen", "stekenjokk", "abisko"], old: [["jamtland", "stekenjokk", "tannforsen"]] }
 };
 // the two neighbours by town (names of DRIVERS in rivals.js, both stubborn) and their cars, one a stage, ever newer
 const DUEL = {
-  goteborg: { name: "Gustav", cars: ["Igelkott", "Uggla", "Räv", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Vessla"] },
-  trollhattan: { name: "Arvid", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Svala", "Björn", "Säl", "Duvhök"] }
+  goteborg: { name: "Gustav", cars: ["Igelkott", "Uggla", "Räv", "Fasan", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Ejder", "Vessla"] },
+  trollhattan: { name: "Arvid", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Fiskgjuse", "Svala", "Björn", "Järv", "Säl", "Duvhök"] }
 };
 const DUEL_EDGE = 1.03; // how well the other neighbour drives: a little better than most (pickRivals())
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];
@@ -64,9 +65,9 @@ function cupRun(r) {
   if (!Array.isArray(r.foes) || r.foes.length !== CUP_FOES || !r.foes.every(fine)) return null;
   const all = cupIds().sort().join(), whole = (d) => Array.isArray(d) && d.slice().sort().join() === all;
   if (r.key === "duel" ? !own(DUEL, r.town) || r.foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
-  const now0 = cupRoad(r.key, r.town), old = cupRoad(r.key, r.town, "old"), stages = r.stages === undefined ? old : r.stages;
+  const roads = [CUPS[r.key].stages, ...CUPS[r.key].old].map((road) => cupRoad(r.key, r.town, road)), stages = r.stages === undefined ? roads[1] : r.stages;
   const same = (road) => stages.slice().sort().join() === road.slice().sort().join();
-  if (!Array.isArray(stages) || !(same(now0) || same(old))) return null;
+  if (!Array.isArray(stages) || !roads.some(same)) return null;
   if (!Array.isArray(r.done) || r.done.length > stages.length || !r.done.every(whole)) return null;
   const d = r.dmg || {}, tyre = Array.isArray(d.tyre) ? d.tyre : [];
   const dent = (x) => x && [x.lx, x.lz, x.nx, x.nz, x.d].every(Number.isFinite);
@@ -81,7 +82,7 @@ function cupRun(r) {
 // outside. A run that another tab ended or replaced meanwhile is left alone.
 function cupChange(id, f) { changeGarage((g) => { if (g.cup.run && g.cup.run.id === id) f(g.cup.run, g); }); walletInfo(); }
 function cupIds() { return ["me"].concat(Array.from({ length: CUP_FOES }, (_, i) => "rival" + i)); }
-function cupRoad(key, town, list = "stages") { return CUPS[key][list].map((s, i) => (town && i === 1 ? town : s)); }
+function cupRoad(key, town, list = CUPS[key].stages) { return list.map((s, i) => (town && i === 1 ? town : s)); }
 function cupOver(run) { return run.done.length >= run.stages.length; }
 // the stage that comes now; after the last one that one
 function cupK(run) { return Math.min(run.done.length, run.stages.length - 1); }
