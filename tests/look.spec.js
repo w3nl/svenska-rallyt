@@ -194,7 +194,7 @@ test("the cars drawn after photos have a real cabin and bumpers that dent with t
     dentCar(car, [], null, true);
     return { name: def.name, open: !hit || hit.point.y < belt - 0.2, out: front > b.max.z + 0.02 && rear < b.min.z - 0.02, kit: !!def.shape.kit, fits: Math.abs(front - def.len / 2) < 0.1 && Math.abs(rear + def.len / 2) < 0.1, dented, bent: bent <= front, whole: same(), finite };
   }));
-  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare", "Duvhök", "Utter", "Vessla", "Ejder"].sort());
+  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Mård", "Falk", "Grönfink", "Örn", "Uggla", "Järv", "Björn", "Gulsparv", "Hjort", "Svala", "Säl", "Tjäder", "Rödhake", "Svan", "Bäver", "Hermelin", "Kungsfiskare", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare", "Duvhök", "Utter", "Vessla", "Ejder", "Fasan", "Fiskgjuse"].sort());
   for (const c of r) expect(c, c.name).toMatchObject({ open: true, dented: true, bent: true, whole: true, finite: true, ...(c.kit ? { out: true, fits: true } : {}) }); // (those with `cabin` have one without a kit)
 });
 
@@ -246,6 +246,18 @@ test("their rivals from the other town: a red saloon with a straight six and its
   }));
   const both = { town: "goteborg", nose: "slant broad", turbo: true, on: true, text: true };
   expect(r).toEqual([{ ...both, n: "Vessla", cyl: 6, awd: true, top: 1 }, { ...both, n: "Ejder", cyl: 4, awd: false, top: 1.3 }]);
+});
+
+test("two big classics: the copper saloon with a tall grille and a straight six, and the midnight blue five-door with a band of light and a wing", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => ["Fasan", "Fiskgjuse"].map((n) => {
+    const def = CARS.find((c) => c.name === n), car = makeCar(def); car.group.updateMatrixWorld(true);
+    const box = (m) => new THREE.Box3().setFromObject(m), body = box(car.shell[0]), of = (m) => car.body.children.filter((q) => q.material === m).map(box), red = of(car.tailM), lit = of(car.lampM);
+    return { n, town: townOf(n), year: def.year, cyl: ENGINES[def.engine].cyl, turbo: ENGINES[def.engine].turbo, front: lit.length === 2 && lit.every((b) => b.max.z > body.max.z - 0.25) && lit[0].min.x * lit[1].min.x < 0,
+      band: red.some((b) => b.min.x < -0.4 && b.max.x > 0.4), corners: [-1, 1].every((k) => red.some((b) => (k > 0 ? b.max.x > 0.75 : b.min.x < -0.75))), on: red.every((b) => b.min.z > body.min.z - 0.06), text: ["nl", "en", "sv"].every((l) => STR["eng_" + def.engine][l] && def.desc[l]) };
+  }));
+  const both = { front: true, corners: true, on: true, text: true };
+  expect(r).toEqual([{ ...both, n: "Fasan", town: "goteborg", year: 1973, cyl: 6, turbo: false, band: false }, { ...both, n: "Fiskgjuse", town: "trollhattan", year: 1996, cyl: 4, turbo: true, band: true }]);
 });
 
 test("the cream estate has straight sides: no shoulder under the windows, and tail lights of one width up its rear corners", async ({ page }) => {
@@ -342,7 +354,7 @@ test("the classics' tail lights lie on the body, the heads stay under the roof a
     let ok = true; car.group.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; if (p && (!p.count || !p.array.every(Number.isFinite))) ok = false; });
     return { name: def.name, tails: tail.length, near: tail.every(near), heads: heads.length === 2 && heads.every((q) => q.max.y < roof.max.y - 0.01), window: hit.object.material.transparent === true, ok };
   }));
-  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare"].sort());
+  expect(r.map((c) => c.name).sort()).toEqual(["Lodjur", "Varg", "Älg", "Räv", "Örn", "Uggla", "Hjort", "Igelkott", "Grävling", "Groda", "Vildsvin", "Hare", "Fasan", "Fiskgjuse"].sort());
   for (const c of r) { expect(c, c.name).toMatchObject({ near: true, heads: true, window: true, ok: true }); expect(c.tails).toBeGreaterThanOrEqual(2); }
 });
 

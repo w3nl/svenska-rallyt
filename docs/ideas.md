@@ -21,6 +21,12 @@ Last checked against the code: 25 December 2026. *(next)* marks what we would do
   - *Trana* (crane), **the supercar for four**: the big sister of *Kungsfiskare*, longer, with doors that swing up like wings (a nice moment in the menu), a three-cylinder with two turbos and electric motors on all wheels.
   - *Myskoxe* (musk ox), **the army's cross-country car** of the seventies: a square box on tall wheels, green, with portal axles and four or even six driven wheels. Hardly faster than a moped, but it climbs over everything and stays upright in the rough: grass, snow and slopes hardly slow it down.
 
+- **More classics**, from a list the owner sent in December 2026. Most of it is in the game already; *Fasan* and *Fiskgjuse* were built from it, and these are left, in the order that fits best (each name is still free):
+  - *Ren* (reindeer), **the square saloon** of 1971 from Göteborg: four doors, sober and safe, a black grille with one round lamp on each side. Its body is nearly *Fasan*'s, with a shorter nose and a four-cylinder.
+  - *Gås* (goose), **its estate** of 1973: the same car with an upright tailgate and a roof rack, the forerunner of *Älg*.
+  - *Ekorre* (squirrel), **the small estate** of 1978 from Trollhättan: *Lodjur*'s nose and V4, a longer roof with a slanting tail, and a third row of seats that looks backwards.
+  - *Kronhjort* (red deer), **the big executive saloon** of 1996 from Göteborg: smoother than *Vildsvin*, chrome round the grille, a straight-six without a turbo, rear-wheel drive.
+  - *Sparvhök* (sparrowhawk), **the compact saloon** around the year 2000: small, round and neat. It looks most like what we already have, so it comes last.
 - **Cars still to redraw or polish.** All cars were looked at from the front, the rear and the side in December 2026, and everything found then is done: the classics and the pointed coupés redrawn, a real cabin in every closed car, smooth lights up the rear pillars, *Falk*, *Grönfink*, *Mård*, *Järv* and *Björn* after photos. Photos of the real cars from the front, the rear and the side help most, as with *Hermelin* and *Grönfink*.
 
 ### Tracks

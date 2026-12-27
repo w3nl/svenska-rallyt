@@ -237,8 +237,8 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
     return out;
   }));
   expect(plan).toEqual([
-    { stages: "smaland,goteborg,gotakanal,osterlen,faro,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Arvid", names: 5, neighbours: 1, ok: true },
-    { stages: "smaland,trollhattan,gotakanal,osterlen,faro,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Gustav", names: 5, neighbours: 1, ok: true }
+    { stages: "smaland,goteborg,gotakanal,granna,osterlen,faro,stockholm,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Arvid", names: 5, neighbours: 1, ok: true },
+    { stages: "smaland,trollhattan,gotakanal,granna,osterlen,faro,stockholm,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Gustav", names: 5, neighbours: 1, ok: true }
   ]);
 
   await page.locator("#cupBtn").click();
@@ -286,6 +286,8 @@ test("a longer championship: a run that began with the old stages goes on with t
     const years = [], tales = [];
     for (let k = 0; k < 6; k++) { const run = put({ ...good, stages: six, done: Array(k).fill(cupIds()) }); years.push(CARS.find((c) => c.name === cupCar(run)).year); tales.push(duelStory(run)); }
     const last = put({ ...good, stages: six, done: Array(5).fill(cupIds()) }), over = put({ ...good, stages: six, done: Array(6).fill(cupIds()) });
+    // the ten stages of the release after that
+    const ten = CUPS.duel.old[1].map((x, i) => (i === 1 ? "trollhattan" : x)), mid = put({ ...good, stages: ten, done: Array(5).fill(cupIds()) }), mine = duelStory(mid); if (ten.length !== 10 || ten[5] !== "falun" || !mine.includes("copper mine") || cupCar(mid) !== "Svala") tales[2] = "";
     return { up: years.every((y, i) => !i || y > years[i - 1]), rape: tales[2].includes("Coffee among the rapeseed"), end: tales[5].includes("One last time"), cars: [cupCar(last), cupFoes(last)[0].car], over: cupOver(over),
       odd: [put({ ...good, stages: six.slice(1) }), put({ ...good, stages: six, done: Array(7).fill(cupIds()) }), put({ ...good, stages: five(six) })] };
     function five(s) { return s.map((x) => (x === "osterlen" ? "gotland" : x)); }
