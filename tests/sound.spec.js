@@ -91,6 +91,34 @@ gameTest("a gear change is heard: up and down, a turbo blows off its boost, and 
   expect(r.whistle).toBeGreaterThan(0.02);
 });
 
+gameTest("a turbo as it left the factory is quiet, a performance or tuned one loud, and the V6 turbo deeper", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    unlockAudio(); engineGraph();
+    const car = (n) => CARS.find((c) => c.name === n);
+    const spool = (c) => engineOf(c).spool;
+    const heard = []; const real = shiftSound;
+    window.shiftSound = (up, boost, sp) => { heard.push(sp); return real(up, boost, sp); };
+    EV.gear = 0; EV.boost = 0.8; [2, 3].forEach((g) => engineVoice(engineOf(car("Varg")), 5000, 1, 1, g));
+    window.shiftSound = real;
+    const tuned = tunedCar(car("Varg"), { engine: 3, off: [] }, true, false);
+    return {
+      stock: spool(car("Varg")), estate: spool(car("Järv")), rally: spool(car("Falk")), super: spool(car("Kungsfiskare")),
+      tuned: spool(tuned), plain: engineOf(car("Grönfink")).spool, same: engineOf(car("Varg")) === engineOf(car("Varg")),
+      deep: engineOf(car("Järv")).deep, gearing: gearing(car("Falk")).e.spool, heard
+    };
+  });
+  expect(r.stock).toBeLessThan(0.4); // a whisper of a whistle, a soft whoosh between the gears
+  expect(r.estate).toBeLessThan(0.4);
+  expect(r.rally).toBeGreaterThan(0.6); // the works-tuned rally car and the supercar let you hear it
+  expect(r.super).toBe(1);
+  expect(r.tuned).toBeGreaterThan(0.8); // engine tuning from the garage makes it louder
+  expect(r.plain).toBeUndefined(); // no turbo, nothing to hear
+  expect(r.same).toBe(true); // made once per car, not every frame
+  expect(r.deep).toBe(1); // the 2.8 V6 turbo
+  expect(r.gearing).toBeGreaterThan(0.6); // the opponents and film cars sound the same way
+  expect(r.heard).toEqual([r.stock]); // the gear change knows how loud this turbo is
+});
+
 gameTest("background music: a polska in the menu, a race tune only with Always, nothing when off", async ({ page }) => {
   const r = await page.evaluate(async () => {
     unlockAudio(); await AC.resume();

@@ -1069,16 +1069,30 @@ const ENGINES = {
   i5t: { cyl: 5, lope: 0.55, smooth: 0.5, turbo: true, idle: 750, red: 6500 },
   i6: { cyl: 6, lope: 0.1, smooth: 0.9, turbo: false, idle: 700, red: 6000 }, // a straight six
   i6t: { cyl: 6, lope: 0.1, smooth: 0.9, turbo: true, idle: 700, red: 6500 },
-  v6t: { cyl: 6, lope: 0.25, smooth: 0.8, turbo: true, idle: 750, red: 6500 },
+  v6t: { cyl: 6, lope: 0.25, smooth: 0.8, turbo: true, deep: 1, idle: 750, red: 6500 }, // the 2.8 V6 turbo: a deeper, darker voice
   v8t: { cyl: 8, lope: 0.5, smooth: 0.8, turbo: true, idle: 850, red: 7500 }
 };
+// How much of its turbo a car lets you hear (`spool`, 0…1, read by engineTune() and shiftSound() in audio.js). A car
+// as it left the factory keeps it quiet: a faint whistle, and on a gear change the boost goes back into the intake with
+// a soft whoosh (a recirculating valve). A performance car (`boost` in CARS) or one with tuning bought in the garage
+// (`engineUp`, garage.js) is louder: a clear whistle, and the flutter of boost blown off between the gears.
+const TURBO_STOCK = 0.3, TURBO_TUNE = 0.2;
+const engineVoices = new WeakMap();
+function engineOf(c) {
+  const e = ENGINES[c.engine] || ENGINES.i4;
+  if (!e.turbo) return e;
+  const spool = Math.min(1, (c.boost || TURBO_STOCK) + TURBO_TUNE * (c.engineUp || 0));
+  let v = engineVoices.get(c);
+  if (!v || v.base !== e || v.spool !== spool) engineVoices.set(c, (v = Object.assign({}, e, { base: e, spool })));
+  return v;
+}
 // The gearbox and the revs, for the sound and the HUD (the car's speed comes from carEngine(); the gears do not change
 // it). Each car has its own manual gearbox (`gears` in CARS) and engine (ENGINES); the final drive is chosen so the
 // red line comes at the top speed in top gear. Shifting is done for you: up near the red line under gas (earlier when
 // you cruise), down when the revs drop low, with a short pause while the clutch is out. Pulling away, the clutch slips:
 // the revs stay up until the wheels catch up. Before the start you can rev the engine.
 function gearing(c) {
-  const e = ENGINES[c.engine] || ENGINES.i4, g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
+  const e = engineOf(c), g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
   const final = (e.red * 0.97 / 60) * 2 * Math.PI * r / ((c.kmh / 3.6) * g[g.length - 1]);
   return { e, g, r, final, belt: c.cvt ? c.kmh / 3.6 : 0 };
 }
@@ -1360,7 +1374,7 @@ function render(alpha, real) {
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
-  const eng = ENGINES[CARS[carI].engine] || ENGINES.i4, rev = st.rpm || eng.idle, g = st.gear || 1;
+  const eng = engineOf(C || CARS[carI]), rev = st.rpm || eng.idle, g = st.gear || 1;
   const rpm = Math.max(0, Math.min(1, (rev - eng.idle) / (eng.red - eng.idle))), dots = Math.round(rpm * 7);
   say("spd", kmh + " " + t("kmh"));
   say("gear", (C.cvt ? (st.vf < -0.5 ? "R" : "D") : g) + " " + "●".repeat(dots) + "○".repeat(7 - dots));
