@@ -295,6 +295,7 @@ const STR = {
   ownRoom: { nl: "Eigen banen en auto's zijn voor races in je eentje: in een kamer hebben de anderen ze niet. Ze blijven op dit apparaat.", en: "Own tracks and cars are for races on your own: in a room the others do not have them. They stay on this device.", sv: "Egna banor och bilar är för lopp på egen hand: i ett rum har de andra dem inte. De stannar på den här enheten." },
   freeGame: { nl: "Dit spel is vrije software: je mag het kopiëren, aanpassen en delen. Heb je iets leuks gemaakt? Deel het, dan maken we het spel samen beter.", en: "This game is free software: you may copy, change and share it. Made something nice? Share it, and we make the game better together.", sv: "Det här spelet är fri programvara: du får kopiera, ändra och dela det. Har du gjort något kul? Dela det, så gör vi spelet bättre tillsammans." },
   joinIn: { nl: "Zo doe je mee", en: "How to join in", sv: "Så är du med" },
+  fundIt: { nl: "Het spel blijft gratis, zonder reclame. Wil je het steunen? Dat kan, als je wilt:", en: "The game stays free, without ads. Would you like to support it? You can, if you wish:", sv: "Spelet förblir gratis, utan reklam. Vill du stödja det? Det går, om du vill:" },
   ownPick: { nl: "Kiezen", en: "Pick", sv: "Välj" },
   ownShare: { nl: "📤 Delen", en: "📤 Share", sv: "📤 Dela" },
   ownRemove: { nl: "{name} verwijderen", en: "Remove {name}", sv: "Ta bort {name}" },

@@ -25,6 +25,10 @@ Not everything can become part of the game, but your file keeps working for you 
 - **An idea?** Look in [`docs/ideas.md`](docs/ideas.md) and [`docs/roadmap.md`](docs/roadmap.md) whether it is there already, and open an issue.
 - **A better text?** Every text is in [`js/i18n.js`](js/i18n.js), in Dutch, English and Swedish side by side. Tell us in an issue, or change it in a pull request.
 
+## Support
+
+Not everyone has time to join in, and that is fine. Would you like to support the game in another way? That can, if you wish, through [GitHub Sponsors](https://github.com/sponsors/w3nl) or [Patreon](https://www.patreon.com/w3news). The game stays free for everyone either way.
+
 ## Code
 
 The game is plain HTML, CSS and JavaScript, without a build step:
