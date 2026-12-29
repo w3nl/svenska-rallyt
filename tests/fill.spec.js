@@ -80,6 +80,18 @@ test("a host who watches lets a racer drive them, and sees them drive", async ({
   await close();
 });
 
+test("who drives them goes on doing so while watching the others after the finish", async ({ browser }) => {
+  const { pages: { anna, bo }, close } = await room(browser, ["anna", "bo"]);
+  await anna.evaluate(() => { SETTINGS.roomFill = 4; startRace(true); });
+  await bo.waitForFunction(() => mode === "race" && RIVALS.length === 2 && RIVALS.every((r) => r.v > 8), null, { timeout: 30_000 });
+  const s0 = await anna.evaluate(() => { st.laps = [40, 41, 39]; finish(); $("resultWatch").click(); return RIVALS.map((r) => r.s); });
+  await bo.waitForTimeout(3500); // longer than BOT_STALE: Bo would have taken them over
+  const [a, b] = await Promise.all([anna, bo].map((p) => p.evaluate(() => [mode, botsMine(), RIVALS.map((r) => r.s), RIVALS.every((r) => r.v > 5)])));
+  expect([a[0], a[1], a[3]]).toEqual(["watch", true, true]); expect([b[0], b[1], b[3]]).toEqual(["race", false, true]);
+  a[2].forEach((s, k) => expect(s).toBeGreaterThan(s0[k] + 10));
+  await close();
+});
+
 test("odd messages are ignored, only one player drives, and who wakes up does not take them back", async ({ page }) => {
   await seed(page);
   const r = await page.evaluate(() => {

@@ -393,6 +393,7 @@ $("pauseBtn").onclick = () => pause();
 $("settingsBtn").onclick = () => openSettings("choose");
 $("watchBtn").onclick = () => startWatch();
 $("watchBack").onclick = () => stopWatch();
+opt("resultWatch", (b) => (b.onclick = () => startWatch())); // finished: watch who still drives
 $("asRacer").onclick = () => setRole("race");
 $("asWatcher").onclick = () => { NET.late = false; setRole("watch"); }; // chosen yourself: stay a spectator
 // while in a room, check now and then whether a race started or ended (the Start and Watch buttons follow)
@@ -598,15 +599,18 @@ function watchRace(id, lv, order, bots = null) {
   // the same race again (a finished racer, or a spectator back to watching): keep its grid and the results so far
   const same = NET.res === id;
   if (!same || !NET.bots) setBots(bots);
-  NET.watch = id; NET.race = "";
+  // Straight from your own result (a finished racer): your race goes on behind it as it does on the result screen
+  // (NET.race stays: your car at the finish, the race clock, the opponents you drive), and Back returns to the result.
+  const mine = same && NET.race === id && st.finished;
+  NET.watch = id; if (!mine) NET.race = "";
   if (!same || !NET.order.length) NET.order = order;
   if (!same) { NET.res = id; NET.mine = null; NET.results = {}; resetDebris(); } // a new race: what was knocked over stands again
   for (const k in NET.peers) if (NET.peers[k].cur && NET.peers[k].cur.r !== id) { NET.peers[k].cur = null; NET.peers[k].shown = false; }
-  placeRivals(); // the opponents that fill up the room
+  if (!mine) placeRivals(); // the opponents that fill up the room
   watchI = 0; watchLost = 0; mode = "watch"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
-function stopWatch() { NET.watch = ""; document.body.classList.remove("watching"); toMenu(); }
+function stopWatch() { if (NET.race) { endWatch(); return; } NET.watch = ""; document.body.classList.remove("watching"); toMenu(); }
 // the watched race is over: show its result, with the positions, as the racers see it
 function endWatch() {
   NET.watch = ""; document.body.classList.remove("watching");
@@ -724,6 +728,7 @@ function showResult() {
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") +
       (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
+  opt("resultWatch", (b) => (b.hidden = !(netOn() && roomRace()))); // others still drive: watch them, as a spectator does
   if (typeof dareButton === "function") dareButton();
 }
 $("back").onclick = () => toMenu();
@@ -1262,7 +1267,7 @@ function clock(real) {
 let raceT0 = 0, behind = 0;
 function raceSec() {
   const from = mode === "settings" ? settingsFrom : mode === "help" ? helpFrom : "";
-  if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard") return null;
+  if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard" && !(mode === "watch" && NET.race)) return null; // (watching after your own finish: it runs on)
   if (st.running && !st.laps.length) raceT0 = st.lapStart;
   return st.running || st.laps.length ? now - raceT0 - behind : 0;
 }
@@ -1286,7 +1291,7 @@ function step() {
   stepDust(STEP, wn.x, wn.z);
   stepSnow(STEP, now, st.x, st.z, wn.x, wn.z);
   // send our position to the others
-  if (netOn() && NET.race && mode !== "menu" && mode !== "watch") {
+  if (netOn() && NET.race && mode !== "menu") { // (a spectator has no NET.race; who watches after finishing does)
     sendTimer -= STEP;
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
@@ -1312,7 +1317,7 @@ function render(alpha, real) {
   me.group.position.set(cx, cy, cz); me.group.rotation.y = ch; tiltCar(me.group, st.idx, mode === "race" ? Math.min(1, dt * 14) : 1);
   // the intro (intro.js) places its own cars and camera and says where it looks; your car is not in it
   const film = mode === "intro" && typeof introFrame === "function" ? introFrame(dt, alpha) : null;
-  me.group.visible = !film && !(spectator() && (mode === "menu" || mode === "watch")); // a spectator has no car on the track
+  me.group.visible = !film && !(mode === "watch" ? !NET.race : mode === "menu" && spectator()); // a spectator has no car on the track; who finished and watches has
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   stepGhosts(dt); drawRivals(alpha, dt); if (typeof drawGhost === "function") drawGhost(alpha, dt);

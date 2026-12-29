@@ -3,4 +3,5 @@
 • Introt och slutet spelas som jämna filmer
 • Egna banor och bilar! Låt en AI göra en och dela den
 • Varje bil krängar som den riktiga modellen. Nytt i garaget: sportchassi
-• På varv ser du nu också hur många km du har kört
+• I ett rum: i mål? Titta på medan de andra kör
+• På varv ser du också hur många km du har kört

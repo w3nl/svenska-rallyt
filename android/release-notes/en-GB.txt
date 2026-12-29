@@ -3,4 +3,5 @@
 • The intro and the ending play as smooth films
 • Your own tracks and cars! Let an AI make one and share it
 • Every car leans like the real model. New in the garage: sports suspension
-• On laps you now also see the km you have driven
+• In a room: finished? Watch the others drive
+• Laps also show the km you have driven
