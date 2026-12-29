@@ -83,6 +83,10 @@ The same game as an AppImage, a Flatpak and a snap, for ordinary computers and 6
 
 Svenska Rallyt is free and open-source software (FLOSS). Play it, copy it, change it, share it, or make a variant of your own: the licence gives everyone that freedom, and keeps it for the next person. Made a nice track or car? Send the file to whoever you like, or offer it for the game itself, so that we make the game better together. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how, also if you do not program.
 
+## Support the game
+
+Svenska Rallyt is free, without ads or an account, and stays that way. Would you like to support the work on it? You can, if you wish, through [GitHub Sponsors](https://github.com/sponsors/w3nl) or [Patreon](https://www.patreon.com/w3news). Playing it, sharing it and joining in help just as much.
+
 ## Working on it
 
 See `docs/blueprint.md` for what the game stands for and the pull-request agreements, `AGENTS.md` for how the code fits together, and `docs/ideas.md` for saved ideas and the lessons from Timmy.

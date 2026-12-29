@@ -95,6 +95,24 @@ test("the settings: the FPS counter goes on and stays on after a reload", async 
   await expect(page.locator("#fps")).toBeVisible();
 });
 
+test("the settings say quietly who would like to support the game, with the links of .github/FUNDING.yml, in three languages", async ({ page }) => {
+  const fs = require("fs"), path = require("path");
+  const funding = fs.readFileSync(path.join(__dirname, "..", ".github", "FUNDING.yml"), "utf8");
+  const sponsor = /^github:\s*\[(\w+)\]/m.exec(funding)[1], patreon = /^patreon:\s*(\w+)/m.exec(funding)[1];
+  const pkg = require("../package.json").funding.map((f) => f.url);
+  await page.click("#settingsBtn");
+  const links = page.locator("#fundIt a");
+  await expect(links).toHaveCount(2);
+  const hrefs = await links.evaluateAll((as) => as.map((a) => [a.href, a.target, a.rel]));
+  expect(hrefs.map((h) => h[0])).toEqual([`https://github.com/sponsors/${sponsor}`, `https://www.patreon.com/${patreon}`]);
+  expect(hrefs.map((h) => h[0])).toEqual(pkg);
+  for (const [, target, rel] of hrefs) { expect(target).toBe("_blank"); expect(rel).toBe("noopener"); }
+  for (const [l, word] of [["nl", "steunen"], ["sv", "stödja"], ["en", "support"]]) {
+    await page.click(`#setLangs [data-setlang="${l}"]`);
+    await expect(page.locator("#fundIt")).toContainText(word);
+  }
+});
+
 test("a computer without a motion sensor does not offer steering by moving", async ({ page }) => {
   await page.click("#settingsBtn");
   await expect(page.locator("#setTilt")).toHaveCount(0);

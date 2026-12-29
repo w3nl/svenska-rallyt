@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 124;
+const GAME_VERSION = 125;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -14,6 +14,9 @@ const IN_APP = ANDROID_APP || LINUX_APP;
 // the public address of the game: invitation links and the privacy policy point here, also from the apps
 const SITE_URL = "https://w3nl.github.io/svenska-rallyt/";
 const JOIN_URL = "https://github.com/w3nl/svenska-rallyt/blob/main/CONTRIBUTING.md"; // how anyone can help or make a variant
+// who would like to support the game (as in .github/FUNDING.yml); shown quietly in the settings, not in the Android
+// app: Google Play wants payments made in an app to go through its own billing
+const FUND_URLS = [["GitHub Sponsors", "https://github.com/sponsors/w3nl"], ["Patreon", "https://www.patreon.com/w3news"]];
 const STANDALONE = IN_APP || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
 
 const SETTINGS_DEFAULT = {
@@ -169,6 +172,7 @@ function buildSettings() {
     `<div id="installInfo" class="help" hidden></div>` +
     (CAN_UPDATE ? `<button id="checkUpdate" class="ghost wide"></button><div id="checkInfo" class="help" role="status" hidden></div>` : "") +
     `<p class="help">${t("freeGame")} <a id="joinIn" href="${JOIN_URL}" target="_blank" rel="noopener">${t("joinIn")}</a></p>` +
+    (ANDROID_APP ? "" : `<p class="help" id="fundIt">${t("fundIt")} ${FUND_URLS.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(" · ")}</p>`) +
     `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${IN_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>`;
 
   const toggle = (id, key, after) => {

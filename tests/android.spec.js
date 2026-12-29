@@ -76,3 +76,15 @@ test("the app shares a website invitation with the track and version", async ({ 
   expect(address.hostname).toBe("appassets.androidplatform.net");
   expect(address.search).toBe(link.search);
 });
+
+test("the app shows no support links: Google Play wants payments to go through its own billing", async ({ page, request }) => {
+  await page.route("https://appassets.androidplatform.net/assets/game/**", async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ response: await request.get("http://127.0.0.1:4191/" + url.pathname.replace("/assets/game/", "") + url.search) });
+  });
+  await page.goto("https://appassets.androidplatform.net/assets/game/?lang=en");
+  await inMenu(page);
+  await page.click("#settingsBtn");
+  await expect(page.locator("#joinIn")).toBeVisible();
+  await expect(page.locator("#fundIt")).toHaveCount(0);
+});
