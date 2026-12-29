@@ -145,6 +145,9 @@ function* placeHomes(list, keep, add) {
   for (const h of list) {
     yield;
     const { to, r, n } = h, own = ownRnd(T.seed * 31 + n * 7 + 3), y0 = groundY(h.x, h.z), things = [], ground = [], glow = [];
+    // put() turns a shape half round on the road's other side (r < 0), which also turns its own z (along the road) round, while
+    // `a` is not mirrored: a shape tipped along the road (rotateX) tips by `back` times its angle, or a roof would be a V
+    const back = r < 0 ? -1 : 1;
     // a shape at p, a, standing on the land; its own x runs towards the road, its z along the road; s: its colour
     const put = (g, col, p, a, up = 0, turn = 0, into = things) => { const [x, z] = to(p, a); g.rotateY(turn); if (r < 0) g.rotateY(Math.PI); g.rotateY(h.rot); g.translate(x - h.x, groundY(x, z) - y0 + up, z - h.z); into.push([g, col]); };
     const box = (w, t, l, col, p, a, up, turn) => put(new THREE.BoxGeometry(w, t, l), col, p, a, up + t / 2, turn);
@@ -196,7 +199,7 @@ function* placeHomes(list, keep, add) {
         put(new THREE.SphereGeometry(0.16, 10, 8), 0xffc060, ...at, 0.3, 0, glow);
         if (n % 2) folk(-0.4, -7.2, { h: 0.6 });
       } else if (n % 3 === 0) { // a swing, and who plays there
-        const S1 = 0xa8322a; for (const k of [-1.3, 1.3]) for (const e of [-1, 1]) { const g = new THREE.CylinderGeometry(0.045, 0.045, 2.5, 7); g.rotateX(e * 0.34); put(g, S1, 0.6 + k, -8.6 + e * 0.42, 1.17); }
+        const S1 = 0xa8322a; for (const k of [-1.3, 1.3]) for (const e of [-1, 1]) { const g = new THREE.CylinderGeometry(0.045, 0.045, 2.5, 7); g.rotateX(e * 0.34 * back); put(g, S1, 0.6 + k, -8.6 + e * 0.42, 1.17); }
         box(2.8, 0.08, 0.08, S1, 0.6, -8.6, 2.3); for (const k of [-0.6, 0.6]) { for (const e of [-0.2, 0.2]) box(0.02, 1.8, 0.02, 0x3a3a3c, 0.6 + k + e, -8.6, 0.5); box(0.5, 0.04, 0.22, 0x2f5f8c, 0.6 + k, -8.6, 0.48); }
         folk(-1.9, -7.1, { h: 0.6 }); folk(2.7, -7.4, { h: 0.5 });
       } else if (n % 3 === 1) { // washing on the line
@@ -213,7 +216,7 @@ function* placeHomes(list, keep, add) {
         const at = [0.9, -11.6], c = h.house.col, roofC = cold ? 0xf4f7fb : 0x4a4342;
         box(1.9, 1.35, 1.5, c, ...at, 0.12); box(2, 0.3, 1.6, 0x8d877e, ...at, -0.12); for (const k of [-0.95, 0.95]) for (const e of [-0.75, 0.75]) box(0.12, 1.38, 0.12, white, at[0] + k, at[1] + e, 0.12);
         for (const k of [0, 1, 2, 3]) box(1.9, 0.18, 1.5 - k * 0.4, c, ...at, 1.46 + k * 0.15);
-        for (const k of [-1, 1]) { const e = new THREE.BoxGeometry(2.3, cold ? 0.16 : 0.07, 1.16); e.rotateX(k * 0.68); put(e, roofC, at[0], at[1] + k * 0.44, 1.83); }
+        for (const k of [-1, 1]) { const e = new THREE.BoxGeometry(2.3, cold ? 0.16 : 0.07, 1.16); e.rotateX(k * 0.68 * back); put(e, roofC, at[0], at[1] + k * 0.44, 1.83); }
         box(0.55, 1.05, 0.05, 0x2f4f6b, at[0] - 0.4, at[1] + 0.78, 0.15); box(0.62, 0.55, 0.04, white, at[0] + 0.45, at[1] + 0.77, 0.6); box(0.48, 0.41, 0.05, T.lamps ? 0xffcf80 : 0x24303c, at[0] + 0.45, at[1] + 0.78, 0.67);
       }
       if (!cold) { // a table with chairs, and berry bushes along the back
