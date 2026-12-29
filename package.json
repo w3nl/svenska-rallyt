@@ -24,6 +24,7 @@
     "voice": "node tools/voice.js",
     "film": "node tools/film.js",
     "levels": "node tools/levels.js",
+    "animals": "node tools/fauna.js",
     "own": "node tools/own.js",
     "examples": "node tools/examples.js",
     "video": "node tools/promo-video.js",
