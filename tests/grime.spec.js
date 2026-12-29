@@ -100,6 +100,23 @@ test("braking lights the brake lights: your own, an opponent's and another playe
   expect(r.peer[1]).toBe(1);
 });
 
+test("a car from 1986 on has a third brake light, dark until it brakes; an older one has none", async ({ page }) => {
+  const r = await page.evaluate(() => CARS.slice(0, STOCK_CARS).map((c) => {
+    const car = raceCar(c), stops = car.body.children.filter((o) => o.material === car.stopM), was = car.stopM.emissiveIntensity;
+    brakeLights(car, 1); const on = car.stopM.emissiveIntensity; brakeLights(car, 0);
+    const box = new THREE.Box3(); for (const o of stops) box.expandByObject(o);
+    return { name: c.name, year: c.year, open: !!c.shape.open, n: stops.length, was, on, off: car.stopM.emissiveIntensity, high: stops.length ? box.min.y : 0, back: stops.length ? box.max.z : 0 };
+  }));
+  for (const c of r) {
+    if (c.year < 1986) { expect(c.n, c.name).toBe(0); continue; }
+    if (!c.open) expect(c.n, c.name).toBeGreaterThan(0);
+    if (!c.n) continue;
+    expect(c.was, c.name).toBe(0); expect(c.off, c.name).toBe(0); expect(c.on, c.name).toBeGreaterThan(1);
+    expect(c.high, c.name).toBeGreaterThan(0.8); // up high, over the tail lights
+    expect(c.back, c.name).toBeLessThan(0); // at the back of the car
+  }
+});
+
 test("an opponent that slows down for a bend shows its brake lights, and one on the gas does not", async ({ page }) => {
   await seed(page, { settings: { rivalCount: 1 } });
   await startAndGo(page);
