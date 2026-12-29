@@ -109,7 +109,7 @@ test("a sharp picture on a big screen, the small one on a small screen or with d
     Object.defineProperty(navigator, "connection", { configurable: true, value: undefined }); out.big = bigPics();
     innerWidth = 1000; innerHeight = 500; out.small = bigPics(); return out;
   });
-  expect(r).toEqual({ src: "icons/scenes/big/oland.webp", size: [2880, 1440], film: "icons/film/big/home.webp", feud: "icons/scenes/feud.webp", saving: false, slow: false, big: true, small: false });
+  expect(r).toEqual({ src: "icons/scenes/big/oland.webp", size: [2880, 1440], film: "icons/film/big/home.webp", feud: "icons/scenes/big/feud.webp", saving: false, slow: false, big: true, small: false });
 });
 
 test("the quality suits the device by itself, and a choice of your own stays", async ({ page }) => {

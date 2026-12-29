@@ -90,6 +90,50 @@ function pose(shot) {
   stepSight(); renderer.render(scene, camera); renderer.render(scene, camera);
 }
 
+// icons/scenes/feud.webp (`npm run scenes -- feud` makes only this one): the picture the game starts with, the two neighbours
+// on the road in Småland, each before the car of his town. The place is laid out while the level is built, in the page.
+const FEUD_PAGE = { width: 1440, height: 810 }, FEUD_U = 0.4, FEUD_CARS = ["Älg", "Varg"];
+function feudBuild([u, cars]) {
+  const own = placeFeud; let set = null;
+  // a: metres along the road, to the right in the picture; p: towards the camera, the middle of the road at R
+  placeFeud = (w, add) => {
+    const at = feudRoom(w, u, 1, { a: 9, front: 5, back: -7, off: 8.4 }, 1.4, 2), { to, road } = at, R = 8.4 + W / 2;
+    for (const p of [R + 5, R + 11, R + 17]) for (const a of [-9, 0, 9]) w.keep.push({ x: to(p, a)[0], z: to(p, a)[1], r: 6 }); // nothing before the camera
+    const g = add(new THREE.Group()), [hx, hz] = to(0.2, 0.4), man = (k, a) => feudMan(...to(R, a), road + (k ? -1 : 1) * (Math.PI / 2 - 0.35), k ? "trollhattan" : "goteborg", k, false);
+    house(hx, hz, road + Math.PI / 2, 1, groundY(hx, hz), 0, false); man(0, -0.72); man(1, 0.78);
+    const still = (geo, m, p, a, y = 0, turn = 0) => { const [x, z] = to(p, a), o = new THREE.Mesh(geo, m); o.position.set(x, groundY(x, z) + y, z); o.rotation.y = road + turn; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    still(new THREE.CylinderGeometry(0.05, 0.08, 8, 12), mat(0xf4f4f0), 5.6, -5, 4); addFlag(g, ...(([x, z]) => [x, groundY(x, z) + 7.9, z])(to(5.6, -5)), 2.9, 1.85, 0); const flag = life.flags[life.flags.length - 1];
+    still(new THREE.CylinderGeometry(0.04, 0.04, 2.8, 8), mat(0x9aa0a4), 6.6, 5.1, 1.4); still(new THREE.CircleGeometry(0.55, 40), mat(0xffffff, { map: feudSign(), roughness: 0.5 }), 6.65, 5.1, 2.6);
+    for (const [p, a, turn] of [[3.6, 9, -1.15], [-3, 5.9, -0.7]]) { const [x, z] = to(p, a); elk(x, z, road + turn, groundY(x, z)); }
+    // lupins along the wall
+    const cols = [0x8a5cc9, 0xc768b8, 0x6f63d6, 0xf2eef8, 0xe88fc6], r = ownRnd(5), n = 46, spike = new THREE.InstancedMesh(crossGeo(0.36, 1.05, 2), leafMat("lupin", 0xffffff, {}), n), leaf = new THREE.InstancedMesh(crossGeo(1.05, 0.55, 3), leafMat("hands", 0xffffff, {}), n), c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const [x, z] = to(5 + r() * 1.5, -3.6 + r() * 11.5), k = 0.8 + r() * 0.5, y = groundY(x, z); dummy.rotation.set(0, r() * 6, 0); dummy.scale.setScalar(k);
+      dummy.position.set(x, y + 0.38 * k, z); dummy.updateMatrix(); spike.setMatrixAt(i, dummy.matrix); spike.setColorAt(i, c.setHex(cols[Math.floor(r() * 5)])); dummy.position.y = y - 0.03; dummy.updateMatrix(); leaf.setMatrixAt(i, dummy.matrix);
+    }
+    g.add(spike, leaf); set = { to, road, R, i: at.i, g, flag };
+  };
+  const walls = LEVELS.smaland.walls; LEVELS.smaland.walls = []; // no fence in the way
+  buildWorld("smaland"); LEVELS.smaland.walls = walls; placeFeud = own;
+  const { to, road, R, i, g, flag } = set, floor = (p, a) => { const [x, z] = to(p, a); return [x, heightAt(x, z, i) + ROAD_UP, z]; };
+  cars.forEach((name, k) => {
+    const m = makeCar(CARS.find((d) => d.name === name)), e = k ? 1 : -1; m.group.position.set(...floor(R - 0.4, e * 3.9)); m.group.rotation.y = road - e * 1.02; m.wheels[0].rotation.y = m.wheels[1].rotation.y = e * 0.2; g.add(m.group);
+  });
+  const cat = catShape(0), fur = mat(0xffffff, { vertexColors: true }), puss = new THREE.Group(); // it has heard it all before
+  for (const [k, y, z, turn] of [["body", 0, 0, 0], ["head", 0.32, 0.05, 0], ["tail", 0.06, -0.15, 1.35]]) { const o = new THREE.Mesh(cat[k], fur); o.position.set(0, y, z); o.rotation.x = turn; o.castShadow = true; puss.add(o); }
+  puss.position.set(...floor(R + 1.1, 0.02)); puss.rotation.y = road; puss.scale.setScalar(1.7); g.add(puss);
+  for (const p of life.feud.men) { p.y = floor(R, 0)[1]; p.go = () => { p.reach = 0; p.greet = false; }; }
+  window.feudSet = { to, floor, R, u: i / M, flag, road };
+}
+function feudLook() {
+  const { to, floor, R, flag, road } = feudSet, [x, y, z] = floor(R, 0), [cx, cz] = to(R + 15.5, 0.3), [lx, lz] = to(R - 5, 0);
+  INTRO.cars.forEach((c) => (c.mesh.group.visible = false)); camera.position.set(cx, y + 2.1, cz); camera.fov = 34; camera.updateProjectionMatrix(); camera.lookAt(lx, y + 3.45, lz); camera.updateMatrixWorld(true);
+  sun.position.add(new THREE.Vector3(x, y, z).sub(sun.target.position)); sun.target.position.set(x, y, z); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+  // the flag flies to the right, whatever the wind
+  const e = flag.geo.attributes.position; flag.pivot.rotation.set(0, road, 0); for (let i = 0; i < e.count; i++) { const u = flag.base[i * 3]; e.setXYZ(i, u * 0.97, flag.base[i * 3 + 1] - 0.05 * u + 0.05 * Math.sin(u * 2.6), 0.16 * u * Math.sin(u * 2.6 + 0.5)); } e.needsUpdate = true; flag.geo.computeVertexNormals();
+  life.people.grp.visible = true; posePeople(0, x, z); stepCrowd(); stepTreePics(); stepSight(); renderer.render(scene, camera); renderer.render(scene, camera);
+}
+
 // The photos between two levels in the intro and the outro, icons/film/<pic>.webp: the first picture of every shot with a `pic`
 // (`npm run scenes -- film` makes only these). As wide as the widest screen: the sides are cut off on others, so photo and
 // film are equally large everywhere. The shots they were made from are kept in shots.json, which a test compares.
@@ -104,7 +148,7 @@ const filmShots = () => {
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   try {
     fs.mkdirSync(OUT, { recursive: true });
-    const keys = process.argv.slice(2).length ? process.argv.slice(2).filter((k) => k !== "film" && k !== "rally") : Object.keys(SHOTS);
+    const keys = process.argv.slice(2).length ? process.argv.slice(2).filter((k) => k !== "film" && k !== "rally") : [...Object.keys(SHOTS), "feud"];
     if (process.argv.includes("rally")) { const some = keys.splice(0); keys.push(...(some.length ? some : Object.keys(STAGES)).map((k) => "rally/" + k)); }
     else if (!process.argv[2]) keys.push(...Object.keys(STAGES).map((k) => "rally/" + k));
     fs.mkdirSync(RALLY, { recursive: true });
@@ -119,6 +163,15 @@ const filmShots = () => {
       await page.evaluate(async () => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); PHOTOS.forEach(surface); await arrived(20000); });
       await page.evaluate(`DRAW = ${DRAW}; ${photo}; ${finest}`);
       for (let job; (job = keys.shift());) {
+        if (job === "feud") {
+          await page.setViewportSize(FEUD_PAGE); await page.evaluate(() => resize());
+          await page.evaluate(`(${feudBuild})(${JSON.stringify([FEUD_U, FEUD_CARS])})`);
+          const urls = await page.evaluate(async ([look, big]) => {
+            openIntro(null, [{ lv: "smaland", at: feudSet.u, cam: "chase", secs: 4, cap: "intro1", cars: ["Älg", "Varg"] }]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
+            finest(true); render(0, 0); (0, eval)(look)(); const urls = [photo(1, 0.76), photo(big, 0.7)]; finest(false); endIntro(); worldOk = false; return urls;
+          }, [`(${feudLook})`, 2]);
+          console.log(job, write(OUT, job, urls)); await page.setViewportSize({ width: 1200, height: 600 }); await page.evaluate(() => resize()); continue;
+        }
         const rally = job.startsWith("rally/"), key = job.replace("rally/", "");
         const urls = await page.evaluate(async ([key, shot, pose, big]) => {
           if (!shot.cars) { const k = CUPS.duel.stages.indexOf(key === "trollhattan" ? "goteborg" : key); shot.cars = [DUEL.goteborg.cars[k], DUEL.trollhattan.cars[k]]; }

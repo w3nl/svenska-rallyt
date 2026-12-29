@@ -30,7 +30,7 @@ for (const d of ["icons/scenes", "icons/film"]) {
   const pics = (p) => fs.readdirSync(path.join(ROOT, p)).filter((f) => f.endsWith(".webp"));
   for (const f of pics(d)) {
     if (!core.includes(`${d}/${f}`)) fail(`${d}/${f} is not in CORE in sw.js`);
-    if (f !== "feud.webp" && !fs.existsSync(path.join(ROOT, d, "big", f))) fail(`${d}/big/${f} is missing: npm run scenes`);
+    if (!fs.existsSync(path.join(ROOT, d, "big", f))) fail(`${d}/big/${f} is missing: npm run scenes`);
   }
   for (const f of pics(d + "/big")) if (!pics(d).includes(f)) fail(`${d}/big/${f} has no small one beside it`);
 }
