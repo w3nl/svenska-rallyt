@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 126;
+const GAME_VERSION = 127;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -15,8 +15,16 @@ const IN_APP = ANDROID_APP || LINUX_APP;
 const SITE_URL = "https://w3nl.github.io/svenska-rallyt/";
 const JOIN_URL = "https://github.com/w3nl/svenska-rallyt/blob/main/CONTRIBUTING.md"; // how anyone can help or make a variant
 const SNAP_URL = "https://snapcraft.io/svenska-rallyt"; // the Linux app in the Snap Store (docs/linux.md)
-// in a browser on Linux (not Android, a Chromebook or the Linux app itself) the settings point to the Snap Store
-function snapHere(ua = navigator.userAgent) { return !LINUX_APP && /\bLinux\b/.test(ua) && !/Android|CrOS/.test(ua); }
+const PLAY_URL = "https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt"; // the Android app (docs/android.md)
+// Which app of its own this system has besides the web app, for the settings' two ways to install: the Snap Store
+// in a browser on Linux, Google Play on Android and a Chromebook (which runs Android apps); none elsewhere or
+// inside one of the apps themselves.
+function storeHere(ua = navigator.userAgent) {
+  if (IN_APP) return null;
+  if (/Android|CrOS/.test(ua)) return { key: "play", url: PLAY_URL, name: "Google Play" };
+  if (/\bLinux\b/.test(ua)) return { key: "snap", url: SNAP_URL, name: "Snap Store" };
+  return null;
+}
 // who would like to support the game (as in .github/FUNDING.yml); shown quietly in the settings, not in the Android
 // app: Google Play wants payments made in an app to go through its own billing
 const FUND_URLS = [["GitHub Sponsors", "https://github.com/sponsors/w3nl"], ["Patreon", "https://www.patreon.com/w3news"]];
@@ -171,9 +179,7 @@ function buildSettings() {
     `<div class="setrow"><span>${t("showDamage")}</span><div class="seg3" id="setDamage">${dmg}</div></div>` +
     `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
-    `<button id="installBtn" class="ghost wide">${STANDALONE ? t("installedAlready") : t("install")}</button>` +
-    `<div id="installInfo" class="help" hidden></div>` +
-    (snapHere() ? `<p class="help" id="snapLine">${t("snapLine")} <a href="${SNAP_URL}" target="_blank" rel="noopener">Snap Store</a></p>` : "") +
+    installRow() +
     (CAN_UPDATE ? `<button id="checkUpdate" class="ghost wide"></button><div id="checkInfo" class="help" role="status" hidden></div>` : "") +
     `<p class="help">${t("freeGame")} <a id="joinIn" href="${JOIN_URL}" target="_blank" rel="noopener">${t("joinIn")}</a></p>` +
     (ANDROID_APP ? "" : `<p class="help" id="fundIt">${t("fundIt")} ${FUND_URLS.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(" · ")}</p>`) +
@@ -321,28 +327,49 @@ function countFps(real) {
   if (fpsTime >= 0.5) { $("fps").textContent = Math.round(fpsFrames / fpsTime) + " FPS"; fpsFrames = 0; fpsTime = 0; }
 }
 
-// ---------- installing as a web app ----------
+// ---------- installing: as a web app, or as the app from a store ----------
+// The settings' App section: where a store has the game as an app of its own, both ways side by side, each with
+// a line on what it gives; inside one of the apps a line to the web app in the browser.
+function installRow() {
+  const store = storeHere();
+  const web = `<button id="installBtn" class="ghost wide">${STANDALONE && !IN_APP ? t("installedAlready") : IN_APP ? t("installedApp") : store ? t("installWeb") : t("install")}</button>` +
+    (STANDALONE || installEvent || !installByHand() ? `<div id="installInfo" class="help" hidden></div>` : `<div id="installInfo" class="help">${installHelp()}</div>`);
+  if (IN_APP) return web + `<p class="help" id="webLine">${t("webLine")} <a href="${SITE_URL}" target="_blank" rel="noopener">w3nl.github.io/svenska-rallyt</a></p>`;
+  if (!store) return web + (STANDALONE ? "" : `<p class="help" id="webLine">${t("appWhy")}</p>`);
+  return `<a id="storeBtn" class="ghost wide" data-store="${store.key}" href="${store.url}" target="_blank" rel="noopener">${t(store.key === "play" ? "installPlay" : "installSnap")}</a>` +
+    `<p class="help" id="storeLine">${t(store.key === "play" ? "playLine" : "snapLine")}</p>` + web +
+    (STANDALONE ? "" : `<p class="help" id="webLine">${t("webAppLine")}</p>`);
+}
+
 let installEvent = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; });
 addEventListener("appinstalled", () => { installEvent = null; if (mode === "settings") refreshSettings("installBtn"); });
 
 async function installApp() {
   const info = $("installInfo");
-  if (STANDALONE) { info.textContent = t("installedAlready"); info.hidden = false; return; }
+  if (STANDALONE) { info.textContent = IN_APP ? t("installedApp") : t("installedAlready"); info.hidden = false; return; }
   if (installEvent) {
     try { installEvent.prompt(); await installEvent.userChoice; } catch (_) {}
     installEvent = null; return;
   }
   info.textContent = installHelp(); info.hidden = false;
 }
-function installHelp() {
-  const ua = navigator.userAgent;
-  if (EMBEDDED) return t("installEmbedded");
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return t("installIos");
-  if (/Android/.test(ua)) return /Firefox/.test(ua) ? t("installAndroidFirefox") : t("installAndroid");
-  if (/Firefox/.test(ua)) return t("installFirefox");
-  if (/Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)) return t("installMacSafari");
-  return t("installDesktop");
+// How to install the web app by hand, per system and browser: the key of its text. `touch` is whether the screen
+// can be touched (an iPad says it is a Mac).
+function installHow(ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1) {
+  if (EMBEDDED) return "installEmbedded";
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch)) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? "installIosOther" : "installIos";
+  if (/Android/.test(ua)) return /Firefox/.test(ua) ? "installAndroidFirefox" : "installAndroid";
+  if (/Firefox/.test(ua)) return "installFirefox";
+  if (/Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)) return "installMacSafari";
+  if (/Edg\//.test(ua)) return "installEdge";
+  return /Windows/.test(ua) ? "installWindows" : "installDesktop";
+}
+function installHelp() { return t(installHow()); }
+// where the browser never offers an install of its own (Safari, Firefox on a computer, every browser on an
+// iPhone or iPad), the steps show at once under the button
+function installByHand(ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1) {
+  return ["installIos", "installIosOther", "installMacSafari", "installFirefox", "installEmbedded"].includes(installHow(ua, touch));
 }
 
 // the service worker: installable and playable offline (not in a frame or an app, and only over https or on this computer)
