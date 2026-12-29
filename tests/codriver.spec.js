@@ -254,27 +254,29 @@ test("without a voice on the device the co-driver and the narrator talk with the
   expect(loud).toBeGreaterThan(0.03); expect(after).toBeLessThan(0.01); // the words, and silence right after them
 });
 
-test("you pick who talks: one of the game's voices in your language (each its own recording, kept per language) or the device's", async ({ page }) => {
+test("you pick who talks: the game's voices or the device's, and with the game's which one with ◀ ▶, each saying a word at once", async ({ page }) => {
   await page.addInitScript(fakeSpeech, ["en-GB", "nl-NL"]);
   await page.addInitScript(() => { window.fetch = window.realFetch; }); // (with the game's own recordings this time)
   await page.addInitScript(ownVoice);
   await seed(page, { lang: "nl" });
   await page.keyboard.press("Shift");
   await page.waitForFunction(() => voiceBook && AC);
-  const names = await page.evaluate(() => voiceNames().map((v) => v.id));
-  expect(names.length).toBeGreaterThan(1);
+  const names = await page.evaluate(() => voiceNames().map((v) => v.name));
+  expect(names.length).toBeGreaterThan(2);
   await page.locator("#settingsBtn").click();
-  await expect(page.locator(`#setVoice [data-vo="${names[0]}"]`)).toHaveClass(/on/);
-  await expect(page.locator('#setVoice [data-vo="device"]')).toHaveCount(1);
-  await page.locator(`#setVoice [data-vo="${names[1]}"]`).click();
-  await expect(page.locator(`#setVoice [data-vo="${names[1]}"]`)).toHaveClass(/on/);
-  await page.waitForFunction(() => played.length > 0);
-  const r = await page.evaluate(() => ({ kept: JSON.parse(localStorage["rallyt-settings"]).speaker, pick: voicePick(), loaded: Object.keys(voiceSound), device: voiceBox.said.length }));
-  expect(r.kept).toEqual({ nl: names[1] }); expect(r.pick).toBe(names[1]); expect(r.device).toBe(0);
-  expect(r.loaded).toContain("co-nl-" + names[1]);
-  await page.evaluate(() => setLang("en")); // another language: its own first voice
-  expect(await page.evaluate(() => voicePick() === voiceNames()[0].id)).toBe(true);
+  await expect(page.locator('#setVoice [data-vo="game"]')).toHaveClass(/on/);
+  await expect(page.locator("#voiceName")).toHaveText(names[0]);
+  await page.locator("#voiceNext").click();
+  await expect(page.locator("#voiceName")).toHaveText(names[1]);
+  await page.waitForFunction(() => played.length > 0); // it says a word with the new voice
+  let r = await page.evaluate(() => ({ kept: JSON.parse(localStorage["rallyt-settings"]).speaker, pick: voicePick(), loaded: Object.keys(voiceSound), device: voiceBox.said.length }));
+  expect(r.kept).toEqual({ nl: r.pick }); expect(r.device).toBe(0);
+  expect(r.loaded).toContain("co-nl-" + r.pick);
+  await page.locator("#voicePrev").click(); await page.locator("#voicePrev").click(); // round to the last
+  await expect(page.locator("#voiceName")).toHaveText(names.at(-1));
+  expect(await page.evaluate(() => { setLang("en"); return voicePick() === voiceNames()[0].id; })).toBe(true); // another language: its own first voice
   await page.evaluate(() => { setLang("nl"); refreshSettings(); });
   await page.locator('#setVoice [data-vo="device"]').click();
+  await expect(page.locator("#voicePick")).toHaveCount(0); // no choice among the game's voices then
   expect(await page.evaluate(() => [JSON.parse(localStorage["rallyt-settings"]).voice, voiceBox.said.map((s) => s.text)])).toEqual(["device", ["links 3"]]);
 });

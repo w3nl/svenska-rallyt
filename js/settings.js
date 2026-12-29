@@ -128,13 +128,25 @@ function saveSettings() { try { localStorage.setItem("rallyt-settings", JSON.str
 // ---------- the settings screen ----------
 let settingsFrom = "choose";
 
-// Who talks (codriver.js): one of the game's voices in this language, or the device's own; shown when there is a choice
+// Who talks (codriver.js): the game's voices or the device's own (only where it has one), and with the game's, which of
+// them, picked with ◀ ▶ (each says a word at once, so you hear it)
 function voiceRow() {
   if (typeof voiceNames !== "function") return "";
-  const all = voiceNames().map((v) => [v.id, v.name]).concat(DEVICE_SPEAKS ? [["device", t("voice_device")]] : []);
-  if (all.length < 2) return "";
-  const on = SETTINGS.voice === "device" && DEVICE_SPEAKS ? "device" : voicePick();
-  return `<div class="setrow stack"><span>${t("voiceWho")}</span><div class="seg3" id="setVoice">${all.map(([k, name]) => `<button data-vo="${k}" class="${k === on ? "on" : ""}">${name}</button>`).join("")}</div></div><p class="help">${t("voiceHelp")}</p>`;
+  const all = voiceNames(), game = SETTINGS.voice !== "device" || !DEVICE_SPEAKS;
+  let html = "";
+  if (DEVICE_SPEAKS && all.length) html += `<div class="setrow stack"><span>${t("voiceWho")}</span><div class="seg3" id="setVoice">${["game", "device"].map((k) => `<button data-vo="${k}" class="${(k === "game") === game ? "on" : ""}">${t("voice_" + k)}</button>`).join("")}</div></div>`;
+  if (game && all.length > 1) {
+    const k = Math.max(0, all.findIndex((v) => v.id === voicePick()));
+    html += `<div class="pick" id="voicePick"><button id="voicePrev" aria-label="${t("prevVoice")}">◀</button><div><b id="voiceName">${all[k].name}</b><small>${k + 1} / ${all.length}</small></div><button id="voiceNext" aria-label="${t("nextVoice")}">▶</button></div>`;
+  }
+  return html ? html + `<p class="help">${t("voiceHelp")}</p>` : "";
+}
+// the game's next (+1) or previous (−1) voice in this language, which says a word at once
+function nextVoice(d) {
+  const all = voiceNames(); if (!all.length) return;
+  const k = Math.max(0, all.findIndex((v) => v.id === voicePick())), v = all[(k + d + all.length) % all.length];
+  SETTINGS.voice = "game"; SETTINGS.speaker = Object.assign({}, SETTINGS.speaker, { [LANG]: v.id });
+  saveSettings(); coHush(); coSpeak(coText({ kind: "bend", dir: 1, grade: 3 }));
 }
 function buildSettings() {
   const on = (k) => (SETTINGS[k] ? t("on") : t("off"));
@@ -221,11 +233,10 @@ function buildSettings() {
   document.querySelectorAll("#setCodriver button").forEach((b) => (b.onclick = () => {
     SETTINGS.codriver = b.dataset.co; saveSettings(); coHush(); if (coMode() === "voice") coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("co:" + b.dataset.co); // so you hear at once how it sounds
   }));
-  document.querySelectorAll("#setVoice button").forEach((b) => (b.onclick = () => { // a voice of the game's, or the device's
-    const k = b.dataset.vo;
-    if (k === "device") SETTINGS.voice = "device"; else { SETTINGS.voice = "game"; SETTINGS.speaker = Object.assign({}, SETTINGS.speaker, { [LANG]: k }); }
-    saveSettings(); coHush(); if (CAN_SPEAK) coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("vo:" + k); // so you hear at once how it sounds
+  document.querySelectorAll("#setVoice button").forEach((b) => (b.onclick = () => { // the game's voices, or the device's
+    SETTINGS.voice = b.dataset.vo; saveSettings(); coHush(); if (CAN_SPEAK) coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("vo:" + b.dataset.vo); // so you hear at once how it sounds
   }));
+  if ($("voicePrev")) { $("voicePrev").onclick = () => { nextVoice(-1); refreshSettings("voicePrev"); }; $("voiceNext").onclick = () => { nextVoice(1); refreshSettings("voiceNext"); }; }
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;
   if (CAN_UPDATE) { $("checkUpdate").onclick = () => (updateReady ? location.reload() : checkUpdate()); showUpdate(); }
@@ -241,6 +252,7 @@ function refreshSettings(focusId) {
     : focusId.startsWith("df:") ? document.querySelector(`#setDiff [data-diff="${focusId.slice(3)}"]`)
     : focusId.startsWith("rn:") ? document.querySelector(`#setRivalCount [data-rn="${focusId.slice(3)}"]`)
     : focusId.startsWith("co:") ? document.querySelector(`#setCodriver [data-co="${focusId.slice(3)}"]`)
+    : focusId.startsWith("vo:") ? document.querySelector(`#setVoice [data-vo="${focusId.slice(3)}"]`)
     : focusId.startsWith("l:") ? document.querySelector(`#setLangs [data-setlang="${focusId.slice(2)}"]`) : $(focusId));
   if (el) el.focus();
 }

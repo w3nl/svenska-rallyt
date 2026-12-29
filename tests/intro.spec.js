@@ -199,3 +199,45 @@ test("with an older cached intro.js, Start just races", async ({ page }) => {
   await page.evaluate(() => goRace());
   expect(await page.evaluate(() => mode)).toBe("race");
 });
+
+// The films recorded beforehand (npm run film): vendor/film/, played by filmVideo() instead of making them live
+test("the recorded intro plays as a video, with the captions, title and narrator by its clock, and a skip ends it", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { films: true });
+  await page.waitForFunction(() => filmBook && filmBook.films.intro);
+  await page.keyboard.press("Shift"); // (sound may start after a key)
+  await page.evaluate(() => openIntro(null));
+  expect(await page.evaluate(() => [!!INTRO.video, introWaits(), !!document.getElementById("introVideo")])).toEqual([true, true, true]);
+  await page.waitForFunction(() => INTRO && INTRO.playing && INTRO.video.currentTime > 1.2, null, { timeout: 60_000 });
+  const first = await page.evaluate(() => ({ cap: $("introCap").textContent, want: t("story1"), plan: !!INTRO.plan, shots: INTRO.from.length, len: INTRO.video.duration, secs: INTRO_SHOTS.reduce((k, s) => k + s.secs, 0) }));
+  expect(first.cap).toBe(first.want);
+  expect(first.plan).toBe(false); // nothing built for it
+  expect(first.shots).toBe(10);
+  expect(Math.abs(first.len - first.secs)).toBeLessThan(0.5);
+  await page.evaluate(() => { const v = INTRO.video; v.currentTime = INTRO.from[INTRO.from.length - 1] + 2.4; });
+  await page.waitForFunction(() => INTRO && INTRO.i === INTRO.shots.length - 1 && +$("introTitle").style.opacity > 0.3, null, { timeout: 30_000 });
+  expect(await page.evaluate(() => [$("introCap").textContent === t("story10"), $("introTitle").hidden])).toEqual([true, false]);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => skipIntro());
+  expect(await page.evaluate(() => [mode, !!INTRO, !!document.getElementById("introVideo")])).toEqual(["menu", false, false]);
+});
+
+test("a recorded film that does not fit its shots or does not come gives way to the film made live", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route("**/vendor/film/outro-*", (r) => r.fulfill({ status: 404, body: "" }));
+  await seed(page, { films: true });
+  await page.waitForFunction(() => filmBook && filmBook.films.intro);
+  const r = await page.evaluate(() => {
+    const out = {}, last = { goteborg: DUEL.goteborg.cars.at(-1), trollhattan: DUEL.trollhattan.cars.at(-1) };
+    const changed = INTRO_SHOTS.map((s) => Object.assign({}, s)); changed.film = "intro"; changed[2].secs += 0.5; // a shot that changed since
+    openIntro(null, changed); out.changed = !INTRO.video; endIntro();
+    openIntro(null, outroShots("goteborg", "trollhattan", last)); out.outro = [!!INTRO.video, INTRO.shots.film, !!filmBook.films["outro-goteborg"]];
+    return out;
+  });
+  expect(r.changed).toBe(true);
+  expect(r.outro).toEqual([true, "outro-goteborg", true]);
+  // its video is not there (offline in a browser): the film is made live, from its first shot
+  await page.waitForFunction(() => INTRO && !INTRO.video && INTRO.i === 0, null, { timeout: 30_000 });
+  page.errors = page.errors.filter((e) => !/404/.test(e)); // (the video that did not come)
+  await page.evaluate(() => endIntro());
+});
