@@ -341,6 +341,48 @@ test("watching the race you just finished, or watching it again, keeps the resul
   expect(r.again).toEqual([110, 120]);
 });
 
+test("who finished can watch the others from the result, and comes back to it", async ({ page }) => {
+  const drive = () => page.evaluate(() => {
+    const s = S[200], b = NET.peers.b; b.racing = NET.top; b.seenAt = performance.now();
+    b.cur = { x: s.x, z: s.z, h: 0, v: 0, s: 0, l: 2, i: 200, f: false, r: NET.top, lv: level, t: performance.now() };
+  });
+  await page.evaluate(() => { NET.host = true; NET.send.pos = (d) => { window.lastPos = d; }; peer("b", { name: "Bo" }); startRace(true); });
+  await drive();
+  await page.evaluate(() => { run(300); st.laps = [40, 41, 39]; finish(); });
+  await expect(page.locator("#resultWatch")).toBeVisible();
+  await page.locator("#resultWatch").click();
+  await drive();
+  const r = await page.evaluate(() => {
+    frames(3); window.lastPos = null; const t0 = raceSec(); run(30);
+    return { mode, bar: $("watchBar").textContent, mine: me.group.visible, clock: raceSec() - t0, sent: lastPos && lastPos.f, role: NET.role };
+  });
+  // Bo is followed, while your own car still stands at the finish for everyone and the race clock runs on
+  expect(r).toEqual({ mode: "watch", bar: expect.stringContaining("Watching Bo"), mine: true, clock: expect.closeTo(0.5, 3), sent: true, role: "race" });
+  await page.locator("#watchBack").click();
+  await expect(page.locator("#resultTitle")).toHaveText("Finish!");
+  await expect(page.locator("#resultBody")).toContainText("Bo");
+  // again, until Bo is in too: then your own result comes back by itself, with nobody left to watch
+  await drive(); await page.evaluate(() => showResult());
+  await page.locator("#resultWatch").click();
+  const end = await page.evaluate(() => {
+    NET.peers.b.racing = ""; NET.peers.b.cur.f = true; NET.results.b = { name: "Bo", total: 130, best: 42 };
+    frames(50, 0.1);
+    return [mode, resultRows().map((x) => x.total), document.body.classList.contains("watching"), $("resultWatch").hidden];
+  });
+  expect(end).toEqual(["result", [120, 130], false, true]);
+});
+
+test("who watches after finishing still gets into the next race", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    peer("h", { host: true, name: "Anna" }); remoteStart(level, ["h", "me"], "1:h");
+    NET.peers.h.racing = "1:h"; run(300); st.laps = [40, 41, 39]; finish(); startWatch();
+    const was = mode; NET.peers.h.racing = "";
+    remoteStart(level, ["h", "me"], "2:h");
+    return [was, mode, NET.race, NET.watch, document.body.classList.contains("watching")];
+  });
+  expect(r).toEqual(["watch", "race", "2:h", "", false]);
+});
+
 test("a spectator with the settings open when the race starts watches it once back in the menu, with its results", async ({ page }) => {
   const r = await page.evaluate(() => {
     peer("h", { host: true, name: "Anna" }); setRole("watch");

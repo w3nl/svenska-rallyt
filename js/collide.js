@@ -187,8 +187,8 @@ function collideStep(dt) {
     }
   }
   // the other players' cars: both share the momentum by their masses; each side moves itself half the overlap
-  // (while watching your own car is not there: nobody bumps into it)
-  if (mode !== "watch") for (const id in NET.peers) {
+  // (a spectator's own car is not there: nobody bumps into it; that of who finished and watches is, NET.race)
+  if (mode !== "watch" || NET.race) for (const id in NET.peers) {
     const p = NET.peers[id], g = p.mesh && p.mesh.group;
     if (!g || !g.visible || !p.cur) continue;
     const oc = CARS[p.car] || CARS[0], ob = carBody(oc);
@@ -208,7 +208,7 @@ function collideStep(dt) {
   }
   // the opponents (rivals.js) in the same way, but these are here: they take their half of it at once (one that another
   // player drives, too: bumpRival() tells them)
-  if (mode !== "watch") for (const r of RIVALS) {
+  if (mode !== "watch" || NET.race) for (const r of RIVALS) {
     const ob = carBody(r.def), dx = r.x - st.x, dz = r.z - st.z, rr = body.a + ob.a + 0.5;
     if (dx * dx + dz * dz > rr * rr || Math.abs(r.y - st.y) > 1.6) continue; // (one may fly over the other on a jump)
     const ct = contactBox(st.x, st.z, st.h, body.a, body.b, r.x, r.z, r.h, ob.a, ob.b);

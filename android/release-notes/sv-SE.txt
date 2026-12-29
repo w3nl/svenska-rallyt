@@ -2,4 +2,4 @@
 • Nytt: introt och slutet spelas som jämna filmer, utan väntan mellan banorna
 • Nytt: egna banor och bilar! Låt en AI göra en som fil, öppna den i spelet och skicka den till en vän
 • Varje bil krängar som den riktiga modellen; Falk och Grönfink ligger stramare i kurvorna. Nytt i garaget: sportchassi
-• Snabbare: nästa bana är redo innan du väljer den
+• I ett rum: i mål? Titta på medan de andra kör
