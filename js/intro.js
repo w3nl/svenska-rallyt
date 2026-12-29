@@ -50,7 +50,7 @@ function outroShots(won, you, cars) {
     { lv: "smaland", at: "feud", secs: 4.6, cam: "still", from: [8, e * 9.5, 1.6], to: [7.5, e * 6.5, 1.5], eye: [0, e * 4, 0.8], cars: [cars[won]], cap: "outro4", after: fresh },
     { lv: "smaland", at: "feud", secs: 5, cam: "still", from: [9, -e * 1, 2.2], to: [14, e * 1, 3.2], eye: [-0.5, e * 1.5, 1.2], cars: [cars[won]], cap: "outro5", vars, after: fresh },
     { lv: "smaland", at: 0.31, secs: 6, cam: "crane", cars: [OUTRO_NEW, cars[won]], cap: "outro6", title: true }
-  ], { mood: won === you ? "home" : "saga" }); // the music (musicMood() in audio.js): home in triumph, or not
+  ], { mood: won === you ? "home" : "saga", film: "outro-" + won }); // the music (musicMood() in audio.js): home in triumph, or not
 }
 const INTRO_FADE = 0.4;  // seconds of fading from and to black at the edges of a shot
 const INTRO_MELT = 0.6;  // seconds in which the photo of a level gives way to the film, and the other way round
@@ -58,6 +58,7 @@ const INTRO_HOLD = 900;  // ms the photo stays at least, so it never flashes by
 const INTRO_WARM = 2000; // ms of warming up (warmUp() in main.js) at most
 const INTRO_TRY = 1500;  // ms of trying the shots out under the photo at most (introTry())
 const INTRO_GAP = 13;    // metres between the cars of the pack
+INTRO_SHOTS.film = "intro"; // its recording (filmVideo()); the outro has one per town that won
 const INTRO_LEN = INTRO_SHOTS.reduce((n, s) => n + Math.round(s.secs * 60), 0); // the whole film, in steps
 
 // the film: which shot, the step in it, the cars (mesh and planned way) and what to do afterwards
@@ -75,10 +76,11 @@ function openIntro(then, shots) {
   INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], shots: shots || INTRO_SHOTS, pool: {}, plans: {}, tries: null, frames: 0, time: 0, pixels: typeof paceScale === "number" ? paceScale : 1, mood: (shots && shots.mood) || "saga" };
   clearTimeout(pickT); pickT = covered = 0; hideLoading();
   mode = "intro";
+  if (typeof voiceReady === "function" && SETTINGS.narrator) voiceReady("story"); // the narrator's recordings, decoded before the first caption
   document.body.classList.add("inmenu", "inintro");
   showPanel(null);
   opt("intro", (el) => (el.hidden = false));
-  introShot(0);
+  if (!filmVideo()) introShot(0);
 }
 
 // the next shot: its level, its cars and their whole way
@@ -106,9 +108,10 @@ function introPhoto(src, k) {
 // While the photo is there: a piece of the level, then the cars and ways of every shot on it, then the materials, then the
 // shots tried out; true as long as it takes. tick() asks this before anything that draws or steps: needWorld() there would
 // do all that is left at once, and the film would stand still on it (introWaits()).
-const introWaits = () => !!INTRO && !(INTRO.plan && !INTRO.wait);
+const introWaits = () => !!INTRO && (!!INTRO.video || !(INTRO.plan && !INTRO.wait));
 function introLoads() {
   if (!introWaits()) return false;
+  if (INTRO.video) return filmPlays();
   const now0 = performance.now(), ms = now0 - INTRO.wait;
   if (typeof engineVoice === "function") engineVoice(ENGINES.i4, ENGINES.i4.idle, 0, 0);
   opt("introFade", (el) => (el.style.opacity = "0"));
@@ -128,6 +131,7 @@ function introLoads() {
 // the same all at once, for whoever cannot wait (the tests and the video step the film themselves)
 function introReady() {
   if (!INTRO) return;
+  if (INTRO.video) filmDrop(); // (whoever steps the film wants it made in the game)
   workWorld(Infinity);
   if (!INTRO.plan) introStage();
   introGo();
@@ -186,6 +190,7 @@ function introPixels() {
 }
 function introClear(keep) {
   if (!INTRO) return;
+  if (INTRO.video && !keep) filmDrop(true);
   if (INTRO.undo) INTRO.undo(); INTRO.undo = null;
   INTRO.cars = [];
   if (keep) return;
@@ -404,12 +409,82 @@ function introCam(sh, plan, q, keep) {
 }
 
 // The narrator reads each caption aloud as it comes (SETTINGS.narrator), with the co-driver's voice (coSpeak() in
-// codriver.js: the browser's own speech, or Android's in the app), a little slower; the next caption cuts it off.
+// codriver.js: the game's own recordings, else the device's speech), a little slower; the next caption cuts it off.
 const NARRATE_RATE = 1;
 function introSay(text) {
   if (typeof coSpeak !== "function" || !SETTINGS.narrator) return;
   coHush();
   if (text) coSpeak(text.replace(/…/g, ""), NARRATE_RATE);
+}
+
+// ---------- the films recorded beforehand ----------
+// The intro and the outro (one per town that won) are also recorded as videos by tools/film.js (`npm run film`), at
+// high quality and with the game's own sound of the cars, into vendor/film/ (WebM with VP9 and an MP4 with H.264 for
+// a browser without VP9). They play instead of the film made live, so nothing is built between the levels; the
+// captions, the title, the narrator and the music stay the game's own, timed by the video's clock, so they follow the
+// language and the settings. vendor/film/films.json says which films there are and how long each shot in them is: a
+// list of shots that changed since plays live again, and so does one whose video does not come (offline in a
+// browser: the videos are not part of the release's cache) or cannot be played.
+const FILM_DIR = "vendor/film/", FILM_WAIT = 5000; // ms the video may take to start before the film is made live
+let filmBook = null;
+if (typeof fetch === "function") fetch(FILM_DIR + "films.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.films) filmBook = j; }).catch(() => {});
+// the kind of video this browser plays: WebM with VP9 first (smaller), else MP4 with H.264
+function filmKind() {
+  const v = document.createElement("video"), can = (type) => typeof v.canPlayType === "function" && v.canPlayType(type) !== "";
+  return can('video/webm; codecs="vp9, opus"') ? "webm" : can('video/mp4; codecs="avc1.640028, mp4a.40.2"') ? "mp4" : null;
+}
+// start the recording of INTRO.shots, if there is one that fits them; false: the film is made live
+function filmVideo() {
+  const shots = INTRO.shots, rec = filmBook && shots.film && filmBook.films[shots.film], kind = rec && filmKind();
+  if (!kind || !rec[kind] || !Array.isArray(rec.secs) || rec.secs.join() !== shots.map((sh) => sh.secs).join()) return false;
+  const v = document.createElement("video");
+  v.id = "introVideo"; v.playsInline = true; v.preload = "auto"; v.setAttribute("playsinline", "");
+  INTRO.video = v; INTRO.from = []; INTRO.wait = performance.now(); INTRO.playing = false;
+  let at = 0; for (const n of rec.secs) { INTRO.from.push(at); at += Math.round(n * filmBook.fps) / filmBook.fps; }
+  v.onplaying = () => { INTRO.playing = true; };
+  v.onerror = () => { v.failed = true; };
+  v.onended = () => { if (INTRO && INTRO.video === v) endIntro(); };
+  // its sound through the game's own channels: the volume and the engine's switch count for it too
+  if (AC) try { AC.createMediaElementSource(v).connect(engineBus); } catch (_) { v.volume = SETTINGS.sound ? SETTINGS.volume / 100 : 0; }
+  else v.volume = SETTINGS.sound ? SETTINGS.volume / 100 : 0;
+  v.src = FILM_DIR + shots.film + "." + kind;
+  opt("intro", (el) => el.insertBefore(v, el.firstChild));
+  introPhoto(shotPic(shots[0]), 1); // its first picture, until the video plays
+  opt("introFade", (el) => (el.style.opacity = "0"));
+  const go = v.play(); if (go && go.catch) go.catch(() => { v.failed = true; });
+  return true;
+}
+// put the video away; unless the film ends, it is made live from where it was
+function filmDrop(gone) {
+  const v = INTRO.video; if (!v) return;
+  INTRO.video = null; v.onended = v.onerror = v.onplaying = null;
+  try { v.pause(); v.removeAttribute("src"); v.load(); } catch (_) {}
+  v.remove();
+  if (!gone) { INTRO.wait = 0; introShot(Math.max(0, INTRO.i)); }
+}
+// From tick() while the video plays: the shot it is in, its caption and title, the narrator; true while it plays
+function filmPlays() {
+  const v = INTRO.video, now0 = performance.now();
+  if (typeof engineVoice === "function") engineVoice(ENGINES.i4, ENGINES.i4.idle, 0, 0); // (the cars are in the video)
+  if (v.failed || (!INTRO.playing && now0 - INTRO.wait > FILM_WAIT)) { filmDrop(); return true; }
+  if (!INTRO.playing) return true;
+  if (document.hidden) { if (!v.paused) v.pause(); return true; }
+  if (v.paused && !v.ended) v.play().catch(() => {});
+  const tm = v.currentTime, from = INTRO.from;
+  let i = 0; while (i + 1 < from.length && tm >= from[i + 1]) i++;
+  const sh = INTRO.shots[i];
+  if (i !== INTRO.i) {
+    INTRO.i = i;
+    opt("introCap", (el) => { el.textContent = sh.cap ? t(sh.cap, sh.vars) : ""; });
+    introSay(sh.cap ? t(sh.cap, sh.vars) : "");
+    opt("introTitle", (el) => { el.hidden = !sh.title; el.style.opacity = "0"; });
+  }
+  const time = tm - from[i];
+  introPhoto("", Math.max(0, 1 - tm / 0.3)); // the first picture gives way to the video
+  const capOn = Math.max(0, Math.min(1, (time - 0.5) / 0.4, (sh.secs - 0.6 - time) / 0.4));
+  opt("introCap", (el) => { el.style.opacity = String(sh.cap ? capOn : 0); });
+  if (sh.title) opt("introTitle", (el) => (el.style.opacity = String(Math.max(0, Math.min(1, (time - 1.4) / 0.8, (sh.secs - 0.3 - time) / 0.3)))));
+  return true;
 }
 
 function skipIntro() {

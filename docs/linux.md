@@ -16,7 +16,7 @@ Every version is a [release](https://github.com/w3nl/svenska-rallyt/releases) `l
 
 - **Keys of the window:** F11 full screen, Ctrl+Q quit; Alt shows the menu bar.
 - **Updates:** a file from a release does not update itself. From the Snap Store it does.
-- **The co-driver's voice** is the computer's own speech (Speech Dispatcher), and only the AppImage can reach it. Without it he shows his arrows.
+- **The co-driver's voice** is one of the game's own (recorded, `vendor/voice/`, a few per language to pick from in the settings), so it talks in every package. Who picks *This device's* voice in the settings gets the computer's own speech (Speech Dispatcher), which only the AppImage can reach.
 - **Without a graphics driver** the game still plays, but slowly: install the driver.
 - What you store (times, points, the garage) belongs to the app: it is not shared with the website, or between the three packages.
 

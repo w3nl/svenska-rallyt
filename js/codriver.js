@@ -1,16 +1,12 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: the co-driver. Reads the road ahead as pace notes ("left 3, into hairpin right, jump!"): a card in view
-// with the next note and a small one after it, and a voice (the browser's own speech) in the game's language.
+// with the next note and a small one after it, and a voice in the game's language (the game's own recordings, or the
+// device's speech: see "the voice" below).
 // The notes come from the road itself (filmRoad() in intro.js, the bridges, tunnels, ice and so on of the level), never
 // from a list by hand, so a new or changed level has them by itself. Nothing here touches the race.
 
 // "voice" the card and the voice, "arrow" only the card, "off"
 const CODRIVER = ["voice", "arrow", "off"];
-// the Android app has Android's own speech for it (window.RallytApp, MainActivity.java), as its WebView has none
-const CO_APP = typeof RallytApp !== "undefined" && RallytApp && RallytApp.speak ? RallytApp : null;
-const CAN_SPEAK = !!CO_APP || typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
-if (!CODRIVER.includes(SETTINGS.codriver)) SETTINGS.codriver = "voice";
-function coMode() { return SETTINGS.codriver === "voice" && !CAN_SPEAK ? "arrow" : SETTINGS.codriver; }
 
 // How tight a bend is, by its radius in metres: 1 the tightest … 6 hardly a bend, 0 a hairpin
 const CO_GRADE = [25, 36, 48, 62, 85]; // up to 25 m is a 1, up to 36 m a 2 …
@@ -50,7 +46,7 @@ function coRead() {
 }
 
 // from beginRace(): the notes for this road
-function placeCodriver() { coHush(); coNotes = coRead(); coSaid = -1; coShow(null); }
+function placeCodriver() { coHush(); coNotes = coRead(); coSaid = -1; coShow(null); if (coMode() === "voice") voiceReady("co"); }
 
 // how far into the race you are, in metres; below 0 on the grid before the line
 function coDone() {
@@ -119,45 +115,154 @@ function coShow(list) {
 }
 
 // ---------- the voice ----------
-// A voice that speaks the game's language, on the device itself if there is one; null when there is none: a Dutch note
-// read by an English voice is worse than none.
+// The game's own voice first: every line the co-driver and the narrator can say, recorded once in all three languages
+// with Piper (tools/voice.js) in a few voices per language, into one file per language, voice and kind
+// (vendor/voice/co-nl-pim.mp3, story-nl-pim.mp3 …; where each line starts and how long it lasts in
+// vendor/voice/voice.json, by voiceId(), a hash of its text). Which voice talks is the player's pick per language
+// (SETTINGS.speaker, voicePick()). It plays through Web
+// Audio, so it talks in every browser and in both apps, also where the device has no voice of its own: Firefox on Linux,
+// an Android phone without a Swedish voice, the Linux app in its snap or Flatpak. The device's own voice (the browser's
+// speech, or Android's in the app) is for what was not recorded (a text that changed since) and for who picks it
+// (SETTINGS.voice "device").
+const VOICE_DIR = "vendor/voice/", VOICE_GAP = 0.12; // seconds between the parts said in one breath
+const VOICES = ["game", "device"];
+let voiceBook = null, voiceAsked = false; // voice.json, once it is in
+const voiceSound = {};                    // "co-nl-pim" → its AudioBuffer, or the promise of it
+// a line's name in voice.json: FNV-1a of its text, in base 36 (a text that changes gets a new name, so no old words)
+function voiceId(text) {
+  let h = 0x811c9dc5; const s = String(text).trim();
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+// every line there is to say in the game's language: what the co-driver says, then the narrator's captions
+function voiceLines() {
+  const co = [t("co_into")], story = [];
+  for (const dir of [1, -1]) for (let grade = 0; grade <= 6; grade++) for (const long of grade ? [false, true] : [false]) co.push(coText({ kind: "bend", dir, grade, long }));
+  for (const kind in CO_ART) co.push(coText({ kind }));
+  if (typeof INTRO_SHOTS !== "undefined") {
+    const towns = ["goteborg", "trollhattan"], shots = INTRO_SHOTS.slice();
+    if (typeof outroShots === "function") for (const won of towns) for (const you of towns) shots.push(...outroShots(won, you, { goteborg: "", trollhattan: "" }));
+    for (const sh of shots) if (sh.cap) story.push(narrated(t(sh.cap, sh.vars)));
+  }
+  const one = (l) => [...new Set(l.map((s) => s.trim()).filter(Boolean))];
+  return { co: one(co), story: one(story) };
+}
+const narrated = (text) => text.replace(/…/g, "").trim();
+function voiceLoad() {
+  if (voiceAsked || typeof fetch !== "function") return; voiceAsked = true;
+  fetch(VOICE_DIR + "voice.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j === "object") voiceBook = j; }).catch(() => {});
+}
+voiceLoad();
+// the game's voices of this language, [{ id, name }], and the one picked (the first unless the player chose another)
+const voiceNames = () => (voiceBook && voiceBook.voices && Array.isArray(voiceBook.voices[LANG]) ? voiceBook.voices[LANG] : []);
+function voicePick() {
+  const all = voiceNames(), want = SETTINGS.speaker && SETTINGS.speaker[LANG];
+  return (all.find((v) => v.id === want) || all[0] || {}).id || null;
+}
+// where a text is in the recordings of this language and voice: { kind, at, len }, or null
+function voiceFind(text) {
+  const who = voicePick(), book = who && voiceBook[LANG] && voiceBook[LANG][who], id = voiceId(text);
+  if (!book) return null;
+  for (const kind of ["co", "story"]) { const p = book[kind] && book[kind][id]; if (Array.isArray(p) && p[1] > 0) return { kind, at: p[0], len: p[1] }; }
+  return null;
+}
+// the recording of one kind in this language, decoded once (and fetched early by voiceReady(), so the first words come in time)
+function voiceBuffer(kind) {
+  const name = kind + "-" + LANG + "-" + voicePick();
+  if (voiceSound[name]) return Promise.resolve(voiceSound[name]);
+  if (!AC) return Promise.reject(new Error("no sound yet"));
+  return (voiceSound[name] = fetch(VOICE_DIR + name + ".mp3").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no)))
+    .then((buf) => (voiceSound[name] = buf), (e) => { delete voiceSound[name]; throw e; }));
+}
+function voiceReady(kind) { if (voiceOwn() && AC) voiceBuffer(kind).catch(() => {}); }
+// whether the game's own voice is the one to use (it needs Web Audio and the recordings of this language)
+const voiceOwn = () => SETTINGS.voice !== "device" && !!voicePick() && typeof (window.AudioContext || window.webkitAudioContext) === "function";
+// say these parts with the game's voice, one after the other; false when one of them was not recorded
+function voiceSay(parts, u) {
+  const found = parts.map(voiceFind);
+  if (!AC || found.some((f) => !f)) return false;
+  u.own = []; u.volume = SETTINGS.volume / 100;
+  Promise.all(found.map((f) => voiceBuffer(f.kind))).then((bufs) => {
+    if (coTalk !== u) return; // hushed meanwhile
+    let at = AC.currentTime + 0.03;
+    found.forEach((f, k) => {
+      const src = AC.createBufferSource(); src.buffer = bufs[k]; src.connect(master);
+      src.start(at, f.at, f.len); at += f.len + VOICE_GAP; u.own.push(src);
+      if (k === found.length - 1) src.onended = () => u.onend();
+    });
+  }, () => { if (coTalk === u) u.onend(); });
+  return true;
+}
+
+// the Android app has Android's own speech for it (window.RallytApp, MainActivity.java), as its WebView has none
+const CO_APP = typeof RallytApp !== "undefined" && RallytApp && RallytApp.speak ? RallytApp : null;
+const DEVICE_SPEAKS = !!CO_APP || typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
+// whether anything can talk: the game's own voice (Web Audio), or the device's
+const CAN_SPEAK = DEVICE_SPEAKS || typeof (window.AudioContext || window.webkitAudioContext) === "function";
+if (!CODRIVER.includes(SETTINGS.codriver)) SETTINGS.codriver = "voice";
+if (!VOICES.includes(SETTINGS.voice)) SETTINGS.voice = "game";
+if (!SETTINGS.speaker || typeof SETTINGS.speaker !== "object") SETTINGS.speaker = {};
+function coMode() { return SETTINGS.codriver === "voice" && !CAN_SPEAK ? "arrow" : SETTINGS.codriver; }
+
+// A voice of the device that speaks the game's language, on the device itself if there is one; null when there is
+// none: a Dutch note read by an English voice is worse than none.
 function coFindVoice() {
-  if (!CAN_SPEAK) return null;
+  if (!DEVICE_SPEAKS) return null;
   if (CO_APP) return CO_APP.voice(LANGS_SPEAK[LANG]) ? { lang: LANGS_SPEAK[LANG] } : null;
   const all = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(LANG));
   const want = (LANGS_SPEAK[LANG] || LANG).toLowerCase(), good = (v) => (v.localService ? 2 : 0) + (v.lang.toLowerCase().replace("_", "-") === want ? 1 : 0);
   return all.sort((a, b) => good(b) - good(a))[0] || null;
 }
 const LANGS_SPEAK = { nl: "nl-NL", en: "en-GB", sv: "sv-SE" };
-// whether there is a voice at all, but none for this language (it takes a moment before a device knows its voices)
-function coNoVoice() { return CAN_SPEAK && (CO_APP ? CO_APP.ready() : speechSynthesis.getVoices().length > 0) && !coFindVoice(); }
-const coStop = () => (CO_APP ? CO_APP.hush() : speechSynthesis.cancel());
+// whether the voice picked cannot speak this language: the device's has voices, but none for it (it takes a moment
+// before a device knows its voices), or the game's own has no recordings of it
+function coNoVoice() {
+  if (voiceOwn()) return false;
+  if (SETTINGS.voice !== "device" && !DEVICE_SPEAKS) return !!voiceBook;
+  return DEVICE_SPEAKS && (CO_APP ? CO_APP.ready() : speechSynthesis.getVoices().length > 0) && !coFindVoice();
+}
+const coStop = (u) => {
+  if (u && u.own) { for (const s of u.own) try { s.onended = null; s.stop(); } catch (_) {} return; }
+  if (CO_APP) CO_APP.hush(); else if (DEVICE_SPEAKS) speechSynthesis.cancel();
+};
 let coNumber = 0;
+// say these words: a text, or a list of them said in one breath, each a text or a few said without a pause ("into",
+// "hairpin left"); with the game's voice each text is a recording of its own
 function coSpeak(text, rate) {
-  coVoice = coFindVoice(); if (!coVoice || !SETTINGS.sound || !SETTINGS.volume || document.hidden) return false;
-  const u = CO_APP ? {} : new SpeechSynthesisUtterance(text), done = () => { if (coTalk === u) { coTalk = null; applySound(); } };
-  u.voice = coVoice; u.lang = coVoice.lang; u.rate = rate || 1.2; u.volume = SETTINGS.volume / 100; u.onend = u.onerror = done; u.at = performance.now(); u.was = coSaid;
+  const groups = (Array.isArray(text) ? text : [text]).map((g) => (Array.isArray(g) ? g : [g]).map((s) => String(s).trim()).filter(Boolean)).filter((g) => g.length);
+  const parts = groups.flat();
+  if (!parts.length || !SETTINGS.sound || !SETTINGS.volume || document.hidden) return false;
+  const u = {}, done = () => { if (coTalk === u) { coTalk = null; applySound(); } };
+  u.onend = u.onerror = done; u.at = performance.now(); u.was = coSaid;
   coTalk = u;
-  if (CO_APP) { u.id = ++coNumber; CO_APP.speak(text, u.lang, u.volume, u.rate, u.id); } else speechSynthesis.speak(u);
+  if (!(voiceOwn() && voiceSay(parts, u))) {
+    coVoice = coFindVoice(); if (!coVoice) { coTalk = null; return false; }
+    const say = groups.map((g) => g.join(" ")).join(", "), w = CO_APP ? u : new SpeechSynthesisUtterance(say);
+    w.voice = coVoice; w.lang = coVoice.lang; w.rate = rate || 1.2; w.volume = u.volume = SETTINGS.volume / 100;
+    if (CO_APP) { u.id = ++coNumber; CO_APP.speak(say, w.lang, w.volume, w.rate, u.id); }
+    else { w.onend = w.onerror = done; speechSynthesis.speak(w); }
+  }
   if (AC && SETTINGS.engine) engineBus.gain.setTargetAtTime(0.45, AC.currentTime, 0.05); // the engine a little softer while it talks
   return true;
 }
 // stop talking; what was cut off is said again if it is still ahead by then
-function coHush() { if (coTalk) { coSaid = Math.min(coSaid, coTalk.was); coTalk = null; coStop(); applySound(); } }
+function coHush() { if (coTalk) { const u = coTalk; coSaid = Math.min(coSaid, u.was); coTalk = null; coStop(u); applySound(); } }
 window.coAppSaid = (id) => { if (coTalk && coTalk.id === id) coTalk.onend(); }; // the app: these words are out
-// from applySound() (audio.js): words on their way cannot get another volume, so they stop
-function coSound() { if (coTalk && (!SETTINGS.sound || coTalk.volume !== SETTINGS.volume / 100)) coHush(); }
+// from applySound() (audio.js): words on their way cannot get another volume, so they stop (the game's own voice
+// goes through the master volume, so it simply gets softer or louder)
+function coSound() { if (coTalk && !coTalk.own && (!SETTINGS.sound || coTalk.volume !== SETTINGS.volume / 100)) coHush(); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) coHush(); }); // no pictures are drawn then, so not from drawCodriver()
 // say what must be called by now and is still ahead, in one breath, as soon as the last words are out
 function coTell(list, done) {
-  if (coTalk && performance.now() - coTalk.at > 6000) { coTalk = null; coStop(); applySound(); } // a browser that never says it is done
+  if (coTalk && performance.now() - coTalk.at > 6000) { const u = coTalk; coTalk = null; coStop(u); applySound(); } // a browser that never says it is done
   if (coTalk) return;
   const now1 = list.filter((a) => a.k > coSaid && a.from > done); if (!now1.length) return;
-  coSpeak(now1.map((a, k) => (k && coClose(now1[k - 1], a) ? t("co_into") + " " : "") + coText(a.note)).join(", "));
+  coSpeak(now1.map((a, k) => (k && coClose(now1[k - 1], a) ? [t("co_into"), coText(a.note)] : coText(a.note))));
   coSaid = now1[now1.length - 1].k;
 }
 // some browsers only talk after they were asked to in a tap or a key press, and load their voices then
-if (CAN_SPEAK && !CO_APP) {
+if (DEVICE_SPEAKS && !CO_APP) {
   const wake = () => { removeEventListener("pointerdown", wake, true); removeEventListener("keydown", wake, true); if (coMode() !== "voice") return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (_) {} };
   addEventListener("pointerdown", wake, true); addEventListener("keydown", wake, true);
 }

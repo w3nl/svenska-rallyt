@@ -99,6 +99,7 @@ test("a link that is cut off, changed or from another version says so and does n
 });
 
 test("in the Android app the co-driver talks with Android's voice, and a challenge goes to its share sheet", async ({ page }) => {
+  await page.addInitScript(() => { const f = window.fetch; window.fetch = (u, ...a) => (String(u).includes("vendor/voice/") ? Promise.resolve(new Response("", { status: 404 })) : f(u, ...a)); }); // (Android's own voice, not the game's recordings)
   await page.addInitScript(() => { window.said = []; window.can = true; window.RallytApp = { ready: () => true, voice: (l) => window.can && l === "nl-NL", speak: (...a) => window.said.push(a), hush: () => window.said.push("hush"), share: (s) => window.said.push(["share", s]) }; delete window.speechSynthesis; Object.defineProperty(window, "speechSynthesis", { value: undefined }); });
   await seed(page, { lang: "nl" }); await page.evaluate(tools);
   const r = await page.evaluate(async () => {

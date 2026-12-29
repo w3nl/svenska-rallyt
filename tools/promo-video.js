@@ -548,4 +548,6 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(e); process.exitCode = 1; });
+// tools/film.js records the intro and the outro with the same pages and clocks
+module.exports = { openGame, recordScene, FPS, SCALE, SIZE, QUAL, GL, RATE, BASE, PORT };
+if (require.main === module) main().catch((e) => { console.error(e); process.exitCode = 1; });
