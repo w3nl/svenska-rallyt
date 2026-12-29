@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 125;
+const GAME_VERSION = 126;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -17,6 +17,9 @@ const JOIN_URL = "https://github.com/w3nl/svenska-rallyt/blob/main/CONTRIBUTING.
 const SNAP_URL = "https://snapcraft.io/svenska-rallyt"; // the Linux app in the Snap Store (docs/linux.md)
 // in a browser on Linux (not Android, a Chromebook or the Linux app itself) the settings point to the Snap Store
 function snapHere(ua = navigator.userAgent) { return !LINUX_APP && /\bLinux\b/.test(ua) && !/Android|CrOS/.test(ua); }
+// who would like to support the game (as in .github/FUNDING.yml); shown quietly in the settings, not in the Android
+// app: Google Play wants payments made in an app to go through its own billing
+const FUND_URLS = [["GitHub Sponsors", "https://github.com/sponsors/w3nl"], ["Patreon", "https://www.patreon.com/w3news"]];
 const STANDALONE = IN_APP || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
 
 const SETTINGS_DEFAULT = {
@@ -173,6 +176,7 @@ function buildSettings() {
     (snapHere() ? `<p class="help" id="snapLine">${t("snapLine")} <a href="${SNAP_URL}" target="_blank" rel="noopener">Snap Store</a></p>` : "") +
     (CAN_UPDATE ? `<button id="checkUpdate" class="ghost wide"></button><div id="checkInfo" class="help" role="status" hidden></div>` : "") +
     `<p class="help">${t("freeGame")} <a id="joinIn" href="${JOIN_URL}" target="_blank" rel="noopener">${t("joinIn")}</a></p>` +
+    (ANDROID_APP ? "" : `<p class="help" id="fundIt">${t("fundIt")} ${FUND_URLS.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(" · ")}</p>`) +
     `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${IN_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>`;
 
   const toggle = (id, key, after) => {

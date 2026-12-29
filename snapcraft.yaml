@@ -32,6 +32,9 @@ contact: mailto:w3n@w3news.org
 website: https://w3nl.github.io/svenska-rallyt/
 source-code: https://github.com/w3nl/svenska-rallyt
 issues: https://github.com/w3nl/svenska-rallyt/issues
+donation:
+  - https://github.com/sponsors/w3nl
+  - https://www.patreon.com/w3news
 
 platforms:
   amd64:

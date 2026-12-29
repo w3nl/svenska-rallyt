@@ -30,6 +30,7 @@ const RULES = [ // [which files, the tests that read or open them]
   [/^tools\/(\w+\.py|(build-aab|build-site|check|levels|maps|race-order-sim|store-assets|vendor-trystero)\.js)$/, []], // npm run check, or by hand
   [/^\.github\/workflows\/(android|check|linux|pages|store|video)\.yml$/, []],
   [/^\.gitignore$/, []],
+  [/^\.github\/FUNDING\.yml$/, []], // GitHub's Sponsor button; the game's own links are in js/settings.js
 ];
 
 /** The tests for these changed files: ALL, or a sorted list of names (tests/<name>.spec.js), empty for none. */
