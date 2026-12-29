@@ -44,6 +44,35 @@ test("spectators cheer and hop when a car comes by, and stand still when it is f
   }
 });
 
+test("in winter every spectator's beanie sits on the head: round it, above the eyes, not on a bun behind it", async ({ page }) => {
+  await page.waitForFunction(() => !!figures);
+  const r = await page.evaluate(() => {
+    setLevel("varmland", true); ensureWorld(); posePeople(0, 1e9, 1e9);
+    const L = life.people, m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), out = [];
+    for (const f of figures) {
+      const i = L.list.findIndex((p) => p.fig && p.fig.hat === f.hat && !p.go); if (i < 0) continue;
+      const p = L.list[i], k = p.fig.size, P = f.geo[0].attributes.position.array, A = f.geo[0].attributes.arm.array;
+      // the head 6 to 12 cm below the figure's top: from side to side, and the forehead (+z is the face)
+      let x0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (let v = 0; v < A.length; v++) { const y = P[v * 3 + 1]; if (A[v] || y < f.height - 0.12 || y > f.height - 0.06) continue; x0 = Math.min(x0, P[v * 3]); x1 = Math.max(x1, P[v * 3]); z1 = Math.max(z1, P[v * 3 + 2]); }
+      L.hats.getMatrixAt(i, m); m.decompose(at, q, sc);
+      const dx = (at.x - p.x) / k, dz = (at.z - p.z) / k, c = Math.cos(p.face), s = Math.sin(p.face), lx = dx * c - dz * s, lz = dx * s + dz * c;
+      out.push({ name: f.name, off: Math.abs(lx - (x0 + x1) / 2), front: lz + 0.13 * sc.z / k - z1, brim: 0.13 * sc.x / k, half: (x1 - x0) / 2, low: (at.y - p.y) / k - 0.18 * sc.y / k, top: f.height });
+    }
+    return out;
+  });
+  expect(r.length).toBe(8);
+  for (const h of r) {
+    expect(h.off, h.name).toBeLessThan(0.02); // over the middle of the head
+    expect(h.front, h.name).toBeGreaterThan(-0.005); // over the forehead, not on a bun behind it
+    expect(h.front, h.name).toBeLessThan(0.04);
+    expect(h.brim, h.name).toBeGreaterThan(h.half); // round the head
+    expect(h.brim, h.name).toBeLessThan(h.half + 0.04); // and not a helmet
+    expect(h.low, h.name).toBeGreaterThan(h.top - 0.15); // above the eyes
+    expect(h.low, h.name).toBeLessThan(h.top - 0.05); // and on the head, not over it
+  }
+});
+
 for (const lv of ["smaland", "jamtland", "abisko"]) {
   test(`${lv}: the animals wander and graze, but never onto the road or into the water`, async ({ page }) => {
     const r = await page.evaluate((lv) => {

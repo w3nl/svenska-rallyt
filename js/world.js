@@ -4576,7 +4576,10 @@ function posePeople(t, cx, cz) {
     if (!L.legs) {
       const f = p.fig; f.m.geometry.attributes.iPose.setXYZ(f.j, left - 0.12, right - 0.12, hop / f.size);
       if (go) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(f.size); dummy.updateMatrix(); f.m.setMatrixAt(f.j, dummy.matrix); f.m.geometry.attributes.iStep.setX(f.j, p.swing); f.m.geometry.attributes.iReach.setX(f.j, p.reach || 0); }
-      if (hopping) { const s = T.winter ? 1.06 : 0.001, [hx, hy, hz] = f.top, c = Math.cos(p.face), n = Math.sin(p.face); put(L.hats, p.y + (hy + 0.015) * f.size + hop, s, s); L.hats.instanceMatrix.array[i * 16 + 12] += (hx * c + hz * n) * f.size; L.hats.instanceMatrix.array[i * 16 + 14] += (hz * c - hx * n) * f.size; }
+      if (hopping) { // the hat as hatFit() in models.js fits it on this figure's head, only in winter
+        const [hx, hy, hz, ax, ay, az] = f.hat, k = T.winter ? f.size : 0.001, c = Math.cos(p.face), n = Math.sin(p.face);
+        dummy.position.set(p.x + (hx * c + hz * n) * f.size, p.y + hy * f.size + hop, p.z + (hz * c - hx * n) * f.size); dummy.rotation.set(0, p.face, 0); dummy.scale.set(ax * k, ay * k, az * k); dummy.updateMatrix(); L.hats.setMatrixAt(i, dummy.matrix);
+      }
     } else {
       const sx = Math.cos(p.face), sz = -Math.sin(p.face), sy = p.y + 1.5 * p.h + hop;
       [[-1, left], [1, right]].forEach(([k, a], j) => {
