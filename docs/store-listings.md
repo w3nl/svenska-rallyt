@@ -254,7 +254,7 @@ Answer every question truthfully for the version you upload; check the answers a
 npm run store
 ```
 
-`tools/store-assets.js` starts the game on its own server, plays it in Chromium with Playwright (`npm ci` and `npx playwright install chromium` once, as for `npm test`; `PW_CHROMIUM=/path/to/chrome npm run store` uses a Chromium you already have), drives each scene with a small autopilot and writes the screenshots and the feature graphic for every language. It takes a few minutes. Run it again after a visible change to the game and commit the new pictures. The app icons (also the Android launcher icons) come from `npm run icons`.
+It also makes the Snap Store's banner and copies its icon and five English screenshots to `docs/store-assets/snap/` ([snap-store.md](snap-store.md)). `tools/store-assets.js` starts the game on its own server, plays it in Chromium with Playwright (`npm ci` and `npx playwright install chromium` once, as for `npm test`; `PW_CHROMIUM=/path/to/chrome npm run store` uses a Chromium you already have), drives each scene with a small autopilot and writes the screenshots and the feature graphic for every language. It takes a few minutes. Run it again after a visible change to the game and commit the new pictures. The app icons (also the Android launcher icons) come from `npm run icons`.
 
 ### The promo video and the YouTube Short
 
