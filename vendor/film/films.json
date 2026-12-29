@@ -1,1 +1,45 @@
-{"fps":30,"films":{}}
+{
+ "fps": 30,
+ "films": {
+  "intro": {
+   "secs": [
+    4.8,
+    4.6,
+    4.2,
+    4,
+    3.8,
+    4.4,
+    4.2,
+    4.2,
+    4.8,
+    6
+   ],
+   "webm": true,
+   "mp4": true
+  },
+  "outro-goteborg": {
+   "secs": [
+    4.8,
+    4.8,
+    6,
+    4.6,
+    5,
+    6
+   ],
+   "webm": true,
+   "mp4": true
+  },
+  "outro-trollhattan": {
+   "secs": [
+    4.8,
+    4.8,
+    6,
+    4.6,
+    5,
+    6
+   ],
+   "webm": true,
+   "mp4": true
+  }
+ }
+}

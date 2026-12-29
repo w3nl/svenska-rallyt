@@ -20,6 +20,8 @@ const { openGame, recordScene, FPS, SCALE, SIZE, GL, RATE, BASE, PORT } = requir
 
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "vendor", "film");
 const FILMS = ["intro", "outro-goteborg", "outro-trollhattan"];
+// bits a second for the picture (and the most at a busy moment): small enough to keep in the repository and to load fast
+const VP9_RATE = process.env.VP9_RATE || "1200k", VP9_MAX = "2400k", AVC_RATE = process.env.AVC_RATE || "1800k", AVC_MAX = "3600k";
 
 // the shots of each film, from the game itself (the outro's are the same whoever you drove for, but for the captions)
 async function shotLists(browser) {
@@ -55,20 +57,44 @@ function encode(tmp, name, jobs) {
   fs.writeFileSync(list, jobs.map((j) => `file '${j.video}'`).join("\n") + "\n");
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", video]);
   soundOf(jobs, wav);
-  const webm = path.join(tmp, "out.webm"), mp4 = path.join(tmp, "out.mp4");
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a",
-    "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "34", "-row-mt", "1", "-deadline", "good", "-cpu-used", "2", "-g", String(FPS * 2),
-    "-c:a", "libopus", "-b:a", "96k", "-shortest", webm]);
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a",
-    "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "25", "-preset", "slow", "-g", String(FPS * 2),
-    "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", mp4]);
+  squeeze(tmp, name);
+}
+
+// the film as WebM and MP4 at a bitrate that keeps each file well under what a host takes (Cloudflare Pages: 25 MiB a
+// file): two passes, so the bits go where the picture needs them. The film's picture and sound stay in tmp, so
+// `npm run film -- --from DIR` (with KEEP=DIR on the recording) can make them again without recording
+function squeeze(tmp, name) {
+  const video = path.join(tmp, name + ".mp4"), wav = path.join(tmp, name + ".wav");
+  const webm = path.join(tmp, "out.webm"), mp4 = path.join(tmp, "out.mp4"), log = path.join(tmp, "pass");
+  const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args], { cwd: tmp });
+  const vp9 = ["-c:v", "libvpx-vp9", "-b:v", VP9_RATE, "-maxrate", VP9_MAX, "-row-mt", "1", "-deadline", "good", "-g", String(FPS * 2), "-passlogfile", log];
+  ff(["-i", video, ...vp9, "-cpu-used", "4", "-pass", "1", "-an", "-f", "null", "/dev/null"]);
+  ff(["-i", video, "-i", wav, "-map", "0:v", "-map", "1:a", ...vp9, "-cpu-used", "2", "-pass", "2", "-c:a", "libopus", "-b:a", "96k", "-shortest", webm]);
+  const avc = ["-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-b:v", AVC_RATE, "-maxrate", AVC_MAX, "-bufsize", AVC_MAX, "-preset", "slow", "-g", String(FPS * 2), "-passlogfile", log];
+  ff(["-i", video, ...avc, "-pass", "1", "-an", "-f", "null", "/dev/null"]);
+  ff(["-i", video, "-i", wav, "-map", "0:v", "-map", "1:a", ...avc, "-pass", "2", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", mp4]);
   fs.copyFileSync(webm, path.join(OUT, name + ".webm"));
   fs.copyFileSync(mp4, path.join(OUT, name + ".mp4"));
   const mb = (f) => (fs.statSync(path.join(OUT, f)).size / 1e6).toFixed(1);
   console.log(`vendor/film/${name}.webm (${mb(name + ".webm")} MB), .mp4 (${mb(name + ".mp4")} MB)`);
 }
 
+// the recording's folder goes, unless KEEP names a folder to keep the films' picture and sound in (for --from)
+function keep(tmp) {
+  if (process.env.KEEP) {
+    fs.mkdirSync(process.env.KEEP, { recursive: true });
+    for (const f of fs.readdirSync(tmp)) if (/^[a-z-]+\.(mp4|wav)$/.test(f)) fs.copyFileSync(path.join(tmp, f), path.join(process.env.KEEP, f));
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 async function main() {
+  const from = process.argv.indexOf("--from");
+  if (from >= 0) { // made again from a recording kept with KEEP=DIR: its <film>.mp4 and <film>.wav
+    const dir = path.resolve(process.argv[from + 1]);
+    for (const name of FILMS) if (fs.existsSync(path.join(dir, name + ".mp4"))) squeeze(dir, name);
+    return;
+  }
   const want = process.argv.slice(2).length ? process.argv.slice(2) : FILMS;
   for (const f of want) if (!FILMS.includes(f)) throw new Error(`no film ${f}: ${FILMS.join(", ")}`);
   fs.mkdirSync(OUT, { recursive: true });
@@ -118,7 +144,7 @@ async function main() {
     }
     fs.writeFileSync(book, JSON.stringify({ fps: FPS, films }, null, 1) + "\n");
   } finally {
-    try { await Promise.all(browsers.map((b) => b.close())); } finally { server.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }
+    try { await Promise.all(browsers.map((b) => b.close())); } finally { server.kill(); keep(tmp); }
   }
 }
 
