@@ -98,7 +98,7 @@ function cupFoes(run) {
   if (!run.town) return run.foes;
   const mine = CARS.find((c) => c.name === cupCar(run)), his = DUEL[duelOther(run.town)].cars[duelK(run)];
   const like = (c) => Math.abs(c.kmh - mine.kmh) / 25 + Math.abs(c.t100 - mine.t100) / 2 + Math.abs(c.year - mine.year) / 8;
-  const near = CARS.filter((c) => c !== mine && c.name !== his).sort((a, b) => like(a) - like(b));
+  const near = CARS.filter((c) => c !== mine && c.name !== his && !c.own).sort((a, b) => like(a) - like(b));
   return run.foes.map((f, i) => ({ ...f, car: i ? near[i - 1].name : his }));
 }
 // is the first ahead of the second in this order of ids: you against the neighbour

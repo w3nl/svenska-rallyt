@@ -1,0 +1,32 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "tjader",
+ "car": {
+  "name": "Tjäder 2",
+  "desc": {
+   "nl": "Klassieke cabrio uit de jaren tachtig, groenzwart glanzend als een auerhaan, met grijze bumpers en flanken, driespaaks velgen en een lederen interieur. Een 2,0-liter viercilinder turbo met 16 kleppen en 175 pk, met een vijfbak: rustig onderin, en dan komt de turbo.",
+   "en": "Classic eighties convertible, green-black and shining like a capercaillie, with grey bumpers and flanks, three-spoke wheels and a leather cabin. A 2.0-litre 16-valve four-cylinder turbo with 175 hp and a five-speed box: calm at first, and then the turbo wakes up.",
+   "sv": "Klassisk cabriolet från åttiotalet, grönsvart och glänsande som en tjäder, med grå stötfångare och sidor, treekrade fälgar och läderinredning. En fyrcylindrig 2,0-liters turbo med 16 ventiler och 175 hk och femväxlad låda: lugn först, sedan vaknar turbon."
+  },
+  "base": "Tjäder",
+  "year": 1987,
+  "num": 16,
+  "seat": "#a9825a",
+  "seam": "#b99168",
+  "col": "#0d2416",
+  "roof": "#0d2416",
+  "stripe": null,
+  "hub": "#8d9197",
+  "spokes": "#c3c7cc",
+  "engine": "i4t",
+  "gears": [3.6, 2.15, 1.4, 1.03, 0.81],
+  "kg": 1340,
+  "kmh": 205,
+  "t100": 8.9,
+  "grip": 0.95,
+  "steer": 0.98,
+  "extra": []
+ }
+}

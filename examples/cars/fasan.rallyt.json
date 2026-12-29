@@ -1,0 +1,32 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "fasan",
+ "car": {
+  "name": "Fasan 2",
+  "desc": {
+   "nl": "Koperrode directiewagen uit de vroege jaren zeventig, statig als een fazant: een hoge grille vol chroom, een lange motorkap en leren stoelen. De eerste zescilinder van deze stad in lange tijd: 3,0 liter, 160 pk, en zijdezacht. Achterwielaandrijving.",
+   "en": "A copper red executive car of the early seventies, stately as a pheasant: a tall grille full of chrome, a long bonnet and leather seats. This town's first six-cylinder in a long time: 3.0 litres, 160 hp, and smooth as silk. Rear-wheel drive.",
+   "sv": "En kopparröd direktionsvagn från tidigt sjuttiotal, ståtlig som en fasan: en hög grill full av krom, lång motorhuv och skinnstolar. Stadens första sexcylindriga på länge: 3,0 liter, 160 hk och len som siden. Bakhjulsdrift."
+  },
+  "base": "Fasan",
+  "year": 1973,
+  "num": 64,
+  "seat": "#b08a5e",
+  "seam": "#8f6c46",
+  "col": "#78330f",
+  "roof": "#78330f",
+  "stripe": null,
+  "hub": "#c4c8cb",
+  "flap": "#17181a",
+  "engine": "i6",
+  "gears": [3.14, 1.97, 1.34, 1, 0.8],
+  "kg": 1380,
+  "kmh": 185,
+  "t100": 9.8,
+  "grip": 0.92,
+  "steer": 0.94,
+  "extra": ["flaps"]
+ }
+}

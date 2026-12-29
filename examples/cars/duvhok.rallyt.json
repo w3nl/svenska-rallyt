@@ -1,0 +1,33 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "duvhok",
+ "car": {
+  "name": "Duvhök 2",
+  "desc": {
+   "nl": "De laatste grote sedan uit Trollhättan, uit het allerlaatste jaar: lang en laag, met zwarte voorstijlen als het vizier van een helm en een lichtbalk over de hele achterkant. Een 2,8-liter V6 turbo van 300 pk en 400 Nm, met een zesbak en vierwielaandrijving. Snel, stil en zwaar.",
+   "en": "The last big saloon from Trollhättan, from the very last year: long and low, with black front pillars like the visor of a helmet and a bar of light right across the tail. A 2.8-litre turbo V6 with 300 hp and 400 Nm, a six-speed box and four-wheel drive. Fast, quiet and heavy.",
+   "sv": "Den sista stora sedanen från Trollhättan, från det allra sista året: lång och låg, med svarta främre stolpar som visiret på en hjälm och en ljusramp tvärs över hela bakdelen. En 2,8-liters V6-turbo med 300 hk och 400 Nm, sex växlar och fyrhjulsdrift. Snabb, tyst och tung."
+  },
+  "base": "Duvhök",
+  "year": 2011,
+  "num": 95,
+  "awd": true,
+  "seat": "#2b2c30",
+  "seam": "#8a8f96",
+  "col": "#4b5a6b",
+  "roof": "#4b5a6b",
+  "stripe": null,
+  "hub": "#2a2b2e",
+  "spokes": "#c9ced3",
+  "engine": "v6t",
+  "gears": [3.5, 1.94, 1.29, 0.97, 0.78, 0.65],
+  "kg": 1850,
+  "kmh": 250,
+  "t100": 6.6,
+  "grip": 1.1,
+  "steer": 0.92,
+  "extra": ["bootlip", "fin"]
+ }
+}

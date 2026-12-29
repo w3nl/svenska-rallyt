@@ -243,6 +243,18 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 .statgrid div { background: #ffffff14; border-radius: 10px; padding: 8px 10px; }
 .statgrid b { display: block; font-size: 18px; color: var(--yellow); white-space: nowrap; }
 .statgrid span { font-size: 13px; opacity: .85; }
+/* your own tracks and cars (js/own.js) */
+#ownPanel h2 { font-size: 15px; font-weight: 800; color: var(--yellow); margin: 16px 0 6px; }
+#ownPanel .part { flex-wrap: wrap; }
+#ownPanel .part > div { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.ownDo { display: flex; gap: 6px; }
+#ownPanel .ownDo button { min-width: 44px; min-height: 44px; margin: 0; border: 1px solid #ffffff55; font-size: 14px; }
+.ownBad { background: #ff8a5c26; border: 1px solid #ff8a5c99; border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.ownBad p { margin: 0 0 6px; }
+.ownBad pre { margin: 0; max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.45; user-select: text; -webkit-user-select: text; }
+#ownPaste { margin-top: 10px; }
+#ownPaste summary { min-height: 32px; cursor: pointer; }
+#ownText { width: 100%; box-sizing: border-box; border: 1px solid #ffffff55; border-radius: 10px; background: #00000040; color: #fff; padding: 8px 10px; font: 12px/1.4 monospace; user-select: text; -webkit-user-select: text; }
 #statsPanel h2 { font-size: 15px; font-weight: 800; color: var(--yellow); margin: 16px 0 6px; }
 .stattable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .stattable th { text-align: left; font-size: 13px; opacity: .75; font-weight: 500; }

@@ -1,0 +1,31 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "jarv",
+ "car": {
+  "name": "Järv 2",
+  "desc": {
+   "nl": "Zwarte turbo-stationwagen met vierwielaandrijving en 280 pk. Snel, stabiel en onverstoorbaar.",
+   "en": "Black four-wheel-drive turbo estate with 280 hp. Fast, steady and unflappable.",
+   "sv": "Svart fyrhjulsdriven turbokombi med 280 hk. Snabb, stabil och orubblig."
+  },
+  "base": "Järv",
+  "year": 2008,
+  "num": 93,
+  "awd": true,
+  "mirror": "#16171a",
+  "col": "#16171a",
+  "roof": "#16171a",
+  "stripe": null,
+  "hub": "#2a2b2e",
+  "spokes": "#8f9296",
+  "engine": "v6t",
+  "gears": [3.5, 1.94, 1.29, 0.97, 0.78, 0.65],
+  "kg": 1650,
+  "kmh": 250,
+  "t100": 5.9,
+  "grip": 1.14,
+  "steer": 0.95
+ }
+}

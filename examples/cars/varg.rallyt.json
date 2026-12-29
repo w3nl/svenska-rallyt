@@ -1,0 +1,29 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "varg",
+ "car": {
+  "name": "Varg 2",
+  "desc": {
+   "nl": "Zwarte turbo-hatchback met 16 kleppen en 185 pk. Een beest op het rechte stuk, nerveus in de bochten.",
+   "en": "Black 16-valve turbo hatchback with 185 hp. A beast on the straights, nervous in the corners.",
+   "sv": "Svart turbo-halvkombi med 16 ventiler och 185 hk. Ett odjur på rakorna, nervös i kurvorna."
+  },
+  "base": "Varg",
+  "year": 1990,
+  "num": 3,
+  "col": "#111113",
+  "roof": "#111113",
+  "stripe": "#2a2a2e",
+  "hub": "#b9bcc0",
+  "engine": "i4t",
+  "gears": [3.6, 2.15, 1.4, 1.03, 0.81],
+  "kg": 1250,
+  "kmh": 220,
+  "t100": 8.7,
+  "grip": 0.92,
+  "steer": 0.95,
+  "extra": ["flaps"]
+ }
+}
