@@ -137,6 +137,13 @@ function introReady() {
   introGo();
 }
 function introGo() { INTRO.wait = 0; introShow(); }
+// the level to build beside this one while a shot plays (spareStep() in main.js): the next shot's on another level, else
+// the one the film goes back to; none while the video plays or a level is being built
+function introNext() {
+  if (!INTRO || introWaits()) return null;
+  const sh = INTRO.shots; for (let j = INTRO.i + 1; j < sh.length; j++) if (sh[j].lv !== T.key) return sh[j].lv;
+  return INTRO.back;
+}
 // this shot and the ones after it on the same level
 function introSame() {
   const out = []; for (let i = INTRO.i; i < INTRO.shots.length && INTRO.shots[i].lv === INTRO.shots[INTRO.i].lv; i++) out.push(i);

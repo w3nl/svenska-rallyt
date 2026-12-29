@@ -368,3 +368,14 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A test never waits for the game's own frame.** On CI a frame drawn in software can take longer than any short wait, so a
   test that sets something and waits 200 ms for `tick()` to act on it fails now and then (the music test did). Call the step
   itself (`musicStep(mode)`, `render()`, `run(n)`) and check right after; wait only for what runs on its own clock.
+
+## A second world needs every global that a world sets
+
+Building the next level while another is in use was cheap to add, because the world is already built in pieces
+(`worldSteps()`), but a level is not one object: it is some forty globals in `world.js` and the files after it, a few
+objects whose contents are changed, and the scene's shared fog, light and sky. One that is not swapped mixes the two
+worlds without an error: the tree pictures of the one in use were disposed by the other's `plantTrees()`, the trees'
+reach was read from the scene's fog, and `sampleArrays()` kept the old arrays when the length was the same. What found
+them was a test that builds a level beside another and compares it, number by number, with the same level built at
+once, and checks that the one in use did not change meanwhile (`tests/preload.spec.js`). Leave out what moves by the
+clock (freeze `Date.now`) and what is drawn with `Math.random()` (birds, clouds): they differ every time anyway.

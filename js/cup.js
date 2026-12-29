@@ -125,6 +125,11 @@ function cupBegin(key, town) {
   changeGarage((g) => { g.cup.run = cupRun(cupCopy(run)); });
 }
 // The next stage: beginRace() (main.js) takes cupNext, so that the loading screen, or the intro the very first time, can come before it
+// the stage that comes next in the run, to build beside the world in use (spareStep() in main.js)
+function cupSpare() {
+  const run = cupRead().run;
+  return run && !cupOver(run) ? run.stages[run.done.length] : null;
+}
 function cupDrive() {
   const run = cupRead().run; if (!run || cupOver(run) || starting || netOn()) return;
   const car = CARS.findIndex((c) => c.name === run.car), key = run.stages[run.done.length];

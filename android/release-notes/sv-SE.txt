@@ -1,4 +1,5 @@
 • Nytt: kartläsaren och berättaren talar med egna röster, på varje telefon och offline. Välj din favorit i inställningarna
 • Nytt: introt och slutet spelas som jämna filmer, utan väntan mellan banorna
+• Snabbare: nästa bana är redo innan du väljer den i menyn eller mästerskapet
 • Turbon låter mer äkta: tyst från fabriken, hörs på sportbilar eller efter trimning
 • Nytt: egna banor och bilar! Låt en AI göra en som fil, öppna den i spelet och skicka den till en vän

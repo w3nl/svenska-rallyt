@@ -90,8 +90,7 @@ let cityK = new Uint8Array(M); // 1 where the road runs through a town (city)
 let iceK = new Uint8Array(M); // 1 on the ice road over a frozen lake (icelake)
 // a level with more road samples (samplesOf()) gets per-sample arrays of its own length
 function sampleArrays(n) {
-  M = n;
-  if (tunnelK.length === n) return;
+  M = n; // (always new ones: the old ones may belong to the spare world, worldSave())
   cityK = new Uint8Array(n);
   tunnelK = new Uint8Array(n); darkK = new Float32Array(n); shelterK = new Float32Array(n); bridgeK = new Uint8Array(n); iceK = new Uint8Array(n);
 }
@@ -112,7 +111,11 @@ const JUMP_H = 2.4, JUMP_UP = 26, JUMP_DOWN = 30;
 // Between two pieces rnd()'s seed is kept, so the world is the same however it is built.
 let BUILD = null, worldOk = false;
 function buildWorld(key) { beginWorld(key); workWorld(Infinity); }
-function beginWorld(key) { BUILD = { key, it: worldSteps(key), seed: 1, done: 0 }; }
+function beginWorld(key) {
+  if (spareTake(key)) return; // built already beside this one
+  worldAside();
+  BUILD = { key, it: worldSteps(key), seed: 1, done: 0 };
+}
 // some ms of building; true when nothing is left to do
 function workWorld(ms) {
   const b = BUILD, end = performance.now() + ms; if (!b) return true;
@@ -126,17 +129,115 @@ function workWorld(ms) {
   } catch (e) { BUILD = null; throw e; }
 }
 const worldReady = (key) => worldOk && !BUILD && T.key === key;
-function* worldSteps(key) {
-  worldOk = false;
-  if (world) { scene.remove(world); disposeTree(world); }
-  flagTex.tex = flagTex.mat = null; // a new texture with the new world (the old one went with disposeTree())
-  const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
-  sampleArrays(samplesOf(L));
-  world = new THREE.Group(); scene.add(world); stillWorld(world);
-  fogPlan(); skyColours(); sky = buildSky(); if (sky) world.add(sky);
+// the level's sky, light and fog in the scene, which every level shares: at the start of its building, or once it is
+// taken from beside the other (spareTake())
+function worldLook() {
+  skyColours();
+  if (sky) { world.remove(sky); disposeTree(sky); }
+  sky = buildSky(); if (sky) world.add(sky);
   scene.background.setHex(T.sky); scene.fog.color.setHex(T.sky);
   [scene.fog.near, scene.fog.far] = T.fog;
   lightLook(); hemi.intensity = T.hemi[2] * LIGHT.hemi; sun.intensity = T.sun[1] * LIGHT.sun;
+}
+function worldWeather() {
+  dust.forEach((d) => d.m.material.color.setHex(T.dust));
+  snow.visible = T.winter && !T.fair;
+  rain.visible = !!T.rain;
+}
+
+// ---------- the spare world ----------
+// One more level can stand ready beside the one in use (SPARE): the next track in the menu, the next level of a film,
+// the next stage of a championship. It is built in pieces in quiet moments (spareWork()), and beginWorld() then takes
+// it at once instead of building (spareTake()), the world it leaves becoming the spare in its turn, so that going
+// back is as quick. Every level's own state lives in globals of world.js and the files after it; worldSave() takes
+// all of them and worldPut() puts them back, so the spare is built with its own and the one in use keeps its own:
+// a global that a level sets and is not in these two lists mixes the two worlds (the test "preload" finds it).
+// What the scene shares (its fog, light and sky, the weather) is set only when a world is taken (worldLook()). The
+// spare is built exactly as it would be at once (its own rnd() seed), so in a room everyone still has the same world.
+// It costs memory (some 100 MB more, and as much on the graphics card), so only where there is room (spareOk()).
+let SPARE = null; // { key, q: the picture quality it was built at, vars: worldSave(), it: its building or null when whole, seed, done }
+function worldSave() {
+  return { T, world, sky, S, M, obstacles, lakes, life, roadDist, edgeAt, edgeRock, tunnelK, darkK, shelterK, bridgeK, cityK, iceK,
+    riverLine, groundY, waterAt, iceAt, iceMap, worldOk, FAIRWAY, chanS, CANAL, canalS, canalSea, surfSpots, cropAt, fogFar,
+    snowCut, meltSpots, RAIL, railS, FIELDS, TREE_PICS, flag: [flagTex.tex, flagTex.mat], fogNow: Object.assign({}, fogNow), homeM: Object.assign({}, homeM) };
+}
+function worldPut(v) {
+  ({ T, world, sky, S, M, obstacles, lakes, life, roadDist, edgeAt, edgeRock, tunnelK, darkK, shelterK, bridgeK, cityK, iceK,
+    riverLine, groundY, waterAt, iceAt, iceMap, worldOk, FAIRWAY, chanS, CANAL, canalS, canalSea, surfSpots, cropAt, fogFar,
+    snowCut, meltSpots, RAIL, railS, FIELDS, TREE_PICS } = v);
+  [flagTex.tex, flagTex.mat] = v.flag;
+  Object.assign(fogNow, v.fogNow);
+  for (const k in homeM) delete homeM[k]; Object.assign(homeM, v.homeM);
+}
+// a fresh, empty set of a level's globals, for a spare to begin with
+function worldBlank() {
+  return { T: null, world: null, sky: null, S: [], M, obstacles: [], lakes: [], life: { flags: [], people: null, animals: [], birds: [], clouds: [] }, roadDist: () => 1e9,
+    edgeAt: () => -1e9, edgeRock: () => 0, tunnelK, darkK, shelterK, bridgeK, cityK, iceK, riverLine: null, groundY: () => 0, waterAt: () => null,
+    iceAt: () => false, iceMap: null, worldOk: false, FAIRWAY: null, chanS: 0, CANAL: null, canalS: 0, canalSea: () => -1e9, surfSpots: [], cropAt: () => null,
+    fogFar: null, snowCut: [null, null], meltSpots: [], RAIL: null, railS: 0, FIELDS: [], TREE_PICS: [], flag: [null, null], fogNow: { far: 0, haze: 0, call: -1, i: -1 }, homeM: {} };
+}
+// whether this device has room for a second world: not at low quality (the devices that need it), nor with less than
+// 4 GB of memory where the browser says so, nor in a room (whose track is the host's to pick)
+function spareOk() {
+  if (SETTINGS.quality === "low" || (navigator.deviceMemory && navigator.deviceMemory < 4)) return false;
+  return !(typeof netOn === "function" && netOn());
+}
+function spareDrop() {
+  const sp = SPARE; SPARE = null; if (!sp) return;
+  const v = sp.vars; if (v.world) disposeTree(v.world);
+  for (const p of v.TREE_PICS) { p.rt.dispose(); p.mesh.material.dispose(); }
+}
+// the world in use is put aside before another is built or taken: as the spare when it is whole and there is room
+function worldAside() {
+  if (!world) return;
+  scene.remove(world);
+  spareDrop();
+  if (worldOk && !BUILD && spareOk()) SPARE = { key: T.key, q: SETTINGS.quality, vars: worldSave(), it: null, seed: 1, done: 1 };
+  else { disposeTree(world); clearTreePics(); }
+  world = null;
+}
+// beginWorld(key): the spare when it is that level (built at this quality); the rest of its building, if any, goes on
+// as an ordinary BUILD
+function spareTake(key) {
+  const sp = SPARE;
+  if (!sp || sp.fresh || sp.key !== key || sp.q !== SETTINGS.quality) return false;
+  SPARE = null;
+  worldAside();
+  worldPut(sp.vars);
+  scene.add(world); worldLook(); worldWeather(); sight.dirty = true;
+  if (typeof figures !== "undefined" && figures && life.people && !life.people.figures) { drawCrowd(life.people); posePeople(0, 1e9, 1e9); } // the models came meanwhile
+  if (typeof beasts !== "undefined" && beasts) for (const a of life.animals) if (!a.g.getObjectByName("beast")) dressAnimal(a.g);
+  BUILD = sp.it ? { key, it: sp.it, seed: sp.seed, done: sp.done } : null;
+  return true;
+}
+// some ms of building the spare world `key` beside the one in use (from tick(), in quiet moments); true when it is whole
+function spareWork(key, ms) {
+  if (!key || !LEVELS[key] || !spareOk() || BUILD || !worldOk) return false; // (never beside a world still being built)
+  if (key === T.key) return true;
+  if (SPARE && (SPARE.key !== key || SPARE.q !== SETTINGS.quality)) spareDrop();
+  if (!SPARE) SPARE = { key, q: SETTINGS.quality, vars: worldBlank(), it: null, seed: 1, done: 0, fresh: true };
+  const sp = SPARE; if (!sp.it && !sp.fresh) return true;
+  const mine = worldSave(), other = seed, end = performance.now() + ms;
+  worldPut(sp.vars); seed = sp.seed;
+  if (sp.fresh) { sp.fresh = false; sp.it = worldSteps(key, true); }
+  try {
+    do {
+      const n = sp.it.next(); if (n.done) { sp.it = null; break; }
+      if (n.value) sp.done = n.value;
+    } while (performance.now() < end);
+  } catch (e) { sp.it = null; sp.vars = worldSave(); worldPut(mine); seed = other; spareDrop(); throw e; }
+  sp.seed = seed; sp.vars = worldSave();
+  worldPut(mine); seed = other;
+  return !sp.it;
+}
+const spareReady = (key) => !!SPARE && SPARE.key === key && !SPARE.it && !SPARE.fresh && SPARE.q === SETTINGS.quality;// side: built beside the world in use (spareWork()), which keeps the scene, its light and its sky until spareTake()
+function* worldSteps(key, side) {
+  worldOk = false;
+  flagTex.tex = flagTex.mat = null; // a new texture with the new world (the old one goes with disposeTree())
+  const L = LEVELS[key]; T = Object.assign({ lamps: 0 }, SEASONS[L.season], TIMES[L.time || "dag"], L, { key });
+  sampleArrays(samplesOf(L));
+  world = new THREE.Group(); sky = null; if (!side) scene.add(world); stillWorld(world);
+  fogPlan(); if (!side) worldLook();
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
@@ -1638,9 +1739,7 @@ function* worldSteps(key) {
   if (T.fogs) placeFog(add);
   if (crop) yield* placeFields(crop, keep, add); // last: round everything that stands
 
-  dust.forEach((d) => d.m.material.color.setHex(T.dust));
-  snow.visible = T.winter && !T.fair;
-  rain.visible = !!T.rain;
+  if (!side) worldWeather();
   buildBirdsAndClouds(add);
   yield 0.95;
   obstacles.push(...snowWalls); // after all others, so theirs keep the numbers they had (a knock is shared by number)
@@ -1820,7 +1919,7 @@ function plantTrees(list, add) {
     const ts = list.filter((o) => o.kind === kind), K = KINDS[kind], n = ts.length;
     if (!n) continue;
     // (with pictures further away, treepics.js, a tree is one of four, so that it is the very tree of its picture)
-    const mats = new Float32Array(n * 16), pick = ts.map((o) => Math.floor(o.r * 10) % (pics ? PIC_KINDS : 1e9)), near = pics ? treePicNear() : TREE_NEAR[SETTINGS.quality], all = Math.min(scene.fog.far, TREE_FAR[SETTINGS.quality] || 1e9);
+    const mats = new Float32Array(n * 16), pick = ts.map((o) => Math.floor(o.r * 10) % (pics ? PIC_KINDS : 1e9)), near = pics ? treePicNear() : TREE_NEAR[SETTINGS.quality], all = Math.min(T.fog[1], TREE_FAR[SETTINGS.quality] || 1e9);
     ts.forEach((o, i) => { dummy.rotation.set(0, pics ? PIC_TURNS[pick[i]] : o.r, 0); dummy.scale.set(o.s, o.s * K.sy, o.s); dummy.position.set(o.x, o.y, o.z); dummy.updateMatrix(); dummy.matrix.toArray(mats, i * 16); });
     const draws = [], pic = pics ? add(treePics(K.parts, K.sy, n)) : null;
     K.parts.forEach(([shapes, m, cols, shade], q) => {
