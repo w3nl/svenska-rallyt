@@ -560,9 +560,14 @@ const STR = {
     sv: "Öppna spelet på w3nl.github.io/svenska-rallyt för att installera det som app."
   },
   installIos: {
-    nl: "Tik in Safari op Delen (het vierkantje met de pijl omhoog) en kies ‘Zet op beginscherm’.",
-    en: "In Safari, tap Share (the square with the arrow up) and choose ‘Add to Home Screen’.",
-    sv: "Tryck på Dela (fyrkanten med pilen uppåt) i Safari och välj ‘Lägg till på hemskärmen’."
+    nl: "In Safari: tik op Delen (het vierkantje met de pijl omhoog, onderin of naast de adresbalk), scrol omlaag en kies ‘Zet op beginscherm’, laat ‘Open als webapp’ aan en tik op ‘Voeg toe’. Het spel staat dan als app op je beginscherm.",
+    en: "In Safari: tap Share (the square with the arrow up, at the bottom or beside the address bar), scroll down, choose ‘Add to Home Screen’, leave ‘Open as Web App’ on and tap ‘Add’. The game is then an app on your Home Screen.",
+    sv: "I Safari: tryck på Dela (fyrkanten med pilen uppåt, längst ned eller bredvid adressfältet), skrolla ned, välj ‘Lägg till på hemskärmen’, låt ‘Öppna som webbapp’ vara på och tryck på ‘Lägg till’. Spelet ligger sedan som app på hemskärmen."
+  },
+  installIosOther: {
+    nl: "Tik op Delen (in de adresbalk of in het menu ⋯) en kies ‘Zet op beginscherm’. Staat dat er niet, open het spel dan in Safari en doe het daar.",
+    en: "Tap Share (in the address bar or the ⋯ menu) and choose ‘Add to Home Screen’. If it is not there, open the game in Safari and do it there.",
+    sv: "Tryck på Dela (i adressfältet eller menyn ⋯) och välj ‘Lägg till på hemskärmen’. Finns det inte, öppna spelet i Safari och gör det där."
   },
   installAndroid: {
     nl: "Open het menu ⋮ van je browser en kies ‘App installeren’ of ‘Toevoegen aan startscherm’.",
@@ -575,21 +580,39 @@ const STR = {
     sv: "Öppna Firefox meny ⋮ och välj ‘Installera’ eller ‘Lägg till på startskärmen’."
   },
   installFirefox: {
-    nl: "Firefox op de computer kan geen webapps installeren. Gebruik Chrome of Edge, of Firefox op Android.",
-    en: "Firefox on a computer cannot install web apps. Use Chrome or Edge, or Firefox on Android.",
-    sv: "Firefox på datorn kan inte installera webbappar. Använd Chrome eller Edge, eller Firefox på Android."
+    nl: "Firefox op de computer kan dit spel niet als app installeren. Open het in Chrome of Edge (op een Mac ook Safari) en installeer het daar; het blijft gewoon in Firefox speelbaar.",
+    en: "Firefox on a computer cannot install this game as an app. Open it in Chrome or Edge (on a Mac also Safari) and install it there; it stays playable in Firefox.",
+    sv: "Firefox på datorn kan inte installera spelet som app. Öppna det i Chrome eller Edge (på en Mac även Safari) och installera det där; det går fortfarande att spela i Firefox."
   },
   installMacSafari: {
-    nl: "Kies in Safari in de menubalk Archief → Voeg toe aan Dock.",
-    en: "In Safari, choose File → Add to Dock in the menu bar.",
-    sv: "Välj Arkiv → Lägg till i Dock i Safaris menyrad."
+    nl: "In Safari (macOS Sonoma of nieuwer): kies in de menubalk Archief → Voeg toe aan Dock, of klik op Delen → Voeg toe aan Dock. Het spel staat dan in je Dock en bij je apps.",
+    en: "In Safari (macOS Sonoma or newer): choose File → Add to Dock in the menu bar, or click Share → Add to Dock. The game is then in your Dock and with your apps.",
+    sv: "I Safari (macOS Sonoma eller nyare): välj Arkiv → Lägg till i Dock i menyraden, eller klicka på Dela → Lägg till i Dock. Spelet ligger sedan i Dock och bland dina appar."
   },
   installDesktop: {
-    nl: "Klik op het installatie-icoon rechts in de adresbalk, of kies in het menu ⋮ ‘Svenska Rallyt installeren’.",
-    en: "Click the install icon at the right of the address bar, or choose ‘Install Svenska Rallyt’ in the ⋮ menu.",
-    sv: "Klicka på installationsikonen till höger i adressfältet, eller välj ‘Installera Svenska Rallyt’ i menyn ⋮."
+    nl: "Klik op het installatie-icoon rechts in de adresbalk, of kies in het menu ⋮ ‘Casten, opslaan en delen’ → ‘Pagina installeren als app’. Het spel staat daarna bij je apps.",
+    en: "Click the install icon at the right of the address bar, or choose ‘Cast, save and share’ → ‘Install page as app’ in the ⋮ menu. The game is then with your apps.",
+    sv: "Klicka på installationsikonen till höger i adressfältet, eller välj ‘Casta, spara och dela’ → ‘Installera sidan som app’ i menyn ⋮. Spelet ligger sedan bland dina appar."
   },
-  snapLine: { nl: "Op Linux is het spel ook een app, die zichzelf bijwerkt:", en: "On Linux the game is also an app, which keeps itself up to date:", sv: "På Linux finns spelet även som app, som håller sig uppdaterad:" },
+  installWindows: {
+    nl: "Klik op het installatie-icoon rechts in de adresbalk, of kies in het menu ⋮ ‘Casten, opslaan en delen’ → ‘Pagina installeren als app’. Het spel staat daarna in het Startmenu; klik er met rechts op om het aan de taakbalk vast te maken.",
+    en: "Click the install icon at the right of the address bar, or choose ‘Cast, save and share’ → ‘Install page as app’ in the ⋮ menu. The game is then in the Start menu; right-click it to pin it to the taskbar.",
+    sv: "Klicka på installationsikonen till höger i adressfältet, eller välj ‘Casta, spara och dela’ → ‘Installera sidan som app’ i menyn ⋮. Spelet ligger sedan i Start-menyn; högerklicka för att fästa det i aktivitetsfältet."
+  },
+  installEdge: {
+    nl: "Klik op het app-icoon rechts in de adresbalk, of kies in het menu ⋯ ‘Apps’ → ‘Deze site als app installeren’. Het spel staat daarna bij je apps (in Windows in het Startmenu, vast te maken aan de taakbalk).",
+    en: "Click the app icon at the right of the address bar, or choose ‘Apps’ → ‘Install this site as an app’ in the ⋯ menu. The game is then with your apps (in Windows in the Start menu, ready to pin to the taskbar).",
+    sv: "Klicka på appikonen till höger i adressfältet, eller välj ‘Appar’ → ‘Installera den här webbplatsen som en app’ i menyn ⋯. Spelet ligger sedan bland dina appar (i Windows i Start-menyn, att fästa i aktivitetsfältet)."
+  },
+  installWeb: { nl: "🌐 Installeren als webapp", en: "🌐 Install as a web app", sv: "🌐 Installera som webbapp" },
+  installedApp: { nl: "✓ Je speelt al in de app", en: "✓ You are already playing in the app", sv: "✓ Du spelar redan i appen" },
+  installSnap: { nl: "📦 Linux-app uit de Snap Store", en: "📦 Linux app from the Snap Store", sv: "📦 Linuxapp från Snap Store" },
+  installPlay: { nl: "▶ Android-app uit Google Play", en: "▶ Android app from Google Play", sv: "▶ Androidapp från Google Play" },
+  snapLine: { nl: "Een echte app voor Linux, die zichzelf bijwerkt.", en: "A real app for Linux, which keeps itself up to date.", sv: "En riktig app för Linux, som håller sig uppdaterad." },
+  playLine: { nl: "Een echte app, die Google Play bijwerkt.", en: "A real app, kept up to date by Google Play.", sv: "En riktig app, som Google Play håller uppdaterad." },
+  webAppLine: { nl: "Of als webapp uit je browser: geen winkel nodig, en ook offline te spelen.", en: "Or as a web app from your browser: no store needed, and playable offline too.", sv: "Eller som webbapp från webbläsaren: ingen butik behövs, och spelbar även offline." },
+  appWhy: { nl: "Als app speel je in een eigen venster, schermvullend en ook zonder internet.", en: "As an app you play in a window of its own, full screen and also offline.", sv: "Som app spelar du i ett eget fönster, i helskärm och även utan internet." },
+  webLine: { nl: "Ook als webapp te installeren, in je browser op", en: "Also to install as a web app, in your browser at", sv: "Går även att installera som webbapp, i webbläsaren på" },
   privacy: { nl: "Privacy", en: "Privacy", sv: "Integritet" },
   rotateTitle: { nl: "Draai je scherm", en: "Turn your screen", sv: "Vrid skärmen" },
   rotateText: {
