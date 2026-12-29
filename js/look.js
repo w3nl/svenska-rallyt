@@ -257,7 +257,7 @@ varying vec3 vWP;
   varying vec3 vStrip; uniform sampler2D uGrassT; uniform vec3 uTrack; uniform vec3 uGroundC; uniform float uWet; uniform float uHalf; uniform float uLoose;
 #endif
 #ifdef LK_PAINT
-  uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec2 uLids;
+  uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec2 uLids; uniform float uLidX;
 #endif
 #if defined( LK_GROUND ) || defined( LK_STRIP )
 // how the land varies from place to place: drier and greener patches, lighter and darker ones
@@ -391,7 +391,10 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
     lkE = max( lkE, lkSide * lkIz * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
     lkE = max( lkE, lkSide * lkIn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor2.y ) ) );
     lkE = max( lkE, lkSide * step( uDoor2.y, vLP.z ) * step( vLP.z, uDoor2.x ) * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
-    lkE = max( lkE, step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ) * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.y ) ) ) );
+    // a bonnet uLidX wide ends at its rear edge there and has its shut lines along the tops of the wings
+    float lkX = 0.0032 + 0.6 * fwidth( vLP.x ), lkUp = step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ), lkOn = step( abs( vLP.x ), uLidX );
+    lkE = max( lkE, lkUp * max( lkOn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.y ) ) ) );
+    lkE = max( lkE, step( 0.35, lkO.y ) * step( uDoor.w, vLP.y ) * step( uLids.x, vLP.z ) * smoothstep( lkX, lkX * 0.4, abs( abs( vLP.x ) - uLidX ) ) );
     lkE *= min( 1.0, 0.011 / max( lkW, lkY ) );
     diffuseColor.rgb *= 1.0 - 0.85 * lkE; lkR = 1.0 + lkE * 2.0;
   }

@@ -3804,7 +3804,7 @@ function makeCar(def, label, extraljus = false) {
   // the paint, with the shut lines of the doors, bonnet and boot drawn in it (LK_PAINT in look.js)
   const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = P.door ? P.door[0] : Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = P.door ? P.door[1] : four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16), doorE = P.wr + R * 0.45;
   const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
-    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) } } });
+    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) }, uLidX: { value: P.bonnet || 99 } } });
   const paint = lacquer(def.col, true), roofM = lacquer(def.roof);
 
   // the body: the profile, with the floor and the wheel arches added underneath
@@ -4154,7 +4154,7 @@ function makeCar(def, label, extraljus = false) {
     part("intake", 0, mirrored(N([[0.44, 0.44], [0.48, 0.42], [0.45, 0.33], [0.38, 0.318]])), shaded(slats.clone(), 0.55), { ...o, lift: 0.008 });
     part("fogB", 0.62, N([[0.57, 0.33], [0.55, 0.44], [0.78, 0.455], [0.8, 0.34]]), black, { ...o, both: true, lift: 0.008 });
     part("fog0", 0.62, disc(0.675, 0.392, 0.044), fr, { ...o, both: true, lift: 0.014 }); part("fog", 0.62, disc(0.675, 0.392, 0.036), lampHouse("square"), { ...o, both: true, lift: 0.02 });
-    const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }); K.strip(K.nose, [[-0.02, 0.32], [0.004, 0.31], [0.016, 0.29], [0.02, 0.262], [0.01, 0.247], [-0.03, 0.24]], lacquer(def.col));
+    const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }); K.strip(K.nose, [[-0.02, 0.32], [0.002, 0.305], [0.009, 0.285], [0.01, 0.262], [0.004, 0.249], [-0.03, 0.24]], lacquer(def.col));
   }
   if (P.grille === "three") {
     // three low openings between broad lamps, each in a slim bright frame: a wide one with level slats and a bright wing
@@ -4283,7 +4283,7 @@ function makeCar(def, label, extraljus = false) {
     part("reflector", 2.8, at([[0.66, -2.42, 0.44], [0.66, -2.42, 0.47], [0.82, -2.3, 0.48], [0.82, -2.3, 0.45]]), tailM, { ...o, lift: 0.012 });
     part("foot", Math.PI, mirrored(at([[0.7, -2.44, 0.39], [0.78, -2.44, 0.36], [0.78, -2.44, 0.28]])), mat(0x25272b, { roughness: 0.62, shine: true }), { neat: 1, round: 0.08, lift: 0.01 });
     const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }); // slim sills in the body colour
-    for (const k of [-1, 1]) K.strip(K.along(k, K.S0, K.S1, 0.35), [[-0.012, 0.4], [0.008, 0.36], [0.026, 0.3], [0.016, 0.255], [-0.04, 0.245]], coat);
+    for (const k of [-1, 1]) K.strip(K.along(k, K.S0, K.S1, 0.35), [[-0.012, 0.4], [0.003, 0.37], [0.011, 0.31], [0.008, 0.262], [-0.04, 0.245]], coat);
   }
   else if (P.tail === "climb") {
     // a saloon's tall lamps round the corners: they climb to the shoulder and reach in over the boot lid
