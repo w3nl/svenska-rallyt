@@ -1,0 +1,33 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "vessla",
+ "car": {
+  "name": "Vessla 2",
+  "desc": {
+   "nl": "Rode sportieve sedan, laag en gestrekt als een wezel, met brede schouders en een daklijn als van een coupé. Een 3,0-liter zescilinder lijnmotor met turbo, ruim 300 pk, een zesbak en vierwielaandrijving. Geen vierdeurs van deze stad was ooit sneller.",
+   "en": "A red sports saloon, low and stretched like a weasel, with broad shoulders and a coupé's roofline. A 3.0-litre straight-six turbo, just over 300 hp, a six-speed box and four-wheel drive. No four-door from this town was ever faster.",
+   "sv": "En röd sportig sedan, låg och sträckt som en vessla, med breda axlar och en taklinje som en kupé. En rak 3,0-liters sexa med turbo, drygt 300 hk, sex växlar och fyrhjulsdrift. Ingen fyrdörrars från den här staden har varit snabbare."
+  },
+  "base": "Vessla",
+  "year": 2012,
+  "num": 60,
+  "awd": true,
+  "seat": "#2b2c2f",
+  "seam": "#b9b1a2",
+  "col": "#a5141c",
+  "roof": "#a5141c",
+  "stripe": null,
+  "hub": "#2a2b2e",
+  "spokes": "#c9cdd1",
+  "engine": "i6t",
+  "gears": [4.15, 2.37, 1.56, 1.16, 0.86, 0.69],
+  "kg": 1720,
+  "kmh": 250,
+  "t100": 6.1,
+  "grip": 1.1,
+  "steer": 0.97,
+  "extra": ["bootlip", "twin", "fin"]
+ }
+}

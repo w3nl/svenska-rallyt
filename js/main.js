@@ -88,7 +88,7 @@ function carHealth() {
 }
 function carInfo() {
   C = myTunedCar(); // with what you bought for it in the garage (garage.js), unless you are in a room
-  $("cName").textContent = C.name; $("cDesc").textContent = tx(C.desc);
+  $("cName").textContent = C.name; $("cDesc").textContent = ownMark(C) + tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
   $("spec").textContent = (C.year ? C.year + " · " : "") + t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "") + (townOf(C.name) ? " · " + FEUD_TOWNS[townOf(C.name)] : "");
   lampsInfo(); walletInfo(); difficultyInfo();
@@ -157,20 +157,24 @@ function levelBuilt() {
   $("best").textContent = fmt(st.best);
 }
 function setCar(i) {
-  carI = (i + CARS.length) % CARS.length; store.set("car", CARS[carI].name);
+  const n = menuMode() === "solo" ? CARS.length : STOCK_CARS; // your own cars (own.js) not in a room
+  carI = (i + n) % n; store.set("car", CARS[carI].name);
   buildMyCar(); netSend("hello", myHello());
 }
 // the level picker: name, season and a line about the landscape; ◀ ▶ (or ↑ ↓ in the menu) go round all levels
 function levelInfo() {
-  const L = LEVELS[level], ks = Object.keys(LEVELS);
+  const L = LEVELS[level], ks = pickLevels();
   $("lName").textContent = L.name;
   const tm = L.time && L.time !== "dag" ? " · " + TIMES[L.time].icon + " " + t(L.time) : "";
-  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + tx(L.desc);
+  $("lDesc").textContent = SEASONS[L.season].icon + " " + t(L.season) + tm + " · " + ownMark(L) + tx(L.desc);
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
   opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
   opt("lLen", (el) => (el.textContent = lenLine(L)));
   if (typeof dareInfo === "function") dareInfo();
 }
+// the tracks to pick from: your own (own.js) only for a race on your own
+function pickLevels() { return Object.keys(LEVELS).filter((k) => menuMode() === "solo" || !LEVELS[k].own); }
+const ownMark = (o) => (o.own ? "📦 " + (o.by ? t("ownBy", { name: o.by }) + " · " : "") : "");
 // how far the race is: a stage's distance from start to finish, or the laps times a lap's length
 const ROAD_LEN = {}; // per level, the T.len buildWorld() found
 function lenLine(L) {
@@ -187,7 +191,7 @@ function lenLine(L) {
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
-  const k = Object.keys(LEVELS), i = k.indexOf(level); pickLevel(k[(i + d + k.length) % k.length]);
+  const k = pickLevels(), i = k.indexOf(level); pickLevel(k[(i + d + k.length) % k.length]);
 }
 // Going through the tracks: the name and a picture straight away, and the track itself once you stop for a moment. It
 // is built a few milliseconds per picture (layWorld(), from tick()), so the buttons keep working, and another pick just
@@ -388,6 +392,8 @@ opt("cupBtn", (b) => (b.onclick = () => openCup()));
 opt("cupBack", (b) => (b.onclick = () => closeCup()));
 $("statsBtn").onclick = () => openStats();
 $("statsBack").onclick = () => closeStats();
+opt("ownBtn", (b) => (b.onclick = () => openOwn()));
+opt("ownBack", (b) => (b.onclick = () => closeOwn()));
 $("reset").onclick = () => resetCar();
 opt("mapBtn", (b) => (b.onclick = () => { toggleMap(); b.blur(); }));
 
@@ -403,9 +409,9 @@ function showView() {
   if (!slot || !document.getElementById("carPick")) return; // a page from the release before
   if (v === "together") slot.appendChild($("levels")); else c.insertBefore($("levels"), $("carPick"));
 }
-function openTogether() { togetherOpen = true; showView(); opt("newCode", (b) => b.focus({ preventScroll: true })); }
+function openTogether() { togetherOpen = true; ownOff(); levelInfo(); showView(); opt("newCode", (b) => b.focus({ preventScroll: true })); }
 // (back while a room is still being joined calls that off too, or it would pull you in later)
-function closeTogether() { if (NET.code && !NET.room) netLeave(); togetherOpen = false; hideMismatch(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
+function closeTogether() { if (NET.code && !NET.room) netLeave(); togetherOpen = false; hideMismatch(); levelInfo(); showView(); opt("togetherBtn", (b) => b.focus({ preventScroll: true })); }
 opt("togetherBtn", (b) => (b.onclick = openTogether));
 opt("mpBack", (b) => (b.onclick = closeTogether));
 
@@ -490,7 +496,7 @@ function peerList(L) {
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel", "garagePanel", "cupPanel"];
+const PANELS = ["choose", "pauseCard", "result", "settings", "help", "statsPanel", "garagePanel", "cupPanel", "ownPanel"];
 let cupNext = null; // the championship whose next stage starts now (cup.js)
 function showPanel(id) { PANELS.forEach((p) => opt(p, (el) => (el.hidden = p !== id))); $("menu").hidden = !id; }
 
@@ -768,6 +774,8 @@ function uiAction(a, from) {
     if (a === "back" || a === "pause" || a === "select") closeHelp(); else panelAction(a, from);
   } else if (mode === "stats") {
     if (a === "back" || a === "pause") closeStats(); else panelAction(a, from);
+  } else if (mode === "own") {
+    if (a === "back" || a === "pause") closeOwn(); else panelAction(a, from);
   } else if (mode === "garage") {
     if (a === "back" || a === "pause") closeGarage(); else panelAction(a, from);
   } else if (mode === "cup") {
@@ -1611,6 +1619,7 @@ function onLangChange() {
   if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
   if (mode === "stats") buildStats();
+  if (mode === "own") buildOwn();
   if (mode === "garage") buildGarage();
   if (mode === "cup") buildCup();
   $("best").textContent = fmt(st.best);
@@ -1625,12 +1634,14 @@ const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
 // photo textures it uses), and once you are in the menu the rest, in quiet moments: the spectators and animals, what
 // the race will show, the other seasons' textures, the pictures of the other tracks and the copy for offline play.
 async function startGame() {
-  if (invite && !(inviteV && inviteV !== GAME_VERSION) && Object.prototype.hasOwnProperty.call(LEVELS, inviteLevel)) level = inviteLevel;
+  if (invite && !(inviteV && inviteV !== GAME_VERSION) && isLevel(inviteLevel)) level = inviteLevel;
   else if (typeof dareOpen === "function") { const lv = dareOpen(); if (lv) level = lv; } // a friend's challenge (dare.js)
+  if (ownNow()) ownGuard(true); // should the game not get past it, the next start is without your own track or car
   showLoading("all", "feud"); await painted();
   applyQuality(false); applyFps(); buildMyCar(); loadBar(0.2); await painted();
   setLevel(level, true); st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; loadBar(0.55); await painted();
   await arrived(2500); loadBar(0.75); await painted();
+  ownGuard(false);
   mode = "menu"; showPanel("choose"); onNetChange(); checkPortrait();
   if (invite) {
     $("code").value = invite; togetherOpen = true; showView();
@@ -1641,7 +1652,7 @@ async function startGame() {
   if (typeof loadModels === "function") loadModels();
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
   for (const k of PHOTOS) chore(() => surface(k));
-  for (const k in LEVELS) chore(() => { new Image().src = scenePic(k); });
+  for (const k in LEVELS) if (!LEVELS[k].own) chore(() => { new Image().src = scenePic(k); });
   if (typeof shotPic === "function") for (const s of INTRO_SHOTS) if (s.pic) chore(() => { new Image().src = shotPic(s); });
   if (updateReady) newVersionReady(); // a new release came in while this one was starting
 }

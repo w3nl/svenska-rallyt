@@ -1,0 +1,31 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "baver",
+ "car": {
+  "name": "Bäver 2",
+  "desc": {
+   "nl": "Roodbruine turbo-stationwagen uit de late jaren negentig, op hoge poten en rondom in grijs kunststof, met een imperiaal op het dak. Een vijfcilinder turbo van 193 pk en vierwielaandrijving: waar anderen spinnen in grind, sneeuw of modder, rijdt hij gewoon door.",
+   "en": "Red-brown turbo estate from the late nineties, standing tall and wrapped in grey plastic, with a rack on its roof. A five-cylinder turbo with 193 hp and four-wheel drive: where others spin on gravel, snow or mud, it just keeps going.",
+   "sv": "Rödbrun turbokombi från det sena nittiotalet, högbent och klädd i grå plast, med takräcke. En femcylindrig turbo på 193 hk och fyrhjulsdrift: där andra spinner i grus, snö eller lera kör den bara vidare."
+  },
+  "base": "Bäver",
+  "year": 1998,
+  "num": 73,
+  "awd": true,
+  "flap": "#1b1c1f",
+  "col": "#4c2a1d",
+  "roof": "#4c2a1d",
+  "stripe": null,
+  "hub": "#2a2c30",
+  "spokes": "#c3c7cc",
+  "engine": "i5t",
+  "gears": [3.07, 1.77, 1.19, 0.87, 0.7],
+  "kg": 1640,
+  "kmh": 210,
+  "t100": 8.8,
+  "grip": 1.1,
+  "steer": 0.94
+ }
+}

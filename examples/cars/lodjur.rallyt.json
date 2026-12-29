@@ -1,0 +1,29 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "lodjur",
+ "car": {
+  "name": "Lodjur 2",
+  "desc": {
+   "nl": "Kleine bolle tweedeurs met voorwielaandrijving. Wendbaar en vergevingsgezind.",
+   "en": "Small round two-door with front-wheel drive. Nimble and forgiving.",
+   "sv": "Liten rund tvådörrars med framhjulsdrift. Lättkörd och förlåtande."
+  },
+  "base": "Lodjur",
+  "year": 1967,
+  "num": 7,
+  "col": "#a8231c",
+  "roof": "#a8231c",
+  "stripe": null,
+  "hub": "#232427",
+  "engine": "v4",
+  "gears": [3.29, 1.96, 1.29, 0.89],
+  "kg": 820,
+  "kmh": 145,
+  "t100": 14.5,
+  "grip": 1.12,
+  "steer": 1.2,
+  "extra": ["lights3", "searchlight", "flaps"]
+ }
+}

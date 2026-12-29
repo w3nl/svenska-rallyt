@@ -31,8 +31,8 @@ function makeBots(racers) {
 // what came in with a start or a hello, checked against its grid; null when it makes no sense
 function readBots(b, order) {
   const whole = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
-  if (!b || typeof b.by !== "string" || !order.includes(b.by) || !whole(b.like, CARS.length) || !Array.isArray(b.l) || !b.l.length || b.l.length > BOT_MAX) return null;
-  if (!b.l.every((x) => Array.isArray(x) && whole(x[0], RIVAL_NAMES.length) && whole(x[1], CARS.length) && x[2] > 0.5 && x[2] < 1.5)) return null;
+  if (!b || typeof b.by !== "string" || !order.includes(b.by) || !whole(b.like, STOCK_CARS) || !Array.isArray(b.l) || !b.l.length || b.l.length > BOT_MAX) return null;
+  if (!b.l.every((x) => Array.isArray(x) && whole(x[0], RIVAL_NAMES.length) && whole(x[1], STOCK_CARS) && x[2] > 0.5 && x[2] < 1.5)) return null;
   const c = { by: b.by, like: b.like, l: b.l.map((x) => x.slice(0, 3)) };
   return botIds(c).every((id, k) => order[k] === id) && !/^rival\d$/.test(b.by) ? c : null;
 }
