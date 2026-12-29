@@ -1,4 +1,6 @@
-• Nytt i Grannrallyt: före varje sträcka visar en karta över Sverige vart resan går, med båda bilarna och berättaren som berättar historien
-• Kartläsaren och berättaren talar med egna röster, på varje telefon och offline
-• Egna banor och bilar! Låt en AI göra en som fil, öppna den i spelet och skicka den till en vän
-• Snabbare: nästa bana är redo innan du väljer den
+• Nytt i Grannrallyt: före varje sträcka en karta över Sverige med resan, båda bilarna och berättaren
+• Kartläsaren och berättaren talar med egna röster, även offline. Välj din favorit i inställningarna
+• Introt och slutet spelas som jämna filmer
+• Egna banor och bilar! Låt en AI göra en och dela den
+• Varje bil krängar som den riktiga modellen. Nytt i garaget: sportchassi
+• På varv ser du nu också hur många km du har kört

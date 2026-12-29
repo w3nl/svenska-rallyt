@@ -20,6 +20,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; justify-content: space-between; gap: 12px; text-shadow: 0 1px 3px #0008; }
 .top b { font-weight: 800; font-size: 22px; display: block; }
 .top small { opacity: .9; font-size: 13px; }
+#lapKm { display: block; font-size: 13px; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; } #lapKm[hidden] { display: none; }
 .top .mid { text-align: center; } .top .end { text-align: right; }
 #pos { color: var(--yellow); }
 #gap { display: table; margin: 2px auto 0; padding: 2px 8px; border-radius: 10px; background: #0008; font-size: 14px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } #gap[hidden] { display: none; }

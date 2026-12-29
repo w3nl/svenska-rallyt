@@ -27,6 +27,7 @@ test("Stekenjokk is a stage: two ends far apart, a start and a finish, km instea
   expect(r.labels).toEqual(["Stage", "Best time"]);
   await startAndGo(page);
   await expect(page.locator("#lap")).toHaveText(new RegExp("^0\\.\\d / " + km.replace(".", "\\.") + " km$"));
+  await expect(page.locator("#lapKm")).toBeHidden(); // the km are already the stage's own
   // back on a lap level, the HUD says laps again
   await page.evaluate(() => { toMenu(); setLevel("smaland", true); });
   expect(await page.evaluate(() => [$("lap").previousElementSibling.textContent, $("best").previousElementSibling.textContent])).toEqual(["Lap", "Best lap"]);

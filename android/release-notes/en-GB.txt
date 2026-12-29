@@ -1,4 +1,6 @@
-• New in the Neighbours' Rally: before every stage a map of Sweden shows where the journey goes, with both cars and the narrator telling the story
-• The co-driver and the narrator talk with voices of their own, on every phone and offline
-• Your own tracks and cars! Let an AI make one as a file, open it in the game and send it to a friend
-• Faster: the next track is ready before you pick it
+• New in the Neighbours' Rally: before every stage a map of Sweden with the journey, both cars and the narrator
+• The co-driver and the narrator talk with voices of their own, also offline. Pick one in the settings
+• The intro and the ending play as smooth films
+• Your own tracks and cars! Let an AI make one and share it
+• Every car leans like the real model. New in the garage: sports suspension
+• On laps you now also see the km you have driven
