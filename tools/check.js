@@ -74,6 +74,11 @@ try {
   if (!/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(texts[3] || "")) fail(`${doc}: the fourth text must be the video, https://www.youtube.com/watch?v=…`);
   const summary = JSON.parse(fs.readFileSync(path.join(ROOT, "linux", "electron-builder.json"), "utf8")).snapcraft.core24.summary;
   if (texts[1] !== summary) fail(`${doc}: the summary is not the one in linux/electron-builder.json`);
+  // snapcraft.yaml (the store's own Builds service) carries the same summary, and reads the version as linux.yml does
+  const craft = fs.readFileSync(path.join(ROOT, "snapcraft.yaml"), "utf8");
+  if ((/^summary: (.*)$/m.exec(craft) || [])[1] !== summary) fail("snapcraft.yaml: the summary is not the one in linux/electron-builder.json");
+  if (!/^const GAME_VERSION = ([0-9]+);.*$/m.test(fs.readFileSync(path.join(ROOT, "js", "settings.js"), "utf8"))) fail("snapcraft.yaml cannot read GAME_VERSION from js/settings.js");
+  for (const f of ["linux/svenska-rallyt.desktop", "icons/icon-512.png"]) if (!fs.existsSync(path.join(ROOT, f))) fail(`snapcraft.yaml needs ${f}`);
   const look = (file, ok, kb) => {
     const data = fs.readFileSync(path.join(ROOT, dir, file)), [w, h] = sizeOf(data);
     if (!ok(w, h) || data.length > kb * 1024) fail(`${dir}/${file}: ${w}×${h}, ${Math.round(data.length / 1024)} kB, outside the Snap Store's limits`);
