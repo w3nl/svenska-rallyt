@@ -79,6 +79,10 @@ On a phone or tablet the game is played sideways: the app and the installed web 
 
 The same game as an AppImage, a Flatpak and a snap, for ordinary computers and 64-bit ARM: download it from the [latest Linux release](https://github.com/w3nl/svenska-rallyt/releases/latest). `docs/linux.md` says which file you need, how it is built and how it gets into the Snap Store.
 
+## Free, and yours to join in
+
+Svenska Rallyt is free and open-source software (FLOSS). Play it, copy it, change it, share it, or make a variant of your own: the licence gives everyone that freedom, and keeps it for the next person. Made a nice track or car? Send the file to whoever you like, or offer it for the game itself, so that we make the game better together. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how, also if you do not program.
+
 ## Working on it
 
 See `docs/blueprint.md` for what the game stands for and the pull-request agreements, `AGENTS.md` for how the code fits together, and `docs/ideas.md` for saved ideas and the lessons from Timmy.

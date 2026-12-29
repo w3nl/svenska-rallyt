@@ -190,8 +190,14 @@ test.describe("in the game", () => {
     await page.click("#ownBtn"); await page.click("#ownGuide");
     await expect(page.locator("#ownGuide")).toHaveText("Copied ✓");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(GUIDE);
-    for (const [l, s] of [["nl", "Bestand openen"], ["sv", "Öppna en fil"]]) { await page.evaluate((l) => setLang(l), l); await expect(page.locator("#ownOpen")).toContainText(s); }
+    for (const [l, s, join] of [["nl", "Bestand openen", "Zo doe je mee"], ["sv", "Öppna en fil", "Så är du med"]]) {
+      await page.evaluate((l) => setLang(l), l); await expect(page.locator("#ownOpen")).toContainText(s); await expect(page.locator("#ownJoin")).toHaveText(join);
+    }
+    // free software: how to join in is a page of the repository, linked here and in the settings
+    const file = (await page.getAttribute("#ownJoin", "href")).split("/blob/main/")[1];
+    expect(fs.existsSync(path.join(__dirname, "..", file))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page.locator("#choose")).toBeVisible();
+    await page.click("#settingsBtn"); await expect(page.locator("#joinIn")).toHaveAttribute("href", new RegExp(file + "$"));
   });
 });

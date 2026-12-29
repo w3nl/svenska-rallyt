@@ -375,7 +375,8 @@ function buildOwn() {
     `<button class="start" id="ownOpen">${t("ownOpen")}</button><input type="file" id="ownInput" accept=".json,.txt,application/json,text/plain" multiple hidden>` +
     `<details id="ownPaste"><summary>${t("ownPaste")}</summary><textarea id="ownText" rows="4" spellcheck="false" aria-label="${esc(t("ownPaste"))}"></textarea><button class="ghost wide" id="ownAdd">${t("ownAdd")}</button></details>` +
     `<h2>${t("ownYours")}</h2>` + (ownFiles.length ? ownFiles.map(row).join("") : `<p class="help">${t("ownNone")}</p>`) +
-    `<h2>${t("ownMake")}</h2><p class="help">${t("ownMakeHelp")}</p><button class="ghost wide" id="ownGuide">${t("ownGuide")}</button><p class="help">${t("ownRoom")}</p>`;
+    `<h2>${t("ownMake")}</h2><p class="help">${t("ownMakeHelp")}</p><button class="ghost wide" id="ownGuide">${t("ownGuide")}</button><p class="help">${t("ownRoom")}</p>` +
+    `<p class="help">${t("freeGame")} <a id="ownJoin" href="${JOIN_URL}" target="_blank" rel="noopener">${t("joinIn")}</a></p>`;
   $("ownOpen").onclick = () => $("ownInput").click();
   $("ownInput").onchange = (e) => { const f = [...e.target.files]; e.target.value = ""; ownFilesIn(f); };
   $("ownAdd").onclick = () => { if ($("ownText").value.trim()) ownImport($("ownText").value); };
