@@ -38,10 +38,10 @@ function ownObj(fields, need = []) {
 // a name stands in the storage, on screens and (a car's) in lists by name: letters, digits, spaces and . ' - only
 const ownName = (v, at, E) => (typeof v === "string" && /^[\p{L}\p{N}][\p{L}\p{N} .'’-]{0,23}$/u.test(v) && v === v.trim() && !(v in {}) ? v : ownBad(E, at, "must be 1 to 24 letters, digits, spaces, dots or hyphens"));
 const ownText = (v, at, E) => {
-  const fine = (s) => typeof s === "string" && s.length > 0 && s.length <= 200;
+  const fine = (s) => typeof s === "string" && s.length > 0 && s.length <= 400;
   if (fine(v)) return { nl: v, en: v, sv: v };
   if (v && typeof v === "object" && fine(v.en) && Object.keys(v).every((k) => ["nl", "en", "sv"].includes(k) && fine(v[k]))) return { nl: v.nl || v.en, en: v.en, sv: v.sv || v.en };
-  return ownBad(E, at, 'must be a text of at most 200 letters, or { "nl": …, "en": …, "sv": … }');
+  return ownBad(E, at, 'must be a text of at most 400 letters, or { "nl": …, "en": …, "sv": … }');
 };
 const ownU = ownNum(0, 1), ownSide = ownOne(1, -1);
 const ownSpans = (n = 16) => ownList(ownRow("from, to", ownU, ownU), 0, n);
@@ -58,20 +58,20 @@ const OWN_LEVEL = ownObj({
   name: ownName, desc: ownText, seed: ownInt(1, 1e6),
   season: ownOne(...Object.keys(SEASONS)), time: ownOne(...Object.keys(TIMES)),
   // the road
-  route: ownList(ownRow("x, z, radius", ownNum(-1800, 1800), ownNum(-1900, 1900), ownNum(0, 400)), 4, 90),
+  route: ownList(ownRow("x, z, radius", ownNum(-1800, 1800), ownNum(-1900, 1900), ownNum(0, 1000)), 4, 90),
   stage: ownBool, rise: ownList(ownRow("place, metres", ownU, ownNum(-100, 200)), 2, 80),
   gravel: ownBool, jumps: ownList(ownU, 0, 8), tunnels: ownSpans(4),
   grip: ownFour(0.4, 8), max: ownFour(0.3, 1),
   // land and water
   hills: ownNum(0, 45), peaks: ownNum(0, 260), treeline: ownNum(0, 200),
-  river: ownObj({ a: ownNum(-3.2, 3.2), off: ownNum(-900, 900), w: ownNum(3, 20), col: ownCol, bridge: ownOne("wood", "arch"), bend: ownNum(0, 1.5) }, ["a", "off", "w", "col", "bridge"]),
+  river: ownObj({ a: ownNum(-3.2, 3.2), off: ownNum(-1100, 1100), w: ownNum(3, 40), col: ownCol, bridge: ownOne("wood", "arch"), bend: ownNum(0, 1.5) }, ["a", "off", "w", "col", "bridge"]),
   falls: ownObj({ bridge: ownInt(0, 9), up: ownNum(40, 200), h: ownNum(5, 40), bank: ownNum(-6, 10) }, ["bridge", "up", "h"]),
   lake: ownObj({ from: ownU, to: ownU, w: ownNum(100, 330), col: ownCol, isles: ownSpots(6) }, ["from", "to", "w", "col"]),
   icelake: ownObj({ from: ownU, to: ownU, w: ownNum(100, 330), isles: ownSpots(6) }, ["from", "to", "w"]),
   sea: ownEither(ownBool, ownOne("west")), coast: ownNum(35, 200), shore: ownBool, seaCol: ownCol, seaview: ownEither(ownBool, ownOne("wide")),
   beach: ownBool, raukar: ownBool, skerries: ownBool, boathouses: ownBool, lighthouse: ownBool, seals: ownInt(0, 8),
   // what grows and stands there
-  forest: ownNum(0, 1), groves: ownSpans(), pines: ownNum(0, 1), beech: ownBool, orchards: ownList(ownRow("from, to, side", ownU, ownU, ownOne(1, -1, 0)), 0, 8),
+  forest: ownNum(0, 2), groves: ownSpans(), pines: ownNum(0, 1), beech: ownBool, orchards: ownList(ownRow("from, to, side", ownU, ownU, ownOne(1, -1, 0)), 0, 8),
   houses: ownList(ownOne(...OWN_HOUSES), 1, 6), village: ownSideSpans(8), stonewall: ownBool, walls: ownSideSpans(), mills: ownEither(ownBool, ownList(ownRow("place, side, how many", ownU, ownSide, ownInt(1, 6)), 0, 8)),
   banks: ownBool, timber: ownSpots(8), fires: ownBool, torches: ownSpans(8), sami: ownBool, party: ownRow("place, side", ownU, ownSide),
   balloons: ownObj({ meadow: ownRow("place, side", ownU, ownSide), sky: ownInt(0, 40) }, ["meadow", "sky"]), crowds: ownSpots(8),
@@ -79,7 +79,7 @@ const OWN_LEVEL = ownObj({
   wild: ownObj(Object.fromEntries(OWN_WILD.map((k) => [k, ownInt(0, 8)]))), elk: ownBool, reindeer: ownBool, crossing: ownNum(0, 3), swans: ownInt(0, 8), whooper: ownBool,
   pasture: ownList(ownRow("place, side, animal, how many", ownU, ownSide, ownOne(...OWN_FARM), ownInt(1, 12)), 0, 8), work: ownSpots(4),
   // light and weather
-  wind: ownRow("from, metres a second", ownNum(0, 360), ownNum(0, 20)), sky: ownCol, fog: ownRow("near, far", ownNum(20, 400), ownNum(120, 1000)),
+  wind: ownRow("from, metres a second", ownNum(0, 360), ownNum(0, 25)), sky: ownCol, fog: ownRow("near, far", ownNum(20, 400), ownNum(120, 1500)),
   hemi: ownRow("sky colour, ground colour, strength", ownCol, ownCol, ownNum(0.1, 1)), sun: ownRow("colour, strength", ownCol, ownNum(0, 1.2)),
   sunAt: ownRow("x, y, z", ownNum(-120, 120), ownNum(8, 120), ownNum(-120, 120)), dome: ownRow("overhead, round the sun", ownCol, ownCol), lamps: ownNum(0, 1),
   clouds: ownNum(0, 1), cloudCol: ownCol, overcast: ownBool, rain: ownBool, fair: ownBool, aurora: ownBool, mist: ownCol,
@@ -143,7 +143,7 @@ function ownRoad(L) {
   if (near < OWN_APART) E.push(`level.route: the road crosses or comes within ${m(near)} m of itself (${where}); keep ${OWN_APART} m or more between two stretches`);
   const rise = L.rise || (() => 0);
   let steep = 0, at = 0; for (let i = 1; i < n; i++) { const s = Math.abs(rise(i / n) - rise((i - 1) / n)) / step; if (s > steep) { steep = s; at = i / n; } }
-  if (steep > OWN_SLOPE) E.push(`level.rise: the road climbs or falls ${m(steep * 100)}% at ${at.toFixed(3)} of the way; at most ${Math.round(OWN_SLOPE * 100)}%`);
+  if (steep > OWN_SLOPE + 0.005) /* (a smooth line through points is a touch steeper) */ E.push(`level.rise: the road climbs or falls ${m(steep * 100)}% at ${at.toFixed(3)} of the way; at most ${Math.round(OWN_SLOPE * 100)}%`);
   // stretches, in metres along the road
   const end = L.stage ? len - 120 : len, spans = (k, list) => (list || []).forEach(([a, b], i) => { if (!(b > a)) E.push(`level.${k}[${i}]: its end must come after its start`); });
   for (const k of ["tunnels", "groves", "village", "walls", "torches", "orchards"]) spans(k, L[k]);
@@ -281,7 +281,8 @@ function ownWorld() {
   for (let i = 0; i < M; i++) { if (!bridgeK[i]) { run = 0; continue; } on++; run++; if (run * step > 260) { E.push(`level.river: the road runs along the river near x ${Math.round(S[i].x)}, z ${Math.round(S[i].z)}, a bridge of more than 260 m; turn the river (a) or move it (off) so it crosses the road at an angle`); break; } }
   if (!E.length && on > M * 0.2) E.push("level.river: more than a fifth of the road is a bridge; turn the river (a) or move it (off)");
   if (bridgeK[10] || waterAt(S[10].x, S[10].z) !== null && !bridgeK[10]) E.push("level: the start is over water; move the river or the lake");
-  if (T.falls && ![...bridgeK].some((v, i) => v && !bridgeK[(i + M - 1) % M])) E.push("level.falls: the river has no bridge");
+  const n = [...bridgeK].filter((v, i) => v && !bridgeK[(i + M - 1) % M]).length;
+  if (T.falls && n <= T.falls.bridge) E.push(n ? `level.falls.bridge: the road has ${n} bridge${n > 1 ? "s" : ""}, counted from 0 along the road: at most ${n - 1}` : "level.falls: the road crosses the river nowhere, so there is no bridge");
   return E;
 }
 // Reads a file, builds what is in it once, and keeps it when that went well. Gives whether it did; ownSay says what to tell.

@@ -7,7 +7,7 @@
   "author": "Pieter Wigboldus",
   "scripts": {
     "start": "node tools/serve.js",
-    "check": "node tools/check.js && node tools/race-order-sim.js",
+    "check": "node tools/check.js && node tools/examples.js --check && node tools/race-order-sim.js",
     "build": "node tools/build-site.js",
     "test": "playwright test",
     "textures": "python3 tools/textures.py && python3 tools/foliage.py",
@@ -19,6 +19,7 @@
     "maps": "node tools/maps.js",
     "levels": "node tools/levels.js",
     "own": "node tools/own.js",
+    "examples": "node tools/examples.js",
     "video": "node tools/promo-video.js",
     "short": "node tools/promo-video.js short"
   },

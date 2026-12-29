@@ -109,6 +109,8 @@ test.describe("in the game", () => {
     await page.fill("#ownText", JSON.stringify(copy(LAP, (c) => { c.level.river = { a: 0, off: -340, w: 8, col: "#3f7fa6", bridge: "wood", bend: 0 }; })));
     await page.click("#ownAdd");
     await expect(page.locator(".ownBad pre")).toContainText("level.river", { timeout: 60000 });
+    expect(await add(page, copy(LAP, (c) => { c.level.falls = { bridge: 2, up: 70, h: 15 }; }))).toBe(false);
+    expect(await page.evaluate(() => ownSay.errors)).toEqual(["level.falls.bridge: the road has 2 bridges, counted from 0 along the road: at most 1"]);
     expect(await page.evaluate(() => [LEVELS[level].name, T.key === level, ownFiles.length, localStorage.getItem("rallyt-own-try")])).toEqual(["Isvägen", true, 1, null]);
   });
 
@@ -148,6 +150,25 @@ test.describe("in the game", () => {
       return out;
     }, [MOUSE, BOX]);
     expect(bad).toEqual([]);
+  });
+
+  // the game's own tracks and cars as files (examples/, made by npm run examples), opened as a player would
+  const dir = path.join(__dirname, "..", "examples"), read = (d) => fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith(".json")).map((f) => fs.readFileSync(path.join(dir, d, f), "utf8"));
+  for (let part = 0; part < 3; part++) test(`every example track opens in the game (part ${part + 1} of 3)`, async ({ page }) => {
+    test.setTimeout(240000);
+    const mine = read("levels/").filter((_, i) => i % 3 === part), bad = [];
+    for (const f of mine) if (!(await page.evaluate((s) => ownImport(s), f))) bad.push(await page.evaluate(() => ownSay.errors.join("; ")));
+    expect(bad).toEqual([]);
+    expect(await page.evaluate(() => ownFiles.length)).toBe(mine.length);
+  });
+
+  test("every example car is the game's car again", async ({ page }) => {
+    const r = await page.evaluate((files) => files.map((s) => {
+      const r = ownRead(s); if (r.errors) return r.errors.join("; ");
+      const base = CARS.find((c) => c.name === r.file.car.base), { name, own, id, by, ...def } = r.def, { name: _, ...as } = base, sort = (o) => JSON.stringify(Object.entries(o).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+      return sort(def) === sort(as) ? "" : `${base.name} differs`;
+    }), read("cars/"));
+    expect(r.length).toBeGreaterThan(20); expect(r.filter(Boolean)).toEqual([]);
   });
 
   test("not in a room: the menu goes back to the game's own, and others cannot name them", async ({ page }) => {

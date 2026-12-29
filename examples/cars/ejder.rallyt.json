@@ -1,0 +1,31 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "ejder",
+ "car": {
+  "name": "Ejder 2",
+  "desc": {
+   "nl": "Diepblauwe sportieve stationwagen, zus van Vessla: dezelfde neus, een dak dat naar achteren zakt en rode lampen die langs de achterruit omhoogklimmen. Meer flair dan laadruimte, zoals een eider in vol ornaat. Een 2,0-liter viercilinder turbo met 240 pk en een zesbak.",
+   "en": "A deep blue sports estate, sister of Vessla: the same nose, a roof that falls to the rear and red lamps that climb beside the rear window. More flair than luggage room, like an eider in full plumage. A 2.0-litre four-cylinder turbo with 240 hp and a six-speed box.",
+   "sv": "En djupblå sportkombi, syster till Vessla: samma nos, ett tak som sluttar bakåt och röda lampor som klättrar längs bakrutan. Mer flärd än lastutrymme, som en ejder i full prakt. En fyrcylindrig 2,0-liters turbo med 240 hk och sex växlar."
+  },
+  "base": "Ejder",
+  "year": 2011,
+  "num": 62,
+  "seat": "#2b2c2f",
+  "seam": "#8f8a80",
+  "col": "#1d4b78",
+  "roof": "#1d4b78",
+  "stripe": null,
+  "hub": "#2a2b2e",
+  "spokes": "#cfd4d8",
+  "engine": "i4t",
+  "gears": [3.77, 2.04, 1.32, 0.95, 0.76, 0.62],
+  "kg": 1600,
+  "kmh": 230,
+  "t100": 7.6,
+  "grip": 1.08,
+  "steer": 0.98
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "alg",
+ "car": {
+  "name": "Älg 2",
+  "desc": {
+   "nl": "Hoekige stationwagen met imperiaal. Stabiel als een huis, maar zwaar.",
+   "en": "Boxy estate with a roof rack. Steady as a house, but heavy.",
+   "sv": "Kantig kombi med takräcke. Stabil som ett hus, men tung."
+  },
+  "base": "Älg",
+  "year": 1986,
+  "num": 24,
+  "col": "#9bb8cf",
+  "roof": "#9bb8cf",
+  "stripe": "#1d2f4a",
+  "engine": "i4",
+  "gears": [3.71, 2.16, 1.37, 1],
+  "kg": 1350,
+  "kmh": 160,
+  "t100": 12.5,
+  "grip": 1.18,
+  "steer": 0.85,
+  "extra": []
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "hermelin",
+ "car": {
+  "name": "Hermelin 2",
+  "desc": {
+   "nl": "Witte turbo-stationwagen op hoge poten, met zwarte wielkasten, stevige bumpers met een aluminium bodemplaat en dakrails. Een 2,0-liter viercilinder turbo die ook op bio-ethanol loopt, met ruim 200 pk, een handgeschakelde zesbak en vierwielaandrijving. Op zijn best als het glad wordt.",
+   "en": "White turbo estate standing tall, with black wheel arches, sturdy bumpers with an aluminium skid plate, and roof rails. A 2.0-litre four-cylinder turbo that also runs on bioethanol, with just over 200 hp, a six-speed manual box and four-wheel drive. At its best when it gets slippery.",
+   "sv": "Vit högbent turbokombi med svarta hjulhus, kraftiga stötfångare med hasplåt i aluminium och takreling. En fyrcylindrig 2,0-liters turbo som också går på bioetanol, med drygt 200 hk, sexväxlad manuell låda och fyrhjulsdrift. Som bäst när det blir halt."
+  },
+  "base": "Hermelin",
+  "year": 2010,
+  "num": 39,
+  "awd": true,
+  "col": "#f0f1f0",
+  "roof": "#f0f1f0",
+  "stripe": null,
+  "hub": "#2a2b2e",
+  "spokes": "#c9ced3",
+  "engine": "i4t",
+  "gears": [3.77, 2.04, 1.32, 0.95, 0.76, 0.62],
+  "kg": 1690,
+  "kmh": 230,
+  "t100": 8.2,
+  "grip": 1.12,
+  "steer": 0.96
+ }
+}

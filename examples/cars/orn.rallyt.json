@@ -1,0 +1,28 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "orn",
+ "car": {
+  "name": "Örn 2",
+  "desc": {
+   "nl": "Spitse coupé uit de jaren tachtig met een glazen achterklep en een turbo. Scherp ingesneden en snel.",
+   "en": "Pointed eighties coupé with a glass tailgate and a turbo. Sharply styled and quick.",
+   "sv": "Spetsig åttiotalskupé med glasbaklucka och turbo. Skarpt skuren och snabb."
+  },
+  "base": "Örn",
+  "year": 1988,
+  "num": 88,
+  "col": "#b9bec4",
+  "roof": "#b9bec4",
+  "stripe": "#1b1b1b",
+  "engine": "i4t",
+  "gears": [3.55, 2.05, 1.32, 0.97, 0.76],
+  "kg": 1050,
+  "kmh": 200,
+  "t100": 9.5,
+  "grip": 0.98,
+  "steer": 1.05,
+  "extra": ["flaps"]
+ }
+}

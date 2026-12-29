@@ -2220,7 +2220,7 @@ function riverByBridge(bridge, up, river, wet) {
   const spans = [];
   for (let i = 0; i < M; i++) if (wet[i] && !wet[(i + M - 1) % M]) { let n = 0; while (wet[(i + n) % M] && n < M) n++; spans.push(i + (n >> 1)); }
   const at = spans[bridge];
-  if (at === undefined) { console.error("No bridge " + bridge + " on " + T.key); return null; }
+  if (at === undefined) { console[T.own ? "warn" : "error"]("No bridge " + bridge + " on " + T.key); return null; }
   const P = river.pts, s = S[at % M];
   let j = 0, b = 1e18;
   P.forEach((q, k) => { const d = (q.x - s.x) ** 2 + (q.z - s.z) ** 2; if (d < b) { b = d; j = k; } });

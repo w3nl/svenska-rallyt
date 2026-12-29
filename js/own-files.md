@@ -17,11 +17,12 @@ Rules for every file:
 - `by` (may be left out): who made it, 1 to 24 letters. Ask the player; never fill in a real name yourself.
 - `name`: 1 to 24 letters, digits, spaces, dots, hyphens. For a track a (Swedish) place; for a car a name of its own, as the
   game's cars are named after Swedish animals. **Never a real brand, model name or logo.**
-- `desc`: one short line, a text or `{ "nl": …, "en": …, "sv": … }` (Dutch, English, Swedish).
+- `desc`: a line or two, at most 400 letters: a text or `{ "nl": …, "en": …, "sv": … }` (Dutch, English, Swedish).
 
 ## A track
 
-Two examples that work, a lap and a point-to-point stage. Use them for the form, and draw a road of your own.
+Two examples that work, a lap and a point-to-point stage. Use them for the form, and draw a road of your own. Can you read web pages?
+The game's own tracks and cars are there as files too: https://github.com/w3nl/svenska-rallyt/tree/main/examples
 
 ```json
 {
@@ -91,7 +92,7 @@ Needed: `name`, `desc`, `season`, `seed`, `route`, `wind`.
 
 - `season`: `"sommar"`, `"host"` (autumn) or `"vinter"` (snow). `time`: `"dag"`, `"schemer"` (dusk) or `"nacht"`. They set all light, colours and grip.
 - `seed`: any whole number from 1 to 1000000; another one puts the trees, lakes and cottages elsewhere.
-- `wind`: `[where it comes from in compass degrees, metres a second]`, up to 20; 3 to 6 is normal.
+- `wind`: `[where it comes from in compass degrees, metres a second]`, up to 25; 3 to 6 is normal.
 - `rain`, `overcast` (no sun), `aurora` (at night), `fair` (winter without falling snow): true. `clouds` 0 to 1. `mist`: a colour, mist over the water.
 - Only to change the look: `sky`, `ground`, `berm` (the verge), `road`, `mark` (road paint), `dust`, `seaCol`, `cloudCol`: colours. `fog` `[near, far]`
   metres, such as `[160, 620]`. `hemi` `[colour from above, colour from below, 0.1 to 1]`, `sun` `[colour, 0 to 1.2]`, `sunAt` `[x, y, z]` where it stands,
@@ -113,7 +114,7 @@ Needed: `name`, `desc`, `season`, `seed`, `route`, `wind`.
 
 ### What stands and lives there
 
-- `forest` 0 (open) to 1 (deep woods), `pines` 0 to 1 (their share), `beech`: true for beeches. `groves` `[[from, to], …]`: forest only there.
+- `forest` 0 (open) to 1 (deep woods; up to 2 for a dense wall in short `groves`), `pines` 0 to 1 (their share), `beech`: true for beeches. `groves` `[[from, to], …]`: forest only there.
 - `houses`: a list of `"red"`, `"falu"`, `"painted"` (coast), `"dala"`, `"timber"` (north), `"kalk"` (limestone, Gotland). `village` `[[from, to, side], …]`: a row
   of houses along the road, on a fairly straight stretch.
 - `stonewall`: true, walls instead of wooden fences. `walls` `[[from, to, side], …]`: fences only there; `[]` for none. `mills`: true, or `[[place, side, how many], …]`.
