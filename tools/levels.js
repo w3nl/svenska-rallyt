@@ -41,16 +41,30 @@ ${[line(head), line(head.map((_, i) => (right.has(i) ? "---:" : "---"))), ...row
 // the neighbours' rally: which car each of the two drives on which stage
 function duelTable() {
   const game = {}, read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
-  vm.runInNewContext(read("js/data.js") + "\n" + read("js/cup.js") + "\n;Object.assign(game, { LEVELS, CARS, CUPS, DUEL });", { game, Math });
-  const { LEVELS, CARS, CUPS, DUEL } = game, G = DUEL.goteborg, A = DUEL.trollhattan, line = (c) => `| ${c.join(" | ")} |`;
+  // with the game's texts (i18n.js) and the journey card (trip.js), for what the narrator says before each stage
+  const box = { game, Math, URLSearchParams, location: { search: "" }, navigator: { languages: ["en"] }, localStorage: { getItem: () => null, setItem() {} } };
+  vm.runInNewContext(["js/i18n.js", "js/data.js", "js/feud.js", "js/cup.js", "js/trip.js"].map((f) => read(f).replace(/^\s*(document|addEventListener|window)\b.*$/gm, "")).join("\n") +
+    "\n;Object.assign(game, { LEVELS, CARS, CUPS, DUEL, say: (lang, town, k) => { LANG = lang; const stages = cupRoad('duel', town), l = tripLines(stages, k, town), other = duelOther(town);" +
+    " return { narrator: l.head + ' ' + l.where + ' ' + l.cars, story: t('duel' + k, { foe: DUEL[other].name, car: DUEL[town].cars[k], his: DUEL[other].cars[k], town: FEUD_TOWNS[town], other: FEUD_TOWNS[other] }) }; } });", box);
+  const { LEVELS, CARS, CUPS, DUEL, say } = game, G = DUEL.goteborg, A = DUEL.trollhattan, line = (c) => `| ${c.join(" | ")} |`;
   const car = (n) => { const c = CARS.find((q) => q.name === n); return [`*${n}*`, c.year, `${c.kmh} km/h`, `${c.t100.toFixed(1)} s`]; };
   const place = (k) => `[${LEVELS[k].name}](maps/${k}.webp)`;
   const rows = CUPS.duel.stages.map((k, i) => [i + 1, i === 1 ? `${place("goteborg")} or ${place("trollhattan")}` : place(k), ...car(G.cars[i]), ...car(A.cars[i])]);
+  // what the narrator says on the journey card (js/trip.js), and the story under it, in every language; where it differs
+  // by the town you drive for, both (the story: for Göteborg's neighbour, the other's names and cars change places)
+  const towns = ["goteborg", "trollhattan"], langs = [["en", "English"], ["nl", "Nederlands"], ["sv", "Svenska"]], quote = (x) => x.replace(/\n/g, " ");
+  const told = (k, these) => {
+    const by = (town) => langs.map(([l]) => say(l, town, k).narrator).join("\n"), same = these.every((w) => by(w) === by(these[0]));
+    const narrator = (same ? [these[0]] : these).map((w) => (same ? "" : `Driving for ${w === "goteborg" ? "Göteborg" : "Trollhättan"}:\n\n`) + langs.map(([l, name]) => `- ${name}: “${quote(say(l, w, k).narrator)}”`).join("\n")).join("\n\n");
+    const town = these.length === 1 ? these[0] : "goteborg";
+    return `**The narrator says**\n\n${narrator}\n\n**The story** (${these.length === 1 ? "" : "driving "}for ${town === "goteborg" ? "Göteborg" : "Trollhättan"}${these.length === 1 ? "" : "; for Trollhättan the names and cars change places"})\n\n` +
+      langs.map(([l, name]) => `- ${name}: ${quote(say(l, town, k).story)}`).join("\n") + "\n";
+  };
   // a picture per stage with both cars in it (`npm run scenes -- rally`)
   const year = (n) => `*${n}* (${CARS.find((q) => q.name === n).year})`;
   const pics = CUPS.duel.stages.flatMap((k, i) => (i === 1 ? ["goteborg", "trollhattan"] : [k]).map((l) => {
     if (!fs.existsSync(path.join(ROOT, `icons/rally/${l}.webp`))) throw new Error(`no picture icons/rally/${l}.webp: run npm run scenes -- rally ${l}`);
-    return `### ${i + 1}. ${LEVELS[l].name}\n\n${LEVELS[l].desc.en}. ${G.name}: ${year(G.cars[i])}; ${A.name}: ${year(A.cars[i])}.\n\n![${G.cars[i]} and ${A.cars[i]} in ${LEVELS[l].name}](../icons/rally/${l}.webp)\n`;
+    return `### ${i + 1}. ${LEVELS[l].name}\n\n${LEVELS[l].desc.en}. ${G.name}: ${year(G.cars[i])}; ${A.name}: ${year(A.cars[i])}.\n\n![${G.cars[i]} and ${A.cars[i]} in ${LEVELS[l].name}](../icons/rally/${l}.webp)\n\n${told(i, i === 1 ? [l] : towns)}`;
   }));
   return `# The neighbours' rally
 
@@ -65,7 +79,10 @@ ${[line(["Stage", "Level", `${G.name} (Göteborg)`, "Year", "Top speed", "0-100"
 ## Stage by stage
 
 On the left the car of ${G.name}, on the right that of ${A.name}. The pictures are made in the game itself by
-\`npm run scenes -- rally\`: make them again after a change to these cars or levels.
+\`npm run scenes -- rally\`: make them again after a change to these cars or levels. The game shows each of them on the
+journey card before the stage (\`js/trip.js\`): a map of Sweden with the way there, both cars, and the stage's story.
+Under each picture is what the narrator says on that card, and the story; after changing what the narrator says, run
+\`npm run voice\` as well.
 
 ${pics.join("\n")}`;
 }
