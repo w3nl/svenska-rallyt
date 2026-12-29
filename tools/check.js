@@ -25,6 +25,15 @@ const used = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filte
 used.push(...[...html.matchAll(/<link rel="(?:stylesheet|manifest|icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u)));
 for (const u of used) if (!core.includes(u)) fail(`index.html uses ${u}, but it is not in CORE in sw.js`);
 for (const u of core) if (u !== "./" && !fs.existsSync(path.join(ROOT, u))) fail(`CORE lists ${u}, which does not exist`);
+// every picture of a level or the film is there in both sizes, and the small one is kept for offline play
+for (const d of ["icons/scenes", "icons/film"]) {
+  const pics = (p) => fs.readdirSync(path.join(ROOT, p)).filter((f) => f.endsWith(".webp"));
+  for (const f of pics(d)) {
+    if (!core.includes(`${d}/${f}`)) fail(`${d}/${f} is not in CORE in sw.js`);
+    if (f !== "feud.webp" && !fs.existsSync(path.join(ROOT, d, "big", f))) fail(`${d}/big/${f} is missing: npm run scenes`);
+  }
+  for (const f of pics(d + "/big")) if (!pics(d).includes(f)) fail(`${d}/big/${f} has no small one beside it`);
+}
 const { FILES } = require("./build-site.js");
 for (const u of core) if (u !== "./" && !FILES.some((f) => u === f || u.startsWith(f + "/"))) fail(`${u} is in CORE but not copied by tools/build-site.js`);
 const manifest = JSON.parse(read("manifest.webmanifest"));

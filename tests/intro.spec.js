@@ -96,7 +96,7 @@ test("between two levels their photo is there while the next one is built, never
     INTRO.at -= 1000; skipIntro(); out.mode = [mode, !!INTRO];
     return out;
   });
-  const pic = "icons/film/goteborg.webp";
+  const pic = "icons/film/big/goteborg.webp";
   expect(r.film).toMatchObject({ pic, k: 0, black: 0, cap: 1 });
   expect(r.end.pic).toBe(pic); expect(r.end.k).toBeGreaterThan(0.9); expect(r.end.black).toBe(0);
   expect(r.wait).toMatchObject([3, false, { pic, k: 1 }]);

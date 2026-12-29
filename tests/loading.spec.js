@@ -32,7 +32,7 @@ test("going through the tracks shows their pictures, and builds only the one you
     return out;
   });
   expect(r.map((x) => x[0])).toEqual(["goteborg", "trollhattan", "bohuslan"]);
-  expect(r[2]).toEqual(["bohuslan", "icons/scenes/bohuslan.webp", "scene"]);
+  expect(r[2]).toEqual(["bohuslan", "icons/scenes/big/bohuslan.webp", "scene"]); // the large one: this screen is wider than the small one
   await expect(page.locator("#menu")).toBeVisible();
   await trackBuilt(page);
   expect(await page.evaluate(() => window.built)).toEqual(["bohuslan"]);
@@ -93,7 +93,22 @@ test("every level has its picture, small enough to be there at once", async ({ p
   for (const k of await page.evaluate(() => Object.keys(LEVELS))) {
     const res = await request.get(`/icons/scenes/${k}.webp`);
     expect(res.ok(), k).toBe(true); expect((await res.body()).length, k).toBeLessThan(150_000);
+    const big = await request.get(`/icons/scenes/big/${k}.webp`);
+    expect(big.ok(), k).toBe(true); expect((await big.body()).length, k).toBeLessThan(900_000);
   }
+});
+
+test("a sharp picture on a big screen, the small one on a small screen or with data saving", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(async () => {
+    const im = new Image(); im.src = scenePic("oland"); await im.decode();
+    const out = { src: im.getAttribute("src"), size: [im.naturalWidth, im.naturalHeight], film: shotPic({ pic: "home" }), feud: scenePic("feud") };
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } }); out.saving = bigPics();
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { effectiveType: "3g" } }); out.slow = bigPics();
+    Object.defineProperty(navigator, "connection", { configurable: true, value: undefined }); out.big = bigPics();
+    innerWidth = 1000; innerHeight = 500; out.small = bigPics(); return out;
+  });
+  expect(r).toEqual({ src: "icons/scenes/big/oland.webp", size: [2880, 1440], film: "icons/film/big/home.webp", feud: "icons/scenes/feud.webp", saving: false, slow: false, big: true, small: false });
 });
 
 test("the quality suits the device by itself, and a choice of your own stays", async ({ page }) => {

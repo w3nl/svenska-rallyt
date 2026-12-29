@@ -4,6 +4,26 @@
 const path = require("path"), fs = require("fs"), { spawn } = require("child_process");
 const { chromium } = require("@playwright/test");
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "icons", "scenes"), PORT = 4196, JOBS = 3;
+// Every picture is drawn DRAW times as large as the page and made smaller again, so its edges are smooth, and is written
+// twice: <name>.webp in the size of the page and big/<name>.webp BIG times as large, for a big or sharp screen
+// (scenePic() in js/loading.js). The ones in docs/rally/ only in the size of the page.
+const DRAW = 4.8, BIG = 2.4;
+// in the page: the picture as it is drawn now, `size` times as large as the page
+function photo(size, quality) {
+  const from = renderer.domElement, to = document.createElement("canvas"), x = to.getContext("2d");
+  to.width = Math.round(innerWidth * size); to.height = Math.round(innerHeight * size);
+  x.imageSmoothingQuality = "high"; x.drawImage(from, 0, 0, to.width, to.height); return to.toDataURL("image/webp", quality);
+}
+// from here on large pictures; back to small ones once it is taken, because the film before it needs none that large
+function finest(on) {
+  renderer.setPixelRatio(on ? DRAW : 1); const gl = renderer.getContext(), wide = Math.round(innerWidth * DRAW);
+  if (on && Math.abs(gl.drawingBufferWidth - wide) > 1) throw new Error(`the browser draws ${gl.drawingBufferWidth} pixels wide, not ${wide}`);
+}
+function write(dir, name, [small, big]) {
+  const out = [[dir, small]]; if (big) out.push([path.join(dir, "big"), big]);
+  for (const [d, url] of out) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, name + ".webp"), Buffer.from(url.split(",")[1], "base64")); }
+  return out.map(([, url]) => Math.round(url.length * 0.75 / 1024) + " KB").join(" + ");
+}
 // On a stage of the neighbours' rally the two cars are those of that stage (DUEL in js/cup.js), so the picture goes with the
 // story and with docs/neighbours-rally.md. In the two towns only cars of that town drive on the loading picture: that is why
 // they have no part in it here.
@@ -97,9 +117,10 @@ const filmShots = () => {
       await page.goto(`http://127.0.0.1:${PORT}/?lang=en`);
       await page.waitForFunction(() => mode === "menu" && figures && beasts, null, { timeout: 60000 });
       await page.evaluate(async () => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); PHOTOS.forEach(surface); await arrived(20000); });
+      await page.evaluate(`DRAW = ${DRAW}; ${photo}; ${finest}`);
       for (let job; (job = keys.shift());) {
         const rally = job.startsWith("rally/"), key = job.replace("rally/", "");
-        const url = await page.evaluate(async ([key, shot, pose]) => {
+        const urls = await page.evaluate(async ([key, shot, pose, big]) => {
           if (!shot.cars) { const k = CUPS.duel.stages.indexOf(key === "trollhattan" ? "goteborg" : key); shot.cars = [DUEL.goteborg.cars[k], DUEL.trollhattan.cars[k]]; }
           openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
           if (shot.wave) { const u = (shot.at + 0.012) * M, w = surfSpots.reduce((b, w) => (Math.abs(w.i - u) < Math.abs(b.i - u) ? w : b)); surfTime = () => shot.wave - w.ph; } // a wave ahead, so many seconds old
@@ -107,25 +128,23 @@ const filmShots = () => {
           if (shot.boat) canalTime = () => shot.boat; // the steamer up on the aqueduct
           const draw = renderer.render; renderer.render = () => {};
           for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
-          renderer.render = draw; render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame
+          renderer.render = draw; finest(true); render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame
           if (pose) (0, eval)(pose)(shot);
-          const url = renderer.domElement.toDataURL("image/webp", 0.72); endIntro(); return url;
-        }, [key, rally ? { cam: "chase", when: 0.02, ...STAGES[key] } : SHOTS[key], rally ? `(${pose})` : ""]);
-        fs.writeFileSync(path.join(rally ? RALLY : OUT, key + ".webp"), Buffer.from(url.split(",")[1], "base64"));
-        console.log(job, Math.round(url.length * 0.75 / 1024) + " KB");
+          const urls = [photo(1, 0.72)]; if (!pose) urls.push(photo(big, 0.72)); finest(false); endIntro(); return urls;
+        }, [key, rally ? { cam: "chase", when: 0.02, ...STAGES[key] } : SHOTS[key], rally ? `(${pose})` : "", BIG]);
+        console.log(job, write(rally ? RALLY : OUT, key, urls));
       }
       if (film) {
         const shots = await page.evaluate(`(${filmShots})()`);
         if (!pics) { pics = Object.keys(shots); fs.mkdirSync(FILM, { recursive: true }); fs.writeFileSync(path.join(FILM, "shots.json"), JSON.stringify(shots, null, 1) + "\n"); }
         await page.setViewportSize(WIDE); await page.evaluate(() => resize());
         for (let pic; (pic = pics.shift());) {
-          const url = await page.evaluate(async (shot) => {
+          const urls = await page.evaluate(async ([shot, big]) => {
             openIntro(null, [shot]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
-            render(0, 0); render(0, 0);
-            const url = renderer.domElement.toDataURL("image/webp", 0.66); endIntro(); return url;
-          }, shots[pic]);
-          fs.writeFileSync(path.join(FILM, pic + ".webp"), Buffer.from(url.split(",")[1], "base64"));
-          console.log("film", pic, Math.round(url.length * 0.75 / 1024) + " KB");
+            finest(true); render(0, 0); render(0, 0);
+            const urls = [photo(1, 0.66), photo(big, 0.66)]; finest(false); endIntro(); return urls;
+          }, [shots[pic], BIG]);
+          console.log("film", pic, write(FILM, pic, urls));
         }
       }
       await browser.close();
