@@ -72,3 +72,76 @@ test("at night the headlights light the road, a rally car's extra lamps too, and
   expect(r.ahead).toBeGreaterThan(40);
   expect(r.mended).toBeCloseTo(r.rally.rally, 3);
 });
+
+test("braking lights the brake lights: your own, an opponent's and another player's, and the clear ones burn red", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const k = (car) => [car.tailM.emissiveIntensity, car.tailM.userData.brake];
+    place(100); st.vf = 20; input.brake = 0; render(1, 1 / 60); const free = k(me);
+    input.brake = 1; render(1, 1 / 60); const braking = k(me);
+    st.vf = -3; render(1, 1 / 60); const backing = k(me); // backing up with the brake: no brake lights
+    input.brake = 0; st.vf = 0; render(1, 1 / 60); const off = k(me);
+    // the clear tail lights (Säl) burn red when braking, by day too
+    const sal = raceCar(CARS.find((c) => c.name === "Säl")), lit = [], low = [], none = THREE.Object3D.prototype.onBeforeRender;
+    sal.body.traverse((o) => { if (o.isMesh && o.material === sal.tailM && !o.visible) lit.push(o); if (o.isMesh && o.onBeforeRender !== none && o !== sal.shell[0]) low.push(o); });
+    const show = () => { low[0].onBeforeRender(); return lit.length > 0 && lit.every((o) => o.visible); };
+    const dayOff = show(); brakeLights(sal, 1); const dayOn = show();
+    // another player's car, from what they send
+    const p = { mesh: raceCar(CARS[0]) }; brakeLights(p.mesh, 1); const peer = k(p.mesh);
+    return { free, braking, backing, off, dayOff, dayOn, peer, lamps: T.lamps || 0 };
+  });
+  expect(r.free).toEqual([1, 0]);
+  expect(r.braking[1]).toBe(1);
+  expect(r.braking[0]).toBeGreaterThan(3); // several times as bright
+  expect(r.backing).toEqual([1, 0]);
+  expect(r.off).toEqual([1, 0]);
+  if (!r.lamps) expect(r.dayOff).toBe(false); // clear glass by day
+  expect(r.dayOn).toBe(true); // and red when braking
+  expect(r.peer[1]).toBe(1);
+});
+
+test("backing up lights the reversing lights, on every car, and only then", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const k = () => me.backM.emissiveIntensity;
+    place(100); st.vf = 10; render(1, 1 / 60); const ahead = k();
+    st.vf = -3; render(1, 1 / 60); const back = k();
+    st.vf = 0; render(1, 1 / 60); const still = k();
+    const all = CARS.slice(0, STOCK_CARS).map((c) => { const car = raceCar(c), n = car.body.children.filter((o) => o.material === car.backM).length; reverseLights(car, 1); return [c.name, n, car.backM.emissiveIntensity]; });
+    const p = { mesh: raceCar(CARS[5]) }; reverseLights(p.mesh, 1);
+    return { ahead, back, still, all, peer: p.mesh.backM.emissiveIntensity };
+  });
+  expect(r.ahead).toBe(0); expect(r.back).toBeGreaterThan(1); expect(r.still).toBe(0);
+  for (const [name, n, on] of r.all) { expect(n, name).toBeGreaterThan(0); expect(on, name).toBeGreaterThan(1); }
+  expect(r.peer).toBeGreaterThan(1);
+});
+
+test("a car from 1986 on has a third brake light, dark until it brakes; an older one has none", async ({ page }) => {
+  const r = await page.evaluate(() => CARS.slice(0, STOCK_CARS).map((c) => {
+    const car = raceCar(c), stops = car.body.children.filter((o) => o.material === car.stopM), was = car.stopM.emissiveIntensity;
+    brakeLights(car, 1); const on = car.stopM.emissiveIntensity; brakeLights(car, 0);
+    const box = new THREE.Box3(); for (const o of stops) box.expandByObject(o);
+    return { name: c.name, year: c.year, open: !!c.shape.open, n: stops.length, was, on, off: car.stopM.emissiveIntensity, high: stops.length ? box.min.y : 0, back: stops.length ? box.max.z : 0 };
+  }));
+  for (const c of r) {
+    if (c.year < 1986) { expect(c.n, c.name).toBe(0); continue; }
+    if (!c.open) expect(c.n, c.name).toBeGreaterThan(0);
+    if (!c.n) continue;
+    expect(c.was, c.name).toBe(0); expect(c.off, c.name).toBe(0); expect(c.on, c.name).toBeGreaterThan(1);
+    expect(c.high, c.name).toBeGreaterThan(0.8); // up high, over the tail lights
+    expect(c.back, c.name).toBeLessThan(0); // at the back of the car
+  }
+});
+
+test("an opponent that slows down for a bend shows its brake lights, and one on the gas does not", async ({ page }) => {
+  await seed(page, { settings: { rivalCount: 1 } });
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const rv = RIVALS[0], seen = new Set();
+    for (let i = 0; i < 60 * 40; i++) { step(); if (i % 6 === 0) { drawRivals(1, 0.1); seen.add(rv.brake + ":" + rv.gas + ":" + rv.mesh.tailM.userData.brake); } }
+    return [...seen];
+  });
+  expect(r).toContain("1:0:1"); // braking: lights on
+  expect(r).toContain("0:1:0"); // on the gas: off
+  expect(r.every((s) => !s.startsWith("1:1"))).toBe(true); // never both
+});

@@ -35,11 +35,11 @@ test("a press shorter than a frame still counts once", async ({ page }) => {
   const cars = await page.evaluate(() => {
     const pad = (pr) => ({ buttons: Array(17).fill(0), presses: pr, axes: [0, 0, 0, 0] });
     window.__nativePad = pad(Array(17).fill(0)); pollInput();
-    const before = carI, pr = Array(17).fill(0); pr[15] = 1; // ▶ pressed and released again before the game looked
+    const want = nextCar(1), pr = Array(17).fill(0); pr[15] = 1; // ▶ pressed and released again before the game looked
     window.__nativePad = pad(pr); pollInput(); pollInput();
-    return [before, carI];
+    return [want, carI];
   });
-  expect(cars[1]).toBe(cars[0] + 1);
+  expect(cars[1]).toBe(cars[0]); // the next car by year
 });
 
 test("two quick presses of a button the app saw as held both count", async ({ page }) => {
@@ -48,12 +48,12 @@ test("two quick presses of a button the app saw as held both count", async ({ pa
     const held = Array(17).fill(0); held[15] = 1;
     const pr = Array(17).fill(0); pr[15] = 1;
     window.__nativePad = pad(held, pr.slice()); pollInput(); // ▶ down: one car on
-    const before = carI;
+    const before = carI; setCar(nextCar(2)); const want = carI; setCar(before); // two on, by year
     pr[15] = 3; // released and pressed twice more before the game looked again, and still down
     window.__nativePad = pad(held, pr.slice()); pollInput();
-    return [before, carI];
+    return [want, carI];
   });
-  expect(cars[1]).toBe((cars[0] + 2) % (await page.evaluate(() => CARS.length)));
+  expect(cars[1]).toBe(cars[0]);
 });
 
 test("the app shares a website invitation with the track and version", async ({ page, request }) => {

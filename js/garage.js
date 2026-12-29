@@ -18,7 +18,7 @@ const POINTS_TOP = 300;    // km/h: an average above this is no driving
 const hasExtra = (c, word) => c.extra.split(" ").includes(word);
 const addExtra = (c, word) => { if (!hasExtra(c, word)) c.extra = (c.extra + " " + word).trim(); };
 const UPGRADES = {
-  engine: { price: [1000, 2500, 5000], fast: true, tune: (c, n) => { c.kmh *= 1 + 0.025 * n; c.t100 *= 1 - 0.06 * n; } },
+  engine: { price: [1000, 2500, 5000], fast: true, tune: (c, n) => { c.kmh *= 1 + 0.025 * n; c.t100 *= 1 - 0.06 * n; c.engineUp = n; } }, // and you hear the turbo more (engineOf())
   tyres: { price: [800, 2000, 4000], fast: true, tune: (c, n) => { c.grip *= 1 + 0.05 * n; } },
   brakes: { price: [600, 1500], fast: true, tune: (c, n) => { c.brake = 1 + 0.15 * n; } },
   studs: { price: [1500], fast: true, tune: (c, n, winter) => { if (winter) c.grip *= 1.15; } },
@@ -198,8 +198,8 @@ function buildGarage() {
   const wire = (data, fn) => $("garagePanel").querySelectorAll(`[data-${data}]`).forEach((b) => (b.onclick = () => { fn(b.dataset[data]); refreshGarage(data, b.dataset[data]); }));
   wire("tab", (g) => { garageTab = g; }); wire("buy", buyPart); wire("toggle", togglePart); wire("paint", (i) => paintCar(+i));
   if (garageTab === "look") $("plate").onchange = (e) => { setPlate(e.target.value); e.target.value = ownPlate; };
-  $("gPrev").onclick = () => { setCar(carI - 1); refreshGarage("", "gPrev"); };
-  $("gNext").onclick = () => { setCar(carI + 1); refreshGarage("", "gNext"); };
+  $("gPrev").onclick = () => { setCar(nextCar(-1)); revShow(); refreshGarage("", "gPrev"); };
+  $("gNext").onclick = () => { setCar(nextCar(1)); revShow(); refreshGarage("", "gNext"); };
 }
 // draw it again and keep the focus on the same thing: after the last step a part's Buy may be a switch, or gone
 function refreshGarage(data, v) {
