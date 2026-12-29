@@ -141,7 +141,7 @@ Needed: `name`, `desc`, `season`, `seed`, `route`, `wind`.
 }
 ```
 
-`base` is one of (year, top speed): Igelkott (1947, 130), Groda (1950, 105), Grävling (1953, 120), Lodjur (1967, 145), Uggla (1962, 135), Mård (1970, 165), Räv (1965, 175), Hjort (1978, 198), Fasan (1973, 185), Tjäder (1987, 205), Vildsvin (1985, 210), Varg (1990, 220), Älg (1986, 160), Fiskgjuse (1996, 240), Örn (1988, 200), Svala (1998, 240), Svan (1992, 230), Björn (1999, 270), Gulsparv (1996, 250), Järv (2008, 250), Bäver (1998, 210), Säl (2010, 240), Grönfink (2010, 220), Hermelin (2010, 230), Ejder (2011, 230), Duvhök (2011, 250), Vessla (2012, 250), Utter (2011, 235), Falk (2012, 240), Rödhake (2012, 235), Hare (1976, 175), Kungsfiskare (2021, 320).
+`base` is one of (year, top speed): Igelkott (1947, 130), Groda (1950, 105), Grävling (1953, 120), Lodjur (1967, 145), Uggla (1962, 135), Mård (1970, 165), Räv (1965, 175), Hjort (1978, 198), Fasan (1973, 185), Tjäder (1987, 205), Vildsvin (1985, 210), Varg (1990, 220), Älg (1986, 160), Fiskgjuse (1996, 240), Örn (1988, 200), Svala (1998, 240), Svan (1992, 230), Björn (1999, 270), Gulsparv (1996, 250), Trana (2006, 245), Bäver (1998, 210), Järv (2008, 250), Grönfink (2010, 220), Säl (2010, 240), Hermelin (2010, 230), Ejder (2011, 230), Duvhök (2011, 250), Vessla (2012, 250), Utter (2011, 235), Falk (2012, 240), Rödhake (2012, 235), Hare (1976, 175), Kungsfiskare (2021, 320).
 
 **A body of its own**: `shape` instead of `base`. Simpler lamps and grille than the game's cars, but any form you like. Then
 `year`, `num`, `len`, `wid`, `engine`, `gears`, `kg`, `kmh`, `t100`, `grip` and `steer` are needed as well.
