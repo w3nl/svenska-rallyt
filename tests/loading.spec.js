@@ -93,7 +93,23 @@ test("every level has its picture, small enough to be there at once", async ({ p
   for (const k of await page.evaluate(() => Object.keys(LEVELS))) {
     const res = await request.get(`/icons/scenes/${k}.webp`);
     expect(res.ok(), k).toBe(true); expect((await res.body()).length, k).toBeLessThan(150_000);
+    const big = await request.get(`/icons/scenes/big/${k}.webp`);
+    expect(big.ok(), k).toBe(true); expect((await big.body()).length, k).toBeLessThan(900_000);
   }
+});
+
+test("a sharp picture on a big screen, the small one on a small screen or with data saving", async ({ page }) => {
+  await seed(page);
+  await page.setViewportSize({ width: 1600, height: 900 }); await page.reload(); await inMenu(page);
+  const r = await page.evaluate(async () => {
+    const im = new Image(); im.src = scenePic("oland"); await im.decode();
+    const out = { src: im.getAttribute("src"), size: [im.naturalWidth, im.naturalHeight], film: shotPic({ pic: "home" }), feud: scenePic("feud") };
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } }); out.saving = bigPics();
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { effectiveType: "3g" } }); out.slow = bigPics();
+    Object.defineProperty(navigator, "connection", { configurable: true, value: undefined }); out.big = bigPics();
+    innerWidth = 1000; innerHeight = 500; out.small = bigPics(); return out;
+  });
+  expect(r).toEqual({ src: "icons/scenes/big/oland.webp", size: [2880, 1440], film: "icons/film/big/home.webp", feud: "icons/scenes/big/feud.webp", saving: false, slow: false, big: true, small: false });
 });
 
 test("the quality suits the device by itself, and a choice of your own stays", async ({ page }) => {
@@ -115,12 +131,14 @@ test("too slow: fewer pixels; when that does not help, all of them back and a lo
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0; mode = "race"; setPace(1); SETTINGS.quality = "mid"; SETTINGS.autoQuality = true;
     const at = (fps, secs) => { for (let i = 0; i < fps * secs + 1; i++) paceFps(1 / fps); return +paceScale.toFixed(2); }, out = {};
-    out.fine = at(60, 4); out.slow = at(40, 2.1); out.helped = at(60, 2.1);
-    setPace(1); at(20, 2.1); out.less = paceScale; at(20, 2.2); out.back = paceScale; out.lower = pace.lower;
-    setPace(1); at(30, 2.1); at(30, 2.1); out.capped = [paceScale, pace.lower];
+    out.fine = at(60, 4); out.less1 = [at(50, 2.1), thrift]; out.less2 = [at(50, 2.1), thrift]; // first less to draw, as sharp as it was
+    out.slow = at(40, 2.1); out.helped = at(60, 2.1);
+    setPace(1); out.all = thrift; at(20, 2.1); out.at20 = [paceScale, thrift]; at(20, 2.1); out.less = paceScale; at(20, 2.2); out.back = paceScale; out.lower = pace.lower;
+    setPace(1); at(30, 2.1); at(30, 2.1); at(30, 2.1); out.capped = [paceScale, pace.lower];
     pace.lower = true; mode = "menu"; paceMenu(); out.quality = SETTINGS.quality;
     SETTINGS.smooth = false; mode = "race"; out.off = at(10, 5); return out;
   });
+  expect(r).toMatchObject({ less1: [1, 1], less2: [1, 2], all: 0, at20: [1, 2] });
   expect(r.fine).toBe(1); expect(r.slow).toBe(0.85); expect(r.helped).toBe(0.85);
   expect(r.less).toBeCloseTo(0.7); expect(r.back).toBe(1); expect(r.lower).toBe(true);
   expect(r.capped).toEqual([1, false]); // a screen that shows 30 a second is no slow game

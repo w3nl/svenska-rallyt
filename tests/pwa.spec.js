@@ -42,6 +42,8 @@ test("offline first: once installed, the game starts without a network", async (
   await page.reload();
   await inMenu(page);
   expect(await page.evaluate(() => document.getElementById("go").textContent)).toBe("Start");
+  // the large pictures are not kept: the small one of the same name comes in its place
+  expect(await page.evaluate(async () => { const im = new Image(); im.src = "icons/scenes/big/faro.webp?offline"; await im.decode(); return im.naturalWidth; })).toBe(1200);
   await context.setOffline(false);
 });
 
