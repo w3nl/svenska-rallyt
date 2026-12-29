@@ -97,7 +97,7 @@ const OWN_CAR = ownObj({
   name: ownName, desc: ownText, base: ownName, shape: (v, at, E) => OWN_SHAPE(v, at, E), year: ownInt(1900, 2100), num: ownInt(1, 999),
   col: ownCol, roof: ownCol, stripe: ownNone(ownCol), hub: ownCol, spokes: ownCol, pillar: ownCol, mirror: ownCol, seat: ownCol, seam: ownCol, flap: ownCol,
   len: ownNum(3, 5.6), wid: ownNum(1.4, 2.1), extra: ownList(ownOne(...OWN_EXTRA), 0, 8),
-  engine: ownOne(...OWN_ENGINES), gears: ownList(ownNum(0.4, 6), 1, 8), kg: ownInt(500, 3000), kmh: ownNum(105, 340), t100: ownNum(3, 40), grip: ownNum(0.7, 1.3), steer: ownNum(0.7, 1.35), awd: ownBool, slide: ownNum(0, 0.4), soft: ownNum(0.5, 1.3)
+  engine: ownOne(...OWN_ENGINES), gears: ownList(ownNum(0.4, 6), 1, 8), kg: ownInt(500, 3000), kmh: ownNum(105, 340), t100: ownNum(3, 40), grip: ownNum(0.7, 1.3), steer: ownNum(0.7, 1.35), awd: ownBool, slide: ownNum(0, 0.4), roll: ownNum(0.4, 1.3), soft: ownNum(0.5, 1.3)
 }, ["name", "desc", "col"]);
 const OWN_FILE = ownObj({ format: ownOne("svenska-rallyt"), v: ownInt(1, 1e6), kind: ownOne("level", "car"), id: (v, at, E) => (typeof v === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v) && v.length <= 40 ? v : ownBad(E, at, "must be small letters, digits and hyphens, at most 40")), by: ownName, level: OWN_LEVEL, car: OWN_CAR }, ["format", "v", "kind", "id"]);
 

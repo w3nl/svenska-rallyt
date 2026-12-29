@@ -297,7 +297,7 @@ function drawRivals(alpha, dt) {
     brakeLights(r.mesh, r.brake || 0);
     const sag = tyreSag(r.dmg);
     if (!frozen() && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < WEAR_FAR) wearPuffs(g.position, g.rotation.y, r.def, r.dmg, r.v, dt);
-    const k = rivalWay ? rivalWay.kap[r.i] || 0 : 0, lean = Math.max(-0.07, Math.min(0.07, k * r.v * r.v * 0.004)), ease = Math.min(1, dt * 6);
+    const k = rivalWay ? rivalWay.kap[r.i] || 0 : 0, lean = Math.max(-0.07, Math.min(0.07, k * r.v * r.v * 0.004)) * (r.def.roll || 1), ease = Math.min(1, dt * 6);
     r.mesh.body.rotation.z += (lean + sag.z - r.mesh.body.rotation.z) * ease;
     r.mesh.body.rotation.x += ((r.air ? -Math.atan2(r.vy, Math.max(5, r.v)) * 0.7 : (r.gas ? -0.02 : 0.02) + sag.x) - r.mesh.body.rotation.x) * ease;
     r.mesh.wheels[0].rotation.y = r.mesh.wheels[1].rotation.y = Math.max(-0.45, Math.min(0.45, k * 5 - r.yaw));

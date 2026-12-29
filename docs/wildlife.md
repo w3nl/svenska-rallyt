@@ -2,7 +2,7 @@
 
 A wild animal is only on a level when it really lives somewhere in that area (the owner's rule). Farm animals may be anywhere, behind a
 fence. `tests/animals.spec.js` compares this table with `wild`, `swans`, `seals` and `elk` in `LEVELS`: look an animal up before you add
-it, and change both.
+it, and change both. Every animal with its picture and the levels it lives on: [animals.md](animals.md).
 
 | Level | Place | Animals | Moose | Why |
 |---|---|---|---|---|

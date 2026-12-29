@@ -281,3 +281,19 @@ test("points that could not be saved are stored by themselves once the storage w
   await page.evaluate(() => { Storage.prototype.setItem = window.realSet; }); // nothing earned or bought after this
   await expect.poll(() => page.evaluate(() => [JSON.parse(localStorage["rallyt-garage"]).points, garageTodo.length]), { timeout: 15000 }).toEqual([1700, 0]);
 });
+
+test("sports suspension makes a car lean less in a bend and hold the road a little better, only on your own", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const def = CARS.find((c) => c.name === "Älg"), p = (n) => ({ springs: n, off: [] });
+    const at = (n, fast) => tunedCar(def, p(n), fast, false);
+    return { own: def.roll, one: at(1, true).roll, two: at(2, true).roll, grip: at(2, true).grip / def.grip, room: at(2, false).roll,
+      rolls: CARS.map((c) => c.roll || 1) };
+  });
+  expect(r.own).toBeGreaterThan(1); // a heavy, boxy estate leans
+  expect(r.one).toBeCloseTo(r.own * 0.8, 5);
+  expect(r.two).toBeCloseTo(r.own * 0.6, 5);
+  expect(r.grip).toBeCloseTo(1.04, 5);
+  expect(r.room).toBe(r.own); // in a room only the looks count
+  for (const k of r.rolls) { expect(k).toBeGreaterThanOrEqual(0.4); expect(k).toBeLessThanOrEqual(1.3); } // as own-files.md allows
+});

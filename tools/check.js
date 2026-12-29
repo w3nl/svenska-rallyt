@@ -97,5 +97,11 @@ try {
   if (!fs.existsSync(DUEL_OUT) || fs.readFileSync(DUEL_OUT, "utf8") !== duelTable()) fail("docs/neighbours-rally.md is older than js/cup.js or js/data.js: run npm run levels");
 } catch (e) { fail("docs/levels.md or docs/neighbours-rally.md: " + e.message); }
 
+// The page of the animals (docs/animals.md) matches the game's data
+try {
+  const { animalsPage, OUT } = require("./fauna.js");
+  if (!fs.existsSync(OUT) || fs.readFileSync(OUT, "utf8") !== animalsPage()) fail("docs/animals.md is older than js/data.js or tools/fauna.js: run npm run animals -- page");
+} catch (e) { fail("docs/animals.md: " + e.message); }
+
 if (bad) process.exit(1);
 console.log("All scripts are fine, and the offline list is complete.");

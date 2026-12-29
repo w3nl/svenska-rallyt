@@ -278,3 +278,22 @@ test("four-wheel drive pulls and holds better on loose ground, and changes nothi
     expect(o.coastFour, k).toEqual(o.coastTwo); // without gas it is a car like any other
   }
 });
+
+test("a taut chassis leans less in a bend: Falk and Grönfink stay flatter than an ordinary car", async ({ page }) => {
+  await startAndGo(page);
+  const lean = await page.evaluate(() => {
+    const k = (roll) => {
+      C.roll = roll; me.body.rotation.z = 0;
+      const s = S[30], h = Math.atan2(s.tx, s.tz);
+      for (let i = 0; i < 90; i++) { Object.assign(st, { x: s.x, z: s.z, h, idx: 30, vx: s.tx * 15 + s.nx * 4, vz: s.tz * 15 + s.nz * 4, w: 0, steer: 0 }); input.gas = 0; input.steer = input.brake = 0; stepCar(1 / 60); }
+      return Math.abs(me.body.rotation.z);
+    };
+    const cars = Object.fromEntries(CARS.filter((c) => c.roll).map((c) => [c.name, c.roll]));
+    return { normal: k(undefined), taut: k(cars.Falk), cars };
+  });
+  expect(lean.cars.Falk).toBeLessThan(1);
+  expect(lean.cars["Grönfink"]).toBeLessThan(1);
+  expect(lean.normal).toBeGreaterThan(0.01);
+  expect(lean.taut).toBeLessThan(lean.normal * 0.7);
+  expect(lean.taut).toBeGreaterThan(lean.normal * 0.3);
+});

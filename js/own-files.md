@@ -166,7 +166,7 @@ Needed: `name`, `desc`, `season`, `seed`, `route`, `wind`.
 
 - `col`, `roof`: body and roof. `stripe`: a colour, or null for none. `hub`, `spokes`: the wheels (with `spokes` they get five of them). `mirror`, `pillar`, `flap` (mud flaps), `seat`, `seam`: colours.
 - `kmh` 105 to 340, `t100` 3 to 40 (seconds from 0 to 100 km/h), `kg` 500 to 3000, `grip` and `steer` 0.7 to 1.3 (1 is normal). Keep it believable: a small car of the sixties does
-  145 km/h in 14.5 s, a turbo of the nineties 240 in 7. `awd`: true for four-wheel drive. `slide` 0 to 0.4: how readily the tail steps out. `soft` 0.5 (sturdy) to 1.3 (fragile).
+  145 km/h in 14.5 s, a turbo of the nineties 240 in 7. `awd`: true for four-wheel drive. `slide` 0 to 0.4: how readily the tail steps out. `roll` 0.4 (a taut chassis) to 1.3 (soft): how far the body leans in a bend, 1 is normal. `soft` 0.5 (sturdy) to 1.3 (fragile).
 - `engine`: `i2s` (two-stroke), `v4`, `i4`, `i5`, `i6`, and with a turbo `i4t`, `i5t`, `i6t`, `v6t`, `v8t`: the sound. `gears`: the ratios from first to top, each lower than the last. `num`: the start number, 1 to 999.
 - `extra`: up to 8 of `scoop`, `searchlight`, `lights` (four rally lamps), `lights2`, `lights3`, `rack`, `roofbox` (not both), `flaps`, `spoiler`, `bootlip`, `lip`, `fogs`, `twin` (exhausts), `tow`, `fin`, `wing`.
 - `shape`, seen from the side, in metres: points `[z, y]`, z from the front (+) to the rear (−) with 0 in the middle, y the height above the road.
