@@ -214,6 +214,26 @@ test("installing explains how when the browser does not offer it", async ({ page
   expect((await page.locator("#installInfo").textContent()).length).toBeGreaterThan(20);
 });
 
+test("in a browser on Linux the settings point to the Linux app in the Snap Store, elsewhere not", async ({ page }) => {
+  const where = await page.evaluate(() => ({
+    linux: snapHere("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"),
+    firefox: snapHere("Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"),
+    android: snapHere("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"),
+    chromebook: snapHere("Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"),
+    windows: snapHere("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"),
+    here: snapHere()
+  }));
+  expect(where).toMatchObject({ linux: true, firefox: true, android: false, chromebook: false, windows: false });
+  await page.click("#settingsBtn");
+  const line = page.locator("#snapLine");
+  await expect(line).toHaveCount(where.here ? 1 : 0);
+  if (where.here) {
+    await expect(line.locator("a")).toHaveAttribute("href", "https://snapcraft.io/svenska-rallyt");
+    await page.evaluate(() => setLang("sv"));
+    await expect(page.locator("#snapLine")).toContainText("På Linux");
+  }
+});
+
 test("the arrow keys change a focused slider", async ({ page }) => {
   await page.click("#settingsBtn");
   await page.focus("#setVolume");
