@@ -102,11 +102,13 @@ gameTest("a turbo as it left the factory is quiet, a performance or tuned one lo
     window.shiftSound = real;
     const tuned = tunedCar(car("Varg"), { engine: 3, off: [] }, true, false);
     return {
-      stock: spool(car("Varg")), estate: spool(car("Järv")), rally: spool(car("Falk")), super: spool(car("Kungsfiskare")),
+      modern: spool(car("Säl")), classic: spool(car("Hjort")), stock: spool(car("Varg")), estate: spool(car("Järv")), rally: spool(car("Falk")), super: spool(car("Kungsfiskare")),
       tuned: spool(tuned), plain: engineOf(car("Grönfink")).spool, same: engineOf(car("Varg")) === engineOf(car("Varg")),
       deep: engineOf(car("Järv")).deep, gearing: gearing(car("Falk")).e.spool, heard
     };
   });
+  expect(r.modern).toBeLessThan(r.stock); // a refined 2.0 turbo of about 2010 hardly lets you hear it
+  expect(r.classic).toBeGreaterThan(r.stock); // the first turbo's whoosh was part of it
   expect(r.stock).toBeLessThan(0.4); // a whisper of a whistle, a soft whoosh between the gears
   expect(r.estate).toBeLessThan(0.4);
   expect(r.rally).toBeGreaterThan(0.6); // the works-tuned rally car and the supercar let you hear it

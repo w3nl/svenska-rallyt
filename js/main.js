@@ -1074,8 +1074,10 @@ const ENGINES = {
 };
 // How much of its turbo a car lets you hear (`spool`, 0…1, read by engineTune() and shiftSound() in audio.js). A car
 // as it left the factory keeps it quiet: a faint whistle, and on a gear change the boost goes back into the intake with
-// a soft whoosh (a recirculating valve). A performance car (`boost` in CARS) or one with tuning bought in the garage
-// (`engineUp`, garage.js) is louder: a clear whistle, and the flutter of boost blown off between the gears.
+// a soft whoosh (a recirculating valve). `boost` in CARS sets it per car: lower for the refined 2.0 turbos of about
+// 2010 and the light-pressure turbos, a little higher for the classic turbos of the seventies to nineties, whose whoosh
+// was part of them, and high for a performance car. Tuning bought in the garage (`engineUp`, garage.js) makes it
+// louder: a clear whistle, and the flutter of boost blown off between the gears.
 const TURBO_STOCK = 0.3, TURBO_TUNE = 0.2;
 const engineVoices = new WeakMap();
 function engineOf(c) {
