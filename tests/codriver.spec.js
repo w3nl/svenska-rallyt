@@ -213,7 +213,7 @@ test("every line the co-driver and the narrator can say is recorded in every lan
     for (const l of Object.keys(LANGS)) {
       LANG = l; const lines = voiceLines(), who = book.voices[l] || [];
       if (!who.length) out.missing.push(l + ": no voice");
-      for (const v of who) for (const kind of ["co", "story"]) {
+      for (const v of who) for (const kind of ["co", "story", "trip"]) {
         out.files.push(`${kind}-${l}-${v.id}`);
         for (const text of lines[kind]) if (!(book[l] && book[l][v.id] && book[l][v.id][kind] && book[l][v.id][kind][voiceId(text)])) out.missing.push(`${l} ${v.id} ${kind}: ${text}`);
       }

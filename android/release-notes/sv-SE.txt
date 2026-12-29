@@ -1,5 +1,4 @@
-• Nytt: kartläsaren och berättaren talar med egna röster, på varje telefon och offline. Välj din favorit i inställningarna
-• Nytt: introt och slutet spelas som jämna filmer, utan väntan mellan banorna
-• Nytt: egna banor och bilar! Låt en AI göra en som fil, öppna den i spelet och skicka den till en vän
-• Varje bil krängar som den riktiga modellen; Falk och Grönfink ligger stramare i kurvorna. Nytt i garaget: sportchassi
+• Nytt i Grannrallyt: före varje sträcka visar en karta över Sverige vart resan går, med båda bilarna och berättaren som berättar historien
+• Kartläsaren och berättaren talar med egna röster, på varje telefon och offline
+• Egna banor och bilar! Låt en AI göra en som fil, öppna den i spelet och skicka den till en vän
 • Snabbare: nästa bana är redo innan du väljer den

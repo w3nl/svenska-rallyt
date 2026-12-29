@@ -30,76 +30,76 @@ On the left the car of Gustav, on the right that of Arvid. The pictures are made
 
 Forests, blue lakes and red cottages. Gustav: *Igelkott* (1947); Arvid: *Groda* (1950).
 
-![Igelkott and Groda in Småland](rally/smaland.webp)
+![Igelkott and Groda in Småland](../icons/rally/smaland.webp)
 
 ### 2. Göteborg
 
 A harbour town by the sea, a great suspension bridge and the skerries. Gustav: *Uggla* (1962); Arvid: *Lodjur* (1967).
 
-![Uggla and Lodjur in Göteborg](rally/goteborg.webp)
+![Uggla and Lodjur in Göteborg](../icons/rally/goteborg.webp)
 
 ### 2. Trollhättan
 
 Göta älv, locks and falls in the mist. Gustav: *Uggla* (1962); Arvid: *Lodjur* (1967).
 
-![Uggla and Lodjur in Trollhättan](rally/trollhattan.webp)
+![Uggla and Lodjur in Trollhättan](../icons/rally/trollhattan.webp)
 
 ### 3. Göta kanal
 
 Up beside the locks, over lifting bridges and under the canal. Gustav: *Räv* (1965); Arvid: *Mård* (1970).
 
-![Räv and Mård in Göta kanal](rally/gotakanal.webp)
+![Räv and Mård in Göta kanal](../icons/rally/gotakanal.webp)
 
 ### 4. Gränna
 
 Hot-air balloons over lake Vättern and a town of candy canes. Gustav: *Fasan* (1973); Arvid: *Hjort* (1978).
 
-![Fasan and Hjort in Gränna](rally/granna.webp)
+![Fasan and Hjort in Gränna](../icons/rally/granna.webp)
 
 ### 5. Österlen
 
 Yellow rape fields, half-timbered farms and the Baltic. Gustav: *Vildsvin* (1985); Arvid: *Tjäder* (1987).
 
-![Vildsvin and Tjäder in Österlen](rally/osterlen.webp)
+![Vildsvin and Tjäder in Österlen](../icons/rally/osterlen.webp)
 
 ### 6. Fårö
 
 Trust your co-driver in the mist, among the sea stacks. Gustav: *Örn* (1988); Arvid: *Varg* (1990).
 
-![Örn and Varg in Fårö](rally/faro.webp)
+![Örn and Varg in Fårö](../icons/rally/faro.webp)
 
 ### 7. Stockholm
 
 Christmas Eve in the capital: lights, quays and fresh snow. Gustav: *Svan* (1992); Arvid: *Fiskgjuse* (1996).
 
-![Svan and Fiskgjuse in Stockholm](rally/stockholm.webp)
+![Svan and Fiskgjuse in Stockholm](../icons/rally/stockholm.webp)
 
 ### 8. Falun
 
 Down a spiral of lamps into the copper mine. Gustav: *Gulsparv* (1996); Arvid: *Svala* (1998).
 
-![Gulsparv and Svala in Falun](rally/falun.webp)
+![Gulsparv and Svala in Falun](../icons/rally/falun.webp)
 
 ### 9. Höga Kusten
 
 A steep coast, tunnels and a hard sea wind. Gustav: *Bäver* (1998); Arvid: *Björn* (1999).
 
-![Bäver and Björn in Höga Kusten](rally/hogakusten.webp)
+![Bäver and Björn in Höga Kusten](../icons/rally/hogakusten.webp)
 
 ### 10. Arjeplog
 
 An ice road over the lake, jumps and a frozen waterfall. Gustav: *Grönfink* (2010); Arvid: *Järv* (2008).
 
-![Grönfink and Järv in Arjeplog](rally/arjeplog.webp)
+![Grönfink and Järv in Arjeplog](../icons/rally/arjeplog.webp)
 
 ### 11. Haparanda
 
 Over the frozen sea beside an icebreaker. Gustav: *Ejder* (2011); Arvid: *Säl* (2010).
 
-![Ejder and Säl in Haparanda](rally/haparanda.webp)
+![Ejder and Säl in Haparanda](../icons/rally/haparanda.webp)
 
 ### 12. Riksgränsen
 
 The midnight sun between towering walls of snow. Gustav: *Vessla* (2012); Arvid: *Duvhök* (2011).
 
-![Vessla and Duvhök in Riksgränsen](rally/riksgransen.webp)
+![Vessla and Duvhök in Riksgränsen](../icons/rally/riksgransen.webp)

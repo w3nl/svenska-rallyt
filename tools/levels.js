@@ -49,8 +49,8 @@ function duelTable() {
   // a picture per stage with both cars in it (`npm run scenes -- rally`)
   const year = (n) => `*${n}* (${CARS.find((q) => q.name === n).year})`;
   const pics = CUPS.duel.stages.flatMap((k, i) => (i === 1 ? ["goteborg", "trollhattan"] : [k]).map((l) => {
-    if (!fs.existsSync(path.join(ROOT, `docs/rally/${l}.webp`))) throw new Error(`no picture docs/rally/${l}.webp: run npm run scenes -- rally ${l}`);
-    return `### ${i + 1}. ${LEVELS[l].name}\n\n${LEVELS[l].desc.en}. ${G.name}: ${year(G.cars[i])}; ${A.name}: ${year(A.cars[i])}.\n\n![${G.cars[i]} and ${A.cars[i]} in ${LEVELS[l].name}](rally/${l}.webp)\n`;
+    if (!fs.existsSync(path.join(ROOT, `icons/rally/${l}.webp`))) throw new Error(`no picture icons/rally/${l}.webp: run npm run scenes -- rally ${l}`);
+    return `### ${i + 1}. ${LEVELS[l].name}\n\n${LEVELS[l].desc.en}. ${G.name}: ${year(G.cars[i])}; ${A.name}: ${year(A.cars[i])}.\n\n![${G.cars[i]} and ${A.cars[i]} in ${LEVELS[l].name}](../icons/rally/${l}.webp)\n`;
   }));
   return `# The neighbours' rally
 

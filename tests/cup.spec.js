@@ -363,3 +363,50 @@ test("the outro after the neighbours' rally: once by itself, as it really ended,
   expect(r.left).toEqual(r.fresh); // the flags, the men and the cars as in a world that was just built
   expect([r.again, r.button, r.skipped]).toEqual(["cup", "intro", "cup"]);
 });
+
+test("the journey of the neighbours' rally: before each stage a map of Sweden, where it goes, both cars, read aloud", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  expect(await page.evaluate(() => TOUR.filter((k) => !PLACES[k]))).toEqual([]); // every level lies somewhere in Sweden
+  await page.evaluate(() => { window.said = []; SETTINGS.narrator = true; coSpeak = (text) => { said.push(text); return true; }; });
+  await page.locator("#cupBtn").click();
+  await page.locator('[data-town="goteborg"]').click();
+  await page.locator("#cupGo").click();
+  // the first stage: where it starts and who drives what, nothing drawn yet
+  await expect(page.locator("#tripCard h2")).toHaveText("Småland");
+  await expect(page.locator(".tripWhere")).toHaveText("This is where the rally starts.");
+  await expect(page.locator("#tripMap circle.next")).toHaveCount(1);
+  await expect(page.locator("#tripMap circle.stop")).toHaveCount(11);
+  await expect(page.locator("#tripMap .leg")).toHaveCount(0);
+  await expect(page.locator(".tripCar.me b")).toHaveText("Igelkott");
+  expect(await page.locator(".tripCars img").evaluate((i) => i.decode().then(() => [i.naturalWidth > 0, i.hidden]))).toEqual([true, false]); // both cars on the road
+  await expect(page.locator(".tripCar:not(.me)")).toContainText("Arvid · Trollhättan");
+  await expect(page.locator(".tripCar:not(.me)")).toContainText("Swedish for frog");
+  expect(await page.evaluate(() => said[0].slice(0, 2))).toEqual(["Stage 1 of 12: Småland. This is where the rally starts.", "Now it is Göteborg's Igelkott against Trollhättan's Groda."]);
+  expect(await page.evaluate(() => $("cupPanel").scrollWidth <= $("cupPanel").clientWidth)).toBe(true);
+  // Esc (or Back) goes back to the overview, and hushes the narrator
+  await page.evaluate(() => { window.hushed = 0; const h = coHush; coHush = () => { hushed++; h(); }; });
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => hushed)).toBeGreaterThan(0);
+  await expect(page.locator("#cupGo")).toBeVisible();
+  await expect(page.locator("#cupPanel")).not.toHaveClass(/trip/);
+  // later on: the way from the last stage, how far and which way
+  await page.evaluate(() => { cupChange(cupRead().run.id, (r) => { r.done = Array(2).fill(cupIds()); }); refreshCup("cupGo"); });
+  await page.locator("#cupGo").click();
+  await expect(page.locator(".tripWhere")).toHaveText(/^From Göteborg we go \d+ kilometres (north-)?east\.$/);
+  await expect(page.locator("#tripMap .leg")).toHaveCount(1);
+  await expect(page.locator("#tripMap circle.past")).toHaveCount(2);
+  await expect(page.locator(".tripCar.me b")).toHaveText("Räv");
+  // in Dutch and Swedish too
+  for (const [lang, word] of [["nl", "Van Göteborg gaat het"], ["sv", "Från Göteborg bär det av"]]) {
+    await page.evaluate((l) => { setLang(l); refreshCup("tripGo"); }, lang);
+    await expect(page.locator(".tripWhere")).toContainText(word);
+  }
+  await page.evaluate(() => setLang("en"));
+  // the narrator's lines are among those recorded
+  expect(await page.evaluate(() => { const v = voiceLines().trip; return v.length > 20 && tripVoice().every((l) => v.includes(l.trim())); })).toBe(true);
+  // and Drive! starts the stage
+  await page.locator("#tripGo").click();
+  await page.waitForFunction(() => mode === "race", null, { timeout: 90000 });
+  expect(await page.evaluate(() => [st.cup && st.cup.town, level, C.name])).toEqual(["goteborg", "gotakanal", "Räv"]);
+});

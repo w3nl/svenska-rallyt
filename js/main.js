@@ -401,7 +401,7 @@ $("helpBack").onclick = () => closeHelp();
 opt("garageBtn", (b) => (b.onclick = () => openGarage()));
 opt("garageBack", (b) => (b.onclick = () => closeGarage()));
 opt("cupBtn", (b) => (b.onclick = () => openCup()));
-opt("cupBack", (b) => (b.onclick = () => closeCup()));
+opt("cupBack", (b) => (b.onclick = () => (typeof cupTrip !== "undefined" && cupTrip ? closeTrip() : closeCup())));
 $("statsBtn").onclick = () => openStats();
 $("statsBack").onclick = () => closeStats();
 opt("ownBtn", (b) => (b.onclick = () => openOwn()));
@@ -791,7 +791,7 @@ function uiAction(a, from) {
   } else if (mode === "garage") {
     if (a === "back" || a === "pause") closeGarage(); else panelAction(a, from);
   } else if (mode === "cup") {
-    if (a === "back" || a === "pause") closeCup(); else panelAction(a, from);
+    if (a === "back" || a === "pause") { if (typeof cupTrip !== "undefined" && cupTrip) closeTrip(); else closeCup(); } else panelAction(a, from);
   } else if (mode === "pause") {
     if (a === "pause" || a === "back") resume(); else panelAction(a, from);
   } else if (mode === "result") {
