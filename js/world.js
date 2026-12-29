@@ -4014,6 +4014,14 @@ function makeCar(def, label, extraljus = false) {
     part("lampA", 0.9, end([[0.82, 2.2, 0.69], [0.812, 2.18, 0.802], [0.845, 2.1, 0.797], [0.856, 2.06, 0.775], [0.856, 2.09, 0.715]]), amber, { ...o, lift: 0.019, round: 0.1 });
     for (const [i, x, y, r] of [[0, 0.545, 0.735, 0.056], [1, 0.695, 0.737, 0.056]]) { part("ring" + i, 0.62, disc(x, y, r), mat(0xe6eaed, { roughness: 0.12, metalness: 0.7, shine: true }), { ...o, lift: 0.017 }); part("well" + i, 0.62, disc(x, y, r - 0.007), mat(0x6d757c, { roughness: 0.2, metalness: 0.5, shine: true }), { ...o, lift: 0.021 }); part("beam" + i, 0.62, disc(x, y, r - 0.018), lampM, { ...o, lift: 0.026 }); }
   }
+  else if (P.lamps === "brow") {
+    // lamps ringed all round in chrome, as a pair of glasses: blunt and slanting beside the grille, broad round the corner
+    // onto the wing; inside, under smoked glass, a projector and a reflector in bright rings
+    const o = { both: true, neat: 1 }, end = (P0) => P0.map(([x, z, y]) => [x * Wd / 1.8, z + half - 2.42, y]), rim = mat(0xe8ebee, { roughness: 0.1, metalness: 0.95, shine: true });
+    const L = N([[0.43, 0.655], [0.415, 0.785], [0.58, 0.812]]).concat(end([[0.76, 2.24, 0.82], [0.845, 2.1, 0.808], [0.86, 2.05, 0.78], [0.86, 2.08, 0.705], [0.81, 2.2, 0.668]]), N([[0.6, 0.652]]));
+    part("lampRim", 0.62, swell(L, 0.026), rim, { ...o, lift: 0.006, round: 0.1 }); part("lamp", 0.62, L, lampHouse("smoke"), { ...o, lift: 0.014, round: 0.1 });
+    for (const [i, x, y, r] of [[0, 0.53, 0.728, 0.05], [1, 0.68, 0.74, 0.058]]) { part("ring" + i, 0.62, disc(x, y, r), mat(0xe6eaed, { roughness: 0.12, metalness: 0.7, shine: true }), { ...o, lift: 0.019 }); part("well" + i, 0.62, disc(x, y, r - 0.008), black, { ...o, lift: 0.023 }); part("beam" + i, 0.62, disc(x, y, r - 0.018), lampM, { ...o, lift: 0.028 }); }
+  }
   else if (P.lamps === "popup") {
     // pop-up lights: by day lids flush in the bonnet, a dark seam round each; with the headlights on they stand up,
     // each lamp in a housing of its own. Turn signals at both ends of the nose
@@ -4040,7 +4048,7 @@ function makeCar(def, label, extraljus = false) {
   const gy = P.grille === "slim" ? 0.555 : P.grille === "oval" ? ly - 0.12 : ly - (P.grille === "modern" ? 0.12 : 0.02);
   const gh = { split: 0.2, slim: 0.05, slats: 0.16, box: 0.3, oval: 0.2, modern: 0.14, chrome: 0.26, wide: 0.2, wing: 0.2 }[P.grille] || 0.2;
   const gz = fz(gy);
-  if (P.grille !== "c30" && P.grille !== "slot" && P.grille !== "nose" && P.grille !== "split" && P.grille !== "trio" && P.grille !== "three" && P.grille !== "shield" && P.grille !== "broad" && !kit) box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
+  if (P.grille !== "c30" && P.grille !== "slot" && P.grille !== "nose" && P.grille !== "split" && P.grille !== "trio" && P.grille !== "three" && P.grille !== "shield" && P.grille !== "broad" && P.grille !== "frame" && !kit) box(gw, gh, 0.06, black, 0, gy, gz - 0.01);
   if (P.grille === "box" || P.grille === "chrome" || P.grille === "oval" || P.grille === "wide") {
     box(gw + 0.06, 0.035, 0.07, chrome, 0, gy + gh / 2, gz); box(gw + 0.06, 0.035, 0.07, chrome, 0, gy - gh / 2, gz);
     const bars = P.grille === "chrome" ? 7 : 3;
@@ -4120,6 +4128,17 @@ function makeCar(def, label, extraljus = false) {
     const o = { neat: 1 }, G = N([[0.335, 0.815], [0.37, 0.785], [0.315, 0.61], [0.28, 0.592]]);
     part("mid0", 0, mirrored(N([[0.35, 0.832], [0.392, 0.79], [0.332, 0.594], [0.288, 0.574]])), mat(0xd3d7db, { roughness: 0.18, metalness: 0.8, shine: true }), { ...o, lift: 0.012, round: 0.08 }); part("mid", 0, mirrored(G), shaded(honey(3.4, 2), 0.42), { ...o, lift: 0.02, round: 0.08 });
     part("intake", 0, mirrored(N([[0.5, 0.435], [0.62, 0.425], [0.6, 0.37], [0.5, 0.362]])), shaded(honey(5, 0.8), 0.35), { ...o, lift: 0.008, round: 0.1 });
+  }
+  if (P.grille === "frame") {
+    // one opening between the lamps in a broad chrome frame, wider at the top, dark level slats and a bright bar down its
+    // middle; low in the bumper a wide intake with slats, a round fog lamp in a black hollow at each corner, and a lip
+    const fr = mat(0xe2e5e8, { roughness: 0.12, metalness: 0.9, shine: true }), slats = mat(0xffffff, { map: lampPicture("louvre"), roughness: 0.4 }), o = { neat: 1, round: 0.12 };
+    part("mid0", 0, mirrored(N([[0.33, 0.812], [0.372, 0.776], [0.312, 0.626], [0.262, 0.61]])), fr, { ...o, lift: 0.014 }); part("mid", 0, mirrored(N([[0.312, 0.79], [0.343, 0.762], [0.292, 0.646], [0.25, 0.634]])), slats, { ...o, lift: 0.02 });
+    part("bar", 0, mirrored(N([[0.016, 0.79], [0.016, 0.636]])), fr, { ...o, lift: 0.027, round: 0.03 });
+    part("intake", 0, mirrored(N([[0.44, 0.44], [0.48, 0.42], [0.45, 0.33], [0.38, 0.318]])), shaded(slats.clone(), 0.55), { ...o, lift: 0.008 });
+    part("fogB", 0.62, N([[0.57, 0.33], [0.55, 0.44], [0.78, 0.455], [0.8, 0.34]]), black, { ...o, both: true, lift: 0.008 });
+    part("fog0", 0.62, disc(0.675, 0.392, 0.044), fr, { ...o, both: true, lift: 0.014 }); part("fog", 0.62, disc(0.675, 0.392, 0.036), lampHouse("square"), { ...o, both: true, lift: 0.02 });
+    const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }); K.strip(K.nose, [[-0.02, 0.32], [0.004, 0.31], [0.016, 0.29], [0.02, 0.262], [0.01, 0.247], [-0.03, 0.24]], lacquer(def.col));
   }
   if (P.grille === "three") {
     // three low openings between broad lamps, each in a slim bright frame: a wide one with level slats and a bright wing
@@ -4396,7 +4415,7 @@ function makeCar(def, label, extraljus = false) {
   // extraljus, won as a prize: two big round lamps standing on the front bumper on a black bar, in black cans with a
   // chrome rim, as Swedish drivers fit them for the long, dark winter roads (rallyM: they light the road at night)
   if (extraljus) {
-    const big = !ex2.includes("lights2") && !(kit && ex2.includes("lights")), lr = big ? 0.16 : 0.13, lx = Wd * (big ? 0.25 : 0.4), ly2 = big ? 0.6 : 0.55, lz = fz(0.46) + 0.2;
+    const big = !ex2.includes("lights2") && !ex2.includes("row3") && !(kit && ex2.includes("lights")), lr = big ? 0.16 : 0.13, lx = Wd * (big ? 0.25 : 0.4), ly2 = big ? 0.6 : 0.55, lz = fz(0.46) + 0.2;
     box(lx * 2 + 0.1, 0.05, 0.05, black, 0, ly2 - lr - 0.06, lz - 0.06).name = "extraljus";
     for (const k of [-1, 1]) {
       box(0.06, 0.12, 0.06, black, k * lx, ly2 - lr - 0.02, lz - 0.06);
@@ -4429,6 +4448,13 @@ function makeCar(def, label, extraljus = false) {
   }
   if (ex2.includes("lights3")) for (const x of [-0.52, 0, 0.52]) { // three small ones on the bumper, chrome from behind
     const lz = fz(0.5) + (x ? 0.14 : 0.19), l = add(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 28), rallyM, x, 0.53, lz + 0.05), c = add(new THREE.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), chrome, x, 0.53, lz + 0.045); l.rotation.x = Math.PI / 2; c.rotation.x = -Math.PI / 2;
+  }
+  if (ex2.includes("row3")) { // three big round lamps in a row before the grille, chrome cans on a black bar over the plate
+    const y = 0.67, z = fz(0.62) + 0.15, lr = 0.108; box(0.8, 0.03, 0.04, black, 0, 0.6, z - 0.06); for (const x of [-0.27, 0, 0.27]) box(0.035, 0.06, 0.035, black, x, 0.63, z - 0.06);
+    for (const x of [-0.27, 0, 0.27]) {
+      const can = add(new THREE.SphereGeometry(lr + 0.012, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), chrome, x, y, z - 0.005), ring = add(new THREE.TorusGeometry(lr + 0.004, 0.012, 8, 32), chrome, x, y, z + 0.004), lens = add(new THREE.CylinderGeometry(lr - 0.005, lr - 0.005, 0.02, 32), rallyM, x, y, z + 0.006);
+      can.rotation.x = -Math.PI / 2; can.scale.y = 0.55; lens.rotation.x = Math.PI / 2;
+    }
   }
   if (ex2.includes("searchlight")) { // a lamp on the roof the co-driver can turn, to read the signs at night
     const z = cab[2][0] - 0.1, y = profileTop(cab, z) + 0.01; box(0.1, 0.025, 0.12, black, 0, y + 0.035, z - 0.02); beam(chrome, 0, y + 0.03, z - 0.03, 0, y + 0.12, z - 0.05, 0.026);

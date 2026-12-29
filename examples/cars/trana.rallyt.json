@@ -1,0 +1,32 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "trana",
+ "car": {
+  "name": "Trana 2",
+  "desc": {
+   "nl": "Lange, snelle stationwagen met een gezicht dat iedereen kent: koplampen met een chromen rand, als een bril. Een 2,3-liter viercilinder turbo met 260 pk en een handbak met vijf versnellingen, ruimte voor het hele gezin en de bagage, en drie grote verstralers voor op de lange donkere wegen.",
+   "en": "Long, quick estate with a face everyone knows: headlights ringed in chrome, like a pair of glasses. A 2.3-litre four-cylinder turbo with 260 hp and a five-speed box, room for the whole family and the luggage, and three big lamps up front for the long dark roads.",
+   "sv": "Lång och snabb kombi med ett ansikte alla känner igen: strålkastare med kromram, som ett par glasögon. En fyrcylindrig 2,3-liters turbo med 260 hk och femväxlad låda, plats för hela familjen och packningen, och tre stora extraljus fram för de långa mörka vägarna."
+  },
+  "base": "Trana",
+  "year": 2006,
+  "num": 23,
+  "pillar": "#111214",
+  "seat": "#2b2b2d",
+  "seam": "#3c3c3f",
+  "col": "#c0141c",
+  "roof": "#c0141c",
+  "stripe": null,
+  "hub": "#2c2e31",
+  "spokes": "#c9ccd0",
+  "engine": "i4t",
+  "gears": [3.38, 1.76, 1.18, 0.89, 0.7],
+  "kg": 1640,
+  "kmh": 245,
+  "t100": 7.2,
+  "grip": 1,
+  "steer": 0.93
+ }
+}
