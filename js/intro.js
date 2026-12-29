@@ -95,7 +95,7 @@ function introShot(i) {
 }
 // The photo before a shot on a new level: its own first picture (`pic`: icons/film/, made by tools/scenes.js), so the
 // photo comes to life in the same place; else (a list of shots without one) the level's photo of the loading screen.
-const shotPic = (sh) => (sh.pic ? `icons/film/${sh.pic}.webp` : scenePic(sh.lv));
+const shotPic = (sh) => (sh.pic ? `icons/film/${BIG_PICS}${sh.pic}.webp` : scenePic(sh.lv));
 function introPhoto(src, k) {
   opt("introPic", (el) => {
     if (src && el.getAttribute("src") !== src) el.setAttribute("src", src);

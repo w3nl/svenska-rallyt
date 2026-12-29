@@ -1815,30 +1815,39 @@ function plantTrees(list, add) {
   }
   // the places of every kind, and its meshes for the zones of sight.js: near by in full, further away the simple
   // shape, apart for those whose shadow falls in the picture; the parts of a tree share their places
-  life.trees = [];
+  life.trees = []; clearTreePics(); const pics = treePicsOn();
   for (const kind in KINDS) {
     const ts = list.filter((o) => o.kind === kind), K = KINDS[kind], n = ts.length;
     if (!n) continue;
-    const mats = new Float32Array(n * 16), pick = ts.map((o) => Math.floor(o.r * 10)), near = TREE_NEAR[SETTINGS.quality];
-    ts.forEach((o, i) => { dummy.rotation.set(0, o.r, 0); dummy.scale.set(o.s, o.s * K.sy, o.s); dummy.position.set(o.x, o.y, o.z); dummy.updateMatrix(); dummy.matrix.toArray(mats, i * 16); });
-    const draws = [];
-    K.parts.forEach(([shapes, m, cols, shade]) => {
+    // (with pictures further away, treepics.js, a tree is one of four, so that it is the very tree of its picture)
+    const mats = new Float32Array(n * 16), pick = ts.map((o) => Math.floor(o.r * 10) % (pics ? PIC_KINDS : 1e9)), near = pics ? treePicNear() : TREE_NEAR[SETTINGS.quality], all = Math.min(scene.fog.far, TREE_FAR[SETTINGS.quality] || 1e9);
+    ts.forEach((o, i) => { dummy.rotation.set(0, pics ? PIC_TURNS[pick[i]] : o.r, 0); dummy.scale.set(o.s, o.s * K.sy, o.s); dummy.position.set(o.x, o.y, o.z); dummy.updateMatrix(); dummy.matrix.toArray(mats, i * 16); });
+    const draws = [], pic = pics ? add(treePics(K.parts, K.sy, n)) : null;
+    K.parts.forEach(([shapes, m, cols, shade], q) => {
       const col = new Float32Array(n * 3); pick.forEach((q, i) => cols[q % cols.length].toArray(col, i * 3));
-      const mine = [];
+      const mine = [], ball = new THREE.Sphere(new V3(0, 6.5, 0), 7.5);
+      if (pics) { // near by the full shape, whose shadow the simple one throws, and further away the picture
+        const im = add(sightMesh(shapes[0], m, n, true)), dark = add(shadeOnly(sightMesh(shapes[1], m, n, true))); im.receiveShadow = true; im.name = dark.name = "trees"; if (shade) dark.customDepthMaterial = shade;
+        mine.push({ zone: 1, ims: [im] }, { zone: 3, ims: [dark] }); draws.push(mine);
+        if (!q) mine.push({ zone: 6, ims: [pic], cols: Float32Array.from({ length: n * 3 }, (_, i) => pick[Math.floor(i / 3)]) });
+        addField(n, mats, col, ball, mine, near, q ? Math.min(all, Math.max(near, 95)) : all).full = near; // (95: as far as a shadow falls in the picture)
+        return;
+      }
       for (const zone of near ? [1, 2, 4] : [6]) {
         const im = add(sightMesh(shapes[zone === 1 ? 0 : 1], m, n, true));
         im.castShadow = zone !== 4; im.receiveShadow = true; im.name = "trees"; if (shade) im.customDepthMaterial = shade;
         mine.push({ zone, ims: [im] });
       }
       draws.push(mine);
-      addField(n, mats, col, new THREE.Sphere(new V3(0, 6.5, 0), 7.5), mine, near, Math.min(scene.fog.far, TREE_FAR[SETTINGS.quality] || 1e9));
+      addField(n, mats, col, ball, mine, near, all);
     });
-    life.trees.push({ kind, n, near: draws.map((l) => l.find((o) => o.zone === 1)).filter(Boolean).map((o) => o.ims[0]), far: draws.flatMap((l) => l.filter((o) => o.zone !== 1).map((o) => o.ims[0])) });
+    life.trees.push(pics ? { kind, n, near: draws.map((l) => l[0].ims[0]), far: [pic] } : { kind, n, near: draws.map((l) => l.find((o) => o.zone === 1)).filter(Boolean).map((o) => o.ims[0]), far: draws.flatMap((l) => l.filter((o) => o.zone !== 1).map((o) => o.ims[0])) });
   }
 }
 // only the grass near the camera
 function stepGrass(cx, cz) {
-  for (const c of life.grass || []) { const on = (c.x - cx) ** 2 + (c.z - cz) ** 2 < c.far * c.far; if (c.on !== on) { c.on = on; c.meshes.forEach((m) => (m.visible = on)); } }
+  const spare = thriftK(); if (life.grassNear) life.grassNear.value = GRASS_FAR[SETTINGS.quality] * spare;
+  for (const c of life.grass || []) { const on = (c.x - cx) ** 2 + (c.z - cz) ** 2 < (c.far - GRASS_FAR[SETTINGS.quality] * (1 - spare)) ** 2; if (c.on !== on) { c.on = on; c.meshes.forEach((m) => (m.visible = on)); } }
 }
 
 // Grass: tufts of blades where the land was sown (list, [x, z, size, y]), and thick along both sides of the road, with
@@ -1862,7 +1871,8 @@ function* plantGrass(list, add, free, hilly) {
   const cells = new Map();
   for (const t of tufts) { const a = Math.floor(t[0] / GRASS_CELL), b = Math.floor(t[1] / GRASS_CELL), key = a + "," + b; if (!cells.has(key)) cells.set(key, { x: (a + 0.5) * GRASS_CELL, z: (b + 0.5) * GRASS_CELL, y: t[3], far: far + GRASS_CELL * 0.75, on: null, meshes: [], t: [[], []] }); cells.get(key).t[t[4]].push(t); }
   const cols = (T.autumn ? [0xa39a4c, 0xb8a052, 0x87883e, 0xc7aa60] : [0x7f9c4c, 0x8ea955, 0x708c40, 0xa0b060]).map((c) => new THREE.Color(c).lerp(new THREE.Color(T.ground), T.autumn ? 0.45 : 0.25)), white = new THREE.Color(0xffffff);
-  const kinds = [[crossGeo(1.3, 0.62, 3), leafMat("grass", 0xffffff, { sway: 0.3, near: far })], [crossGeo(1.1, 0.62, 2), leafMat("flowers", 0xffffff, { sway: 0.3, near: far })]];
+  const short = (life.grassNear = { value: far }); // how far it reaches now (stepGrass())
+  const kinds = [[crossGeo(1.3, 0.62, 3), leafMat("grass", 0xffffff, { sway: 0.3, near: short })], [crossGeo(1.1, 0.62, 2), leafMat("flowers", 0xffffff, { sway: 0.3, near: short })]];
   life.grass = [];
   yield;
   let made = 0;

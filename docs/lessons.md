@@ -353,3 +353,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   And a camera that takes its place from the nearest road sample jumps 2 to 3 metres at a time; go between two samples, and plan its way at the fixed step.
 - **A browser is more than its window.** In Electron the game had no picture at all without a graphics driver (Chromium no longer draws 3D in software by itself), no voice for the co-driver
   (`enable-speech-dispatcher`), and it fetched spelling dictionaries from Google at the start. Start the packaged app itself on a bare machine and look at what it asks the network, not only at the page in it.
+- **A picture of the thing beats a simpler thing.** Leaves cut out of cards were 60% of the drawing time, for behind every leaf lies
+  another that was coloured for nothing, and the simple trees further away looked bare as well. Pictures of the full tree, taken in the
+  game in the level's own light, are cheaper and look better. The near tree has to be the very tree of its picture (same turn, same colour), or
+  you see it change.
+- **When it is too slow, take away what nobody misses first.** Fewer pixels help every device at once, but a blurred picture is what players
+  notice most; trees in full at 40 metres they do not.

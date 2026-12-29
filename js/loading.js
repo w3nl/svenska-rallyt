@@ -3,7 +3,14 @@
 // right after its element in index.html, before all others, so there is a picture while the rest comes in.
 
 // The picture of a level (icons/scenes/, made in the game itself by tools/scenes.js); "feud" is the one at the start.
-const scenePic = (key) => `icons/scenes/${typeof ownScene === "function" ? ownScene(key) : key}.webp`; // (your own track, js/own.js: that of one like it)
+// The small ones (1200 wide) go along for offline play; a big or sharp screen gets those in big/ (2880 wide, enough for
+// 2560 × 1440), unless the player saves data or the line is slow. Offline sw.js gives the small one in its place.
+function bigPics() {
+  const line = navigator.connection || {};
+  return Math.max(innerWidth, innerHeight * 2) * devicePixelRatio > 1300 && !line.saveData && !/2g|3g/.test(line.effectiveType || "");
+}
+const BIG_PICS = bigPics() ? "big/" : ""; // once: the pictures fetched ahead are then the ones that are shown
+const scenePic = (key) => `icons/scenes/${BIG_PICS}${typeof ownScene === "function" ? ownScene(key) : key}.webp`; // (your own track, js/own.js: that of one like it)
 const loadEl = (id) => document.getElementById(id);
 
 // "all": the whole screen, with a title and a bar; "scene": only the picture, behind the menu, while the track you
