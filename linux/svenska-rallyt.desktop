@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Svenska Rallyt
+Comment=Two feuding neighbours, one rally through Sweden
+Exec=svenska-rallyt
+Icon=${SNAP}/meta/gui/svenska-rallyt.png
+Terminal=false
+Type=Application
+Categories=Game;
+Keywords=game;racing;rally;Sweden;multiplayer;
+StartupWMClass=Svenska Rallyt

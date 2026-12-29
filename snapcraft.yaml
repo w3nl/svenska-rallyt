@@ -1,0 +1,79 @@
+# The snap built by Snapcraft itself: for the Snap Store's own Builds service and for building by hand
+# (snapcraft pack). GitHub Actions builds the snap with electron-builder instead (linux/electron-builder.json,
+# .github/workflows/linux.yml); keep the two alike. Use one way per version and architecture, or the store gets
+# two revisions of the same thing. See docs/linux.md.
+name: svenska-rallyt
+title: Svenska Rallyt
+base: core24
+adopt-info: svenska-rallyt
+summary: Two feuding neighbours, one rally through Sweden
+description: |
+  In Småland, two neighbours live side by side. One swears by the cars of
+  Göteborg, the other by those of Trollhättan. Now they settle it: a rally
+  right through Sweden.
+
+  Drift a classic rally car along winding roads past red cottages, lakes,
+  moose and reindeer, from a summer evening to the polar night: gravel over
+  the fells, ice roads over frozen lakes, tunnels through the rock, the
+  midnight sun between walls of snow. Race on your own, in a championship,
+  against your own ghost car, or live against your friends.
+
+  Every race pays points for the garage: tyres, engine tuning, a spoiler or
+  paint. Every car is free, and points come only from racing, never from
+  money. A co-driver calls the bends ahead.
+
+  Keyboard or a game controller (connect it once with
+  snap connect svenska-rallyt:joystick). In English, Dutch and Swedish.
+  No ads, no in-app purchases, no account.
+grade: stable
+confinement: strict
+license: GPL-3.0-or-later
+contact: mailto:w3n@w3news.org
+website: https://w3nl.github.io/svenska-rallyt/
+source-code: https://github.com/w3nl/svenska-rallyt
+issues: https://github.com/w3nl/svenska-rallyt/issues
+donation:
+  - https://github.com/sponsors/w3nl
+  - https://www.patreon.com/w3news
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  svenska-rallyt:
+    command: svenska-rallyt/svenska-rallyt --no-sandbox
+    extensions: [gnome]
+    desktop: meta/gui/svenska-rallyt.desktop
+    plugs: [browser-support, network, audio-playback, joystick]
+
+parts:
+  svenska-rallyt:
+    plugin: nil
+    source: .
+    build-snaps: [node/26/stable]
+    build-packages: [git, unzip]
+    stage-packages: [libnss3, libnspr4, libasound2t64, libxss1, libxtst6, libnotify4]
+    override-build: |
+      set -eu
+      # the game's version: GAME_VERSION N becomes 1.N.0, as in linux.yml
+      V=$(sed -nE 's/^const GAME_VERSION = ([0-9]+);.*$/\1/p' js/settings.js)
+      if [ -z "$V" ]; then
+        echo "Could not read GAME_VERSION from js/settings.js" >&2
+        exit 1
+      fi
+      craftctl set version="1.$V.0"
+      npm --prefix linux run game
+      cd linux
+      npm version "1.$V.0" --no-git-tag-version --allow-same-version
+      npm ci --no-audit --no-fund
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        amd64) arch=x64; bundle=linux-unpacked ;;
+        arm64) arch=arm64; bundle=linux-arm64-unpacked ;;
+        *) echo "Unsupported snap architecture: $CRAFT_ARCH_BUILD_FOR" >&2; exit 1 ;;
+      esac
+      npx electron-builder --linux dir "--$arch" --publish never
+      mkdir -p "$CRAFT_PART_INSTALL/svenska-rallyt"
+      cp -a "dist/$bundle/." "$CRAFT_PART_INSTALL/svenska-rallyt/"
+      install -Dm644 svenska-rallyt.desktop "$CRAFT_PART_INSTALL/meta/gui/svenska-rallyt.desktop"
+      install -Dm644 game/icons/icon-512.png "$CRAFT_PART_INSTALL/meta/gui/svenska-rallyt.png"

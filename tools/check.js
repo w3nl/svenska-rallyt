@@ -64,6 +64,32 @@ try {
 // The store page: texts and pictures for each language, within Google Play's limits
 try { require("./play-store.js").storePage(); } catch (e) { fail(e.message); }
 
+// The Snap Store's page (docs/snap-store.md): texts and pictures within its limits, and the summary the snap itself carries
+try {
+  const { sizeOf } = require("./play-store.js"), doc = "docs/snap-store.md", dir = "docs/store-assets/snap";
+  const texts = [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/^```text\n([\s\S]*?)\n```$/gm)].map((m) => m[1].trim());
+  [["title", 40], ["summary", 78], ["description", 4096]].forEach(([field, max], i) => {
+    if (!texts[i] || texts[i].length > max) fail(`${doc}: the ${field} has ${(texts[i] || "").length} characters, must be 1 to ${max}`);
+  });
+  if (!/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(texts[3] || "")) fail(`${doc}: the fourth text must be the video, https://www.youtube.com/watch?v=…`);
+  const summary = JSON.parse(fs.readFileSync(path.join(ROOT, "linux", "electron-builder.json"), "utf8")).snapcraft.core24.summary;
+  if (texts[1] !== summary) fail(`${doc}: the summary is not the one in linux/electron-builder.json`);
+  // snapcraft.yaml (the store's own Builds service) carries the same summary, and reads the version as linux.yml does
+  const craft = fs.readFileSync(path.join(ROOT, "snapcraft.yaml"), "utf8");
+  if ((/^summary: (.*)$/m.exec(craft) || [])[1] !== summary) fail("snapcraft.yaml: the summary is not the one in linux/electron-builder.json");
+  if (!/^const GAME_VERSION = ([0-9]+);.*$/m.test(fs.readFileSync(path.join(ROOT, "js", "settings.js"), "utf8"))) fail("snapcraft.yaml cannot read GAME_VERSION from js/settings.js");
+  for (const f of ["linux/svenska-rallyt.desktop", "icons/icon-512.png"]) if (!fs.existsSync(path.join(ROOT, f))) fail(`snapcraft.yaml needs ${f}`);
+  const look = (file, ok, kb) => {
+    const data = fs.readFileSync(path.join(ROOT, dir, file)), [w, h] = sizeOf(data);
+    if (!ok(w, h) || data.length > kb * 1024) fail(`${dir}/${file}: ${w}×${h}, ${Math.round(data.length / 1024)} kB, outside the Snap Store's limits`);
+  };
+  look("icon.png", (w, h) => w === h && w >= 256 && w <= 512, 256);
+  look("banner.jpg", (w, h) => w === 1920 && h === 640, 2048);
+  const shots = fs.readdirSync(path.join(ROOT, dir)).filter((f) => /^screenshot-\d.*\.jpg$/.test(f));
+  if (shots.length < 1 || shots.length > 5) fail(`${dir}: ${shots.length} screenshots, must be 1 to 5`);
+  for (const f of shots) look(f, (w, h) => w >= 480 && h >= 480 && w <= 3840 && h <= 2160, 2048);
+} catch (e) { fail("the Snap Store's page: " + e.message); }
+
 // The table of the levels (docs/levels.md) matches the game's data
 try {
   const { levelsTable, OUT, duelTable, DUEL_OUT } = require("./levels.js");

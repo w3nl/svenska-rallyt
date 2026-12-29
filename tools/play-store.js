@@ -103,4 +103,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.log("::error::" + failure(e)); process.exitCode = 1; });
-module.exports = { storePage, storeTexts, updateStore, failure };
+module.exports = { storePage, storeTexts, updateStore, failure, sizeOf };

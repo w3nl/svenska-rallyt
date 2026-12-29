@@ -7,6 +7,10 @@
   "homepage": "https://github.com/w3nl/svenska-rallyt",
   "license": "GPL-3.0-or-later",
   "author": { "name": "w3nl", "email": "w3nl@users.noreply.github.com", "url": "https://github.com/w3nl" },
+  "funding": [
+    { "type": "github", "url": "https://github.com/sponsors/w3nl" },
+    { "type": "patreon", "url": "https://www.patreon.com/w3news" }
+  ],
   "repository": { "type": "git", "url": "https://github.com/w3nl/svenska-rallyt.git" },
   "main": "main.js",
   "desktopName": "svenska-rallyt.desktop",

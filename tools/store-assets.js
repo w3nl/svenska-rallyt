@@ -1,6 +1,7 @@
 // `npm run store`: makes the Google Play artwork from the game itself, in English, Dutch and Swedish:
 //   docs/store-assets/play/<lang>/screenshot-<n>-<scene>.jpg   1920×1080 screenshots (phone, tablet and Chromebook)
 //   docs/store-assets/play/<lang>/feature-graphic.jpg           1024×500 feature graphic
+//   docs/store-assets/snap/                                       the Snap Store's: banner.jpg (1920×640), icon.png and five of the English screenshots
 // It starts the game on its own server, plays it with Playwright (the same Chromium as `npm test`) and drives the
 // car along the road with a little autopilot, so the pictures follow the game when the game changes. Run it again
 // after a visible change; SCENE=menu,feature tries only those. PW_CHROMIUM=/path/to/chrome uses a Chromium that is already installed.
@@ -9,9 +10,11 @@ const fs = require("fs"), path = require("path"), { spawn } = require("child_pro
 const { chromium } = require("@playwright/test");
 
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-assets", process.env.SCENE ? "try" : "play");
+const SNAP = path.join(ROOT, "docs", "store-assets", process.env.SCENE ? "try/snap" : "snap"); // the Snap Store has one listing, in English (docs/snap-store.md)
+const SNAP_SHOTS = ["menu", "neighbours", "opponents", "abisko", "riksgransen"]; // it takes at most five screenshots
 const PORT = 4193, BASE = `http://127.0.0.1:${PORT}/`;
 const LANGS = ["en", "nl", "sv"];
-const ONLY = process.env.SCENE ? process.env.SCENE.split(",") : null; // to try: only these scenes (or "feature"), in English, in docs/store-assets/try/
+const ONLY = process.env.SCENE ? process.env.SCENE.split(",") : null; // to try: only these scenes (or "feature", "banner"), in English, in docs/store-assets/try/
 const TAGLINE = {
   en: "Two neighbours, two car towns, one rally through Sweden",
   nl: "Twee buren, twee autosteden, één rally door Zweden",
@@ -59,6 +62,30 @@ function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "h
   settle();
 }
 
+// The scene in the page at width × height, under the icon, the name and a line of text: a JPEG of width × height × scale pixels
+async function card(page, browser, width, height, scale, line, file) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => { dispatchEvent(new Event("resize")); for (let i = 0; i < 10; i++) render(1, 0.05); });
+  const shot = "data:image/png;base64," + (await page.screenshot({ type: "png" })).toString("base64");
+  const k = height / 500; // the feature graphic's sizes, for a lower picture smaller
+  const px = (n) => Math.round(n * k) + "px";
+  const sheet = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+  sheet.setDefaultTimeout(300_000);
+  await sheet.setContent(`<!doctype html><meta charset="utf-8">
+    <style>${FONTS}html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
+    .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .shade{position:absolute;inset:0;background:linear-gradient(0deg,#0b1d33f5 24%,#0b1d3300 46%)}
+    .brand{position:absolute;left:0;right:0;bottom:${px(22)};display:flex;align-items:center;justify-content:center;gap:${px(26)}}
+    .icon{width:${px(124)};height:${px(124)};border-radius:${px(26)};box-shadow:0 ${px(8)} ${px(30)} #0006}
+    h1{margin:0;font-weight:800;font-size:${px(64)};line-height:1;border-left:${px(10)} solid #fecc02;padding-left:${px(16)}}
+    p{margin:${px(12)} 0 0 ${px(26)};font-weight:500;font-size:${px(26)};color:#fecc02;white-space:nowrap;line-height:1.2}</style>
+    <img class="bg" src="${shot}"><div class="shade"></div>
+    <div class="brand"><img class="icon" src="${ICON}"><div><h1>Svenska Rallyt</h1><p>${line}</p></div></div>`);
+  await sheet.evaluate(() => document.fonts.ready);
+  await sheet.screenshot({ path: file, type: "jpeg", quality: 92 });
+  await sheet.close();
+}
+
 async function main() {
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
@@ -93,29 +120,23 @@ async function main() {
         await page.screenshot({ path: path.join(dir, `screenshot-${n + 1}-${scene.name}.jpg`), type: "jpeg", quality: 88 });
       }
 
-      if (ONLY && !ONLY.includes("feature")) return;
+      if (ONLY && !ONLY.includes("feature") && !ONLY.includes("banner")) return;
       // the feature graphic: the two neighbours of the intro (js/feud.js) above the icon, the name and a line of text
       await page.evaluate(() => toMenu());
       await page.evaluate(() => { setLevel("smaland", true); const sh = { ...INTRO_SHOTS[0], cap: "" }; sh.from = sh.to = [12.4, 1, 2.6]; sh.eye = [-2, 0, -0.1]; openIntro(null, [sh]); introReady(); const draw = renderer.render; renderer.render = () => {}; run(150, () => render(1, 1 / 60)); renderer.render = draw; });
       await page.addStyleTag({ content: "#hud, #tools, #map, #menu, #intro, .pad, #fps { display: none !important; }" });
-      await page.setViewportSize({ width: 1024, height: 500 });
-      await page.evaluate(() => { dispatchEvent(new Event("resize")); for (let i = 0; i < 10; i++) render(1, 0.05); });
-      const shot = "data:image/png;base64," + (await page.screenshot({ type: "png" })).toString("base64");
-      const card = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });
-      card.setDefaultTimeout(300_000);
-      await card.setContent(`<!doctype html><meta charset="utf-8">
-        <style>${FONTS}html,body{margin:0;width:1024px;height:500px;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
-        .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-        .shade{position:absolute;inset:0;background:linear-gradient(0deg,#0b1d33f5 24%,#0b1d3300 46%)}
-        .brand{position:absolute;left:0;right:0;bottom:22px;display:flex;align-items:center;justify-content:center;gap:26px}
-        .icon{width:124px;height:124px;border-radius:26px;box-shadow:0 8px 30px #0006}
-        h1{margin:0;font-weight:800;font-size:64px;line-height:1;border-left:10px solid #fecc02;padding-left:16px}
-        p{margin:12px 0 0 26px;font-weight:500;font-size:26px;color:#fecc02;white-space:nowrap;line-height:1.2}</style>
-        <img class="bg" src="${shot}"><div class="shade"></div>
-        <div class="brand"><img class="icon" src="${ICON}"><div><h1>Svenska Rallyt</h1><p>${TAGLINE[lang]}</p></div></div>`);
-      await card.evaluate(() => document.fonts.ready);
-      await card.screenshot({ path: path.join(dir, "feature-graphic.jpg"), type: "jpeg", quality: 92 });
-      await card.close();
+      if (!ONLY || ONLY.includes("feature")) await card(page, browser, 1024, 500, 1, TAGLINE[lang], path.join(dir, "feature-graphic.jpg"));
+      if (lang === "en" && (!ONLY || ONLY.includes("banner"))) {
+        // the Snap Store's banner (3:1), drawn at half its size and twice the pixels, and what goes with it
+        fs.mkdirSync(SNAP, { recursive: true });
+        await card(page, browser, 960, 320, 2, TAGLINE.en, path.join(SNAP, "banner.jpg"));
+        fs.copyFileSync(path.join(ROOT, "icons", "icon-512.png"), path.join(SNAP, "icon.png"));
+        SCENES.forEach((scene, n) => {
+          const from = path.join(dir, `screenshot-${n + 1}-${scene.name}.jpg`), k = SNAP_SHOTS.indexOf(scene.name);
+          if (k >= 0 && fs.existsSync(from)) fs.copyFileSync(from, path.join(SNAP, `screenshot-${k + 1}-${scene.name}.jpg`));
+        });
+        console.log("Snap Store artwork in " + path.relative(ROOT, SNAP) + "/");
+      }
       await page.close();
       console.log("store artwork in " + path.relative(ROOT, dir) + "/");
     }));

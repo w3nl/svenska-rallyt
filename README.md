@@ -4,7 +4,7 @@
 
 **Two neighbours, two car towns, one rally through Sweden.** One swears by the cars of Göteborg, the other by those of Trollhättan. After years of arguing over the fence they settle it on the road, from home in Småland to the far north.
 
-**[▶ Play in the browser](https://w3nl.github.io/svenska-rallyt/)**: free, nothing to install, on a computer, tablet or phone.
+**[▶ Play in the browser](https://w3nl.github.io/svenska-rallyt/)**: free, nothing to install, on a computer, tablet or phone. Or as an app: on [Google Play](https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt) (Android) and in the [Snap Store](https://snapcraft.io/svenska-rallyt) (Linux).
 
 **[🎬 Watch the video](https://www.youtube.com/watch?v=fJFR1GlGtSc)**
 
@@ -77,11 +77,15 @@ On a phone or tablet the game is played sideways: the app and the installed web 
 
 ## Linux app
 
-The same game as an AppImage, a Flatpak and a snap, for ordinary computers and 64-bit ARM: download it from the [latest Linux release](https://github.com/w3nl/svenska-rallyt/releases/latest). `docs/linux.md` says which file you need, how it is built and how it gets into the Snap Store.
+The same game for Linux, on ordinary computers and 64-bit ARM: in the [Snap Store](https://snapcraft.io/svenska-rallyt) (`sudo snap install svenska-rallyt`), where it keeps itself up to date, or as an AppImage, a Flatpak and a snap from the [latest Linux release](https://github.com/w3nl/svenska-rallyt/releases/latest). `docs/linux.md` says which file you need, how it is built and how it gets into the Snap Store.
 
 ## Free, and yours to join in
 
 Svenska Rallyt is free and open-source software (FLOSS). Play it, copy it, change it, share it, or make a variant of your own: the licence gives everyone that freedom, and keeps it for the next person. Made a nice track or car? Send the file to whoever you like, or offer it for the game itself, so that we make the game better together. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how, also if you do not program.
+
+## Support the game
+
+Svenska Rallyt is free, without ads or an account, and stays that way. Would you like to support the work on it? You can, if you wish, through [GitHub Sponsors](https://github.com/sponsors/w3nl) or [Patreon](https://www.patreon.com/w3news). Playing it, sharing it and joining in help just as much.
 
 ## Working on it
 
