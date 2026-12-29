@@ -100,6 +100,22 @@ test("braking lights the brake lights: your own, an opponent's and another playe
   expect(r.peer[1]).toBe(1);
 });
 
+test("backing up lights the reversing lights, on every car, and only then", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const k = () => me.backM.emissiveIntensity;
+    place(100); st.vf = 10; render(1, 1 / 60); const ahead = k();
+    st.vf = -3; render(1, 1 / 60); const back = k();
+    st.vf = 0; render(1, 1 / 60); const still = k();
+    const all = CARS.slice(0, STOCK_CARS).map((c) => { const car = raceCar(c), n = car.body.children.filter((o) => o.material === car.backM).length; reverseLights(car, 1); return [c.name, n, car.backM.emissiveIntensity]; });
+    const p = { mesh: raceCar(CARS[5]) }; reverseLights(p.mesh, 1);
+    return { ahead, back, still, all, peer: p.mesh.backM.emissiveIntensity };
+  });
+  expect(r.ahead).toBe(0); expect(r.back).toBeGreaterThan(1); expect(r.still).toBe(0);
+  for (const [name, n, on] of r.all) { expect(n, name).toBeGreaterThan(0); expect(on, name).toBeGreaterThan(1); }
+  expect(r.peer).toBeGreaterThan(1);
+});
+
 test("a car from 1986 on has a third brake light, dark until it brakes; an older one has none", async ({ page }) => {
   const r = await page.evaluate(() => CARS.slice(0, STOCK_CARS).map((c) => {
     const car = raceCar(c), stops = car.body.children.filter((o) => o.material === car.stopM), was = car.stopM.emissiveIntensity;

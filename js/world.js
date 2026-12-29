@@ -2942,6 +2942,11 @@ function brakeLights(car, k) {
   car.tailM.userData.brake = k; car.tailM.emissiveIntensity = 1 + BRAKE_GLOW * k;
   if (car.stopM) car.stopM.emissiveIntensity = 2.5 * k; // the third brake light is dark until then
 }
+// The reversing lights: the clear pieces in the tail lights (backM) burn white while the car rolls backwards.
+function reverseLights(car, k) {
+  if (!car || !car.backM || car.backM.userData.on === k) return;
+  car.backM.userData.on = k; car.backM.emissiveIntensity = 2.2 * k;
+}
 function lampGlow(body, head, tail, lampM, tailM) {
   const at = [];
   for (const l of [head, tail]) for (const k of [-1, 1]) {
@@ -3953,7 +3958,7 @@ function makeCar(def, label, extraljus = false) {
   // the front: headlights, grille and bumper; the rear: lights, plate and bumper
   const fz = (y) => profileZ(P.body, y, true) + bev, rz = (y) => profileZ(P.body, y, false) - bev, ly = P.ly, topAt = (z) => profileTop(P.body, z) + bev;
   const zf = fz(ly);
-  const lamps = [lampM, tailM, amber, stopM]; // what a dent can break
+  const lamps = [lampM, tailM, amber]; // what a dent can break (the kits add theirs; the third brake light and reversing lights come last)
   // the number plates: a white board in a black frame with its text on it (plateTex()); lean: along a sloping tailgate
   const plateM = def.parked ? null : mat(0xffffff, { map: plateTex(def.plate || (label ? plateText(label) : "") || regNo(def.name)), roughness: 0.4 });
   const plate = (y, z, dir, lean = 0) => {
@@ -4518,6 +4523,22 @@ function makeCar(def, label, extraljus = false) {
   // mud or snow on the car (grimeCar() in main.js): an overlay on the body and roof that shares their geometry, so
   // it follows the dents
   const grime = shell.map((m) => { const g = new THREE.Mesh(m.geometry, grimeMat()); g.renderOrder = 1; m.add(g); return g; });
+  // the reversing lights: every clear (white) lamp at the tail, low on the car, gets one material that burns white when
+  // the car backs up (reverseLights()); a car without any has a small one beside the number plate
+  const backM = mat(0xeef1f3, { emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.1, shine: true }); lamps.push(stopM, backM);
+  { const at = new THREE.Box3(), c = new THREE.Vector3(), z = new THREE.Vector3(), found = []; let n = 0;
+    for (const o of body.children) {
+      const m = o.material; if (!o.isMesh || !m || !m.color || m === lampM || m === tailM || m === stopM || m === glass || o.name === "plate" || !o.visible) continue;
+      if (m.color.r < 0.8 || m.color.g < 0.8 || m.color.b < 0.8 || m.roughness > 0.3 || m.metalness > 0.5 || m.transparent) continue;
+      o.updateMatrix(); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); at.copy(o.geometry.boundingBox).applyMatrix4(o.matrix); at.getCenter(c); at.getSize(z);
+      if (c.z > -half * 0.75 || c.y > belt + 0.25 || c.y < 0.2 || Math.max(z.x, z.y) > 0.5) continue;
+      found.push([o, c.y]);
+    }
+    // where there are clear lamps low down, those are the reversing lights, not the clear glass up the pillars
+    const low = found.filter(([, y]) => y < belt + 0.02);
+    for (const [o] of low.length ? low : found) { o.material = backM; n++; }
+    if (!n && !def.parked) for (const k of [-1, 1]) box(0.1, 0.05, 0.03, backM, k * Wd * 0.18, 0.42, -half + 0.03).name = "backLamp";
+  }
   // a car from about the middle of the eighties on has a third brake light, where its kit or a spoiler has none:
   if (!def.parked && (def.year || 0) >= THIRD_STOP && !P.open && !body.children.some((c) => c.material === stopM)) {
     // an estate's steep tailgate has it at the top of the glass; a saloon's or hatchback's sloping rear window at its
@@ -4539,7 +4560,7 @@ function makeCar(def, label, extraljus = false) {
   if (lit) group.add(treeGlow(body, lit, lampM));
   // at night every car on the road drives with its lamps burning; your own are up to render() in main.js
   shell[0].onBeforeRender = () => { if (typeof me === "undefined" || !me || me.lampM !== lampM) lampM.emissiveIntensity = rallyM.emissiveIntensity = T.lamps ? 1 + 2.2 * T.lamps : 0.12; };
-  return { group, body, wheels, shell, lamps, brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM, stopM, rallyM, grime };
+  return { group, body, wheels, shell, lamps, brokenM: mat(0x34383c, { roughness: 0.4 }), glassM: glass, lampM, tailM, stopM, backM, rallyM, grime };
 }
 
 // ---------- life: flags, spectators, animals, birds, clouds and rain ----------

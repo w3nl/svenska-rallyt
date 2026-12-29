@@ -1145,6 +1145,7 @@ function driveTrain(dt) {
 }
 
 // your brake lights: the brake pressed in a race while not backing up (then the brake drives it backwards)
+function myReverse() { return mode === "race" && !st.sunk && !st.air && (st.vf || 0) < -0.5 ? 1 : 0; } // the reversing lights
 function myBrake() { return mode === "race" && !st.sunk && !st.finished && input.brake > 0.05 && (st.vf || 0) > -0.5 ? 1 : 0; }
 
 // Picking a car in the menu or the garage lets you hear it: a short blip of the throttle, then once up to most of the
@@ -1385,7 +1386,7 @@ function render(alpha, real) {
   // at night the lamps themselves glow brighter on the car you follow
   if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 1 + 2.2 * lampsOn : 0.12;
   if (me && me.grime) grimeCar(me, st.dirt || 0);
-  brakeLights(me, myBrake());
+  brakeLights(me, myBrake()); if (typeof reverseLights === "function") reverseLights(me, myReverse());
   if (typeof stepFog === "function") stepFog(li, dt); // (after the light was set above: js/faro.js)
   stepSky(performance.now() / 1000);
   stepLook(performance.now() / 1000, T.wind ? T.wind[1] : 3, tunDark);

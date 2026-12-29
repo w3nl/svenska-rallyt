@@ -421,7 +421,7 @@ function stepGhosts(dt) {
     const show = !!c;
     g.visible = show;
     if (!show) { p.kick = null; continue; }
-    grimeCar(p.mesh, live ? c.d || 0 : 0); brakeLights(p.mesh, live && c.b ? 1 : 0);
+    grimeCar(p.mesh, live ? c.d || 0 : 0); brakeLights(p.mesh, live && c.b ? 1 : 0); reverseLights(p.mesh, live && c.v < -0.5 ? 1 : 0);
     const age = live ? Math.min(0.25, (now - c.t) / 1000) : 0;
     let tx = c.x + Math.sin(c.h) * c.v * age, tz = c.z + Math.cos(c.h) * c.v * age;
     // a push from our car: the offset it has moved them so far (it evolves in collide.js, in the fixed step)

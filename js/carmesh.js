@@ -100,7 +100,7 @@ function raceCar(def, label, extraljus) {
     if (!o.isMesh || car.grime.includes(o)) return;
     if ((!o.visible || o.onBeforeRender !== none) && o !== car.shell[0] || !o.geometry.attributes.normal) loose.push(o); else list.push(o);
   });
-  const { geo, parts, sets } = gatherParts(list, body, [car.lampM, car.tailM, car.stopM, car.rallyM, car.glassM]), whole = new THREE.Group(), nets = [], to = coarsePoints(geo, parts);
+  const { geo, parts, sets } = gatherParts(list, body, [car.lampM, car.tailM, car.stopM, car.backM, car.rallyM, car.glassM]), whole = new THREE.Group(), nets = [], to = coarsePoints(geo, parts);
   const put = (m, index, at) => { const o = netMesh(geo, m, index, coarseNet(index, to)); o.name = at; whole.add(o); nets.push(o); return o; };
   for (const s of sets.values()) { const o = put(s.m, s.index, "carWhole"); o.renderOrder = s.order; if (s.m === car.shell[0].material) o.onBeforeRender = car.shell[0].onBeforeRender; }
   // the dirt lies over the body; the big parts' shadow is drawn once for all of them, and is not there in the picture itself
