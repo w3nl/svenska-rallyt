@@ -24,6 +24,7 @@ const RULES = [ // [which files, the tests that read or open them]
   [/^connection\.html$/, ["connection"]],
   [/^privacy\.html$/, []],
   [/^tools\/(promo-video|scenes)\.js$/, ["intro"]],
+  [/^(tools\/(own|examples)\.js|examples\/.*)$/, ["own"]],
   [/^tools\/(\w+\.py|(build-aab|build-site|check|levels|maps|race-order-sim|store-assets|vendor-trystero)\.js)$/, []], // npm run check, or by hand
   [/^\.github\/workflows\/(android|check|linux|pages|store|video)\.yml$/, []],
   [/^\.gitignore$/, []],

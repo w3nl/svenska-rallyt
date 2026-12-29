@@ -210,6 +210,7 @@ function roomHost(code, made) {
 async function netJoin(code, host) {
   code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (!code) return;
+  if (typeof ownOff === "function") ownOff(); // your own track or car is not on the others' devices
   netLeave();
   const no = NET.tries; // netLeave() counts on: then this join is over, also when the same code is tried again
   NET.code = code;
@@ -288,12 +289,12 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
   getHello((d, id) => {
     if (!d || !id) return;
     const p = NET.peers[id] || (NET.peers[id] = { id, cur: null });
-    const car = Math.max(0, Math.min(CARS.length - 1, d.car | 0));
+    const car = Math.max(0, Math.min(STOCK_CARS - 1, d.car | 0));
     const name = String(d.name || t("player")).slice(0, 16);
     const xl = d.xl === true; // the extra lights won as a prize (extraljus() in main.js)
     const up = cleanParts(CARS[car], d.up), pl = plateText(typeof d.pl === "string" ? d.pl.slice(0, 40) : "", PLATE_OWN), look = JSON.stringify(up) + pl; // what they bought that shows (myLooks() in garage.js), and the text on their number plates
     if (p.car !== car || p.name !== name || p.xl !== xl || p.look !== look || !p.mesh) { p.car = car; p.name = name; p.xl = xl; p.up = up; p.plate = pl; p.look = look; ghostMesh(p); }
-    p.level = Object.prototype.hasOwnProperty.call(LEVELS, d.level) ? d.level : ""; p.host = d.host === true; p.role = d.role === "watch" ? "watch" : "race";
+    p.level = isLevel(d.level) ? d.level : ""; p.host = d.host === true; p.role = d.role === "watch" ? "watch" : "race";
     p.v = Number.isInteger(d.v) && d.v > 0 && d.v < 1e6 ? d.v : 0; // 0: a game from before hello carried its version
     p.fill = ROOM_FILL.includes(d.fill) ? d.fill : 0;
     p.hello = true; p.seenAt = performance.now();
@@ -312,10 +313,10 @@ function openRoom(lib, code, turn = [], o = netOpts()) {
     const r = raceKey(d.r) ? d.r : "";
     seeRace(r);
     p.racing = d.f ? "" : r; p.seenAt = performance.now();
-    p.cur = { d: fin(d.d, 100) ? Math.max(0, d.d) / 100 : 0, x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, lv: Object.prototype.hasOwnProperty.call(LEVELS, d.lv) ? d.lv : "", t: performance.now() };
+    p.cur = { d: fin(d.d, 100) ? Math.max(0, d.d) / 100 : 0, x: d.x, z: d.z, h: d.h, v: d.v, s: d.s, l: Math.max(1, Math.min(LAPS + 1, d.l | 0)), i: ((d.i | 0) % M + M) % M, f: !!d.f, r, lv: isLevel(d.lv) ? d.lv : "", t: performance.now() };
   });
   getStart((d) => {
-    if (!d || !Object.prototype.hasOwnProperty.call(LEVELS, d.level) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
+    if (!d || !isLevel(d.level) || !Array.isArray(d.order) || d.order.length > 32 || !raceKey(d.id)) return;
     const order = d.order.map(String);
     remoteStart(d.level, order, d.id, readBots(d.bots, order));
   });

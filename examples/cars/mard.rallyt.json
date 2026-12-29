@@ -1,0 +1,30 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "mard",
+ "car": {
+  "name": "Mård 2",
+  "desc": {
+   "nl": "Kleine, lichte tweezitter met spitse neus en grote achterruit. Licht, wendbaar en een plezier in de bochten.",
+   "en": "Small, light two-seater with a pointed nose and a big rear window. Light, nimble and a joy in the corners.",
+   "sv": "Liten, lätt tvåsitsig bil med spetsig nos och stor bakruta. Lätt, kvick och en fröjd i kurvorna."
+  },
+  "base": "Mård",
+  "year": 1970,
+  "num": 97,
+  "col": "#d4480f",
+  "roof": "#d4480f",
+  "stripe": null,
+  "mirror": "#17181a",
+  "spokes": "#b9bdc2",
+  "engine": "v4",
+  "gears": [3.32, 1.96, 1.29, 0.89],
+  "kg": 800,
+  "kmh": 165,
+  "t100": 12.5,
+  "grip": 1.08,
+  "steer": 1.15,
+  "extra": ["scoop"]
+ }
+}

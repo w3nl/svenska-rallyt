@@ -1,0 +1,31 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "uggla",
+ "car": {
+  "name": "Uggla 2",
+  "desc": {
+   "nl": "Bolle tweedeurs uit de vroege jaren zestig, met rode stoelen en twee verstralers. Een betrouwbare allrounder.",
+   "en": "Round two-door from the early sixties, with red seats and two spotlights. A trusty all-rounder.",
+   "sv": "Rund tvådörrars från tidigt sextiotal, med röda säten och två extraljus. En pålitlig allroundbil."
+  },
+  "base": "Uggla",
+  "year": 1962,
+  "num": 44,
+  "seat": "#8e2320",
+  "seam": "#a5302a",
+  "flap": "#1c1d20",
+  "col": "#e8dcc0",
+  "roof": "#e8dcc0",
+  "stripe": null,
+  "engine": "i4",
+  "gears": [3.13, 1.99, 1.36, 1],
+  "kg": 1100,
+  "kmh": 135,
+  "t100": 17,
+  "grip": 1.05,
+  "steer": 1.05,
+  "extra": ["lights", "flaps"]
+ }
+}

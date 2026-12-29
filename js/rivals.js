@@ -80,7 +80,7 @@ function rivalSkill(r) {
 function pickRivals(n, like0 = carI) {
   const own = CARS[like0]; // as it comes: what you bought for it (garage.js) is your advantage
   const like = (c) => Math.abs(c.kmh - own.kmh) / 25 + Math.abs(c.t100 - own.t100) / 2 + Math.random() * 0.6;
-  const cars = CARS.filter((c) => c !== own).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
+  const cars = CARS.filter((c) => c !== own && !c.own).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
   const names = RIVAL_NAMES.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const seen = {}, turn = {}; names.forEach((x) => { const k = DRIVERS[x]; turn[x] = seen[k] = (seen[k] || 0) + 1; });
   names.sort((a, b) => turn[a] - turn[b]); // first one of each character, then the seconds

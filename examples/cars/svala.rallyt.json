@@ -1,0 +1,30 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "svala",
+ "car": {
+  "name": "Svala 2",
+  "desc": {
+   "nl": "Felgele cabrio uit de late jaren negentig met het dak open, een viercilinder turbo van 2,3 liter en 230 pk, een vleugel op de kofferklep en een vijfbak. Snel, met de wind in je haren.",
+   "en": "Bright yellow late-nineties convertible with the top down, a 2.3-litre four-cylinder turbo with 230 hp, a wing on the boot lid and a five-speed box. Fast, with the wind in your hair.",
+   "sv": "Knallgul cabriolet från det sena nittiotalet med suffletten nere, en fyrcylindrig 2,3-liters turbo på 230 hk, vinge på bakluckan och femväxlad låda. Snabb, med vinden i håret."
+  },
+  "base": "Svala",
+  "year": 1998,
+  "num": 21,
+  "col": "#f4b912",
+  "roof": "#f4b912",
+  "stripe": null,
+  "hub": "#8d9197",
+  "spokes": "#d0d4d8",
+  "engine": "i4t",
+  "gears": [3.38, 1.76, 1.18, 0.89, 0.7],
+  "kg": 1500,
+  "kmh": 240,
+  "t100": 7.2,
+  "grip": 1,
+  "steer": 0.96,
+  "extra": []
+ }
+}

@@ -10,7 +10,7 @@ function bigPics() {
   return Math.max(innerWidth, innerHeight * 2) * devicePixelRatio > 1300 && !line.saveData && !/2g|3g/.test(line.effectiveType || "");
 }
 const BIG_PICS = bigPics() ? "big/" : ""; // once: the pictures fetched ahead are then the ones that are shown
-const scenePic = (key) => `icons/scenes/${BIG_PICS}${key}.webp`;
+const scenePic = (key) => `icons/scenes/${BIG_PICS}${typeof ownScene === "function" ? ownScene(key) : key}.webp`; // (your own track, js/own.js: that of one like it)
 const loadEl = (id) => document.getElementById(id);
 
 // "all": the whole screen, with a title and a bar; "scene": only the picture, behind the menu, while the track you

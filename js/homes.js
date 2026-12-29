@@ -41,7 +41,7 @@ const homeShare = (d) => (d.name in HOME_RARE ? HOME_RARE[d.name] : 1);
 // but on a summer's day. By the level's seed alone, so everyone in a room bumps into the same car.
 function homeKinds() {
   const own = ownRnd(T.seed * 17 + 5), from = HOME_CARS[Object.keys(LEVELS).find((k) => LEVELS[k].seed === T.seed)], cold = T.winter || T.autumn || T.lamps || T.rain;
-  const pool = CARS.filter((d) => homeShare(d) > 0 && (!from || from.includes(d.name)) && !(cold && d.shape.open)), out = [];
+  const pool = CARS.filter((d) => !d.own && homeShare(d) > 0 && (!from || from.includes(d.name)) && !(cold && d.shape.open)), out = [];
   for (let k = 0; k < 3; k++) own(); // (the first numbers from a small seed are all near 0)
   while (out.length < HOME_KINDS && pool.length) {
     const share = pool.map((d) => (out.length > 1 || homeShare(d) === 1 ? homeShare(d) : 0)); let left = own() * share.reduce((s, v) => s + v, 0), i = 0;

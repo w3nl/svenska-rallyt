@@ -8,7 +8,8 @@ const path = require("path"), fs = require("fs"), { spawn } = require("child_pro
 const { chromium } = require("@playwright/test");
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "maps"), PORT = 4197;
 
-(async () => {
+module.exports = { drawLevel }; // (tools/own.js draws a track of your own)
+if (require.main === module) (async () => {
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   try {
     const browser = await chromium.launch({
