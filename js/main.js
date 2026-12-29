@@ -1188,6 +1188,12 @@ function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + 
 // (In a championship a long lap only twice, so that no stage takes twice as long as the others.)
 function raceLaps() { return T && T.stage ? 1 : st.cup && T.len > CUP_LONG ? 2 : LAPS; }
 function stageKm(i) { return num(Math.max(0, Math.min(i, T.fin)) / T.fin * T.len / 1000, 1); }
+// On a lap level the HUD also shows the km driven of the whole race, small under the lap (#lapKm): behind the line on
+// the grid (past the far half without having been half way round) counts as nothing of this lap yet
+function raceKm(lap, i, half) {
+  const n = raceLaps(), done = Math.min(n, lap - 1 + (!half && i > M * 0.55 ? 0 : i / M));
+  return num(Math.max(0, done) * T.len / 1000, 1) + " / " + num(n * T.len / 1000, 1) + " km";
+}
 function lapText(lap, i) { return T && T.stage ? stageKm(i) + " / " + num(T.len / 1000, 1) + " km" : Math.min(lap, raceLaps()) + " / " + raceLaps(); }
 // the HUD's labels follow the level: Lap and Best lap, or Stage and Best time
 function stageLabels() {
@@ -1434,6 +1440,7 @@ function render(alpha, real) {
     el.hidden = !txt;
   });
   say("lap", lapText(st.lap, st.idx));
+  opt("lapKm", (el) => { el.hidden = !!T.stage; const txt = T.stage ? "" : st.finished ? raceKm(raceLaps() + 1, 0, true) : raceKm(st.lap, st.idx, st.half); if (el.textContent !== txt) el.textContent = txt; });
   say("time", fmt(st.running ? now - st.lapStart : 0));
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
   $("posBox").hidden = mode === "watch" || (!racers.length && !RIVALS.length);

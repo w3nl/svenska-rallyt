@@ -60,6 +60,21 @@ test("a lap counts only after half way round and over the line", async ({ page }
   expect(r).toEqual([1, 2, 1]);
 });
 
+test("on a lap level the km driven of the whole race stand small under the lap, and not on a stage", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const km = (x) => num(x * T.len / 1000, 1), tot = km(raceLaps()), seen = () => (render(0, performance.now()), [$("lapKm").hidden, $("lapKm").textContent]);
+    const go = () => { st.vx = Math.sin(st.h) * 20; st.vz = Math.cos(st.h) * 20; };
+    place(M - 3); const grid = seen(); // behind the line: nothing driven yet
+    place(Math.floor(M / 2)); run(1); const half = seen();
+    place(M - 3); go(); run(30); const two = [seen(), km(1 + st.idx / M)];
+    return { grid, half, two, want: [km(0), km(Math.floor(M / 2) / M), tot] };
+  });
+  expect(r.grid).toEqual([false, r.want[0] + " / " + r.want[2] + " km"]);
+  expect(r.half).toEqual([false, r.want[1] + " / " + r.want[2] + " km"]);
+  expect(r.two[0]).toEqual([false, r.two[1] + " / " + r.want[2] + " km"]);
+});
+
 test("a race on your own stands still while paused", async ({ page }) => {
   await startAndGo(page);
   const r = await page.evaluate(() => {
