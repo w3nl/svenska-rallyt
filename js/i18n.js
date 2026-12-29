@@ -582,6 +582,7 @@ const STR = {
     en: "Click the install icon at the right of the address bar, or choose ‘Install Svenska Rallyt’ in the ⋮ menu.",
     sv: "Klicka på installationsikonen till höger i adressfältet, eller välj ‘Installera Svenska Rallyt’ i menyn ⋮."
   },
+  snapLine: { nl: "Op Linux is het spel ook een app, die zichzelf bijwerkt:", en: "On Linux the game is also an app, which keeps itself up to date:", sv: "På Linux finns spelet även som app, som håller sig uppdaterad:" },
   privacy: { nl: "Privacy", en: "Privacy", sv: "Integritet" },
   rotateTitle: { nl: "Draai je scherm", en: "Turn your screen", sv: "Vrid skärmen" },
   rotateText: {
