@@ -28,7 +28,7 @@ async function loadFigures() {
   const head = await readModels(PEOPLE_BIN);
   // a figure whose picture has not come in would be invisible: the simple ones stay until all of them are there
   await Promise.all(head.parts.map(async (p) => { const tx = await new THREE.TextureLoader().loadAsync(`vendor/models/${p.name}.webp`); tx.flipY = false; figureTex[p.name] = tx; }));
-  figures = head.parts.map((p) => Object.assign(p, { geo: p.lods.map(head.shape) }));
+  figures = head.parts.map((p) => Object.assign(p, { geo: p.lods.map(head.shape) })).map((f) => Object.assign(f, { hat: hatFit(f.geo[0], f.height) }));
   // the crowd that already stands along the road
   if (life.people) { drawCrowd(life.people); posePeople(0, 1e9, 1e9); }
 }
@@ -53,6 +53,21 @@ function dressAnimal(g) {
 const figureTex = {};
 function figurePicture(name) {
   return sharp(figureTex[name]); // loadFigures() brought it in
+}
+// Where a beanie (PEOPLE.hat() in world.js) sits on a figure's head: measured on the head itself, a band from 6 to 12 cm
+// below its top, and not on its highest point, which may be a bun or a tuft at the back. Gives the hat's middle [x, y, z]
+// and its scale across, up and along, so that it fits the head round, ends above the eyes and does not hide the face.
+function hatFit(g, H) {
+  const P = g.attributes.position.array, A = g.attributes.arm.array, n = A.length;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, top = 0;
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (A[i] || y < H - 0.12 || y > H - 0.06) continue;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+  }
+  const rx = (x1 - x0) / 2, xc = (x0 + x1) / 2, rz = Math.min((z1 - z0) / 2, 1.3 * rx), zc = z1 - rz; // from the forehead back: a bun makes no head longer
+  for (let i = 0; i < n; i++) { const x = P[i * 3] - xc, z = P[i * 3 + 2] - zc; if (!A[i] && x * x + z * z < 0.56 * rx * rx) top = Math.max(top, P[i * 3 + 1]); }
+  const up = 0.72; // the hat's brim (0.18 below its middle) 10 cm below the top of the head, above the eyebrows
+  return [xc, top - 0.1 + 0.18 * up, zc, (rx + 0.016) / 0.13, up, (rz + 0.016) / 0.13];
 }
 // Each instance has its pose in `iPose`: how far its left and its right arm are lifted (radians from hanging down,
 // + sideways and up), how high it hops, and a number that gives its clothes a shade of their own; and in `iStep` how far
@@ -88,7 +103,7 @@ function figureCrowd(list, add) {
     const m = new THREE.InstancedMesh(g, posed(mat(0xffffff, { map: figurePicture(f.name), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 }), f.shoulder, true), who.length);
     m.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), f.shoulder, false);
     who.forEach((i, j) => {
-      const p = list[i], s = 0.97 + (p.h - 1) * 0.6; p.fig = { m, j, size: s, top: f.top };
+      const p = list[i], s = 0.97 + (p.h - 1) * 0.6; p.fig = { m, j, size: s, hat: f.hat };
       dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); m.setMatrixAt(j, dummy.matrix);
       pose.setW(j, (i * 0.618) % 1);
     });
