@@ -1670,12 +1670,15 @@ function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
     for (const [p, q] of [[a, b], [b, d], [c, d], [a, c]]) if (F[p] > 0 !== F[q] > 0) hit.push(cross(p, q));
     for (let k = 0; k + 1 < hit.length; k += 2) join(hit[k], hit[k + 1]);
   }
-  const lines = [], seen = new Set();
-  for (const start of at.keys()) {
+  // a line that runs off the grid (out over a frozen sea along its channel) is open: it is walked from one of its ends and
+  // never closed, or a rock face would run straight back across the world from its last point to its first
+  const lines = [], seen = new Set(), ends = [...at.keys()].filter((k) => (next.get(k) || []).length < 2);
+  for (const start of [...ends, ...at.keys()]) {
     if (seen.has(start)) continue;
     const line = []; let k = start;
     while (k !== undefined) { seen.add(k); line.push(at.get(k)); k = (next.get(k) || []).find((q) => !seen.has(q)); }
-    if (line.length > 3) lines.push(line.concat([line[0]]));
+    const open = ends.includes(start);
+    if (line.length > 3) { line.open = open; lines.push(open ? line : line.concat([line[0]])); }
   }
   const own = ownRnd(T.seed + 77), quality = SETTINGS.quality;
   const face = new THREE.Color(T.stonewall ? 0xcfc7b4 : T.skerries ? 0xa08c89 : 0x7d776e), top = T.winter ? new THREE.Color(0xf4f7fc) : landCol.clone(), c = new THREE.Color();
@@ -1692,9 +1695,9 @@ function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
     // even steps along the line, each point put exactly on it, with n the way out of the world
     const pts = [];
     let len = 0; for (let i = 1; i < line.length; i++) len += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
-    const n = Math.max(8, Math.round(len / 5)), step = len / n;
+    const n = Math.max(8, Math.round(len / 5)), step = len / n, closed = !line.open;
     let i = 1, done = 0;
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < (closed ? n : n + 1); k++) {
       if (k % 30 === 0) yield;
       let l; while ((l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])) + done < k * step && i < line.length - 1) { done += l; i++; }
       const u = l ? Math.min(1, (k * step - done) / l) : 0;
@@ -1703,9 +1706,10 @@ function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
       pts.push({ x, z, nx: g[0], nz: g[1], h: edgeRock(x, z), y: groundY(x - g[0] * 0.5, z - g[1] * 0.5), wet: waterAt(x, z) != null });
     }
     // now and then a cottage behind the fence
+    const N = pts.length; // n points round a closed line, n + 1 along an open one
     for (let k = 20, last = -99; k < n; k++) {
       const p = pts[k];
-      if (k - last < 60 || p.wet || pts[k - 4].h + pts[(k + 4) % n].h + p.h > 0.5) continue;
+      if (k - last < 60 || p.wet || pts[k - 4].h + pts[closed ? (k + 4) % n : Math.min(k + 4, N - 1)].h + p.h > 0.5) continue;
       const x = p.x + p.nx * 15, z = p.z + p.nz * 15;
       if (edgeAt(x, z) < 9 || waterAt(x, z) != null || (T.harbour && beach(x, z))) continue;
       if (T.country) continue;
@@ -1715,7 +1719,7 @@ function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
       yield;
       const pos = [], col = [], idx = [];
       for (let k = a; k <= Math.min(n, a + 24); k++) {
-        const p = pts[k % n], r = ownRnd(T.seed * 1000 + (k % n) * 7 + n), crag = p.h * (0.86 + 0.16 * Math.sin((k % n) * 0.9) + 0.22 * r());
+        const p = pts[k % N], r = ownRnd(T.seed * 1000 + (k % n) * 7 + n), crag = p.h * (0.86 + 0.16 * Math.sin((k % n) * 0.9) + 0.22 * r());
         const w = p.h > 0.8 && !p.wet;
         // blocks of rock some 10 to 15 m wide: each stands out or lies back, with ledges at heights of its own
         const b = ownRnd(T.seed * 31 + Math.floor((k % n) / 2.6) * 13 + n), out = b() * 2.6, l1 = 0.14 + b() * 0.36, l2 = 0.56 + b() * 0.32, hi = crag * (0.82 + b() * 0.4), w1 = Math.max(0, b() * 1.8 - 0.8), w2 = Math.max(0, b() * 2 - 0.8);
@@ -1737,8 +1741,8 @@ function* placeEdge(trees, bx, bz, back, landCol, beach, add) {
     }
     pts.forEach((p, k) => {
       if (p.wet) return;
-      const q = pts[(k + 1) % n], o = own() * 4;
-      if (p.h < 2.5) { if (!q.wet) panels.push([p, q]); } else for (let j = 0; j < 2; j++) if (own() < 0.6) { const s = 0.5 + own() * own() * 2.4, d = Math.max(0, s - 0.8), a = (own() - 0.5) * 5; stones.push([p.x + p.nx * d - p.nz * a, p.y + s * 0.25, p.z + p.nz * d + p.nx * a, s, own() * 6]); }
+      const q = closed ? pts[(k + 1) % n] : pts[k + 1], o = own() * 4;
+      if (p.h < 2.5) { if (q && !q.wet) panels.push([p, q]); } else for (let j = 0; j < 2; j++) if (own() < 0.6) { const s = 0.5 + own() * own() * 2.4, d = Math.max(0, s - 0.8), a = (own() - 0.5) * 5; stones.push([p.x + p.nx * d - p.nz * a, p.y + s * 0.25, p.z + p.nz * d + p.nx * a, s, own() * 6]); }
       // the forest: close rows behind the fence, a thinner one on top of the rock
       const tx = -p.nz, tz = p.nx;
       for (const d of p.h < 2.5 ? [6, 11, 17, 24] : k % 2 ? [8] : [14, 24]) plant(p.x + p.nx * (d + own() * 4) + tx * (o - 2), p.z + p.nz * (d + own() * 4) + tz * (o - 2), 0.9 + own() * 0.7);
