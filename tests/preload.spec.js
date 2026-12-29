@@ -1,4 +1,4 @@
-// The spare world (SPARE in js/world.js): the next level built beside the one in use, and taken at once.
+// The spare worlds (SPARES in js/world.js): the next levels built beside the one in use, and taken at once.
 const { test, expect } = require("@playwright/test");
 const { seed, trackBuilt, noErrors, startAndGo } = require("./helpers");
 
@@ -42,44 +42,50 @@ test.describe("the spare world", () => {
         beginWorld(next); const taken = SIG(), ok = worldReady(next) && !BUILD && world.parent === scene;
         beginWorld(use); const back = SIG(); // and the one before is the spare in its turn
         Date.now = now0;
-        return { direct, before, during, taken, back, ok, n, spare: SPARE && SPARE.key };
+        return { direct, before, during, taken, back, ok, n, spare: SPARES.map((sp) => sp.key) };
       }, [use, next, SIG.toString()]);
       expect(got.n, `${next} was built in pieces`).toBeGreaterThan(3);
       expect(got.during, `${use} is untouched while ${next} is built beside it`).toEqual(got.before);
       expect(got.taken, `${next} built beside ${use}`).toEqual(got.direct);
       expect(got.ok).toBe(true);
       expect(got.back, `${use} taken back`).toEqual(got.before);
-      expect(got.spare).toBe(next);
+      expect(got.spare).toContain(next);
     }
   });
 
-  test("in the menu the next track is built ahead and comes at once; not at low quality", async ({ page }) => {
-    test.setTimeout(240_000);
+  test("in the menu the tracks on both sides are built ahead: back and forth comes at once; not at low quality", async ({ page }) => {
+    test.setTimeout(300_000);
     await seed(page, { settings: { quality: "mid", autoQuality: false } });
     await trackBuilt(page);
-    const next = await page.evaluate(() => { const k = pickLevels(); return k[(k.indexOf(level) + 1) % k.length]; });
+    const [first, next, prev] = await page.evaluate(() => { const k = pickLevels(), i = k.indexOf(level); return [level, k[(i + 1) % k.length], k[(i - 1 + k.length) % k.length]]; });
     // the menu began it by itself (tick() → spareStep()); here it is stepped on, because pictures in software take long
-    await page.waitForFunction((k) => SPARE && SPARE.key === k, next, { timeout: 60_000 });
-    expect(await page.evaluate(() => { let n = 0; while (!spareReady(spareKey) && n < 5000) { spareStep(0.01); n++; } return spareKey; })).toBe(next);
-    expect(await page.evaluate((k) => spareReady(k), next)).toBe(true);
-    const first = await page.evaluate(() => level);
-    await page.click("#lNext");
-    // at once, no building; and going back takes the one you came from, which is the spare now
-    const swap = await page.evaluate(([k, first]) => {
-      const there = worldReady(k) && level === k && !BUILD, spare = SPARE && SPARE.key;
-      stepLevel(-1);
-      return { there, spare, back: worldReady(first) && level === first && !BUILD };
-    }, [next, first]);
-    expect(swap).toEqual({ there: true, spare: first, back: true });
+    await page.waitForFunction((k) => SPARES.some((sp) => sp.key === k), next, { timeout: 60_000 });
+    const keys = await page.evaluate(() => { let n = 0; while (spareKeys.some((k) => !spareReady(k)) && n < 20000) { spareStep(0.01); n++; } return spareKeys; });
+    expect(keys).toEqual([next, prev]); // the way you went first, then the other side
+    expect(await page.evaluate(([a, b]) => spareReady(a) && spareReady(b), [next, prev])).toBe(true);
+    // right, then left after a while (the menu has meanwhile started on the track beyond), then left again: each at once
+    const steps = await page.evaluate(([first, next, prev]) => {
+      const at = (k) => worldReady(k) && level === k && !BUILD;
+      stepLevel(1); const a = at(next);
+      spareAt = 0; for (let n = 0; n < 20000 && spareKeys.some((k) => !spareReady(k)); n++) spareStep(0.01); // a while on that track
+      const kept = spareReady(first);
+      stepLevel(-1); const b = at(first);
+      spareAt = 0; for (let n = 0; n < 20000 && spareKeys.some((k) => !spareReady(k)); n++) spareStep(0.01);
+      stepLevel(-1); const c = at(prev);
+      stepLevel(1); const d = at(first);
+      return { a, kept, b, c, d, most: SPARES.length <= spareMax() };
+    }, [first, next, prev]);
+    expect(steps).toEqual({ a: true, kept: true, b: true, c: true, d: true, most: true });
     // and a world taken from beside drives as any other: a race, flat out for a few seconds, the car on the road
     await startAndGo(page);
     const drove = await page.evaluate(() => { const i0 = st.idx; run(180, () => { input.gas = 1; }); render(1, 0); return { moved: st.idx !== i0, y: Math.abs(st.y - S[st.idx].y) }; });
     expect(drove.moved).toBe(true);
     expect(drove.y).toBeLessThan(1.5);
     await page.evaluate(() => toMenu());
-    // at low quality there is no second world
+    // with less memory only one, and at low quality none
+    expect(await page.evaluate(() => { Object.defineProperty(navigator, "deviceMemory", { value: 4, configurable: true }); return spareMax(); })).toBe(1);
     await page.evaluate(() => { SETTINGS.quality = "low"; spareDrop(); });
-    expect(await page.evaluate(() => { spareStep(0.01); spareAt = 0; spareStep(0.01); return SPARE; })).toBe(null);
+    expect(await page.evaluate(() => { spareStep(0.01); spareAt = 0; spareStep(0.01); return SPARES.length; })).toBe(0);
   });
 
   test("a film builds the next shot's level while a shot plays, and a championship its next stage", async ({ page }) => {
@@ -91,14 +97,15 @@ test.describe("the spare world", () => {
       const first = T.key, want = introNext(), j = INTRO.shots.findIndex((sh) => sh.lv === want);
       let n = 0; while (!spareWork(want, 8)) n++;
       introShot(j); // the shot on that level: no building, only its cars and ways
-      const got = { first, want, n, at: T.key, ready: worldReady(want), BUILD: !!BUILD, spare: SPARE && SPARE.key };
+      const got = { first, want, n, at: T.key, ready: worldReady(want), BUILD: !!BUILD, spare: SPARES.map((sp) => sp.key) };
       endIntro(); // (skipIntro() waits 0.4 s after opening)
       return got;
     });
     expect(film.first).toBe("smaland");
     expect(film.want).toBe("goteborg");
     expect(film.n).toBeGreaterThan(3);
-    expect(film).toMatchObject({ at: "goteborg", ready: true, BUILD: false, spare: "smaland" });
+    expect(film).toMatchObject({ at: "goteborg", ready: true, BUILD: false });
+    expect(film.spare).toContain("smaland"); // and the film goes back to it later: there at once
     // the championship: the stage after the ones driven
     const cup = await page.evaluate(() => { cupBegin(Object.keys(CUPS).find((k) => k !== "duel")); const run = cupRead().run; return [cupSpare(), run.stages[0]]; });
     expect(cup[0]).toBe(cup[1]);

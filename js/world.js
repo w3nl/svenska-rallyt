@@ -145,17 +145,18 @@ function worldWeather() {
   rain.visible = !!T.rain;
 }
 
-// ---------- the spare world ----------
-// One more level can stand ready beside the one in use (SPARE): the next track in the menu, the next level of a film,
-// the next stage of a championship. It is built in pieces in quiet moments (spareWork()), and beginWorld() then takes
-// it at once instead of building (spareTake()), the world it leaves becoming the spare in its turn, so that going
-// back is as quick. Every level's own state lives in globals of world.js and the files after it; worldSave() takes
-// all of them and worldPut() puts them back, so the spare is built with its own and the one in use keeps its own:
-// a global that a level sets and is not in these two lists mixes the two worlds (the test "preload" finds it).
-// What the scene shares (its fog, light and sky, the weather) is set only when a world is taken (worldLook()). The
-// spare is built exactly as it would be at once (its own rnd() seed), so in a room everyone still has the same world.
-// It costs memory (some 100 MB more, and as much on the graphics card), so only where there is room (spareOk()).
-let SPARE = null; // { key, q: the picture quality it was built at, vars: worldSave(), it: its building or null when whole, seed, done }
+// ---------- the spare worlds ----------
+// One or two more levels can stand ready beside the one in use (SPARES): in the menu the tracks on both sides of this
+// one, in a film the next shot's level, in a championship the next stage. Each is built in pieces in quiet moments
+// (spareWork()), and beginWorld() then takes it at once instead of building (spareTake()), the world it leaves becoming
+// a spare in its turn, so that going back and forth is as quick. Every level's own state lives in globals of world.js
+// and the files after it; worldSave() takes all of them and worldPut() puts them back, so a spare is built with its own
+// and the one in use keeps its own: a global that a level sets and is not in these two lists mixes the worlds (the
+// test "preload" finds it). What the scene shares (its fog, light and sky, the weather) is set only when a world is
+// taken (worldLook()). A spare is built exactly as it would be at once (its own rnd() seed), so in a room everyone
+// still has the same world. Each costs memory (some 100 MB more, and as much on the graphics card), so only where
+// there is room (spareOk()), and two only with 8 GB or more (spareMax()).
+let SPARES = []; // { key, q: the picture quality it was built at, vars: worldSave(), it: its building or null when whole, seed, done, fresh }
 function worldSave() {
   return { T, world, sky, S, M, obstacles, lakes, life, roadDist, edgeAt, edgeRock, tunnelK, darkK, shelterK, bridgeK, cityK, iceK,
     riverLine, groundY, waterAt, iceAt, iceMap, worldOk, FAIRWAY, chanS, CANAL, canalS, canalSea, surfSpots, cropAt, fogFar,
@@ -182,26 +183,34 @@ function spareOk() {
   if (SETTINGS.quality === "low" || (navigator.deviceMemory && navigator.deviceMemory < 4)) return false;
   return !(typeof netOn === "function" && netOn());
 }
-function spareDrop() {
-  const sp = SPARE; SPARE = null; if (!sp) return;
+const spareMax = () => ((navigator.deviceMemory || 8) >= 8 ? 2 : 1);
+const spareOf = (key) => SPARES.find((sp) => sp.key === key && sp.q === SETTINGS.quality);
+// put a spare away for good (all of them without one)
+function spareDrop(sp) {
+  if (!sp) { while (SPARES.length) spareDrop(SPARES[0]); return; }
+  SPARES = SPARES.filter((o) => o !== sp);
   const v = sp.vars; if (v.world) disposeTree(v.world);
   for (const p of v.TREE_PICS) { p.rt.dispose(); p.mesh.material.dispose(); }
 }
-// the world in use is put aside before another is built or taken: as the spare when it is whole and there is room
+// room for one more spare, keeping those of `keep` (the keys wanted now) as long as it can, else the newest
+function spareRoom(keep = []) {
+  for (const sp of SPARES.slice()) if (sp.q !== SETTINGS.quality) spareDrop(sp);
+  while (SPARES.length >= spareMax()) spareDrop(SPARES.find((sp) => !keep.includes(sp.key)) || SPARES[0]);
+}
+// the world in use is put aside before another is built or taken: as a spare when it is whole and there is room
 function worldAside() {
   if (!world) return;
   scene.remove(world);
-  spareDrop();
-  if (worldOk && !BUILD && spareOk()) SPARE = { key: T.key, q: SETTINGS.quality, vars: worldSave(), it: null, seed: 1, done: 1 };
-  else { disposeTree(world); clearTreePics(); }
+  if (worldOk && !BUILD && spareOk()) { const sp = spareOf(T.key); if (sp) spareDrop(sp); spareRoom(); SPARES.push({ key: T.key, q: SETTINGS.quality, vars: worldSave(), it: null, seed: 1, done: 1 }); }
+  else { disposeTree(world); clearTreePics(); if (!spareOk()) spareDrop(); }
   world = null;
 }
-// beginWorld(key): the spare when it is that level (built at this quality); the rest of its building, if any, goes on
-// as an ordinary BUILD
+// beginWorld(key): the spare of that level (built at this quality); the rest of its building, if any, goes on as an
+// ordinary BUILD
 function spareTake(key) {
-  const sp = SPARE;
-  if (!sp || sp.fresh || sp.key !== key || sp.q !== SETTINGS.quality) return false;
-  SPARE = null;
+  const sp = spareOf(key);
+  if (!sp || sp.fresh) return false;
+  SPARES = SPARES.filter((o) => o !== sp);
   worldAside();
   worldPut(sp.vars);
   scene.add(world); worldLook(); worldWeather(); sight.dirty = true;
@@ -210,13 +219,14 @@ function spareTake(key) {
   BUILD = sp.it ? { key, it: sp.it, seed: sp.seed, done: sp.done } : null;
   return true;
 }
-// some ms of building the spare world `key` beside the one in use (from tick(), in quiet moments); true when it is whole
-function spareWork(key, ms) {
+// some ms of building the spare world `key` beside the one in use (from tick(), in quiet moments); true when it is
+// whole. keep: the other levels wanted as spares now, which it does not push out to make room
+function spareWork(key, ms, keep = []) {
   if (!key || !LEVELS[key] || !spareOk() || BUILD || !worldOk) return false; // (never beside a world still being built)
   if (key === T.key) return true;
-  if (SPARE && (SPARE.key !== key || SPARE.q !== SETTINGS.quality)) spareDrop();
-  if (!SPARE) SPARE = { key, q: SETTINGS.quality, vars: worldBlank(), it: null, seed: 1, done: 0, fresh: true };
-  const sp = SPARE; if (!sp.it && !sp.fresh) return true;
+  let sp = spareOf(key);
+  if (!sp) { spareRoom(keep); sp = { key, q: SETTINGS.quality, vars: worldBlank(), it: null, seed: 1, done: 0, fresh: true }; SPARES.push(sp); }
+  if (!sp.it && !sp.fresh) return true;
   const mine = worldSave(), other = seed, end = performance.now() + ms;
   worldPut(sp.vars); seed = sp.seed;
   if (sp.fresh) { sp.fresh = false; sp.it = worldSteps(key, true); }
@@ -225,12 +235,13 @@ function spareWork(key, ms) {
       const n = sp.it.next(); if (n.done) { sp.it = null; break; }
       if (n.value) sp.done = n.value;
     } while (performance.now() < end);
-  } catch (e) { sp.it = null; sp.vars = worldSave(); worldPut(mine); seed = other; spareDrop(); throw e; }
+  } catch (e) { sp.it = null; sp.vars = worldSave(); worldPut(mine); seed = other; spareDrop(sp); throw e; }
   sp.seed = seed; sp.vars = worldSave();
   worldPut(mine); seed = other;
   return !sp.it;
 }
-const spareReady = (key) => !!SPARE && SPARE.key === key && !SPARE.it && !SPARE.fresh && SPARE.q === SETTINGS.quality;// side: built beside the world in use (spareWork()), which keeps the scene, its light and its sky until spareTake()
+const spareReady = (key) => { const sp = spareOf(key); return !!sp && !sp.it && !sp.fresh; };
+// side: built beside the world in use (spareWork()), which keeps the scene, its light and its sky until spareTake()
 function* worldSteps(key, side) {
   worldOk = false;
   flagTex.tex = flagTex.mat = null; // a new texture with the new world (the old one goes with disposeTree())

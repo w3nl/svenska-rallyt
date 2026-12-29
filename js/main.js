@@ -1612,23 +1612,27 @@ function tick(ts) {
   spareStep(real);
   requestAnimationFrame(tick);
 }
-// The level that will most likely come next is built beside this one in quiet moments (SPARE in world.js), so that it is
-// there at once: in the menu the next track the way you last went through them, in a film the next shot's level (or
-// the one the film goes back to), in a championship the next stage. SPARE_MS a picture, or when pictures are slow
-// (more than 22 ms) an eighth of one: as little as it can do while costing hardly anything that shows.
-let spareDir = 1, spareKey = null, spareAt = 0;
+// The levels that will most likely come next are built beside this one in quiet moments (SPARES in world.js), so that
+// they are there at once: in the menu the track the way you last went through them and then the one on the other side
+// (back and forth is quick both ways), in a film the next shot's level (or the one the film goes back to), in a
+// championship the next stage. SPARE_MS a picture, or when pictures are slow (more than 22 ms) an eighth of one: as
+// little as it can do while costing hardly anything that shows.
+let spareDir = 1, spareKeys = [], spareAt = 0;
 const SPARE_MS = 8;
 function spareNext() {
-  if (mode === "menu" && menuMode() === "solo" && !covered && !pickT && !starting) { const k = pickLevels(), i = k.indexOf(level); return k[(i + spareDir + k.length) % k.length]; }
-  if (mode === "intro") return typeof introNext === "function" ? introNext() : null;
-  if (mode === "cup" || (mode === "result" && st.cup)) return typeof cupSpare === "function" ? cupSpare() : null;
-  return null;
+  if (mode === "menu" && menuMode() === "solo" && !covered && !pickT && !starting) {
+    const k = pickLevels(), i = k.indexOf(level), at = (d) => k[(i + d + k.length) % k.length];
+    return [...new Set([at(spareDir), at(-spareDir)])].filter((q) => q !== level);
+  }
+  const one = mode === "intro" ? (typeof introNext === "function" ? introNext() : null) : mode === "cup" || (mode === "result" && st.cup) ? (typeof cupSpare === "function" ? cupSpare() : null) : null;
+  return one ? [one] : [];
 }
 function spareStep(real) {
   if (typeof spareWork !== "function") return; // (an older cached world.js)
   const now0 = performance.now();
-  if (now0 - spareAt > 500) { spareAt = now0; spareKey = spareNext(); } // (asked now and then: a championship's is read from storage)
-  if (spareKey && worldOk && !BUILD) spareWork(spareKey, real < 0.022 ? SPARE_MS : Math.min(40, real * 1000 / 8));
+  if (now0 - spareAt > 500) { spareAt = now0; spareKeys = spareNext().slice(0, spareMax()); } // (asked now and then: a championship's is read from storage)
+  const key = spareKeys.find((k) => k !== T.key && !spareReady(k)); // the first that is not there yet
+  if (key && worldOk && !BUILD) spareWork(key, real < 0.022 ? SPARE_MS : Math.min(40, real * 1000 / 8), spareKeys);
 }
 
 // ---------- the Android app's Back button ----------

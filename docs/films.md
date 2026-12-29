@@ -83,6 +83,6 @@ a controller button, a tap or *Skip* ends it as always (`skipIntro()`), and when
 after the live film (`endIntro()`).
 
 When the film is made live, each shot's next level is built beside the one in use while the shot plays (the spare
-world, `SPARE` in `js/world.js`), so at the change of level there is mostly nothing left to build: only the shot's cars
+world, `SPARES` in `js/world.js`), so at the change of level there is mostly nothing left to build: only the shot's cars
 and ways are made and its materials warmed up under the photo. In the live intro on a test computer without a graphics
 card, the time spent building under the photos went from 27 to 5 seconds.
