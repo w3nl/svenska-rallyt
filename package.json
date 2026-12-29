@@ -18,6 +18,7 @@
     "vendor:trystero": "node tools/vendor-trystero.js",
     "maps": "node tools/maps.js",
     "levels": "node tools/levels.js",
+    "own": "node tools/own.js",
     "video": "node tools/promo-video.js",
     "short": "node tools/promo-video.js short"
   },
