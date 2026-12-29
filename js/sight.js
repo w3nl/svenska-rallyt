@@ -41,6 +41,11 @@ function sightMesh(geo, m, n, coloured, from) {
   im.count = 0;
   return im;
 }
+// a mesh that only throws a shadow: in the picture itself none of it is drawn
+function shadeOnly(im) {
+  let n = 0; im.castShadow = true; im.onBeforeRender = () => { n = im.count; im.count = 0; }; im.onAfterRender = () => { im.count = n; };
+  return im;
+}
 // The instances buildWorld() put in the world itself, all but the few: from now on setMatrixAt() changes the whole
 // list (a post knocked over, or put back), and the mesh holds what is in sight.
 function thinWorld() {
@@ -68,7 +73,9 @@ function stepSight() {
   const cast = sun.castShadow, half = sun.shadow.camera.right + SIGHT_MOVE + 2;
   sightL.subVectors(sun.position, aim).normalize(); sightR.set(0, 1, 0).cross(sightL).normalize(); sightU.crossVectors(sightL, sightR);
   const P = sightFr.planes, k = SIGHT_FAR[SETTINGS.quality] || 320, fog = scene.fog.far;
+  const spare = typeof thriftK === "function" ? thriftK() : 1; // fewer trees in full when the game is too slow (settings.js)
   for (const f of FIELDS) {
+    const near = f.full ? f.near * spare : f.near;
     if (s.order.length < f.n) { s.order = new Uint32Array(f.n * 2); s.zone = new Uint8Array(f.n * 2); s.at = new Uint8Array(f.n * 2); }
     const { zone, at, order, heads } = s, c = f.c, far = Math.min(f.far || 1e9, fog);
     heads.fill(0);
@@ -84,18 +91,18 @@ function stepSight() {
         for (let a = 0; a < 4; a++) { const n = P[a].normal; if (n.x * x + n.y * y + n.z * z + P[a].constant < room) { out = true; break; } }
         if (out) continue;
       }
-      zone[i] = d < f.near ? 1 : shade ? 2 : 4;
+      zone[i] = d < near ? 1 : shade ? 2 : 4;
       const b = Math.min(SIGHT_BUCKETS - 1, Math.floor(Math.sqrt(d) * 1.5)); at[i] = b; heads[b + 1]++;
     }
     for (let b = 1; b <= SIGHT_BUCKETS; b++) heads[b] += heads[b - 1];
     const total = heads[SIGHT_BUCKETS];
     for (let i = 0; i < f.n; i++) if (zone[i]) order[heads[at[i]]++] = i;
     for (const draw of f.draws) {
-      const a = draw.ims[0], M4 = a.instanceMatrix, C3 = f.cols && a.instanceColor, to = M4.array, tc = C3 && C3.array; let n = 0;
+      const a = draw.ims[0], M4 = a.instanceMatrix, cols = draw.cols || f.cols, C3 = cols && a.instanceColor, to = M4.array, tc = C3 && C3.array; let n = 0;
       for (let j = 0; j < total; j++) {
         const i = order[j]; if (!(zone[i] & draw.zone)) continue;
         for (let e = 0, u = n * 16, v = i * 16; e < 16; e++) to[u + e] = f.mats[v + e];
-        if (tc) { tc[n * 3] = f.cols[i * 3]; tc[n * 3 + 1] = f.cols[i * 3 + 1]; tc[n * 3 + 2] = f.cols[i * 3 + 2]; }
+        if (tc) { tc[n * 3] = cols[i * 3]; tc[n * 3 + 1] = cols[i * 3 + 1]; tc[n * 3 + 2] = cols[i * 3 + 2]; }
         n++;
       }
       for (const im of draw.ims) { im.count = n; im.visible = n > 0; }

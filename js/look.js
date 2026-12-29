@@ -757,7 +757,7 @@ function foliage(k, arg) {
 // near (metres) shrinking away into the distance
 function leafMat(k, c, { arg, sway = 0.1, near = 0, rough = 0.85 } = {}) {
   const def = ["LK_LEAF"]; if (sway) def.push("LK_SWAY"); if (near) def.push("LK_NEAR");
-  return mat(c, { map: foliage(k, arg), alphaTest: 0.42, side: THREE.DoubleSide, roughness: rough, def, look: { uSway: { value: sway }, uNear: { value: near || 1e6 } } });
+  return mat(c, { map: foliage(k, arg), alphaTest: 0.42, side: THREE.DoubleSide, roughness: rough, def, look: { uSway: { value: sway }, uNear: near.value ? near : { value: near || 1e6 } } });
 }
 // the shadow of leaves is cut out too
 const leafShadow = (k, arg) => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: foliage(k, arg), alphaTest: 0.42, side: THREE.DoubleSide });
