@@ -6,7 +6,7 @@ name: Build the Linux app
 on:
   push:
     branches: [main]
-    paths: ["linux/**", "index.html", "LICENSE", "css/**", "js/**", "vendor/**", "icons/**", "tools/build-site.js", ".github/workflows/linux.yml"]
+    paths: ["linux/**", "index.html", "LICENSE", "css/**", "js/**", "vendor/**", "icons/**", "tools/build-site.js", "tools/snap-credentials.js", ".github/workflows/linux.yml"]
   pull_request: # only for the app itself: the game's own tests see to the rest, and this downloads a lot
     paths: ["linux/**", "tools/build-site.js", ".github/workflows/linux.yml"]
   workflow_dispatch:
@@ -129,7 +129,6 @@ jobs:
       # All files in one go (a published release may be immutable); a version that has its release is left as it is.
       # Marked as the latest, so .../releases/latest/download/<file> always works (the Android releases never are).
       - name: Publish the packages as a release
-        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -142,17 +141,27 @@ jobs:
           fi
           gh release create "$TAG" packages/* --target "$GITHUB_SHA" --latest --title "Linux app 1.$V.0" \
             --notes "Svenska Rallyt for Linux. Which file you need and how to start it: https://github.com/w3nl/svenska-rallyt/blob/main/docs/linux.md"
-          echo "new=true" >> "$GITHUB_OUTPUT"
 
-      # To the channel "edge", or the repository variable SNAP_CHANNEL; once per version
+      # Every build on main, as for Timmy: to the channel "edge", or the repository variable SNAP_CHANNEL (set it to "stable"
+      # once the store page is done, and every merge reaches the players). A build without a new GAME_VERSION (a change
+      # to the app itself) becomes a new revision of the same version.
+      - uses: actions/setup-node@v7
+        if: env.HAS_STORE == 'true'
+        with:
+          node-version-file: .nvmrc
+
       - name: Upload to the Snap Store
-        if: env.HAS_STORE == 'true' && (steps.release.outputs.new == 'true' || github.event_name == 'workflow_dispatch')
+        if: env.HAS_STORE == 'true'
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
           CHANNEL: ${{ vars.SNAP_CHANNEL || 'edge' }}
         run: |
           sudo snap install snapcraft --classic
-          for f in packages/*.snap; do snapcraft upload --release="$CHANNEL" "$f"; done
+          # Snapcraft wants base64 of Ubuntu One JSON; tools/snap-credentials.js makes exactly that from every way a login
+          # gets saved (export-login output, encoded twice, raw JSON, an old [login.ubuntu.com] file) and says which it found.
+          creds="$(node tools/snap-credentials.js)"
+          echo "::add-mask::$creds"
+          for f in packages/*.snap; do SNAPCRAFT_STORE_CREDENTIALS="$creds" snapcraft upload --release="$CHANNEL" "$f"; done
 
       - name: Say so when there is no Snap Store login
         if: env.HAS_STORE != 'true'

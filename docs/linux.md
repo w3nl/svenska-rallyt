@@ -20,7 +20,7 @@ Every version is a [release](https://github.com/w3nl/svenska-rallyt/releases) `l
 
 ## Building
 
-The workflow *Build the Linux app* (`.github/workflows/linux.yml`) builds all three for both kinds of computer with electron-builder (`linux/electron-builder.json`), plays the app (`linux/app-test.js`: the menu, a race, links, what is stored) and starts every package. It runs on pull requests that change the app itself, and on `main` whenever the game changes; there a new `GAME_VERSION` becomes a release. On a pull request the packages are artifacts of the run, for 14 days.
+The workflow *Build the Linux app* (`.github/workflows/linux.yml`) builds all three for both kinds of computer with electron-builder (`linux/electron-builder.json`), plays the app (`linux/app-test.js`: the menu, a race, links, what is stored) and starts every package. It runs on pull requests that change the app itself, and on `main` whenever the game changes; there a new `GAME_VERSION` becomes a release. With a Snap Store login (below), every build on `main` also uploads both snaps to the store, so every merge that changes the game or the app reaches it. On a pull request the packages are artifacts of the run, for 14 days.
 
 On your own Linux computer, from the top folder:
 
@@ -48,9 +48,11 @@ npx electron-builder --linux AppImage       # or flatpak (with flatpak-builder) 
    gh secret set SNAPCRAFT_STORE_CREDENTIALS --repo w3nl/svenska-rallyt < login.txt && rm login.txt
    ```
 
-3. Run *Build the Linux app* on `main` (*Actions → Run workflow*): it uploads both snaps to the channel *edge*. Try it: `sudo snap install svenska-rallyt --edge`.
+   Do not pipe `export-login` straight into `gh secret set`: when the export fails, the pipe still runs and saves an empty secret. “Store operation failed: invalid-data” usually means the name in `--snaps` is not registered to your account (`snapcraft names`). However the login was saved (the output of `export-login`, the same encoded once more, the decoded JSON or an old `[login.ubuntu.com]` file), `tools/snap-credentials.js` turns it into the base64 Ubuntu One JSON Snapcraft wants; the log of *Upload to the Snap Store* says which form it found, never the login itself. If Snapcraft still refuses it, the login expired or was revoked: export a new one.
+
+3. Run *Build the Linux app* on `main` (*Actions → Run workflow*), or merge a change: every build on `main` uploads both snaps to the channel *edge*. Try it: `sudo snap install svenska-rallyt --edge`.
 4. Fill in the store page (*My snaps → svenska-rallyt → Listing*): the texts of [store-listings.md](store-listings.md), `icons/icon-512.png`, the screenshots of `docs/store-assets/play/en/`, category *Games*.
-5. Under *Releases*, promote both from *edge* to *stable*. To send every version straight to stable from then on, set the repository variable `SNAP_CHANNEL` to `stable`.
+5. Under *Releases*, promote both from *edge* to *stable*. To send every merge straight to stable from then on, as for Timmy, set the repository variable `SNAP_CHANNEL` to `stable` (*Settings → Secrets and variables → Actions → Variables*).
 6. Controllers work in a snap only after `snap connect svenska-rallyt:joystick`, until the store connects it by itself. For a game they do that on request, on <https://forum.snapcraft.io/> in the category *store-requests*.
 
 ## Flathub: not by us
