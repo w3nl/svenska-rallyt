@@ -55,7 +55,7 @@ const SHOTS = {
   haparanda: { at: 0.424, cam: "chase", when: 0.5, ship: 232 },
   riksgransen: { at: 0.522, cam: "chase", when: 0.5 },
   granna: { at: 0.639, cam: "front", when: 0.5 },
-  arjeplog: { at: "jump", lead: 2.4, cam: "side", camAt: 0.62, camOff: 13.5, camUp: 2.6, when: 0.6 }
+  arjeplog: { at: 0.27, cam: "chase", when: 0.5 } // the ice road over the lake (from the side over a jump the kicker was out of sight and the car seemed to float)
 };
 
 // docs/rally/<level>.webp (`npm run scenes -- rally [level …]` makes only these): the two cars of every stage of the
