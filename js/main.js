@@ -1053,10 +1053,10 @@ function stepCar(dt) {
     st.air = st.air || st.y > gyNow + 0.2; // flying until it touches down again (not a hand high over a crest)
   }
   st.landT = Math.max(0, (st.landT || 0) - dt);
-  // the body leans in corners and pitches under braking and gas (the whole car follows the slope: tiltCar() in world.js)
+  // the body leans in corners (less on a car with a taut chassis: roll in CARS) and pitches under braking and gas (the whole car follows the slope: tiltCar() in world.js)
   // and it sags onto a flat tyre's corner (+z rotation lifts the car's left, +x lowers the nose)
   const sag = tyreSag(dm), sagZ = sag.z, sagX = sag.x;
-  me.body.rotation.z += ((-vl * 0.012 + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
+  me.body.rotation.z += ((-vl * 0.012 * (C.roll || 1) + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
   // in the air the nose follows the way it flies (+x lowers the nose); after a hard landing it dips and bounces
   const pitch = st.air ? -Math.atan2(st.vy, Math.max(5, Math.abs(vf))) * 0.7 : (brk ? 0.03 : 0) - (gas ? 0.025 : 0) + sagX;
   me.body.rotation.x += (pitch + (st.landT ? 0.06 * st.landK * Math.sin(st.landT / 0.35 * Math.PI) : 0) - me.body.rotation.x) * Math.min(1, dt * (st.air ? 3 : 6));
