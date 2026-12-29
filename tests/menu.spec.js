@@ -214,24 +214,72 @@ test("installing explains how when the browser does not offer it", async ({ page
   expect((await page.locator("#installInfo").textContent()).length).toBeGreaterThan(20);
 });
 
-test("in a browser on Linux the settings point to the Linux app in the Snap Store, elsewhere not", async ({ page }) => {
-  const where = await page.evaluate(() => ({
-    linux: snapHere("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"),
-    firefox: snapHere("Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"),
-    android: snapHere("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"),
-    chromebook: snapHere("Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"),
-    windows: snapHere("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"),
-    here: snapHere()
-  }));
-  expect(where).toMatchObject({ linux: true, firefox: true, android: false, chromebook: false, windows: false });
+test("the settings offer the web app and, where there is one, the app from a store", async ({ page }) => {
+  const UA = {
+    linux: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    firefox: "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
+    android: "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36",
+    chromebook: "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+  };
+  const where = await page.evaluate((ua) => {
+    const o = {}; for (const k in ua) o[k] = (storeHere(ua[k]) || {}).key || null;
+    o.here = (storeHere() || {}).key || null; return o;
+  }, UA);
+  expect(where).toMatchObject({ linux: "snap", firefox: "snap", android: "play", chromebook: "play", windows: null, iphone: null });
   await page.click("#settingsBtn");
-  const line = page.locator("#snapLine");
-  await expect(line).toHaveCount(where.here ? 1 : 0);
-  if (where.here) {
-    await expect(line.locator("a")).toHaveAttribute("href", "https://snapcraft.io/svenska-rallyt");
-    await page.evaluate(() => setLang("sv"));
-    await expect(page.locator("#snapLine")).toContainText("På Linux");
+  await expect(page.locator("#installBtn")).toBeVisible(); // the web app, always
+  const btn = page.locator("#storeBtn");
+  await expect(btn).toHaveCount(where.here ? 1 : 0);
+  // build the row as it would be on each system, in each language
+  for (const key of ["snap", "play"]) {
+    await page.evaluate((k) => { // as it is on that system
+      const keep = storeHere;
+      storeHere = () => ({ key: k, url: k === "snap" ? SNAP_URL : PLAY_URL });
+      refreshSettings(); storeHere = keep;
+    }, key);
+    await expect(page.locator("#storeBtn")).toHaveAttribute("data-store", key);
+    await expect(page.locator("#storeBtn")).toHaveAttribute("href", key === "snap" ? "https://snapcraft.io/svenska-rallyt" : "https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt");
+    await expect(page.locator("#installBtn")).toContainText(/web ?app/i);
+    await expect(page.locator("#webLine")).toBeVisible();
   }
+  await page.evaluate(() => setLang("sv")); // the texts follow the language (built again for this system)
+  await expect(page.locator("#installBtn")).toContainText(where.here ? "webbapp" : "app");
+});
+
+test("Windows and Apple get the web app with clear steps; where the browser offers none they show at once", async ({ page }) => {
+  const UA = {
+    iphone: ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", true],
+    iphoneChrome: ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0 Mobile/15E148 Safari/604.1", true],
+    ipad: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", true],
+    macSafari: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", false],
+    macChrome: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36", false],
+    winChrome: ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36", false],
+    winEdge: ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0", false],
+    winFirefox: ["Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0", false]
+  };
+  const got = await page.evaluate((ua) => {
+    const o = {};
+    for (const k in ua) o[k] = [installHow(...ua[k]), installByHand(...ua[k]), (storeHere(ua[k][0]) || {}).key || null];
+    return o;
+  }, UA);
+  expect(got).toEqual({
+    iphone: ["installIos", true, null], iphoneChrome: ["installIosOther", true, null], ipad: ["installIos", true, null],
+    macSafari: ["installMacSafari", true, null], macChrome: ["installDesktop", false, null],
+    winChrome: ["installWindows", false, null], winEdge: ["installEdge", false, null], winFirefox: ["installFirefox", true, null]
+  });
+  // every one of those texts is there in three languages
+  for (const lang of ["nl", "en", "sv"]) {
+    const texts = await page.evaluate((l) => ["installIos", "installIosOther", "installMacSafari", "installDesktop", "installWindows", "installEdge", "installFirefox", "appWhy"].map((k) => STR[k][l]), lang);
+    for (const s of texts) expect(s.length).toBeGreaterThan(20);
+  }
+  // as on an iPhone: the steps under the button at once, and why an app
+  await page.evaluate(() => { installByHand = () => true; installHow = () => "installIos"; storeHere = () => null; });
+  await page.click("#settingsBtn");
+  await expect(page.locator("#installInfo")).toBeVisible();
+  await expect(page.locator("#installInfo")).toContainText("Safari");
+  await expect(page.locator("#webLine")).toBeVisible();
 });
 
 test("the arrow keys change a focused slider", async ({ page }) => {

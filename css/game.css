@@ -356,3 +356,4 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 /* a track you just picked is still being built: the route map waits for it */
 #map { transition: opacity .25s; }
 body.laying #map { opacity: 0; }
+#storeBtn { display: grid; place-items: center; text-align: center; text-decoration: none; }
