@@ -236,7 +236,8 @@ function* placeHomes(list, keep, add) {
     home.small = small;
     if (car) {
       const y = groundY(car.x, car.z) + 0.05, stand = (o) => { o.position.set(car.x - h.x, y - y0, car.z - h.z); o.rotation.y = car.turn; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-      const paint = homeM.paint || (homeM.paint = mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true, side: THREE.DoubleSide }));
+      const bare = T.winter && h.shed !== "carport", key = bare ? "snowy" : "paint"; // (outside in the snow; under a carport it stays clean)
+      const paint = homeM[key] || (homeM[key] = (bare ? snowOn : (m) => m)(mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true, side: THREE.DoubleSide })));
       if (!far[car.name]) { const [a, b] = lightCar(CARS.find((d) => d.name === car.name)); far[car.name] = mergeTinted(a, car.col, b); }
       home.far = stand(new THREE.Mesh(far[car.name], paint)); home.far.name = "homeCarFar";
       if (SETTINGS.quality !== "low") { yield; home.near = stand(new THREE.Mesh(parkedCar(car.name), paint)); home.near.name = "homeCar"; }
@@ -262,6 +263,31 @@ function* placeHomes(list, keep, add) {
   return out;
 }
 const homeM = {};
+// Snow on a car that has stood outside on a winter's level: a white layer on all that faces up (roof, bonnet, boot,
+// the windscreen's slope), thick in the middle, in drifts at the edges, as dull as snow. On the material, so the
+// shape that is shared with other levels stays as it is; a car under a carport keeps the plain one. Only to look at.
+function snowOn(m) {
+  const look = m.onBeforeCompile;
+  m.onBeforeCompile = (sh) => {
+    look.call(m, sh);
+    sh.vertexShader = "varying vec3 vSP; varying vec3 vSN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vSP = position; vSN = normal;");
+    sh.fragmentShader = `varying vec3 vSP; varying vec3 vSN;
+float sHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float sNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(sHash(i), sHash(i + vec3(1, 0, 0)), f.x), mix(sHash(i + vec3(0, 1, 0)), sHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(sHash(i + vec3(0, 0, 1)), sHash(i + vec3(1, 0, 1)), f.x), mix(sHash(i + vec3(0, 1, 1)), sHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float sCover = 0.0;
+` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  float sUp = normalize(vSN).y, sN = sNoise(vSP * 5.0) * 0.6 + sNoise(vSP * 17.0) * 0.4;
+  sCover = clamp((smoothstep(0.5, 0.9, sUp) - 0.25 - (sN - 0.5) * 0.5) * 3.0, 0.0, 1.0) * step(0.55, vSP.y);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.98) * (0.92 + 0.08 * sN), sCover);`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.95, sCover);");
+  };
+  m.customProgramCacheKey = () => "snowyCar" + ("LK_LOW" in m.defines ? "Low" : "");
+  return m;
+}
 // both parts of a lightCar() as one, the painted one in colour `col`
 function mergeTinted(paint, col, rest) {
   const g = mergeGeo([[paint, col], rest]), k = g.attributes.color, c = rest.attributes.color; k.array.set(c.array, k.array.length - c.array.length); paint.dispose(); rest.dispose();
