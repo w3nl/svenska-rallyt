@@ -88,6 +88,12 @@ function tripCar(who, town, car, me) {
   return `<div class="tripCar${me ? " me" : ""}"><span>${esc(who)} · ${esc(FEUD_TOWNS[town])}</span><b lang="sv">${esc(car.name)}</b> <i>${car.year}</i>${animal}` +
     `<em>${car.kmh} km/h · ${num(car.t100)} ${esc(t("tripTo100"))}</em></div>`;
 }
+// how far this stage is: from start to finish, or its laps (a long lap twice, as raceLaps() in main.js) and all of them
+function tripLen(key) {
+  const m = typeof roadLen === "function" ? roadLen(key) : 0; if (!m) return "";
+  const laps = LEVELS[key].stage ? 1 : m > CUP_LONG ? 2 : LAPS, km = (x) => num(x / 1000, 1);
+  return " · " + (laps > 1 ? t("tripLaps", { n: laps, km: km(m * laps) }) : t("tripKm", { km: km(m) }));
+}
 // the two cars of this stage side by side on its road, Göteborg's on the left (icons/rally/, made by tools/scenes.js)
 const tripPic = (key) => "icons/rally/" + key + ".webp";
 function tripCard(run) {
@@ -95,7 +101,7 @@ function tripCard(run) {
   const me = tripCar(playerName() + " (" + t("you") + ")", run.town, l.mine, true), him = tripCar(DUEL[other].name, other, l.his, false);
   const pair = run.town === "goteborg" ? me + him : him + me;
   return `<div id="tripCard">${tripMap(run)}<div class="tripText">` +
-    `<small class="tripStage">${esc(t("cupStage", { k: k + 1, n: run.stages.length }))}</small><h2>${esc(L.name)}</h2>` +
+    `<small class="tripStage">${esc(t("cupStage", { k: k + 1, n: run.stages.length }))}${tripLen(key)}</small><h2>${esc(L.name)}</h2>` +
     `<p class="tripWhere">${esc(l.where)}</p>` +
     `<figure class="tripCars"><img src="${tripPic(key)}" alt="${esc(l.mine.name + ", " + l.his.name)}" onerror="this.hidden=true"><figcaption>${pair}</figcaption></figure>` +
     `<p class="tripTale">${esc(duelText(run))}</p></div></div>` +

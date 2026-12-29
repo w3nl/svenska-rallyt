@@ -381,6 +381,8 @@ const STR = {
   tripAnimal: { nl: "Zweeds voor {animal}", en: "Swedish for {animal}", sv: "{animal}" },
   tripTo100: { nl: "s tot 100", en: "s to 100", sv: "s till 100" },
   tripMap: { nl: "Kaart van Zweden met de etappes van de rally", en: "Map of Sweden with the stages of the rally", sv: "Karta över Sverige med rallyts sträckor" },
+  tripKm: { nl: "{km}\u00a0km", en: "{km}\u00a0km", sv: "{km}\u00a0km" },
+  tripLaps: { nl: "{n} ronden · {km}\u00a0km", en: "{n} laps · {km}\u00a0km", sv: "{n} varv · {km}\u00a0km" },
   tripGo: { nl: "🏁 Rijden!", en: "🏁 Drive!", sv: "🏁 Kör!" },
   cupPick: { nl: "Meedoen", en: "Enter", sv: "Delta" },
   cupBest: { nl: "Beste plek: {n}", en: "Best place: {n}", sv: "Bästa plats: {n}" },

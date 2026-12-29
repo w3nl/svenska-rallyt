@@ -374,6 +374,7 @@ test("the journey of the neighbours' rally: before each stage a map of Sweden, w
   await page.locator("#cupGo").click();
   // the first stage: where it starts and who drives what, nothing drawn yet
   await expect(page.locator("#tripCard h2")).toHaveText("Småland");
+  await expect(page.locator(".tripStage")).toHaveText(/^stage 1 of 12 · 3 laps · \d+\.\d\u00a0km$/); // how far it is (a short lap: three times)
   await expect(page.locator(".tripWhere")).toHaveText("This is where the rally starts.");
   await expect(page.locator("#tripMap circle.next")).toHaveCount(1);
   await expect(page.locator("#tripMap circle.stop")).toHaveCount(11);
@@ -397,6 +398,7 @@ test("the journey of the neighbours' rally: before each stage a map of Sweden, w
   await expect(page.locator("#tripMap .leg")).toHaveCount(1);
   await expect(page.locator("#tripMap circle.past")).toHaveCount(2);
   await expect(page.locator(".tripCar.me b")).toHaveText("Räv");
+  expect(await page.evaluate(() => [$("cupStages") === null, document.querySelector(".tripStage").textContent.includes(num(roadLen("gotakanal") * (roadLen("gotakanal") > CUP_LONG ? 2 : 3) / 1000, 1))])).toEqual([true, true]);
   // in Dutch and Swedish too
   for (const [lang, word] of [["nl", "Van Göteborg gaat het"], ["sv", "Från Göteborg bär det av"]]) {
     await page.evaluate((l) => { setLang(l); refreshCup("tripGo"); }, lang);
