@@ -359,3 +359,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   you see it change.
 - **When it is too slow, take away what nobody misses first.** Fewer pixels help every device at once, but a blurred picture is what players
   notice most; trees in full at 40 metres they do not.
+- **A test never waits for the game's own frame.** On CI a frame drawn in software can take longer than any short wait, so a
+  test that sets something and waits 200 ms for `tick()` to act on it fails now and then (the music test did). Call the step
+  itself (`musicStep(mode)`, `render()`, `run(n)`) and check right after; wait only for what runs on its own clock.
