@@ -368,7 +368,7 @@ test("the journey of the neighbours' rally: before each stage a map of Sweden, w
   test.setTimeout(120_000);
   await seed(page);
   expect(await page.evaluate(() => TOUR.filter((k) => !PLACES[k]))).toEqual([]); // every level lies somewhere in Sweden
-  await page.evaluate(() => { window.said = []; SETTINGS.narrator = true; coSpeak = (text) => { said.push(text); return true; }; });
+  await page.evaluate(() => { window.said = []; SETTINGS.narrator = true; window.realSpeak = coSpeak; coSpeak = (text) => { said.push(text); return true; }; });
   await page.locator("#cupBtn").click();
   await page.locator('[data-town="goteborg"]').click();
   await page.locator("#cupGo").click();
@@ -385,6 +385,12 @@ test("the journey of the neighbours' rally: before each stage a map of Sweden, w
   await expect(page.locator(".tripCar:not(.me)")).toContainText("Swedish for frog");
   expect(await page.evaluate(() => said[0].slice(0, 2))).toEqual(["Stage 1 of 12: Småland. This is where the rally starts.", "Now it is Göteborg's Igelkott against Trollhättan's Groda."]);
   expect(await page.evaluate(() => $("cupPanel").scrollWidth <= $("cupPanel").clientWidth)).toBe(true);
+  // and really says it, in the game's own voice, while the card is there (the co-driver hushes everything else outside a race)
+  await page.keyboard.press("Shift"); // sound may start after a key
+  await page.waitForFunction(() => voiceBook && AC);
+  await page.evaluate(() => { coSpeak = window.realSpeak; SETTINGS.volume = 1; tripSay(cupRead().run); });
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => [!!coTalk, !!(coTalk && coTalk.own && coTalk.own.length)])).toEqual([true, true]);
   // Esc (or Back) goes back to the overview, and hushes the narrator
   await page.evaluate(() => { window.hushed = 0; const h = coHush; coHush = () => { hushed++; h(); }; });
   await page.keyboard.press("Escape");

@@ -269,10 +269,12 @@ if (DEVICE_SPEAKS && !CO_APP) {
   addEventListener("pointerdown", wake, true); addEventListener("keydown", wake, true);
 }
 
+// the narrator of the neighbours' journey (trip.js) talks with the same voice, before a stage
+const tripTalks = () => mode === "cup" && typeof cupTrip !== "undefined" && cupTrip;
 // from render(): what to show and say now
 function drawCodriver() {
   const on = mode === "race" && !st.finished && coMode() !== "off" && coRoad && coRoad.n === M;
-  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (mode !== "settings" && mode !== "intro") coHush(); return; } // (the intro's narrator talks with the same voice)
+  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (mode !== "settings" && mode !== "intro" && !tripTalks()) coHush(); return; } // (the intro's narrator talks with the same voice)
   const done = coDone(), list = coAhead(done, Math.max(0, st.vf || 0)); coShow(list);
   if (coMode() === "voice" && st.running) coTell(list, done);
 }
