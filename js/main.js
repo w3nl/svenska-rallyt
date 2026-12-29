@@ -295,8 +295,8 @@ function menuPlace(force) {
 }
 $("lPrev").onclick = () => stepLevel(-1);
 $("lNext").onclick = () => stepLevel(1);
-$("prev").onclick = () => setCar(carI - 1);
-$("next").onclick = () => setCar(carI + 1);
+$("prev").onclick = () => { setCar(carI - 1); revShow(); };
+$("next").onclick = () => { setCar(carI + 1); revShow(); };
 // the first Start on your own plays the intro first (intro.js; an older cached intro.js may be missing)
 let starting = false;
 async function goRace() {
@@ -1137,6 +1137,21 @@ function driveTrain(dt) {
   st.load = st.shiftT > 0 ? 0 : gas; // what the engine is asked for: the sound's voice under load
 }
 
+// Picking a car in the menu or the garage lets you hear it: a short blip of the throttle, then once up to most of the
+// red line and let go (revShow() from the ◀ ▶ buttons, revBlip() in render()). Over REV_LEN seconds, at REV_LEVEL.
+const REV_LEN = 1.8, REV_LEVEL = 0.8;
+let revAt = -1, revRpm = 0, revT = 0;
+function revShow() { revAt = performance.now() / 1000; revRpm = 0; }
+function revBlip(e) {
+  const now = performance.now() / 1000, s = now - revAt, dt = Math.min(0.1, Math.max(0, now - revT)); revT = now;
+  if (revAt < 0 || s > REV_LEN) return null;
+  const gas = s < 0.12 ? 1 : s < 0.4 ? 0 : s < 0.95 ? 1 : 0; // blip, let go, a long pull, let go
+  const target = e.idle + gas * ((s < 0.4 ? 0.45 : 0.78) * e.red - e.idle);
+  if (!revRpm) revRpm = e.idle;
+  revRpm += (target - revRpm) * Math.min(1, dt * (gas ? 5 : 3)); // the revs rise quicker than they fall
+  return { rpm: revRpm, load: gas };
+}
+
 // what the tyres roll over, for their sound: st.surf (0 road, 1 verge, 2 terrain, 3 ice) and the level's road. A winter
 // road is packed snow; a summer verge and the land beside it are gravel and grit.
 function tyreSurface(surf) {
@@ -1407,7 +1422,11 @@ function render(alpha, real) {
   }
   drawMap(cx, cz, w);
   if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
-  else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
+  else if (typeof engineVoice === "function") {
+    const blip = (mode === "menu" || mode === "garage") && revBlip(eng); // a car just picked revs once
+    if (blip) engineVoice(eng, blip.rpm, blip.load, REV_LEVEL, 0);
+    else engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
+  }
   nearEngines(mode === "race" || mode === "watch", w && w.p); // the cars beside you (rivals.js)
   // the tyres on what they roll over (tyreVoice() in audio.js, new in this release: an older cached audio.js has none)
   if (typeof tyreVoice === "function") {

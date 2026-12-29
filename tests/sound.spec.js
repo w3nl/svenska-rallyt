@@ -121,6 +121,30 @@ gameTest("a turbo as it left the factory is quiet, a performance or tuned one lo
   expect(r.heard).toEqual([r.stock]); // the gear change knows how loud this turbo is
 });
 
+gameTest("picking a car in the menu revs its engine once, then it idles again", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    unlockAudio();
+    const heard = []; const real = engineVoice;
+    window.engineVoice = (e, rpm, load, level, gear) => { heard.push([rpm, load, level, gear]); return real(e, rpm, load, level, gear); };
+    const before = revBlip(engineOf(C));
+    $("next").click();
+    await new Promise((ok) => setTimeout(ok, 900));
+    const mid = heard.slice(-20);
+    await new Promise((ok) => setTimeout(ok, (REV_LEN + 0.3) * 1000));
+    const after = heard[heard.length - 1];
+    window.engineVoice = real;
+    const e = engineOf(C);
+    return { before, top: Math.max(...mid.map((h) => h[0])), level: mid[mid.length - 1][2], gears: mid.map((h) => h[3]), after, idle: e.idle, red: e.red };
+  });
+  expect(r.before).toBeNull(); // nothing before a pick
+  expect(r.top).toBeGreaterThan(r.idle + 0.3 * (r.red - r.idle)); // it revs well up
+  expect(r.top).toBeLessThan(r.red); // but not into the limiter
+  expect(r.level).toBeGreaterThan(0.45); // louder than idling in the menu
+  expect(r.gears.every((g) => g === 0)).toBe(true); // no gear changes heard
+  expect(r.after[2]).toBeCloseTo(0.45, 2); // then idling again
+  expect(r.after[0]).toBeLessThan(r.idle * 1.2);
+});
+
 gameTest("background music: a polska in the menu, a race tune only with Always, nothing when off", async ({ page }) => {
   const r = await page.evaluate(async () => {
     unlockAudio(); await AC.resume();

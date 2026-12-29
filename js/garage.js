@@ -198,8 +198,8 @@ function buildGarage() {
   const wire = (data, fn) => $("garagePanel").querySelectorAll(`[data-${data}]`).forEach((b) => (b.onclick = () => { fn(b.dataset[data]); refreshGarage(data, b.dataset[data]); }));
   wire("tab", (g) => { garageTab = g; }); wire("buy", buyPart); wire("toggle", togglePart); wire("paint", (i) => paintCar(+i));
   if (garageTab === "look") $("plate").onchange = (e) => { setPlate(e.target.value); e.target.value = ownPlate; };
-  $("gPrev").onclick = () => { setCar(carI - 1); refreshGarage("", "gPrev"); };
-  $("gNext").onclick = () => { setCar(carI + 1); refreshGarage("", "gNext"); };
+  $("gPrev").onclick = () => { setCar(carI - 1); revShow(); refreshGarage("", "gPrev"); };
+  $("gNext").onclick = () => { setCar(carI + 1); revShow(); refreshGarage("", "gNext"); };
 }
 // draw it again and keep the focus on the same thing: after the last step a part's Buy may be a switch, or gone
 function refreshGarage(data, v) {
