@@ -1,4 +1,4 @@
-• New: the co-driver and the narrator have a voice of their own, so they talk on every phone, also offline and without a voice installed
-• Turbos sound truer: quiet from the factory, loud on performance cars or after tuning, the V6 turbo deeper. Pick a car and hear it rev
-• New: Swedish folk music, made by the game itself: a polska in the menu, folk rock in the race
+• New: the co-driver and the narrator talk with voices of their own, on every phone and offline. Pick the one you like in the settings
+• New: the intro and the ending play as smooth films, without waiting between the tracks
+• Turbos sound truer: quiet from the factory, loud on performance cars or after tuning
 • New: your own tracks and cars! Let an AI make one as a file, open it in the game and send it to a friend

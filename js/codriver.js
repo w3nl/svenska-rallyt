@@ -116,8 +116,10 @@ function coShow(list) {
 
 // ---------- the voice ----------
 // The game's own voice first: every line the co-driver and the narrator can say, recorded once in all three languages
-// with Piper (tools/voice.js) into one file per language and kind (vendor/voice/co-nl.mp3, story-nl.mp3 …, where each
-// line starts and how long it lasts in vendor/voice/voice.json, by voiceId(), a hash of its text). It plays through Web
+// with Piper (tools/voice.js) in a few voices per language, into one file per language, voice and kind
+// (vendor/voice/co-nl-pim.mp3, story-nl-pim.mp3 …; where each line starts and how long it lasts in
+// vendor/voice/voice.json, by voiceId(), a hash of its text). Which voice talks is the player's pick per language
+// (SETTINGS.speaker, voicePick()). It plays through Web
 // Audio, so it talks in every browser and in both apps, also where the device has no voice of its own: Firefox on Linux,
 // an Android phone without a Swedish voice, the Linux app in its snap or Flatpak. The device's own voice (the browser's
 // speech, or Android's in the app) is for what was not recorded (a text that changed since) and for who picks it
@@ -125,7 +127,7 @@ function coShow(list) {
 const VOICE_DIR = "vendor/voice/", VOICE_GAP = 0.12; // seconds between the parts said in one breath
 const VOICES = ["game", "device"];
 let voiceBook = null, voiceAsked = false; // voice.json, once it is in
-const voiceSound = {};                    // "co-nl" → its AudioBuffer, or the promise of it
+const voiceSound = {};                    // "co-nl-pim" → its AudioBuffer, or the promise of it
 // a line's name in voice.json: FNV-1a of its text, in base 36 (a text that changes gets a new name, so no old words)
 function voiceId(text) {
   let h = 0x811c9dc5; const s = String(text).trim();
@@ -151,16 +153,22 @@ function voiceLoad() {
   fetch(VOICE_DIR + "voice.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j === "object") voiceBook = j; }).catch(() => {});
 }
 voiceLoad();
-// where a text is in the recordings of this language: { kind, at, len }, or null
+// the game's voices of this language, [{ id, name }], and the one picked (the first unless the player chose another)
+const voiceNames = () => (voiceBook && voiceBook.voices && Array.isArray(voiceBook.voices[LANG]) ? voiceBook.voices[LANG] : []);
+function voicePick() {
+  const all = voiceNames(), want = SETTINGS.speaker && SETTINGS.speaker[LANG];
+  return (all.find((v) => v.id === want) || all[0] || {}).id || null;
+}
+// where a text is in the recordings of this language and voice: { kind, at, len }, or null
 function voiceFind(text) {
-  const book = voiceBook && voiceBook[LANG], id = voiceId(text);
+  const who = voicePick(), book = who && voiceBook[LANG] && voiceBook[LANG][who], id = voiceId(text);
   if (!book) return null;
   for (const kind of ["co", "story"]) { const p = book[kind] && book[kind][id]; if (Array.isArray(p) && p[1] > 0) return { kind, at: p[0], len: p[1] }; }
   return null;
 }
 // the recording of one kind in this language, decoded once (and fetched early by voiceReady(), so the first words come in time)
 function voiceBuffer(kind) {
-  const name = kind + "-" + LANG;
+  const name = kind + "-" + LANG + "-" + voicePick();
   if (voiceSound[name]) return Promise.resolve(voiceSound[name]);
   if (!AC) return Promise.reject(new Error("no sound yet"));
   return (voiceSound[name] = fetch(VOICE_DIR + name + ".mp3").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
@@ -169,7 +177,7 @@ function voiceBuffer(kind) {
 }
 function voiceReady(kind) { if (voiceOwn() && AC) voiceBuffer(kind).catch(() => {}); }
 // whether the game's own voice is the one to use (it needs Web Audio and the recordings of this language)
-const voiceOwn = () => SETTINGS.voice !== "device" && !!(voiceBook && voiceBook[LANG]) && typeof (window.AudioContext || window.webkitAudioContext) === "function";
+const voiceOwn = () => SETTINGS.voice !== "device" && !!voicePick() && typeof (window.AudioContext || window.webkitAudioContext) === "function";
 // say these parts with the game's voice, one after the other; false when one of them was not recorded
 function voiceSay(parts, u) {
   const found = parts.map(voiceFind);
@@ -194,6 +202,7 @@ const DEVICE_SPEAKS = !!CO_APP || typeof speechSynthesis !== "undefined" && type
 const CAN_SPEAK = DEVICE_SPEAKS || typeof (window.AudioContext || window.webkitAudioContext) === "function";
 if (!CODRIVER.includes(SETTINGS.codriver)) SETTINGS.codriver = "voice";
 if (!VOICES.includes(SETTINGS.voice)) SETTINGS.voice = "game";
+if (!SETTINGS.speaker || typeof SETTINGS.speaker !== "object") SETTINGS.speaker = {};
 function coMode() { return SETTINGS.codriver === "voice" && !CAN_SPEAK ? "arrow" : SETTINGS.codriver; }
 
 // A voice of the device that speaks the game's language, on the device itself if there is one; null when there is

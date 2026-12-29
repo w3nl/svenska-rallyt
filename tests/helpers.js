@@ -8,7 +8,9 @@ const { expect } = require("@playwright/test");
  * the computer's speed; set input.gas, input.steer and so on in fn. The animals that cross the road stay in the forest
  * unless wildlife is true.
  */
-async function seed(page, { lang = "en", settings = null, wildlife = false } = {}) {
+async function seed(page, { lang = "en", settings = null, wildlife = false, films = false } = {}) {
+  // the intro and outro are made live in the game, as the tests expect, unless a test wants the recorded films (filmVideo())
+  if (!films && !page.filmsOff) { page.filmsOff = true; await page.route("**/vendor/film/films.json", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"fps":30,"films":{}}' })); }
   if (!page.errors) {
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));

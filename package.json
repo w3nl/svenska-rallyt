@@ -22,6 +22,7 @@
     "vendor:trystero": "node tools/vendor-trystero.js",
     "maps": "node tools/maps.js",
     "voice": "node tools/voice.js",
+    "film": "node tools/film.js",
     "levels": "node tools/levels.js",
     "own": "node tools/own.js",
     "examples": "node tools/examples.js",

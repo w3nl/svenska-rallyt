@@ -6,20 +6,31 @@ one after the other with a pause between them in one file (vendor/voice/co-nl.mp
 each line starts and how long it lasts to vendor/voice/voice.json, by voiceId(): the same hash of the text as the game.
 
 Needs: pip install piper-tts numpy, and ffmpeg. The voices are downloaded from Hugging Face (rhasspy/piper-voices) into
-tools/.voices/ (not in git); which one per language is VOICES below, with its licence in vendor/voice/README.md.
+tools/.voices/ (not in git); which ones per language are VOICES below, with its licence in vendor/voice/README.md.
 """
-import json, os, subprocess, sys, urllib.request, wave
+import json, os, subprocess, sys, time, urllib.error, urllib.request, wave
 import numpy as np
 from piper import PiperVoice, SynthesisConfig
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "tools", ".voices")
 HF = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/"
-# per language: the voice (its path on Hugging Face), the speaker, and how fast: the co-driver quick, the narrator calm
+# per language the voices to pick from in the settings, the first the default: `id` (in the file names and the
+# settings), `name` (shown), and the voice's path on Hugging Face; licences in vendor/voice/README.md
 VOICES = {
-    "nl": {"voice": "nl/nl_NL/pim/medium/nl_NL-pim-medium", "speaker": None},
-    "en": {"voice": "en/en_GB/cori/high/en_GB-cori-high", "speaker": None},
-    "sv": {"voice": "sv/sv_SE/nst/medium/sv_SE-nst-medium", "speaker": None},
+    "nl": [
+        {"id": "pim", "name": "Pim", "voice": "nl/nl_NL/pim/medium/nl_NL-pim-medium"},
+        {"id": "ronnie", "name": "Ronnie", "voice": "nl/nl_NL/ronnie/medium/nl_NL-ronnie-medium"},
+        {"id": "nathalie", "name": "Nathalie", "voice": "nl/nl_BE/nathalie/medium/nl_BE-nathalie-medium"},
+    ],
+    "en": [
+        {"id": "cori", "name": "Cori", "voice": "en/en_GB/cori/high/en_GB-cori-high"},
+        {"id": "alba", "name": "Alba", "voice": "en/en_GB/alba/medium/en_GB-alba-medium"},
+        {"id": "north", "name": "Northern", "voice": "en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium"},
+    ],
+    "sv": [
+        {"id": "nst", "name": "NST", "voice": "sv/sv_SE/nst/medium/sv_SE-nst-medium"},
+    ],
 }
 SPEED = {"co": 1.2, "story": 1.0}
 GAP = 0.35  # seconds of silence between two lines in a file: room for the MP3 coder's few milliseconds either way
@@ -46,7 +57,14 @@ def model(name):
     for ext in (".onnx", ".onnx.json"):
         if not os.path.exists(local + ext):
             print("downloading", name + ext, file=sys.stderr)
-            urllib.request.urlretrieve(HF + name + ext, local + ext + ".part")
+            for n in range(6):  # Hugging Face asks to wait now and then (429)
+                try:
+                    urllib.request.urlretrieve(HF + name + ext, local + ext + ".part")
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code != 429 or n == 5:
+                        raise
+                    time.sleep(20 * (n + 1))
             os.replace(local + ext + ".part", local + ext)
     return PiperVoice.load(local + ".onnx")
 
@@ -68,28 +86,35 @@ def speak(v, text, speed, speaker):
 def main(lines_file, out_dir):
     lines = json.load(open(lines_file, encoding="utf-8"))
     book = {"rate": RATE, "voices": {}}
+    made = set()
     for lang, kinds in lines.items():
-        cfg = VOICES[lang]
-        v = model(cfg["voice"])
-        book["voices"][lang] = os.path.basename(cfg["voice"])
+        book["voices"][lang] = [{"id": c["id"], "name": c["name"]} for c in VOICES[lang]]
         book[lang] = {}
-        for kind, texts in kinds.items():
-            gap = np.zeros(int(GAP * RATE), np.float32)
-            parts, at, where = [gap], GAP, {}
-            for text in texts:
-                a = speak(v, text, SPEED[kind], cfg["speaker"])
-                where[voice_id(text)] = [round(at, 3), round(len(a) / RATE, 3)]
-                parts += [a, gap]
-                at += len(a) / RATE + GAP
-            pcm = (np.clip(np.concatenate(parts), -1, 1) * 32767).astype("<i2")
-            tmp = os.path.join(out_dir, f"{kind}-{lang}.wav")
-            with wave.open(tmp, "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(pcm.tobytes())
-            mp3 = os.path.join(out_dir, f"{kind}-{lang}.mp3")
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-ac", "1", "-c:a", "libmp3lame", "-b:a", "40k", mp3], check=True)
-            os.remove(tmp)
-            book[lang][kind] = where
-            print(f"{mp3}: {len(texts)} lines, {at:.0f} s", file=sys.stderr)
+        for cfg in VOICES[lang]:
+            v = model(cfg["voice"])
+            book[lang][cfg["id"]] = {}
+            for kind, texts in kinds.items():
+                gap = np.zeros(int(GAP * RATE), np.float32)
+                parts, at, where = [gap], GAP, {}
+                for text in texts:
+                    a = speak(v, text, SPEED[kind], cfg.get("speaker"))
+                    where[voice_id(text)] = [round(at, 3), round(len(a) / RATE, 3)]
+                    parts += [a, gap]
+                    at += len(a) / RATE + GAP
+                pcm = (np.clip(np.concatenate(parts), -1, 1) * 32767).astype("<i2")
+                name = f"{kind}-{lang}-{cfg['id']}"
+                tmp = os.path.join(out_dir, name + ".wav")
+                with wave.open(tmp, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(pcm.tobytes())
+                mp3 = os.path.join(out_dir, name + ".mp3")
+                made.add(name + ".mp3")
+                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-ac", "1", "-c:a", "libmp3lame", "-b:a", "40k", mp3], check=True)
+                os.remove(tmp)
+                book[lang][cfg["id"]][kind] = where
+                print(f"{mp3}: {len(texts)} lines, {at:.0f} s", file=sys.stderr)
+    for f in os.listdir(out_dir):  # the files of voices that are no longer there
+        if f.endswith(".mp3") and f not in made:
+            os.remove(os.path.join(out_dir, f))
     with open(os.path.join(out_dir, "voice.json"), "w", encoding="utf-8") as f:
         json.dump(book, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")

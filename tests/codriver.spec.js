@@ -7,7 +7,7 @@ test.afterEach(async ({ page }) => { noErrors(page); });
 // a stand-in for the browser's speech: said holds every sentence, and it goes on talking until finish() (or cancel())
 // (these tests are about the device's voice: the game's own recordings are left out)
 const fakeSpeech = (langs) => {
-  const f = window.fetch; window.fetch = (u, ...a) => (String(u).includes("vendor/voice/") ? Promise.resolve(new Response("", { status: 404 })) : f(u, ...a));
+  const f = window.realFetch = window.fetch; window.fetch = (u, ...a) => (String(u).includes("vendor/voice/") ? Promise.resolve(new Response("", { status: 404 })) : f(u, ...a));
   const V = { said: [], now: null, cancelled: 0 }; window.voiceBox = V;
   V.finish = () => { const u = V.now; V.now = null; if (u && u.onend) u.onend(); };
   window.SpeechSynthesisUtterance = function (text) { this.text = text; };
@@ -206,17 +206,28 @@ const ownVoice = () => {
   const loudness = (b, at, len) => { const d = b.getChannelData(0), r = b.sampleRate, rms = (a, z) => { let s = 0, n = 0; for (let i = Math.floor(a * r); i < Math.min(d.length, z * r); i++) { s += d[i] * d[i]; n++; } return Math.sqrt(s / Math.max(1, n)); }; return [rms(at, at + len), rms(at + len + 0.06, at + len + 0.25)]; };
 };
 
-test("every line the co-driver and the narrator can say is recorded in every language, with sound where voice.json says", async ({ page, request }) => {
+test("every line the co-driver and the narrator can say is recorded in every language and voice, each file there and in the offline list", async ({ page, request }) => {
   await seed(page);
   const r = await page.evaluate(async () => {
-    const book = await (await fetch("vendor/voice/voice.json")).json(), out = { missing: [], odd: [] };
-    for (const l of Object.keys(LANGS)) { LANG = l; const lines = voiceLines(); for (const kind of ["co", "story"]) for (const text of lines[kind]) if (!(book[l] && book[l][kind] && book[l][kind][voiceId(text)])) out.missing.push(l + " " + kind + ": " + text); }
+    const book = await (await fetch("vendor/voice/voice.json")).json(), out = { missing: [], files: [] };
+    for (const l of Object.keys(LANGS)) {
+      LANG = l; const lines = voiceLines(), who = book.voices[l] || [];
+      if (!who.length) out.missing.push(l + ": no voice");
+      for (const v of who) for (const kind of ["co", "story"]) {
+        out.files.push(`${kind}-${l}-${v.id}`);
+        for (const text of lines[kind]) if (!(book[l] && book[l][v.id] && book[l][v.id][kind] && book[l][v.id][kind][voiceId(text)])) out.missing.push(`${l} ${v.id} ${kind}: ${text}`);
+      }
+    }
     LANG = "en"; out.co = voiceLines().co.length; out.story = voiceLines().story.length;
     return out;
   });
   expect(r.missing).toEqual([]);
   expect(r.co).toBeGreaterThan(30); expect(r.story).toBeGreaterThan(15);
-  for (const f of ["co-nl", "co-en", "co-sv", "story-nl", "story-en", "story-sv"]) expect((await request.get(`/vendor/voice/${f}.mp3`)).status(), f).toBe(200);
+  const core = require("fs").readFileSync(require("path").join(__dirname, "..", "sw.js"), "utf8");
+  for (const f of r.files) {
+    expect((await request.get(`/vendor/voice/${f}.mp3`)).status(), f).toBe(200);
+    expect(core, f).toContain(`"vendor/voice/${f}.mp3"`);
+  }
 });
 
 test("without a voice on the device the co-driver and the narrator talk with the game's own voice, through Web Audio", async ({ page }) => {
@@ -243,11 +254,27 @@ test("without a voice on the device the co-driver and the narrator talk with the
   expect(loud).toBeGreaterThan(0.03); expect(after).toBeLessThan(0.01); // the words, and silence right after them
 });
 
-test("with a voice on the device you pick which one talks, and the game's is the first choice", async ({ page }) => {
-  await page.addInitScript(fakeSpeech, ["en-GB"]);
-  await seed(page);
+test("you pick who talks: one of the game's voices in your language (each its own recording, kept per language) or the device's", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["en-GB", "nl-NL"]);
+  await page.addInitScript(() => { window.fetch = window.realFetch; }); // (with the game's own recordings this time)
+  await page.addInitScript(ownVoice);
+  await seed(page, { lang: "nl" });
+  await page.keyboard.press("Shift");
+  await page.waitForFunction(() => voiceBook && AC);
+  const names = await page.evaluate(() => voiceNames().map((v) => v.id));
+  expect(names.length).toBeGreaterThan(1);
   await page.locator("#settingsBtn").click();
-  await expect(page.locator('#setVoice [data-vo="game"]')).toHaveClass(/on/);
+  await expect(page.locator(`#setVoice [data-vo="${names[0]}"]`)).toHaveClass(/on/);
+  await expect(page.locator('#setVoice [data-vo="device"]')).toHaveCount(1);
+  await page.locator(`#setVoice [data-vo="${names[1]}"]`).click();
+  await expect(page.locator(`#setVoice [data-vo="${names[1]}"]`)).toHaveClass(/on/);
+  await page.waitForFunction(() => played.length > 0);
+  const r = await page.evaluate(() => ({ kept: JSON.parse(localStorage["rallyt-settings"]).speaker, pick: voicePick(), loaded: Object.keys(voiceSound), device: voiceBox.said.length }));
+  expect(r.kept).toEqual({ nl: names[1] }); expect(r.pick).toBe(names[1]); expect(r.device).toBe(0);
+  expect(r.loaded).toContain("co-nl-" + names[1]);
+  await page.evaluate(() => setLang("en")); // another language: its own first voice
+  expect(await page.evaluate(() => voicePick() === voiceNames()[0].id)).toBe(true);
+  await page.evaluate(() => { setLang("nl"); refreshSettings(); });
   await page.locator('#setVoice [data-vo="device"]').click();
-  expect(await page.evaluate(() => [JSON.parse(localStorage["rallyt-settings"]).voice, voiceBox.said.map((s) => s.text)])).toEqual(["device", ["left 3"]]);
+  expect(await page.evaluate(() => [JSON.parse(localStorage["rallyt-settings"]).voice, voiceBox.said.map((s) => s.text)])).toEqual(["device", ["links 3"]]);
 });

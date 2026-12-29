@@ -306,6 +306,7 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #introTitle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; text-shadow: 0 4px 24px #000a; }
 #introTitle h1 { margin: 0; font-size: clamp(44px, 9vw, 120px); font-weight: 800; color: #fff; letter-spacing: 1px; border-bottom: 8px solid var(--yellow); line-height: 1.05; }
 #introTitle p { margin: 0; font-size: clamp(16px, 2.4vw, 30px); font-weight: 500; color: var(--yellow); max-width: 80vw; }
+#introVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; } /* the recorded film (filmVideo() in intro.js) */
 #introPic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; } /* stands still: it is the first picture of the film under it */
 #introFade { position: absolute; inset: 0; background: #000; opacity: 1; }
 #introSkip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0008; color: #fff; font: 700 14px Rubik, sans-serif; padding: 9px 16px; z-index: 1; }

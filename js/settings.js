@@ -128,6 +128,14 @@ function saveSettings() { try { localStorage.setItem("rallyt-settings", JSON.str
 // ---------- the settings screen ----------
 let settingsFrom = "choose";
 
+// Who talks (codriver.js): one of the game's voices in this language, or the device's own; shown when there is a choice
+function voiceRow() {
+  if (typeof voiceNames !== "function") return "";
+  const all = voiceNames().map((v) => [v.id, v.name]).concat(DEVICE_SPEAKS ? [["device", t("voice_device")]] : []);
+  if (all.length < 2) return "";
+  const on = SETTINGS.voice === "device" && DEVICE_SPEAKS ? "device" : voicePick();
+  return `<div class="setrow stack"><span>${t("voiceWho")}</span><div class="seg3" id="setVoice">${all.map(([k, name]) => `<button data-vo="${k}" class="${k === on ? "on" : ""}">${name}</button>`).join("")}</div></div><p class="help">${t("voiceHelp")}</p>`;
+}
 function buildSettings() {
   const on = (k) => (SETTINGS[k] ? t("on") : t("off"));
   const sw = (id, key, label) => `<div class="setrow"><span>${t(label)}</span><button id="${id}" role="switch" aria-checked="${!!SETTINGS[key]}" class="toggle">${on(key)}</button></div>`;
@@ -155,7 +163,7 @@ function buildSettings() {
     `<p class="help">${t("ghostHelp")}</p>` +
     (typeof CODRIVER === "undefined" ? "" : `<div class="setrow stack"><span>${t("codriver")}</span><div class="seg3" id="setCodriver">${seg("co", CODRIVER.filter((k) => k !== "voice" || CAN_SPEAK), coMode(), (k) => t("co_" + k))}</div></div>` +
     `<p class="help">${t("codriverHelp")}${coMode() === "voice" && coNoVoice() ? " <b>" + t("coNoVoice") + "</b>" : ""}</p>` +
-    (DEVICE_SPEAKS ? `<div class="setrow stack"><span>${t("voiceWho")}</span><div class="seg3" id="setVoice">${seg("vo", VOICES, SETTINGS.voice, (k) => t("voice_" + k))}</div></div><p class="help">${t("voiceHelp")}</p>` : "")) +
+    voiceRow()) +
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +
@@ -213,8 +221,10 @@ function buildSettings() {
   document.querySelectorAll("#setCodriver button").forEach((b) => (b.onclick = () => {
     SETTINGS.codriver = b.dataset.co; saveSettings(); coHush(); if (coMode() === "voice") coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("co:" + b.dataset.co); // so you hear at once how it sounds
   }));
-  document.querySelectorAll("#setVoice button").forEach((b) => (b.onclick = () => {
-    SETTINGS.voice = b.dataset.vo; saveSettings(); coHush(); if (CAN_SPEAK) coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("vo:" + b.dataset.vo);
+  document.querySelectorAll("#setVoice button").forEach((b) => (b.onclick = () => { // a voice of the game's, or the device's
+    const k = b.dataset.vo;
+    if (k === "device") SETTINGS.voice = "device"; else { SETTINGS.voice = "game"; SETTINGS.speaker = Object.assign({}, SETTINGS.speaker, { [LANG]: k }); }
+    saveSettings(); coHush(); if (CAN_SPEAK) coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("vo:" + k); // so you hear at once how it sounds
   }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;

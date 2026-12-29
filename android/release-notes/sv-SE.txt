@@ -1,4 +1,4 @@
-• Nytt: kartläsaren och berättaren har en egen röst, så de pratar på varje telefon, även offline och utan installerad röst
-• Turbon låter mer äkta: tyst från fabriken, hörs på sportbilar eller efter trimning, V6-turbon djupare. Välj en bil och hör den varva
-• Nytt: svensk folkmusik som spelet gör själv: en polska i menyn, folkrock i loppet
+• Nytt: kartläsaren och berättaren talar med egna röster, på varje telefon och offline. Välj din favorit i inställningarna
+• Nytt: introt och slutet spelas som jämna filmer, utan väntan mellan banorna
+• Turbon låter mer äkta: tyst från fabriken, hörs på sportbilar eller efter trimning
 • Nytt: egna banor och bilar! Låt en AI göra en som fil, öppna den i spelet och skicka den till en vän
