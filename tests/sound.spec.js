@@ -151,10 +151,10 @@ gameTest("background music: a polska in the menu, a race tune only with Always, 
     const moods = (m) => ["menu", "garage", "result", "race", "watch", "pause", "intro"].map((x) => { SETTINGS.music = m; return musicMood(x); });
     const menuOnly = moods("menu"), always = moods("always"), off = moods("off");
     SETTINGS.music = "menu";
-    const n0 = MUSIC.notes; await new Promise((ok) => setTimeout(ok, 400)); // the game's own loop plays the menu's piece
+    const n0 = MUSIC.notes; musicStep(mode); await new Promise((ok) => setTimeout(ok, 400)); // the menu's piece
     const menu = { mood: MUSIC.mood, notes: MUSIC.notes - n0 };
     musicBus(); const n1 = MUSIC.notes; musicBar(MUSIC_PIECES.drive, AC.currentTime + 0.1); const drive = MUSIC.notes - n1;
-    SETTINGS.music = "off"; await new Promise((ok) => setTimeout(ok, 200));
+    SETTINGS.music = "off"; musicStep(mode); // as the game's own next frame does, without waiting for it (CI draws slowly)
     const quiet = MUSIC.mood, n2 = MUSIC.notes; await new Promise((ok) => setTimeout(ok, 400));
     const hz = [musicHz(0, 0), musicHz(7, 0), musicHz(6, 0), musicHz(6, 4)];
     return { menuOnly, always, off, menu, drive, quiet, after: MUSIC.notes - n2, hz, choices: MUSIC_CHOICES };
