@@ -184,14 +184,19 @@ function pickLevels() { return Object.keys(LEVELS).filter((k) => menuMode() === 
 const ownMark = (o) => (o.own ? "📦 " + (o.by ? t("ownBy", { name: o.by }) + " · " : "") : "");
 // how far the race is: a stage's distance from start to finish, or the laps times a lap's length
 const ROAD_LEN = {}; // per level, the T.len buildWorld() found
-function lenLine(L) {
-  if (T && T.key === level) ROAD_LEN[level] = T.len;
-  if (!ROAD_LEN[level] && L.route) { // not built yet: as buildWorld() will find it
+// a lap's or a stage's metres on this level, from the world when it is built, else as buildWorld() will find them
+function roadLen(key) {
+  const L = LEVELS[key];
+  if (T && T.key === key) ROAD_LEN[key] = T.len;
+  if (!ROAD_LEN[key] && L && L.route) {
     const n = samplesOf(L), p = routePath(L.route, n, L.stage).pts; let d = 0;
     for (let i = L.stage ? 1 : 0; i < n; i++) { const q = p[(i || n) - 1]; d += Math.hypot(p[i].x - q.x, p[i].z - q.z); }
-    ROAD_LEN[level] = L.stage ? d - STAGE_RUNOUT : d;
+    ROAD_LEN[key] = L.stage ? d - STAGE_RUNOUT : d;
   }
-  const len = ROAD_LEN[level];
+  return ROAD_LEN[key] || 0;
+}
+function lenLine(L) {
+  const len = roadLen(level);
   if (!len) return "";
   const km = (x) => num(x / 1000, 1);
   return L.stage ? t("lenStage", { km: km(len) }) : t("lenLaps", { n: LAPS, km: km(len), tot: km(len * LAPS) });
@@ -402,7 +407,7 @@ $("helpBack").onclick = () => closeHelp();
 opt("garageBtn", (b) => (b.onclick = () => openGarage()));
 opt("garageBack", (b) => (b.onclick = () => closeGarage()));
 opt("cupBtn", (b) => (b.onclick = () => openCup()));
-opt("cupBack", (b) => (b.onclick = () => closeCup()));
+opt("cupBack", (b) => (b.onclick = () => (typeof cupTrip !== "undefined" && cupTrip ? closeTrip() : closeCup())));
 $("statsBtn").onclick = () => openStats();
 $("statsBack").onclick = () => closeStats();
 opt("ownBtn", (b) => (b.onclick = () => openOwn()));
@@ -796,7 +801,7 @@ function uiAction(a, from) {
   } else if (mode === "garage") {
     if (a === "back" || a === "pause") closeGarage(); else panelAction(a, from);
   } else if (mode === "cup") {
-    if (a === "back" || a === "pause") closeCup(); else panelAction(a, from);
+    if (a === "back" || a === "pause") { if (typeof cupTrip !== "undefined" && cupTrip) closeTrip(); else closeCup(); } else panelAction(a, from);
   } else if (mode === "pause") {
     if (a === "pause" || a === "back") resume(); else panelAction(a, from);
   } else if (mode === "result") {

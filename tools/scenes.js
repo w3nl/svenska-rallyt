@@ -6,7 +6,7 @@ const { chromium } = require("@playwright/test");
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "icons", "scenes"), PORT = 4196, JOBS = 3;
 // Every picture is drawn DRAW times as large as the page and made smaller again, so its edges are smooth, and is written
 // twice: <name>.webp in the size of the page and big/<name>.webp BIG times as large, for a big or sharp screen
-// (scenePic() in js/loading.js). The ones in docs/rally/ only in the size of the page.
+// (scenePic() in js/loading.js). The ones in icons/rally/ only in that size: the game shows them before each stage of the neighbours' rally (trip.js).
 const DRAW = 4.8, BIG = 2.4;
 // in the page: the picture as it is drawn now, `size` times as large as the page
 function photo(size, quality) {
@@ -58,10 +58,10 @@ const SHOTS = {
   arjeplog: { at: 0.27, cam: "chase", when: 0.5 } // the ice road over the lake (from the side over a jump the kicker was out of sight and the car seemed to float)
 };
 
-// docs/rally/<level>.webp (`npm run scenes -- rally [level …]` makes only these): the two cars of every stage of the
+// icons/rally/<level>.webp (`npm run scenes -- rally [level …]` makes only these): the two cars of every stage of the
 // neighbours' rally side by side on the road, noses to the camera. at, lead: the place, as in a shot (what it gives the
 // pack; ahead: metres further on), yaw: which way the camera looks (0 along the lap, 180 back, 90 to the left).
-const RALLY = path.join(ROOT, "docs", "rally"), STAGES = {
+const RALLY = path.join(ROOT, "icons", "rally"), STAGES = {
   smaland: { at: 0.31, yaw: 180 },
   goteborg: { at: 0.696, yaw: 180 },
   trollhattan: { at: 0.0, yaw: 90, ahead: 50 },

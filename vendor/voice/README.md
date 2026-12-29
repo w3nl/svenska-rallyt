@@ -2,7 +2,7 @@
 
 The co-driver's pace notes and the narrator's captions, spoken by [Piper](https://github.com/OHF-Voice/piper1-gpl)
 (GPL-3.0) and made by `npm run voice` (`tools/voice.js` and `tools/voice.py`): one file per language, voice and kind
-(`co-<lang>-<voice>.mp3`, `story-<lang>-<voice>.mp3`): the player picks the voice in the settings, and in `voice.json` where each line starts and how long it lasts, by a hash of
+(`co-<lang>-<voice>.mp3`, `story-<lang>-<voice>.mp3`, and `trip-<lang>-<voice>.mp3` for the journey of the neighbours' rally): the player picks the voice in the settings, and in `voice.json` where each line starts and how long it lasts, by a hash of
 its text (`voiceId()` in `js/codriver.js`).
 
 | Language | In the game | Piper voice | Data it was trained on | Licence |

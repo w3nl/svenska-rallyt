@@ -1,6 +1,7 @@
-• New: the co-driver and the narrator talk with voices of their own, on every phone and offline. Pick the one you like in the settings
-• New: the intro and the ending play as smooth films, without waiting between the tracks
-• New: your own tracks and cars! Let an AI make one as a file, open it in the game and send it to a friend
+• New in the Neighbours' Rally: before every stage a map of Sweden with the journey, both cars and the narrator
+• The co-driver and the narrator talk with voices of their own, also offline. Pick one in the settings
+• The intro and the ending play as smooth films
+• Your own tracks and cars! Let an AI make one and share it
 • Every car leans like the real model. New in the garage: sports suspension
 • In a room: finished? Watch the others drive
-• Laps now also show the km you have driven
+• Laps also show the km you have driven

@@ -32,7 +32,7 @@ VOICES = {
         {"id": "nst", "name": "NST", "voice": "sv/sv_SE/nst/medium/sv_SE-nst-medium"},
     ],
 }
-SPEED = {"co": 1.2, "story": 1.0}
+SPEED = {"co": 1.2, "story": 1.0, "trip": 1.0}
 GAP = 0.35  # seconds of silence between two lines in a file: room for the MP3 coder's few milliseconds either way
 RATE = 22050
 

@@ -134,7 +134,7 @@ function voiceId(text) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
 }
-// every line there is to say in the game's language: what the co-driver says, then the narrator's captions
+// every line there is to say in the game's language: what the co-driver says, the narrator's captions, and the journey
 function voiceLines() {
   const co = [t("co_into")], story = [];
   for (const dir of [1, -1]) for (let grade = 0; grade <= 6; grade++) for (const long of grade ? [false, true] : [false]) co.push(coText({ kind: "bend", dir, grade, long }));
@@ -144,8 +144,10 @@ function voiceLines() {
     if (typeof outroShots === "function") for (const won of towns) for (const you of towns) shots.push(...outroShots(won, you, { goteborg: "", trollhattan: "" }));
     for (const sh of shots) if (sh.cap) story.push(narrated(t(sh.cap, sh.vars)));
   }
+
   const one = (l) => [...new Set(l.map((s) => s.trim()).filter(Boolean))];
-  return { co: one(co), story: one(story) };
+  const trip = typeof tripVoice === "function" ? tripVoice() : []; // the journey of the neighbours' rally (trip.js): a file of its own
+  return { co: one(co), story: one(story), trip: one(trip) };
 }
 const narrated = (text) => text.replace(/…/g, "").trim();
 function voiceLoad() {
@@ -163,7 +165,7 @@ function voicePick() {
 function voiceFind(text) {
   const who = voicePick(), book = who && voiceBook[LANG] && voiceBook[LANG][who], id = voiceId(text);
   if (!book) return null;
-  for (const kind of ["co", "story"]) { const p = book[kind] && book[kind][id]; if (Array.isArray(p) && p[1] > 0) return { kind, at: p[0], len: p[1] }; }
+  for (const kind of ["co", "story", "trip"]) { const p = book[kind] && book[kind][id]; if (Array.isArray(p) && p[1] > 0) return { kind, at: p[0], len: p[1] }; }
   return null;
 }
 // the recording of one kind in this language, decoded once (and fetched early by voiceReady(), so the first words come in time)
@@ -267,10 +269,12 @@ if (DEVICE_SPEAKS && !CO_APP) {
   addEventListener("pointerdown", wake, true); addEventListener("keydown", wake, true);
 }
 
+// the narrator of the neighbours' journey (trip.js) talks with the same voice, before a stage
+const tripTalks = () => mode === "cup" && typeof cupTrip !== "undefined" && cupTrip;
 // from render(): what to show and say now
 function drawCodriver() {
   const on = mode === "race" && !st.finished && coMode() !== "off" && coRoad && coRoad.n === M;
-  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (mode !== "settings" && mode !== "intro") coHush(); return; } // (the intro's narrator talks with the same voice)
+  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (mode !== "settings" && mode !== "intro" && !tripTalks()) coHush(); return; } // (the intro's narrator talks with the same voice)
   const done = coDone(), list = coAhead(done, Math.max(0, st.vf || 0)); coShow(list);
   if (coMode() === "voice" && st.running) coTell(list, done);
 }
