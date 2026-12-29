@@ -3,7 +3,8 @@
 // where an autopilot drives your car with the HUD on, shots filmed by the intro's cameras (js/intro.js, with a pack
 // of cars), the menu with its buttons pressed (cars, tracks, the garage, the championship), and a title and an end card. Every frame is drawn at the game's fixed time step and
 // taken from the page, and ffmpeg turns the frames into an MP4, with the game's own sound: its Web Audio is played
-// into an OfflineAudioContext whose clock follows the video (audioSetup()), rendered at the end and muxed in as AAC.
+// into an OfflineAudioContext whose clock follows the video (audioSetup()), rendered at the end and muxed in as AAC,
+// with the game's own race music under it as one track over the whole video (soundtrack(), not cut at the scenes).
 //   docs/store-assets/video/rallyt-promo-<lang>.mp4         2560×1440 at 60 fps, with sound
 //   docs/store-assets/video/rallyt-promo-<lang>-silent.mp4  the same picture without sound
 // `npm run short` makes a vertical YouTube Short (1080×1920, under a minute) from a choice of the same scenes:
@@ -312,7 +313,7 @@ async function openGame(browser, lang, secs, base, errors) {
     localStorage.setItem("rallyt-lang", lang);
     localStorage.setItem("rallyt-intro", "1");
     localStorage.setItem("rallyt-garage", JSON.stringify({ points: 9000, cars: {} })); // something to spend
-    localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, autoQuality: false, smooth: false, fps: false, rivalCount: 0, map: true, sound: true, volume: 80 }));
+    localStorage.setItem("rallyt-settings", JSON.stringify({ quality: q, autoQuality: false, smooth: false, fps: false, rivalCount: 0, map: true, sound: true, volume: 80, music: "off", narrator: false })); // (the music comes whole at the end: soundtrack())
   }, [lang, QUAL]);
   await page.goto(BASE + "?lang=" + lang);
   await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts, null, { polling: 100, timeout: 120000 }); // (polling: there are no animation frames, pageSetup())
@@ -381,8 +382,40 @@ async function recordScene(browser, job) {
   }
 }
 
-// One language's scenes put together: the picture (no new encoding), and the sound made louder as a whole
-function assemble(tmp, jobs, name, lang) {
+// The music under the whole video: the game's own race piece (MUSIC_PIECES in js/audio.js), played in a page into an
+// OfflineAudioContext of the video's length, with a fade at both ends; interleaved floats with their peak at 1.
+const MUSIC_MIX = 0.32; // how loud the music lies under the game's sound, whose peak is at 0.89
+async function soundtrack(secs) {
+  const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+  try {
+    const page = await browser.newPage();
+    await page.setContent("<!DOCTYPE html><title>music</title>");
+    await page.addScriptTag({ content: "const SETTINGS = { music: 'always', musicVol: 100 };" });
+    await page.addScriptTag({ path: path.join(ROOT, "js", "audio.js") });
+    const b64 = await page.evaluate(async ([secs, rate]) => {
+      AC = new OfflineAudioContext(2, Math.ceil(secs * rate), rate); master = AC.createGain(); master.connect(AC.destination);
+      const P = MUSIC_PIECES.drive, bar = 60 / P.bpm * P.beats;
+      musicBus().out.gain.value = 1;
+      for (let at = 0.05; at < secs; at += bar) musicBar(P, at);
+      const buf = await AC.startRendering(), ch = [buf.getChannelData(0), buf.getChannelData(1)], n = buf.length, out = new Float32Array(n * 2);
+      let peak = 0;
+      for (let i = 0; i < n; i++) for (const c of [0, 1]) peak = Math.max(peak, Math.abs(ch[c][i]));
+      for (let i = 0; i < n; i++) {
+        const tm = i / rate, fade = Math.min(1, tm / 0.6, (secs - tm) / 2.5);
+        for (const c of [0, 1]) out[i * 2 + c] = ch[c][i] / (peak || 1) * Math.max(0, fade);
+      }
+      const bytes = new Uint8Array(out.buffer); let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    }, [secs, RATE]);
+    const b = Buffer.from(b64, "base64");
+    return new Float32Array(b.buffer, b.byteOffset, b.length / 4);
+  } finally { await browser.close(); }
+}
+
+// One language's scenes put together: the picture (no new encoding), and the sound made louder as a whole, with the
+// music under it
+function assemble(tmp, jobs, name, lang, music) {
   const list = path.join(tmp, `${lang}.txt`), video = path.join(tmp, `${lang}.mp4`), wav = path.join(tmp, `${lang}.wav`);
   fs.writeFileSync(list, jobs.map((j) => `file '${j.video}'`).join("\n") + "\n");
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", video]);
@@ -391,15 +424,20 @@ function assemble(tmp, jobs, name, lang) {
   for (const p of parts) for (let i = 0; i < p.length; i++) peak = Math.max(peak, Math.abs(p[i]));
   if (!(peak > 0.005)) throw new Error("the sound track is silent");
   // the game plays softly (it shares the speakers with everything else); a video may be louder: peak at -1 dB
-  const gain = Math.min(16, 0.89 / peak), n = parts.reduce((k, p) => k + p.length, 0);
+  const n = parts.reduce((k, p) => k + p.length, 0), mixed = new Float32Array(n);
+  let o0 = 0, top = 0;
+  for (const p of parts) for (let i = 0; i < p.length; i++, o0++) {
+    mixed[o0] = p[i] * Math.min(16, 0.89 / peak) + (music && o0 < music.length ? music[o0] * MUSIC_MIX : 0);
+    top = Math.max(top, Math.abs(mixed[o0]));
+  }
+  const gain = Math.min(1, 0.89 / top); // the two together still peak at -1 dB
   const out = Buffer.alloc(44 + n * 2);
   out.write("RIFF", 0); out.writeUInt32LE(36 + n * 2, 4); out.write("WAVEfmt ", 8); out.writeUInt32LE(16, 16);
   out.writeUInt16LE(1, 20); out.writeUInt16LE(2, 22); out.writeUInt32LE(RATE, 24); out.writeUInt32LE(RATE * 4, 28);
   out.writeUInt16LE(4, 32); out.writeUInt16LE(16, 34); out.write("data", 36); out.writeUInt32LE(n * 2, 40);
-  let o = 44;
-  for (const p of parts) for (let i = 0; i < p.length; i++, o += 2) out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, p[i] * gain)) * 32767), o);
+  for (let i = 0, o = 44; i < n; i++, o += 2) out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, mixed[i] * gain)) * 32767), o);
   fs.writeFileSync(wav, out);
-  console.log(`  ${lang} sound: peak ${peak.toFixed(3)}, raised ${(20 * Math.log10(gain)).toFixed(1)} dB`);
+  console.log(`  ${lang} sound: peak ${peak.toFixed(3)}, raised ${(20 * Math.log10(Math.min(16, 0.89 / peak))).toFixed(1)} dB${music ? ", with the music under it" : ""}`);
   encode(tmp, video, wav, path.join(OUT, `${name}-${lang}.mp4`));
   silent(tmp, video, path.join(OUT, `${name}-${lang}-silent.mp4`));
 }
@@ -453,12 +491,15 @@ async function main() {
       from += frames[i];
     });
   }
-  const finish = () => { for (const lang of langs) assemble(tmp, jobs.filter((j) => j.lang === lang).sort((a, b) => a.i - b.i), name, lang); };
+  const finish = async () => {
+    const music = await soundtrack(total / FPS);
+    for (const lang of langs) assemble(tmp, jobs.filter((j) => j.lang === lang).sort((a, b) => a.i - b.i), name, lang, music);
+  };
   if (join) {
     try {
       const gone = jobs.filter((j) => !recorded(j));
       if (gone.length) throw new Error("not recorded (or not completely, or with other settings): " + gone.map((j) => `${j.lang} ${j.sc.id}`).join(", "));
-      finish();
+      await finish();
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     return;
   }
@@ -501,7 +542,7 @@ async function main() {
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", jobs[0].video,
         "-vf", `select='not(mod(n\\,${Math.max(1, FPS / 2)}))',scale=${SHORT ? "180:320" : "426:240"},tile=${SHORT ? "6x2" : "3x4"}`, "-frames:v", "1", sheet]);
       console.log("Contact sheet:", path.relative(ROOT, sheet));
-    } else if (!share) finish();
+    } else if (!share) await finish();
   } finally {
     try { await Promise.all(browsers.map((b) => b.close())); } finally { server.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }
   }

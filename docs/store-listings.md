@@ -88,7 +88,7 @@ EARN POINTS, BUILD YOUR CAR
 A co-driver shows with an arrow how tight the next bend is and warns you of jumps, tunnels, ice and animals. Or race your own ghost car, or dare a friend with it. Or drive the Neighbours' Rally as one of the two, right through Sweden, in a newer car on every stage. Or another championship, with damage that stays. Every race you finish pays points: more the faster you drive, for every computer opponent you beat and on hard, and damage costs some. Spend them in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
 
 PLAY YOUR WAY
-Touch buttons, steering by moving your phone, a game controller (analogue gas and brake) or a keyboard on a Chromebook. Three cameras, and a picture quality to suit your device. In English, Dutch and Swedish.
+Touch buttons, steering by moving your phone, a game controller (analogue gas and brake) or a keyboard. Three cameras, a picture quality to suit your device, Swedish folk music. In English, Dutch and Swedish.
 
 No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 ```
@@ -149,7 +149,7 @@ VERDIEN PUNTEN, BOUW JE AUTO
 Een bijrijder wijst je bochten, sprongen en dieren. Of race tegen je eigen spookauto, of daag er een vriend mee uit. Of rijd de burenrally als een van de twee, dwars door Zweden, elke etappe in een nieuwere auto. Of een ander kampioenschap. Elke race die je uitrijdt levert punten op: meer als je sneller rijdt, voor elke computertegenstander die je voorblijft en op moeilijk, en schade kost er een paar. Koop er in de garage banden, motortuning, een spoiler of lak voor. Alle auto's zijn gratis, en punten verdien je alleen met racen, nooit met geld.
 
 SPEEL ZOALS JIJ WILT
-Aanraakknoppen, sturen door je telefoon te bewegen, een gamecontroller of een toetsenbord. In het Nederlands, Engels en Zweeds.
+Aanraakknoppen, sturen met je telefoon, een gamecontroller of een toetsenbord. Zweedse volksmuziek. In het Nederlands, Engels en Zweeds.
 
 Geen advertenties, geen aankopen in de app, geen account. Gratis en open source (GPL-3.0).
 ```
@@ -213,7 +213,7 @@ TRE VARV MOT KLOCKAN
 Kör mot ditt bästa varv, utan internet.
 
 SPELA SOM DU VILL
-Pekknappar, styrning genom att röra telefonen, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Tre kameror och en bildkvalitet som passar din enhet. På svenska, engelska och nederländska.
+Pekknappar, styrning genom att röra telefonen, handkontroll (analog gas och broms) eller tangentbord på en Chromebook. Tre kameror, en bildkvalitet för din enhet, svensk folkmusik. På svenska, engelska och nederländska.
 
 Inga annonser, inga köp i appen, inget konto. Gratis och öppen källkod (GPL-3.0).
 ```
@@ -237,7 +237,7 @@ Answer every question truthfully for the version you upload; check the answers a
   - *What leaves the device at all.* Racing alone sends nothing: the game's files, its font included (`vendor/fonts/`), are inside the app, and there are no ads, analytics or crash reporters. Only *Race together* (pressing *Join* or *New room*, or opening an invitation link, which joins at once) goes online: a request for a temporary key to the developer's small key service at Cloudflare (no user data; it stores nothing), the connection set-up through public Nostr relays (encrypted; the relays see the device's IP address and a coded room name), and then, directly between the players' devices, the name the player typed (or "Player"), the car, the track, the position on the track, how damaged and dirty the car is, the bumps into computer opponents, and the lap times. Where a network allows no direct connection, a TURN server of Cloudflare passes the same messages on, still encrypted between the players. The developer receives none of it.
   - *A challenge to a friend* (`js/dare.js`) is a link with one race in it, and the name you typed, that the user sends with an app of their own choice from Android's share sheet: a transfer the user starts, which Google's definitions leave out of *shared*. Nothing of it goes to the developer or a server of the game.
   - *A track or car of your own* (`js/own.js`) is a text the user picks or pastes, kept on the device, and sent on only by the user with an app of their own choice: again a transfer the user starts.
-  - *The co-driver's voice* is the device's own speech engine; it gets the words to say (such as "left 3") and nothing about the user.
+  - *The co-driver's and the narrator's voice* is the device's own speech engine; it gets the words to say (such as "left 3" or a line of the story) and nothing about the user. The music is made on the device and nothing of it is sent.
   - *Does your app collect or share any of the required user data types?* Suggested answer: **Yes**, declared conservatively. In Google's Data safety definitions, data is *collected* when the app transmits it off the device, also to third parties. Data that is only processed ephemerally still counts as collected; you declare it and tick *processed ephemerally*. Data sent with end-to-end encryption, and data on-device only, are not collected. Data a user deliberately sends to other users is not *shared*, but that exemption is about sharing, not collection. Two parts need to be judged separately:
     - *Gameplay data between players* (the typed name, car with its prize spotlights and the looks bought for it, the text on its number plate, track, positions, the car's damage and dirt, and lap times) goes over encrypted WebRTC channels directly to the other players' devices; the developer receives none of it. Declare **Personal info → Name** and **App activity → Other user-generated content (or Other actions)**: *collected*, **not shared** (the user sends it to other players on purpose), *optional* (only with *Race together*), purpose *App functionality*, not used for tracking or ads. Do **not** tick *processed ephemerally*: positions are thrown away within moments, but the other players' names and lap times stay in the game's memory for the results screen until the next race or leaving the room (never stored on the device, never sent to the developer), which is longer than Google's real-time definition of ephemeral.
     - *Metadata seen by third-party services*: the Nostr relays (and Cloudflare: its TURN servers and the key service) see the device's IP address, as any server reached over the internet does, plus a coded room name; the connection set-up messages themselves are encrypted. Google's list has no IP-address data type of its own. The relays do not derive a location from it and the app does not send them any other identifier, so nothing more is declared for them. If you judge otherwise (Google's guidance changes), the closest types are **Location → Approximate location** or **Device or other IDs**, with the same choices as above.

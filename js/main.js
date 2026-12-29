@@ -1547,6 +1547,7 @@ function tick(ts) {
   const real = Math.max(0, (ts - last) / 1000); last = ts;
   pollInput();
   clock(real);
+  if (typeof musicStep === "function") musicStep(mode); // the background music (audio.js), also while a track or the film's next level is built
   if (layWorld()) { acc = 0; requestAnimationFrame(tick); return; } // the track is on its way, under a photo
   // after a long pause, do not try to catch up more than a quarter second; while the race stands still (paused on
   // your own) the time between steps stands still too, or the car would be drawn sliding back and forth between them
