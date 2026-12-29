@@ -2,3 +2,4 @@
 • New: the intro and the ending play as smooth films, without waiting between the tracks
 • New: your own tracks and cars! Let an AI make one as a file, open it in the game and send it to a friend
 • Every car leans like the real model; Falk and Grönfink corner more tightly. New in the garage: sports suspension
+• Faster: the next track is ready before you pick it

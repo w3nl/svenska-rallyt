@@ -198,7 +198,7 @@ function lenLine(L) {
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
-  const k = pickLevels(), i = k.indexOf(level); pickLevel(k[(i + d + k.length) % k.length]);
+  const k = pickLevels(), i = k.indexOf(level); spareDir = d; pickLevel(k[(i + d + k.length) % k.length]);
 }
 // Going through the tracks: the name and a picture straight away, and the track itself once you stop for a moment. It
 // is built a few milliseconds per picture (layWorld(), from tick()), so the buttons keep working, and another pick just
@@ -210,6 +210,11 @@ function pickLevel(k) {
   st.best = +store.get(BEST + k, 0) || null; $("best").textContent = fmt(st.best);
   clearTimeout(pickT); pickT = 0; BUILD = null;
   if (worldReady(k)) { ensureWorld(); return; } // back where we were
+  if (spareReady(k)) { // built already, beside the last one (spareStep())
+    beginWorld(k); levelBuilt();
+    if (mode === "menu" && warmLeft()) { showLoading("scene", k); covered = performance.now(); } else { covered = 0; hideLoading(); }
+    return;
+  }
   showLoading("scene", k); covered = performance.now();
   const from = covered, wait = () => { // until the photo has faded in (or takes too long to come)
     const pic = $("loadPic");
@@ -1604,7 +1609,30 @@ function tick(ts) {
   if (filmWaits()) { acc = 0; requestAnimationFrame(tick); return; } // the intro's next level is on its way, under a photo
   render(acc / STEP, real);
   paceFps(real);
+  spareStep(real);
   requestAnimationFrame(tick);
+}
+// The levels that will most likely come next are built beside this one in quiet moments (SPARES in world.js), so that
+// they are there at once: in the menu the track the way you last went through them and then the one on the other side
+// (back and forth is quick both ways), in a film the next shot's level (or the one the film goes back to), in a
+// championship the next stage. SPARE_MS a picture, or when pictures are slow (more than 22 ms) an eighth of one: as
+// little as it can do while costing hardly anything that shows.
+let spareDir = 1, spareKeys = [], spareAt = 0;
+const SPARE_MS = 8;
+function spareNext() {
+  if (mode === "menu" && menuMode() === "solo" && !covered && !pickT && !starting) {
+    const k = pickLevels(), i = k.indexOf(level), at = (d) => k[(i + d + k.length) % k.length];
+    return [...new Set([at(spareDir), at(-spareDir)])].filter((q) => q !== level);
+  }
+  const one = mode === "intro" ? (typeof introNext === "function" ? introNext() : null) : mode === "cup" || (mode === "result" && st.cup) ? (typeof cupSpare === "function" ? cupSpare() : null) : null;
+  return one ? [one] : [];
+}
+function spareStep(real) {
+  if (typeof spareWork !== "function") return; // (an older cached world.js)
+  const now0 = performance.now();
+  if (now0 - spareAt > 500) { spareAt = now0; spareKeys = spareNext().slice(0, spareMax()); } // (asked now and then: a championship's is read from storage)
+  const key = spareKeys.find((k) => k !== T.key && !spareReady(k)); // the first that is not there yet
+  if (key && worldOk && !BUILD) spareWork(key, real < 0.022 ? SPARE_MS : Math.min(40, real * 1000 / 8), spareKeys);
 }
 
 // ---------- the Android app's Back button ----------
