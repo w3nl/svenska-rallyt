@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 126;
+const GAME_VERSION = 127;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -32,7 +32,8 @@ const SETTINGS_DEFAULT = {
   fps: false, camera: "chase", map: true, tilt: false, damage: "hit", wind: false,
   difficulty: "normal", rivalCount: 3, roomFill: 0, // DIFFICULTY, and how many opponents (rivals.js); roomFill: a room you host is filled up to this many cars (fill.js)
   ghost: true, // your best race drives along (ghost.js)
-  codriver: "voice" // the pace notes: CODRIVER in codriver.js
+  codriver: "voice", // the pace notes: CODRIVER in codriver.js
+  voice: "game" // whose voice the co-driver and narrator talk with: the game's own recordings or the device's (VOICES in codriver.js)
 };
 // What each picture quality means: ratio the most pixels per CSS pixel, over drawing more pixels than the screen has
 // (smoother edges), shadow the shadow map, sharp how finely textures are read at a slant, grass and lupins. How far
@@ -153,7 +154,8 @@ function buildSettings() {
     sw("setGhost", "ghost", "ghostCar") +
     `<p class="help">${t("ghostHelp")}</p>` +
     (typeof CODRIVER === "undefined" ? "" : `<div class="setrow stack"><span>${t("codriver")}</span><div class="seg3" id="setCodriver">${seg("co", CODRIVER.filter((k) => k !== "voice" || CAN_SPEAK), coMode(), (k) => t("co_" + k))}</div></div>` +
-    `<p class="help">${t("codriverHelp")}${coMode() === "voice" && coNoVoice() ? " <b>" + t("coNoVoice") + "</b>" : ""}</p>`) +
+    `<p class="help">${t("codriverHelp")}${coMode() === "voice" && coNoVoice() ? " <b>" + t("coNoVoice") + "</b>" : ""}</p>` +
+    (DEVICE_SPEAKS ? `<div class="setrow stack"><span>${t("voiceWho")}</span><div class="seg3" id="setVoice">${seg("vo", VOICES, SETTINGS.voice, (k) => t("voice_" + k))}</div></div><p class="help">${t("voiceHelp")}</p>` : "")) +
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` +
@@ -210,6 +212,9 @@ function buildSettings() {
   document.querySelectorAll("#setRivalCount button").forEach((b) => (b.onclick = () => { SETTINGS.rivalCount = +b.dataset.rn; saveSettings(); difficultyInfo(); refreshSettings("rn:" + b.dataset.rn); }));
   document.querySelectorAll("#setCodriver button").forEach((b) => (b.onclick = () => {
     SETTINGS.codriver = b.dataset.co; saveSettings(); coHush(); if (coMode() === "voice") coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("co:" + b.dataset.co); // so you hear at once how it sounds
+  }));
+  document.querySelectorAll("#setVoice button").forEach((b) => (b.onclick = () => {
+    SETTINGS.voice = b.dataset.vo; saveSettings(); coHush(); if (CAN_SPEAK) coSpeak(coText({ kind: "bend", dir: 1, grade: 3 })); refreshSettings("vo:" + b.dataset.vo);
   }));
   document.querySelectorAll("#setLangs button").forEach((b) => (b.onclick = () => { setLang(b.dataset.setlang); refreshSettings("l:" + b.dataset.setlang); }));
   $("installBtn").onclick = installApp;

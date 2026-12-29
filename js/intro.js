@@ -75,6 +75,7 @@ function openIntro(then, shots) {
   INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], shots: shots || INTRO_SHOTS, pool: {}, plans: {}, tries: null, frames: 0, time: 0, pixels: typeof paceScale === "number" ? paceScale : 1, mood: (shots && shots.mood) || "saga" };
   clearTimeout(pickT); pickT = covered = 0; hideLoading();
   mode = "intro";
+  if (typeof voiceReady === "function" && SETTINGS.narrator) voiceReady("story"); // the narrator's recordings, decoded before the first caption
   document.body.classList.add("inmenu", "inintro");
   showPanel(null);
   opt("intro", (el) => (el.hidden = false));
@@ -404,7 +405,7 @@ function introCam(sh, plan, q, keep) {
 }
 
 // The narrator reads each caption aloud as it comes (SETTINGS.narrator), with the co-driver's voice (coSpeak() in
-// codriver.js: the browser's own speech, or Android's in the app), a little slower; the next caption cuts it off.
+// codriver.js: the game's own recordings, else the device's speech), a little slower; the next caption cuts it off.
 const NARRATE_RATE = 1;
 function introSay(text) {
   if (typeof coSpeak !== "function" || !SETTINGS.narrator) return;

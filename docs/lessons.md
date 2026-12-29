@@ -306,6 +306,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Speech is a guest.** `speechSynthesis` is missing in Android's WebView (the app lends the game Android's own), may have no voice for the language, talks only after a tap in some
   browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and nothing
   waits in a queue: what to say is worked out once the voice is free, so what is behind you by then is not said any more.
+- **A voice of your own beats borrowing one.** The device's speech was silent exactly where players were: Firefox on Linux without Speech Dispatcher, the Linux app in a
+  snap or Flatpak, Android phones without a Dutch or Swedish voice. The lines are few and known in advance, so they are recorded once with Piper (`npm run voice`)
+  and played through Web Audio; a hash of each text names its recording, so a changed text falls back to the device instead of saying old words.
 - **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the
   statement that moved them had ended up behind a `//`. Nothing failed, so test that what should move does move
   (`tests/animals.spec.js`, *what lives keeps moving*).

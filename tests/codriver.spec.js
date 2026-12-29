@@ -5,7 +5,9 @@ const { seed, noErrors } = require("./helpers");
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 // a stand-in for the browser's speech: said holds every sentence, and it goes on talking until finish() (or cancel())
+// (these tests are about the device's voice: the game's own recordings are left out)
 const fakeSpeech = (langs) => {
+  const f = window.fetch; window.fetch = (u, ...a) => (String(u).includes("vendor/voice/") ? Promise.resolve(new Response("", { status: 404 })) : f(u, ...a));
   const V = { said: [], now: null, cancelled: 0 }; window.voiceBox = V;
   V.finish = () => { const u = V.now; V.now = null; if (u && u.onend) u.onend(); };
   window.SpeechSynthesisUtterance = function (text) { this.text = text; };
@@ -153,8 +155,8 @@ test("the setting: arrow and voice, arrow only or off, kept, with a word to hear
   expect(await page.evaluate(() => voiceBox.said.map((s) => s.text))).toEqual(["left 3"]);
 });
 
-test("without speech there is only the arrow", async ({ page }) => {
-  await page.addInitScript(() => { delete window.speechSynthesis; Object.defineProperty(window, "speechSynthesis", { value: undefined }); });
+test("without speech and without Web Audio there is only the arrow", async ({ page }) => {
+  await page.addInitScript(() => { delete window.speechSynthesis; Object.defineProperty(window, "speechSynthesis", { value: undefined }); delete window.AudioContext; delete window.webkitAudioContext; });
   await seed(page);
   expect(await page.evaluate(() => [CAN_SPEAK, coMode()])).toEqual([false, "arrow"]);
   await page.locator("#settingsBtn").click();
@@ -192,4 +194,60 @@ test("the narrator reads the intro's captions aloud, each cut off by the next, a
   expect(r.off).toBe(0);
   expect(r.slow).toBe(r.want[2]); // without the dots, which a voice would read out or pause on
   expect(r.end).toBe(true);
+});
+
+// The game's own voice: recordings (vendor/voice/) of every line, so it talks also where the device has no voice of its
+// own (Firefox on Linux, the Linux app in a snap, an Android phone without the language): played through Web Audio.
+const ownVoice = () => {
+  window.played = [];
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, at, len) { window.played.push({ at, len, rate: this.buffer.sampleRate, n: this.buffer.length, loud: loudness(this.buffer, at, len) }); return start.call(this, when, at, len); };
+  // how loud the part that is played is, and the silence just after it (so the places in voice.json fit the file as decoded)
+  const loudness = (b, at, len) => { const d = b.getChannelData(0), r = b.sampleRate, rms = (a, z) => { let s = 0, n = 0; for (let i = Math.floor(a * r); i < Math.min(d.length, z * r); i++) { s += d[i] * d[i]; n++; } return Math.sqrt(s / Math.max(1, n)); }; return [rms(at, at + len), rms(at + len + 0.06, at + len + 0.25)]; };
+};
+
+test("every line the co-driver and the narrator can say is recorded in every language, with sound where voice.json says", async ({ page, request }) => {
+  await seed(page);
+  const r = await page.evaluate(async () => {
+    const book = await (await fetch("vendor/voice/voice.json")).json(), out = { missing: [], odd: [] };
+    for (const l of Object.keys(LANGS)) { LANG = l; const lines = voiceLines(); for (const kind of ["co", "story"]) for (const text of lines[kind]) if (!(book[l] && book[l][kind] && book[l][kind][voiceId(text)])) out.missing.push(l + " " + kind + ": " + text); }
+    LANG = "en"; out.co = voiceLines().co.length; out.story = voiceLines().story.length;
+    return out;
+  });
+  expect(r.missing).toEqual([]);
+  expect(r.co).toBeGreaterThan(30); expect(r.story).toBeGreaterThan(15);
+  for (const f of ["co-nl", "co-en", "co-sv", "story-nl", "story-en", "story-sv"]) expect((await request.get(`/vendor/voice/${f}.mp3`)).status(), f).toBe(200);
+});
+
+test("without a voice on the device the co-driver and the narrator talk with the game's own voice, through Web Audio", async ({ page }) => {
+  await page.addInitScript(() => { delete window.speechSynthesis; Object.defineProperty(window, "speechSynthesis", { value: undefined }); });
+  await page.addInitScript(ownVoice);
+  await seed(page, { lang: "sv" }); await page.evaluate(tools);
+  await page.keyboard.press("Shift"); // sound may start after a key
+  await page.waitForFunction(() => voiceBook && AC);
+  const r = await page.evaluate(async () => {
+    const out = { can: CAN_SPEAK, mode: coMode(), none: coNoVoice() };
+    startRace(true); await new Promise((ok) => setTimeout(ok, 1500)); // (the recordings are decoded meanwhile)
+    roll(40, 4); for (let n = 0; n < 40 && !played.length; n++) { roll(40, 1); await new Promise((ok) => setTimeout(ok, 50)); }
+    out.co = played.length; out.talking = !!coTalk && !!coTalk.own;
+    coHush(); out.hushed = !coTalk;
+    toMenu(); played.length = 0; openIntro(null); for (let n = 0; n < 40 && !played.length; n++) await new Promise((ok) => setTimeout(ok, 50));
+    out.story = played.slice(); endIntro();
+    SETTINGS.voice = "device"; out.device = [coNoVoice(), coSpeak("vänster 3")]; SETTINGS.voice = "game";
+    return out;
+  });
+  expect(r).toMatchObject({ can: true, mode: "voice", none: false, talking: true, hushed: true, device: [false, false] });
+  expect(r.co).toBeGreaterThan(0);
+  expect(r.story.length).toBe(1);
+  const [loud, after] = r.story[0].loud;
+  expect(loud).toBeGreaterThan(0.03); expect(after).toBeLessThan(0.01); // the words, and silence right after them
+});
+
+test("with a voice on the device you pick which one talks, and the game's is the first choice", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["en-GB"]);
+  await seed(page);
+  await page.locator("#settingsBtn").click();
+  await expect(page.locator('#setVoice [data-vo="game"]')).toHaveClass(/on/);
+  await page.locator('#setVoice [data-vo="device"]').click();
+  expect(await page.evaluate(() => [JSON.parse(localStorage["rallyt-settings"]).voice, voiceBox.said.map((s) => s.text)])).toEqual(["device", ["left 3"]]);
 });

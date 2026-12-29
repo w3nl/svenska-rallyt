@@ -22,3 +22,5 @@ docs/store-assets/try/
 # Linux app: the game is copied in; the packages stay out
 /linux/game/
 /linux/dist/
+tools/.voices/
+tools/__pycache__/
