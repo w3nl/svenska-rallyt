@@ -73,7 +73,10 @@ function posed(m, shoulder, picture) {
   };
   m.customProgramCacheKey = () => (picture ? "figure" : "figureShadow"); return m;
 }
-// the crowd as instances, one mesh for each figure; list: the people of life.people, in the order they were placed
+// the crowd as instances, one mesh for each figure; list: the people of life.people, in the order they were placed. That
+// mesh keeps everyone and is not drawn itself: stepCrowd() hands those in the picture to what is (userData.show): in
+// full near by, simpler further away, and simple ones that only throw a shadow.
+const CROWD_NEAR = 30, CROWD_SHADE = 48; // metres
 function figureCrowd(list, add) {
   const lod = fine() ? 0 : 1, meshes = [];
   figures.forEach((f, k) => {
@@ -89,8 +92,44 @@ function figureCrowd(list, add) {
       dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.face, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); m.setMatrixAt(j, dummy.matrix);
       pose.setW(j, (i * 0.618) % 1);
     });
-    m.name = "figure"; m.castShadow = true; m.receiveShadow = true; add(m); meshes.push(m);
+    m.name = "figure"; meshes.push(m);
+    const part = (l) => {
+      const h = new THREE.InstancedBufferGeometry(), put = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(who.length * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+      for (const a in f.geo[l].attributes) h.setAttribute(a, f.geo[l].attributes[a]);
+      h.setIndex(f.geo[l].index); h.setAttribute("iPose", put(4)); h.setAttribute("iStep", put(1)); h.setAttribute("iReach", put(1));
+      const o = new THREE.InstancedMesh(h, m.material, who.length); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.count = 0; o.name = "figure"; add(o); return o;
+    };
+    const full = lod ? null : part(0), far = part(1), dark = shadeOnly(part(1)); far.receiveShadow = true; if (full) full.receiveShadow = true; dark.customDepthMaterial = m.customDepthMaterial;
+    m.userData.show = { full, far, dark };
   });
   return meshes;
+}
+// before every picture, when the camera is where it will be
+const crowdFr = new THREE.Frustum(), crowdM = new THREE.Matrix4();
+function stepCrowd() {
+  const L = life.people; if (!L || L.legs || !L.figures || !L.grp.visible) return;
+  camera.updateMatrixWorld(); const P = crowdFr.setFromProjectionMatrix(crowdM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).planes, c = camera.position, s = sun.target.position, spare = thriftK();
+  const near = CROWD_NEAR * spare, shade = sun.castShadow ? CROWD_SHADE * spare : 0;
+  for (const m of L.figures) {
+    const { full, far, dark } = m.userData.show, M4 = m.instanceMatrix.array, A = m.geometry.attributes;
+    for (const o of [full, far, dark]) if (o) o.count = 0;
+    const put = (o, j) => {
+      const n = o.count++, B = o.geometry.attributes, to = o.instanceMatrix.array;
+      for (let e = 0; e < 16; e++) to[n * 16 + e] = M4[j * 16 + e];
+      for (let e = 0; e < 4; e++) B.iPose.array[n * 4 + e] = A.iPose.array[j * 4 + e];
+      B.iStep.array[n] = A.iStep.array[j]; B.iReach.array[n] = A.iReach.array[j];
+    };
+    for (let j = 0; j < m.count; j++) {
+      const x = M4[j * 16 + 12], y = M4[j * 16 + 13] + 1, z = M4[j * 16 + 14], d = Math.hypot(x - c.x, y - c.y, z - c.z);
+      if (Math.hypot(x - s.x, z - s.z) < shade) put(dark, j);
+      if (d > PEOPLE_FAR) continue;
+      let out = false; for (let a = 0; a < 4 && !out; a++) out = P[a].normal.x * x + P[a].normal.y * y + P[a].normal.z * z + P[a].constant < -1.8;
+      if (!out) put(full && d < near ? full : far, j);
+    }
+    for (const o of [full, far, dark]) if (o) {
+      o.visible = o.count > 0; if (!o.count) continue;
+      const B = o.geometry.attributes; for (const [a, k] of [[o.instanceMatrix, 16], [B.iPose, 4], [B.iStep, 1], [B.iReach, 1]]) { a.updateRange.offset = 0; a.updateRange.count = o.count * k; a.needsUpdate = true; }
+    }
+  }
 }
 // @license-end

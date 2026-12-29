@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 118;
+const GAME_VERSION = 120;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -65,6 +65,11 @@ const sharpest = () => Math.max(1, Math.min(devicePixelRatio, 2) / baseRatio());
 // what this device has shown to keep up with at this quality (SETTINGS.sharp), so a race starts that sharp
 const sharpKept = () => { const k = SETTINGS.smooth && SETTINGS.sharp ? +SETTINGS.sharp[SETTINGS.quality] : 1; return k > 1 ? Math.min(k, sharpest()) : 1; };
 let paceScale = sharpKept(); // the share of baseRatio() that is drawn: less when the game is too slow, more when it is easy
+// When the game is too slow, sharpness goes last: first there is less to draw (thrift 1, 2): fewer trees and people in full
+// (the pictures of treepics.js in their place), grass less far and fewer shadows of people.
+let thrift = 0;
+const THRIFT = [1, 0.72, 0.5], thriftK = () => THRIFT[thrift];
+function setThrift(n) { thrift = n; sight.dirty = true; }
 const pixelRatio = () => Math.max(0.4, baseRatio() * paceScale);
 // the race camera: D metres behind the car, H above it, looking at a point ahead metres in front and up metres up;
 // on a screen held upright it stands further back (port). C in a race goes to the next one.
@@ -227,14 +232,15 @@ function applyQuality(rebuild) {
   resize();
 }
 
-// Keeping it smooth (SETTINGS.smooth): when the frames come too slowly the picture is drawn with fewer pixels, and with
+// Keeping it smooth (SETTINGS.smooth): when the frames come too slowly there is first less to draw (thrift), at once and with
+// the picture as sharp as it was. Only when that is not enough the picture is drawn with fewer pixels, and with
 // more again when there is time to spare: up to sharpest(), a step at a time, and a step back when a step costs pictures.
 // What a device keeps up with is remembered. When even the sharpest is easy, the automatic quality goes up in the menu. When fewer pixels do not help, it is not the pixels: then it goes back to all
 // of them, and with the automatic quality the next menu takes a step down. A screen that shows 30 a second (a phone
 // saving its battery) looks the same as a slow game, but nothing helps there: it is left alone.
-const pace = { n: 0, time: 0, good: 0, before: 0, up: 0, from: 1, top: Infinity, off: false, lower: false, higher: false };
+const pace = { n: 0, time: 0, good: 0, before: 0, up: 0, from: 1, top: Infinity, off: false, lower: false, higher: false, full: false, tried: false };
 function keepSharp() { SETTINGS.sharp = Object.assign({}, SETTINGS.sharp, { [SETTINGS.quality]: Math.max(1, paceScale) }); saveSettings(); }
-function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0, up: 0 }); if (k >= 1) Object.assign(pace, { top: Infinity, off: false, lower: false, higher: false }); applyPixels(); }
+function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0, up: 0 }); if (k >= 1) { Object.assign(pace, { top: Infinity, off: false, lower: false, higher: false, full: false, tried: false }); setThrift(0); } applyPixels(); }
 function applyPixels() { if (Math.abs(renderer.getPixelRatio() - pixelRatio()) > 0.01) renderer.setPixelRatio(pixelRatio()); }
 function paceFps(real) {
   if (!SETTINGS.smooth || pace.off || real > 1 || document.hidden || (mode !== "race" && mode !== "watch")) { pace.n = pace.time = 0; return; }
@@ -250,15 +256,18 @@ function paceFps(real) {
     const helped = fps > pace.before * 1.08; pace.before = 0;
     if (!helped && fps < 54) { const capped = fps > 28 && fps < 31.5; paceScale = pace.from; pace.off = true; pace.lower = !capped && fps < 45; applyPixels(); return; }
   }
+  if (fps < 54 && thrift < 2 && SETTINGS.quality !== "low") { setThrift(fps < 40 ? 2 : thrift + 1); pace.good = 0; pace.full = pace.full || pace.tried; return; }
   if (fps < 45 && paceScale > 0.5 || fps < 54 && paceScale > 0.7) { // (just short of 60: a little less sharp)
     pace.before = fps; pace.from = paceScale; pace.top = Math.min(pace.top, paceScale); pace.good = 0;
     paceScale = Math.max(0.5, paceScale * (fps < 28 ? 0.7 : 0.85)); applyPixels();
+    if (paceScale < 0.8 && fine()) pace.lower = true; // better a sharp picture with less in it: the automatic quality goes down in the menu
     if (pace.from > 1) { pace.top = Math.max(1, paceScale); keepSharp(); } // that sharp was too much after all
   } else if (fps < 35) { pace.lower = true; pace.good = 0; }
   else if (fps > 57 && pace.top > 1 && paceScale >= 1) { // nothing wrong so far: is there room for more?
     if (++pace.good < 2) return;
     if (paceScale < Math.min(pace.top, sharpest()) - 0.01) { pace.good = 0; pace.up = fps; pace.from = paceScale; paceScale = Math.min(pace.top, sharpest(), paceScale + 0.25); applyPixels(); }
-    else if (pace.top === Infinity && pace.good >= 10) pace.higher = true; // 20 seconds at its sharpest, and still easy
+    else if (thrift && !pace.full && pace.good >= 5) { setThrift(thrift - 1); pace.tried = true; pace.good = 0; } // everything back, once: not to and fro
+    else if (!thrift && pace.top === Infinity && pace.good >= 10) pace.higher = true; // 20 seconds at its sharpest, and still easy
   } else if (fps > 57 && paceScale < pace.top - 0.05) { if (++pace.good >= 4) { pace.good = 0; paceScale = Math.min(pace.top - 0.05, paceScale + 0.1); applyPixels(); } }
   else pace.good = 0;
 }

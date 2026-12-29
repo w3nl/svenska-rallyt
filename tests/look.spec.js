@@ -55,7 +55,7 @@ test("a tree is drawn once: with its branches near the camera, simpler further a
     const drawn = () => {
       let full = 0, simple = 0, twice = 0, behind = 0, all = 0; const fwd = new V3(); camera.getWorldDirection(fwd);
       for (const k of life.trees) {
-        all += k.n; const seen = new Set(), trunks = [k.near[0], ...k.far.filter((o) => o.material === k.near[0].material)];
+        all += k.n; const seen = new Set(), trunks = [k.near[0], ...k.far];
         for (const im of trunks) for (let i = 0; i < im.count; i++) {
           m.fromArray(im.instanceMatrix.array, i * 16); const e = m.elements, key = e[12] + "," + e[14]; if (seen.has(key)) twice++; seen.add(key);
           if (im === k.near[0]) full++; else simple++;
@@ -76,6 +76,29 @@ test("a tree is drawn once: with its branches near the camera, simpler further a
   noErrors(page);
 });
 
+test("trees in the distance are pictures of the full tree, and less in full when the game is slow; people out of sight are not drawn", async ({ page }) => {
+  await open(page, "mid"); await page.waitForFunction(() => !!figures);
+  const r = await page.evaluate((src) => {
+    requestAnimationFrame = () => 0; const at = eval(src), a = S[0], b = S[40], out = {}; render(1, 0); at(a.x, a.z, b.x, b.z); renderer.render(scene, camera);
+    // every cell of every kind holds a tree: green or brown, and empty beside it
+    out.cells = TREE_PICS.map((p) => {
+      const n = p.w * p.h * 4, px = new Uint8Array(n); let least = 1, most = 0, dark = 0;
+      for (let k = 0; k < PIC_KINDS; k++) for (let v = 0; v < PIC_VIEWS; v++) { renderer.readRenderTargetPixels(p.rt, v * p.w, k * p.h, p.w, p.h, px); let full = 0, light = 0; for (let i = 0; i < n; i += 4) if (px[i + 3] > 128) { full++; light += px[i] + px[i + 1] + px[i + 2]; } const share = full / (p.w * p.h); least = Math.min(least, share); most = Math.max(most, share); if (light / full < 60) dark++; }
+      return { least, most, dark };
+    });
+    const full = () => { sight.dirty = true; stepSight(); return life.trees.reduce((n, k) => n + k.near[0].count, 0); }, pics = () => life.trees.reduce((n, k) => n + k.far[0].count, 0);
+    out.full = full(); out.pics = pics(); setThrift(2); out.less = full(); out.more = pics(); setThrift(0);
+    const people = () => { stepCrowd(); return life.people.figures.reduce((n, m) => n + (m.userData.show.full ? m.userData.show.full.count : 0) + m.userData.show.far.count, 0); };
+    const p = life.people.list.find((q) => !q.go); life.people.grp.visible = true; at(p.x + 12, p.z, p.x, p.z); out.people = people(); at(p.x + 12, p.z, p.x + 500, p.z); out.away = people(); out.all = life.people.list.length;
+    return out;
+  }, LOOK_AT);
+  expect(r.cells.length).toBeGreaterThan(2);
+  for (const c of r.cells) { expect(c.least).toBeGreaterThan(0.1); expect(c.most).toBeLessThan(0.9); expect(c.dark).toBe(0); }
+  expect(r.pics).toBeGreaterThan(r.full); expect(r.less).toBeLessThan(r.full); expect(r.less + r.more).toBe(r.full + r.pics);
+  expect(r.people).toBeGreaterThan(0); expect(r.away).toBeLessThan(r.people); expect(r.people).toBeLessThan(r.all);
+  noErrors(page);
+});
+
 test("everything in the picture is drawn, on every level and every quality: what is left out is out of sight", async ({ page }) => {
   test.setTimeout(150_000); // it builds every level, and CI draws in software
   await open(page, "mid");
@@ -91,7 +114,7 @@ test("everything in the picture is drawn, on every level and every quality: what
           all += f.n;
           for (let i = 0; i < f.n; i++) {
             v.set(f.c[i * 4], f.c[i * 4 + 1], f.c[i * 4 + 2]); const far = v.distanceTo(camera.position), size = f.c[i * 4 + 3];
-            if (!size || far > 0.95 * (f.far || SIGHT_FAR[SETTINGS.quality] * Math.sqrt(size)) || far > scene.fog.far) continue;
+            if (!size || far > 0.95 * (f.draws[1] && f.draws[1].zone === 3 && !f.draws[2] ? f.full : f.far || SIGHT_FAR[SETTINGS.quality] * Math.sqrt(size)) || far > scene.fog.far) continue;
             v.project(camera); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1) continue;
             inView++; if (!here.has(f.mats[i * 16 + 12] + "," + f.mats[i * 16 + 13] + "," + f.mats[i * 16 + 14])) missed++;
           }
