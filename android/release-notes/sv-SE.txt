@@ -1,5 +1,6 @@
 • Nytt: kartläsaren och berättaren talar med egna röster, på varje telefon och offline. Välj din favorit i inställningarna
 • Nytt: introt och slutet spelas som jämna filmer, utan väntan mellan banorna
 • Nytt: egna banor och bilar! Låt en AI göra en som fil, öppna den i spelet och skicka den till en vän
-• Varje bil krängar som den riktiga modellen; Falk och Grönfink ligger stramare i kurvorna. Nytt i garaget: sportchassi
+• Varje bil krängar som den riktiga modellen. Nytt i garaget: sportchassi
+• I ett rum: i mål? Titta på medan de andra kör
 • På varv ser du nu också hur många km du har kört
