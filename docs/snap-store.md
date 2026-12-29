@@ -1,6 +1,6 @@
 # Snap Store: store listing and artwork
 
-What the Snap Store's page for Svenska Rallyt asks for, ready to copy and upload: <https://snapcraft.io/svenska-rallyt/listing> (*My snaps → svenska-rallyt → Listing*). How the snap is built and uploaded, and the name registered: [`linux.md`](linux.md#the-snap-store-once). The Snap Store has one listing, in English; the game itself still starts in the player's own language.
+The page itself: <https://snapcraft.io/svenska-rallyt>. What the Snap Store's page for Svenska Rallyt asks for, ready to copy and upload: <https://snapcraft.io/svenska-rallyt/listing> (*My snaps → svenska-rallyt → Listing*). How the snap is built and uploaded, and the name registered: [`linux.md`](linux.md#the-snap-store-once). The Snap Store has one listing, in English; the game itself still starts in the player's own language.
 
 ## The pictures
 

@@ -4,13 +4,15 @@ The Linux app is a small wrapper around the same game files as the website, like
 
 ## Which file
 
+The easiest way is the [Snap Store](https://snapcraft.io/svenska-rallyt) (Ubuntu's App Center, or `sudo snap install svenska-rallyt`), for both kinds of computer; it keeps itself up to date. For a controller, once: `sudo snap connect svenska-rallyt:joystick`.
+
 Every version is a [release](https://github.com/w3nl/svenska-rallyt/releases) `linux-v1.<GAME_VERSION>.0` with three kinds of package. An ordinary computer needs `x86_64` or `amd64`, a Raspberry Pi or another 64-bit ARM computer `arm64` or `aarch64` (`uname -m` says which you have). `SHA256SUMS` lets you check a download: `sha256sum -c SHA256SUMS --ignore-missing`.
 
 | Package | For whom | Start it |
 |---|---|---|
 | **AppImage** | every distribution; nothing to install | right-click → *Properties* → allow running it as a program, then double-click. Or: `chmod +x svenska-rallyt-*.AppImage`, then `./svenska-rallyt-*.AppImage` (a message about FUSE: add `--appimage-extract-and-run`) |
 | **Flatpak** | Fedora, Mint, Steam Deck and others with [Flathub](https://flathub.org/setup) set up | `flatpak install --user ./svenska-rallyt-*.flatpak`, then from the menu |
-| **Snap** | Ubuntu | `sudo snap install --dangerous ./svenska-rallyt-*.snap` (`--dangerous`: it does not come from the store), then `sudo snap connect svenska-rallyt:joystick` for a controller |
+| **Snap** | Ubuntu, without the store | `sudo snap install --dangerous ./svenska-rallyt-*.snap` (`--dangerous`: it does not come from the store), then `sudo snap connect svenska-rallyt:joystick` for a controller |
 
 - **Keys of the window:** F11 full screen, Ctrl+Q quit; Alt shows the menu bar.
 - **Updates:** a file from a release does not update itself. From the Snap Store it does.
@@ -48,6 +50,8 @@ Keep it alike with `linux/electron-builder.json` (summary, plugs, base: `npm run
 - The TURN key service lets that address in (`ORIGINS` in `cloudflare/turn/worker.mjs`), once the Worker is deployed with it ([turn.md](turn.md)). Until then the app races together without TURN, which fails only on strict networks.
 
 ## The Snap Store, once
+
+Done in December 2026: the snap is on <https://snapcraft.io/svenska-rallyt>, in every channel. The steps, for a new login or another snap:
 
 1. Sign in at <https://snapcraft.io/> with an Ubuntu One account (the one Timmy is in) and register the name `svenska-rallyt` at <https://snapcraft.io/register-snap>.
 2. On a computer with Linux, make a login that may only upload this snap, and save it as a secret on GitHub. Never put it in the repository, an issue or a chat:

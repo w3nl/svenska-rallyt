@@ -325,6 +325,6 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 | Promo, sv | Göteborg mot Trollhättan: två grannar, ett rally genom Sverige | Två grannar i Småland. Den ene svär vid bilar från Göteborg, den andre vid dem från Trollhättan. Köper den ene en ny bil hämtar den andre en ännu nyare. Nu ska det avgöras: ett rally genom hela Sverige. Vem vinner? Det avgör du. |
 | Short | the promo's title and `#shorts` | the first two sentences |
 
-Then, in every language, the links: *Android* `https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt` and *in the browser* `https://w3nl.github.io/svenska-rallyt/`, that it is free without ads or an account, and the languages it speaks. Thumbnail: `thumbnail-duel-<lang>.jpg`.
+Then, in every language, the links: *Android* `https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt`, *Linux* `https://snapcraft.io/svenska-rallyt` and *in the browser* `https://w3nl.github.io/svenska-rallyt/`, that it is free without ads or an account, and the languages it speaks. Thumbnail: `thumbnail-duel-<lang>.jpg`.
 
 As everywhere: no real brand names in the pictures, titles or descriptions.
