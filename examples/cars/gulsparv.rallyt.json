@@ -1,0 +1,29 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "gulsparv",
+ "car": {
+  "name": "Gulsparv 2",
+  "desc": {
+   "nl": "Crèmegele vijfcilinder turbo-stationwagen uit de jaren negentig. Een hoekige gezinsauto die racet.",
+   "en": "Cream yellow five-cylinder turbo estate from the nineties. A boxy family car that races.",
+   "sv": "Gräddgul femcylindrig turbokombi från nittiotalet. En kantig familjebil som tävlar."
+  },
+  "base": "Gulsparv",
+  "year": 1996,
+  "num": 85,
+  "col": "#f8d97a",
+  "roof": "#f8d97a",
+  "stripe": null,
+  "hub": "#2a2c30",
+  "spokes": "#5a5e64",
+  "engine": "i5t",
+  "gears": [3.07, 1.77, 1.19, 0.87, 0.7],
+  "kg": 1480,
+  "kmh": 250,
+  "t100": 6.9,
+  "grip": 1.02,
+  "steer": 0.98
+ }
+}

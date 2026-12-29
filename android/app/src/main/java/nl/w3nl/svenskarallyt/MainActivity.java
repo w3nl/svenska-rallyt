@@ -3,6 +3,7 @@ package nl.w3nl.svenskarallyt;
 import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
@@ -21,6 +22,8 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -48,13 +51,14 @@ import java.util.Locale;
  * closes. Links to other sites open in the browser.
  *
  * window.RallytApp gives the game what a WebView lacks: a voice for the co-driver (js/codriver.js) and Android's share
- * sheet (js/dare.js). Only the game's own pages run in this WebView, so nothing else can call it.
+ * sheet (js/dare.js, js/own.js). Only the game's own pages run in this WebView, so nothing else can call it.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String GAME = "/assets/game/index.html";
     private static final String START = "https://" + HOST + GAME;
     private static final int N = 17;
+    private static final int PICK_FILE = 1;
 
     private WebView web;
     // A D-pad can come as keys or as a "hat" axis, and a trigger as a key or as an axis: each keeps its own state,
@@ -70,6 +74,7 @@ public class MainActivity extends Activity {
     private OnBackInvokedCallback backCallback;
     private TextToSpeech speech;
     private volatile boolean speechReady = false;
+    private ValueCallback<Uri[]> picking; // who waits for the files you are choosing (js/own.js)
 
     /** A controller that goes away (unplugged, switched off) leaves nothing held: no gas pedal stuck down. */
     private final InputManager.InputDeviceListener devices = new InputManager.InputDeviceListener() {
@@ -148,6 +153,22 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        // "Open a file" (js/own.js): Android's own file picker; the game gets only the files you choose there
+        w.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> done, FileChooserParams params) {
+                picked(null);
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(pick, PICK_FILE);
+                } catch (ActivityNotFoundException e) {
+                    return false; // no file picker: the text can still be pasted
+                }
+                picking = done;
+                return true;
+            }
+        });
         w.addJavascriptInterface(new Bridge(), "RallytApp");
         w.setFocusable(true);
         w.setFocusableInTouchMode(true);
@@ -217,7 +238,7 @@ public class MainActivity extends Activity {
         /** Android's share sheet with this text: you pick the app and who gets it. */
         @JavascriptInterface
         public void share(String text) {
-            if (text == null || text.length() > 20000) return;
+            if (text == null || text.length() > 200000) return;
             runOnUiThread(() -> {
                 Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
                 try {
@@ -229,7 +250,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Hands over the chosen files (null: none); the WebView waits for an answer each time. */
+    private void picked(Uri[] files) {
+        ValueCallback<Uri[]> done = picking;
+        picking = null;
+        if (done != null) done.onReceiveValue(files);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FILE) return;
+        Uri[] files = null;
+        if (result == RESULT_OK && data != null) {
+            ClipData clip = data.getClipData();
+            if (clip != null && clip.getItemCount() > 0) {
+                files = new Uri[clip.getItemCount()];
+                for (int i = 0; i < files.length; i++) files[i] = clip.getItemAt(i).getUri();
+            } else if (data.getData() != null) {
+                files = new Uri[] { data.getData() };
+            }
+        }
+        picked(files);
+    }
+
     private void restartWeb() {
+        picking = null; // the WebView that asked is gone
         if (speechReady) speech.stop();
         WebView old = web;
         web = makeWeb();

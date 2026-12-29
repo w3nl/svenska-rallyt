@@ -70,7 +70,7 @@
       <button id="diffBtn" class="ghost">🏁</button>
       <button id="garageBtn" class="ghost">🔧</button>
     </div>
-    <div class="row2" id="setRow"><button id="settingsBtn" class="ghost" data-i18n="settings">⚙ Instellingen</button><button id="helpBtn" class="ghost" data-i18n="controls">🎮 Besturing</button><button id="introBtn" class="ghost" data-i18n="introBtn">🎬 Intro</button><button id="outroBtn" class="ghost" data-i18n="outroBtn" hidden>🎬 Outro</button><button id="statsBtn" class="ghost" data-i18n="statsTitle">📊 Statistieken</button></div>
+    <div class="row2" id="setRow"><button id="settingsBtn" class="ghost" data-i18n="settings">⚙ Instellingen</button><button id="helpBtn" class="ghost" data-i18n="controls">🎮 Besturing</button><button id="introBtn" class="ghost" data-i18n="introBtn">🎬 Intro</button><button id="outroBtn" class="ghost" data-i18n="outroBtn" hidden>🎬 Outro</button><button id="statsBtn" class="ghost" data-i18n="statsTitle">📊 Statistieken</button><button id="ownBtn" class="ghost" data-i18n="ownTitle">📦 Eigen banen en auto's</button></div>
     <div id="modeRow"><button id="cupBtn" class="ghost" data-i18n="cupBtn">🏆 Kampioenschap</button><button id="togetherBtn" class="ghost wide" data-i18n="togetherOpen">👥 Samen racen</button></div>
 
     <div id="mp">
@@ -137,6 +137,12 @@
     <h1 data-i18n="statsTitle">📊 Statistieken</h1>
     <div id="statsBody"></div>
     <button class="start" id="statsBack" data-i18n="back">Terug</button>
+  </div>
+
+  <div class="panel" id="ownPanel" hidden>
+    <h1 data-i18n="ownTitle">📦 Eigen banen en auto's</h1>
+    <div id="ownBody"></div>
+    <button class="start" id="ownBack" data-i18n="back">Terug</button>
   </div>
 
   <div class="panel" id="garagePanel" hidden>
@@ -213,6 +219,7 @@
 <script src="js/ghost.js"></script>
 <script src="js/dare.js"></script>
 <script src="js/codriver.js"></script>
+<script src="js/own.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

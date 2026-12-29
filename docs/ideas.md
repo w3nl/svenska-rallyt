@@ -2,7 +2,7 @@
 
 What is still open, what is being worked on, and what is built. The order in which we take things on is in `docs/roadmap.md`. Keep it that way: when something is built, move its line from *Open* to *Built* in the same pull request. The lessons from building this game are in `docs/lessons.md`. *(from Timmy)* marks an idea or lesson that comes from `w3nl/timmy`.
 
-Last checked against the code: 25 December 2026. *(next)* marks what we would do first.
+Last checked against the code: 29 December 2026. *(next)* marks what we would do first.
 
 ## Open
 
@@ -41,6 +41,7 @@ And for the levels there are:
 
 ### Racing together
 
+- **Your own tracks and cars in a room** (`js/own.js`): the host sends the file along, everyone builds the same world from it. Needs a step in which every player has it before the start, and a higher `NET_PROTO`.
 - **A chat or quick emotes** in the room (👍 🚗💨 ❄️).
 - **Votes** for the track and the season before a race (now the host picks).
 - **A local test transport** (two tabs talking through `BroadcastChannel`), so racing together can be tested without the internet.
@@ -59,13 +60,12 @@ And for the levels there are:
 In the order we would build them:
 
 1. **Text on the number plates** *(built, version 117)*: a word of your own (garage, *Looks*), an opponent's name, else a number each car has from itself.
-2. **Bad weather by choice**: every track in good or bad weather (rain, storm, fog, sleet). We have rain, fog, wind and snow, but fixed per level: a button beside the difficulty would nearly double the tracks. Wet roads and puddles belong to it. In a room it is part of the start, for everyone the same.
-3. **Medals per track** (bronze, silver, gold) against the clock, next to the ghost car: a reason to drive a track again on your own.
-4. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
-5. **Looking back at the race**: a replay with the intro's cameras, and a photo mode. The ghost already writes down where you drove, and the free camera flies.
-6. **The driver's seat** as a camera: dashboard, hands on the wheel, mirror, wipers. The biggest one: our cabins are made to be seen from outside.
-7. **Races by year**: only cars of one time against each other. The cars already have their `year`.
-8. **Worn cars**: the faults a model is known for (rust, a warning lamp, a smoking turbo), as a wink.
+2. **Medals per track** (bronze, silver, gold) against the clock, next to the ghost car: a reason to drive a track again on your own.
+3. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
+4. **Looking back at the race**: a replay with the intro's cameras, and a photo mode. The ghost already writes down where you drove, and the free camera flies.
+5. **The driver's seat** as a camera: dashboard, hands on the wheel, mirror, wipers. The biggest one: our cabins are made to be seen from outside.
+6. **Races by year**: only cars of one time against each other. The cars already have their `year`.
+7. **Worn cars**: the faults a model is known for (rust, a warning lamp, a smoking turbo), as a wink.
 
 What makes its cars look good, for when we draw ours again (the lamp glass, the glow and the shut lines are built, version 117): clear lamp glass with the reflectors deep behind it and a soft glow round a lit lamp, grey rubbing strips and sills with a shade of their own, thin shut lines, tyres with a visible side wall, and drivers with a face. For the levels: real street plans from open map data (OpenStreetMap; that needs its credit in the game), and near the road guard rails, tyre stacks, cones and warning signs that make a road into a course: that fits *Rally day* in `docs/roadmap.md`.
 
@@ -85,6 +85,7 @@ What makes its cars look good, for when we draw ours again (the lamp glass, the 
 - **Göteborg against Trollhättan**: two neighbours who argue about their cars, whose rally the intro tells and whom you meet beside most tracks, and a score of which town's car wins: `js/feud.js`, `js/intro.js`.
 - **A ghost car of your best race**, with the seconds ahead or behind in the HUD: `js/ghost.js`. *(from Timmy)*
 - **Dare a friend**: your best race as a link with the whole race in it, no server needed, and the race against it: `js/dare.js`.
+- **Your own tracks and cars from a file**, made with an AI and sent on to a friend: `js/own.js`, with the instructions for the AI in `js/own-files.md`.
 - **The co-driver's voice in the Android app**, through Android's own speech: `Bridge` in `MainActivity.java`.
 - **More from the opponents**: a character for every driver, dents where you hit them, the engines of the cars beside you (`js/rivals.js`), and opponents that fill up a room with few players (`js/fill.js`).
 - **A setting for less shaking and flashing**, on by itself when the device asks for less motion: `calm` in `SETTINGS`, `applyCalm()` in `js/settings.js`. *(from Timmy)*

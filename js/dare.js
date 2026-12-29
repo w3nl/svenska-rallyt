@@ -104,7 +104,7 @@ const dareSum = (get) => { let h = 2166136261; for (const c of DARE_FIELDS.map((
 const dareName = () => { const n = store.get("name", "").trim().slice(0, 16); return n && !Object.values(STR.player).includes(n) ? n : ""; }; // only a name you typed yourself
 // the link to your best race on the track that is built, or "" while there is none
 function dareLink() {
-  const run = T.stage || raceLaps() === LAPS ? ghostRead() : null; if (!run) return "";
+  const run = T.stage || raceLaps() === LAPS ? ghostRead() : null; if (!run || T.own || run.def.own) return ""; // (a friend does not have your own track or car)
   const o = { ghost: dareWrite(run.way), level: T.key, car: run.def.name, t: run.total.toFixed(3), road: ghostRoad(), up: Object.keys(UPGRADES).filter((id) => run.up[id] && !run.up.off.includes(id)).join("."), paint: run.up.paint ? String(run.up.paint) : "", by: dareName() };
   const q = new URLSearchParams(); for (const k of DARE_FIELDS) if (o[k]) q.set(k, o[k]);
   q.set("c", dareSum((k) => o[k]));
@@ -116,7 +116,7 @@ function dareParse(hash) {
   if (q.get("c") !== dareSum((k) => q.get(k))) return { bad: "dareBad" }; // cut off or changed on its way
   const lv = q.get("level"), def = CARS.find((c) => c.name === q.get("car")), total = +q.get("t"), way = dareRead(q.get("ghost"));
   if (!way || !(total > 0) || Math.abs(way.length / 4 / GHOST_HZ - total) >= 1) return { bad: "dareBad" };
-  if (!def || !Object.prototype.hasOwnProperty.call(LEVELS, lv)) return { bad: "dareOther" }; // a car or track this version does not have
+  if (!def || def.own || !isLevel(lv)) return { bad: "dareOther" }; // a car or track this version does not have
   const up = {}; for (const id of (q.get("up") || "").split(".")) if (id) up[id] = 1;
   if (q.get("paint")) { up.paint = +q.get("paint"); up.paints = [up.paint]; }
   return { level: lv, def, up: cleanParts(def, up), total, way, by: (q.get("by") || "").trim().slice(0, 16), road: q.get("road") };
@@ -152,7 +152,7 @@ function dareResult() {
 // from showResult(): the button under the result, with the time that goes along: your best race, which may be an earlier one
 function dareButton() {
   opt("dareBtn", (b) => {
-    const run = NET.mine && !netOn() && !st.cup ? ghostRead() : null; b.hidden = !run; if (!run) return;
+    const run = NET.mine && !netOn() && !st.cup ? ghostRead() : null; b.hidden = !run || !!T.own || !!run.def.own; if (b.hidden) return;
     b.textContent = st.dareBy != null && st.dareBy < 0 && DARE && !DARE.bad ? t("dareBack", { name: dareWho(), t: fmt(run.total) }) : t("dareBtn", { t: fmt(run.total) });
   });
 }

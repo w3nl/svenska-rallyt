@@ -1,0 +1,32 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "igelkott",
+ "car": {
+  "name": "Igelkott 2",
+  "desc": {
+   "nl": "Bolle tweedeurs uit de jaren veertig en vijftig, glimmend zwart, met een hoge kromme rug, een voorruit in twee delen, een klein achterruitje en spatborden die los staan. Langzaam, maar oersterk: deuken krijg je er niet snel in. Al generaties lang de lieveling van jonge Zweden.",
+   "en": "Round two-door of the forties and fifties in shining black, with a high curved back, a windscreen in two halves, a small rear window and wings that stand free. Slow, but tough as old boots: it does not dent easily. Loved by young Swedes for generations.",
+   "sv": "Rund tvådörrars från fyrtio- och femtiotalet i blänkande svart, med hög krum rygg, delad vindruta, liten bakruta och fristående skärmar. Långsam men urstark: den får inte bucklor i första taget. Unga svenskars älskling i generationer."
+  },
+  "base": "Igelkott",
+  "year": 1947,
+  "num": 51,
+  "soft": 0.8,
+  "seat": "#7d6f5c",
+  "seam": "#8c7d68",
+  "flap": "#1c1d20",
+  "col": "#15161a",
+  "roof": "#15161a",
+  "stripe": null,
+  "engine": "i4",
+  "gears": [3.23, 1.62, 1],
+  "kg": 970,
+  "kmh": 130,
+  "t100": 18,
+  "grip": 1.02,
+  "steer": 1.1,
+  "extra": ["flaps"]
+ }
+}

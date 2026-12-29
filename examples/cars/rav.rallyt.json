@@ -1,0 +1,28 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "rav",
+ "car": {
+  "name": "Räv 2",
+  "desc": {
+   "nl": "Lage sportcoupé met lange motorkap. Snel en stabiel op hoge snelheid.",
+   "en": "Low sports coupé with a long bonnet. Fast and steady at high speed.",
+   "sv": "Låg sportkupé med lång motorhuv. Snabb och stabil i höga farter."
+  },
+  "base": "Räv",
+  "year": 1965,
+  "num": 18,
+  "col": "#f2f0ea",
+  "roof": "#f2f0ea",
+  "stripe": null,
+  "engine": "i4",
+  "gears": [3.13, 1.99, 1.36, 1],
+  "kg": 1050,
+  "kmh": 175,
+  "t100": 12,
+  "grip": 0.95,
+  "steer": 1,
+  "extra": []
+ }
+}

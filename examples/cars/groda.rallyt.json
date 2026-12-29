@@ -1,0 +1,31 @@
+{
+ "format": "svenska-rallyt",
+ "v": 1,
+ "kind": "car",
+ "id": "groda",
+ "car": {
+  "name": "Groda 2",
+  "desc": {
+   "nl": "Het kleintje waarmee het rond 1950 begon: gevormd als een vliegtuigvleugel, de wielen half afgedekt, en in het begin alleen in donkergroen. Een pruttelende tweetakt met een blauw rookwolkje. De langzaamste van allemaal, maar licht en wendbaar.",
+   "en": "The little one it all began with, around 1950: shaped like an aircraft's wing, its wheels half covered, and at first only in dark green. A popping two-stroke with a puff of blue smoke. The slowest of all, but light and nimble.",
+   "sv": "Den lilla som det började med, kring 1950: formad som en flygplansvinge, med halvt täckta hjul och till en början bara i mörkgrönt. En puttrande tvåtaktare med ett blått rökmoln. Långsammast av alla, men lätt och kvick."
+  },
+  "base": "Groda",
+  "year": 1950,
+  "num": 92,
+  "seat": "#6d6a5c",
+  "seam": "#7d7a6a",
+  "flap": "#1c1d20",
+  "col": "#24402f",
+  "roof": "#24402f",
+  "stripe": null,
+  "engine": "i2s",
+  "gears": [3.6, 1.7, 1],
+  "kg": 765,
+  "kmh": 105,
+  "t100": 32,
+  "grip": 1.08,
+  "steer": 1.25,
+  "extra": ["flaps"]
+ }
+}
