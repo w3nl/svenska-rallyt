@@ -133,10 +133,10 @@ const LANGS_SPEAK = { nl: "nl-NL", en: "en-GB", sv: "sv-SE" };
 function coNoVoice() { return CAN_SPEAK && (CO_APP ? CO_APP.ready() : speechSynthesis.getVoices().length > 0) && !coFindVoice(); }
 const coStop = () => (CO_APP ? CO_APP.hush() : speechSynthesis.cancel());
 let coNumber = 0;
-function coSpeak(text) {
+function coSpeak(text, rate) {
   coVoice = coFindVoice(); if (!coVoice || !SETTINGS.sound || !SETTINGS.volume || document.hidden) return false;
   const u = CO_APP ? {} : new SpeechSynthesisUtterance(text), done = () => { if (coTalk === u) { coTalk = null; applySound(); } };
-  u.voice = coVoice; u.lang = coVoice.lang; u.rate = 1.2; u.volume = SETTINGS.volume / 100; u.onend = u.onerror = done; u.at = performance.now(); u.was = coSaid;
+  u.voice = coVoice; u.lang = coVoice.lang; u.rate = rate || 1.2; u.volume = SETTINGS.volume / 100; u.onend = u.onerror = done; u.at = performance.now(); u.was = coSaid;
   coTalk = u;
   if (CO_APP) { u.id = ++coNumber; CO_APP.speak(text, u.lang, u.volume, u.rate, u.id); } else speechSynthesis.speak(u);
   if (AC && SETTINGS.engine) engineBus.gain.setTargetAtTime(0.45, AC.currentTime, 0.05); // the engine a little softer while it talks
@@ -165,7 +165,7 @@ if (CAN_SPEAK && !CO_APP) {
 // from render(): what to show and say now
 function drawCodriver() {
   const on = mode === "race" && !st.finished && coMode() !== "off" && coRoad && coRoad.n === M;
-  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (mode !== "settings") coHush(); return; }
+  if (!on || st.sunk || st.wrongT > WRONG_TIME) { coShow(null); if (mode !== "settings" && mode !== "intro") coHush(); return; } // (the intro's narrator talks with the same voice)
   const done = coDone(), list = coAhead(done, Math.max(0, st.vf || 0)); coShow(list);
   if (coMode() === "voice" && st.running) coTell(list, done);
 }

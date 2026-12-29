@@ -17,7 +17,8 @@ const STANDALONE = IN_APP || matchMedia("(display-mode: standalone)").matches ||
 
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
-  music: "menu", musicVol: 50, // the background music (musicStep() in audio.js): off, in the menu, or always (also in a race)
+  music: "menu", musicVol: 50, // the background music (musicStep() in audio.js): off, in the menu (and the films), or always (also in a race)
+  narrator: true, // the intro's and outro's captions read aloud (introSay() in intro.js)
   quality: "auto", autoQuality: true, smooth: true,
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
   calm: matchMedia("(prefers-reduced-motion: reduce)").matches, // less shaking and flashing (applyCalm())
@@ -131,6 +132,7 @@ function buildSettings() {
     `<div class="setrow stack"><span>${t("music")}</span><div class="seg3" id="setMusic">${seg("music", MUSIC_CHOICES, SETTINGS.music, (k) => t("music_" + k))}</div></div>` +
     `<div class="setrow"><label for="setMusicVol">${t("musicVol")}</label><input type="range" id="setMusicVol" min="0" max="100" step="5" value="${SETTINGS.musicVol}"></div>` +
     `<p class="help">${t("musicHelp")}</p>` +
+    (typeof CAN_SPEAK !== "undefined" && CAN_SPEAK ? sw("setNarrator", "narrator", "narrator") + `<p class="help">${t("narratorHelp")}</p>` : "") +
     `<h2>${t("racing")}</h2>` +
     `<div class="setrow stack"><span>${t("difficulty")}</span><div class="seg3" id="setDiff">${seg("diff", Object.keys(DIFFICULTY), myDifficulty(), (k) => t("diff_" + k))}</div></div>` +
     `<p class="help">${t("diffHelp")}</p>` +
@@ -168,6 +170,7 @@ function buildSettings() {
   toggle("setSound", "sound", applySound);
   toggle("setEngine", "engine", applySound);
   toggle("setEffects", "effects", applySound);
+  if ($("setNarrator")) toggle("setNarrator", "narrator");
   toggle("setGhost", "ghost");
   toggle("setMap", "map");
   toggle("setWind", "wind");

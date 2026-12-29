@@ -43,14 +43,14 @@ function outroShots(won, you, cars) {
   const lost = won === "goteborg" ? "trollhattan" : "goteborg", w = won === "goteborg" ? 0 : 1, e = w ? -1 : 1; // e: the loser's side of the fence
   const pair = [cars[won], cars[lost]], last = [cars.goteborg, cars.trollhattan], then = last.slice(); then[1 - w] = OUTRO_NEW;
   const vars = { town: FEUD_TOWNS[won], other: FEUD_TOWNS[lost], foe: DUEL[duelOther(you)].name }, flag = { won: w, cars: last, act: "flag" }, fresh = { won: w, cars: then, act: "new" };
-  return [
+  return Object.assign([
     { pic: "end-" + won, lv: "riksgransen", at: 0.969, secs: 4.8, cam: "front", cars: pair, cap: "outro1", vars },
     { pic: "way-home", lv: "hogakusten", at: 0.75, secs: 4.8, cam: "drone", cars: pair, cap: "outro2" },
     { pic: "flag-" + won, lv: "smaland", at: "feud", secs: 6, cam: "still", from: [15, e * 4, 3.4], to: [10, e * 2.5, 2.2], eye: [-3, e * 1.2, 2.4], cars: [cars[won]], cap: won === you ? "outro3" : "outro3you", vars, after: flag },
     { lv: "smaland", at: "feud", secs: 4.6, cam: "still", from: [8, e * 9.5, 1.6], to: [7.5, e * 6.5, 1.5], eye: [0, e * 4, 0.8], cars: [cars[won]], cap: "outro4", after: fresh },
     { lv: "smaland", at: "feud", secs: 5, cam: "still", from: [9, -e * 1, 2.2], to: [14, e * 1, 3.2], eye: [-0.5, e * 1.5, 1.2], cars: [cars[won]], cap: "outro5", vars, after: fresh },
     { lv: "smaland", at: 0.31, secs: 6, cam: "crane", cars: [OUTRO_NEW, cars[won]], cap: "outro6", title: true }
-  ];
+  ], { mood: won === you ? "home" : "saga" }); // the music (musicMood() in audio.js): home in triumph, or not
 }
 const INTRO_FADE = 0.4;  // seconds of fading from and to black at the edges of a shot
 const INTRO_MELT = 0.6;  // seconds in which the photo of a level gives way to the film, and the other way round
@@ -72,7 +72,7 @@ function wantIntro() {
 // shots: another list of shots to play (the promo video films its own); INTRO_SHOTS by default
 function openIntro(then, shots) {
   if (INTRO || (typeof netOn === "function" && netOn())) return;
-  INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], shots: shots || INTRO_SHOTS, pool: {}, plans: {}, tries: null, frames: 0, time: 0, pixels: typeof paceScale === "number" ? paceScale : 1 };
+  INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], shots: shots || INTRO_SHOTS, pool: {}, plans: {}, tries: null, frames: 0, time: 0, pixels: typeof paceScale === "number" ? paceScale : 1, mood: (shots && shots.mood) || "saga" };
   clearTimeout(pickT); pickT = covered = 0; hideLoading();
   mode = "intro";
   document.body.classList.add("inmenu", "inintro");
@@ -90,6 +90,7 @@ function introShot(i) {
   INTRO.photo = !prev || prev.lv !== sh.lv; INTRO.wait = performance.now();
   if (INTRO.photo) { introPhoto(shotPic(sh), 1); introPixels(); }
   opt("introCap", (el) => { el.textContent = sh.cap ? t(sh.cap, sh.vars) : ""; el.style.opacity = "0"; });
+  introSay(sh.cap ? t(sh.cap, sh.vars) : "");
   opt("introTitle", (el) => { el.hidden = !sh.title; el.style.opacity = "0"; });
   if (!worldReady(sh.lv)) beginWorld(sh.lv); else if (!INTRO.photo) introStage();
 }
@@ -402,6 +403,15 @@ function introCam(sh, plan, q, keep) {
   return { x: pos.x, y: pos.y, z: pos.z, lx: look.x, ly: look.y, lz: look.z, fov, ease };
 }
 
+// The narrator reads each caption aloud as it comes (SETTINGS.narrator), with the co-driver's voice (coSpeak() in
+// codriver.js: the browser's own speech, or Android's in the app), a little slower; the next caption cuts it off.
+const NARRATE_RATE = 1;
+function introSay(text) {
+  if (typeof coSpeak !== "function" || !SETTINGS.narrator) return;
+  coHush();
+  if (text) coSpeak(text.replace(/…/g, ""), NARRATE_RATE);
+}
+
 function skipIntro() {
   if (!INTRO || performance.now() - INTRO.at < 400) return; // the press that started it is not the one that skips it
   endIntro();
@@ -411,6 +421,7 @@ function endIntro() {
   const then = INTRO.then, back = INTRO.back, pixels = INTRO.pixels, own = INTRO.shots !== INTRO_SHOTS;
   introClear();
   INTRO = null;
+  if (typeof coHush === "function") coHush(); // the narrator stops with the film
   if (typeof paceScale === "number" && paceScale !== pixels) { paceScale = pixels; applyPixels(); }
   if (!own) try { localStorage.setItem("rallyt-intro", "1"); } catch (_) { /* no storage */ }
   opt("intro", (el) => (el.hidden = true));

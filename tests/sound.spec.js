@@ -105,18 +105,31 @@ gameTest("background music: a polska in the menu, a race tune only with Always, 
     const hz = [musicHz(0, 0), musicHz(7, 0), musicHz(6, 0), musicHz(6, 4)];
     return { menuOnly, always, off, menu, drive, quiet, after: MUSIC.notes - n2, hz, choices: MUSIC_CHOICES };
   });
-  expect(r.menuOnly).toEqual(["polska", "polska", "polska", null, null, null, null]); // the intro has its own sound
-  expect(r.always).toEqual(["polska", "polska", "polska", "drive", "drive", "drive", null]);
+  expect(r.menuOnly).toEqual(["polska", "polska", "polska", null, null, null, "saga"]); // the films have their own music
+  expect(r.always).toEqual(["polska", "polska", "polska", "drive", "drive", "drive", "saga"]);
   expect(r.off).toEqual([null, null, null, null, null, null, null]);
   expect(r.menu.mood).toBe("polska");
   expect(r.menu.notes).toBeGreaterThan(0);
-  expect(r.drive).toBeGreaterThan(10); // kick, hi-hat, bass and pad in a bar
+  expect(r.drive).toBeGreaterThan(20); // drums, bass and guitar in a bar
   expect(r.quiet).toBe(null);
   expect(r.after).toBe(0);
   expect(r.hz[0]).toBeCloseTo(220, 3);
   expect(r.hz[1]).toBeCloseTo(440, 3);
   expect(r.hz[3] / r.hz[2]).toBeCloseTo(Math.pow(2, 1 / 12), 5); // G sharp on the E chord
   expect(r.choices).toEqual(["off", "menu", "always"]);
+});
+
+gameTest("the films have music of their own: the intro and a lost rally a slow saga, a won rally the polska in major", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const cars = { goteborg: DUEL.goteborg.cars.at(-1), trollhattan: DUEL.trollhattan.cars.at(-1) };
+    const won = outroShots("goteborg", "goteborg", cars).mood, lost = outroShots("goteborg", "trollhattan", cars).mood;
+    openIntro(null, outroShots("trollhattan", "trollhattan", cars)); const playing = musicMood("intro"); endIntro();
+    openIntro(null); const intro = musicMood("intro"); endIntro();
+    const major = MUSIC_PIECES.home.scale, a = musicHz(2, 0, major) / musicHz(0, 0, major);
+    return { won, lost, playing, intro, third: a };
+  });
+  expect(r).toMatchObject({ won: "home", lost: "saga", playing: "home", intro: "saga" });
+  expect(r.third).toBeCloseTo(Math.pow(2, 4 / 12), 5); // C sharp: a major third
 });
 
 gameTest("the music is a choice in the settings, kept after a reload", async ({ page }) => {

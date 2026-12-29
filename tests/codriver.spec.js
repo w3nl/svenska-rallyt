@@ -172,3 +172,24 @@ test("on a phone held sideways the card covers neither the time, the damage, the
   });
   expect(hits).toEqual([]);
 });
+
+test("the narrator reads the intro's captions aloud, each cut off by the next, and not when switched off", async ({ page }) => {
+  await page.addInitScript(fakeSpeech, ["en-GB"]);
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const V = voiceBox, out = {};
+    openIntro(null); out.first = V.said.map((s) => s.text); render(0, 1 / 60); out.still = !!V.now; // drawing a picture does not hush it
+    const was = V.cancelled; introShot(1); out.second = V.said.at(-1).text; out.cut = V.cancelled > was;
+    SETTINGS.narrator = false; const n = V.said.length; introShot(2); out.off = V.said.length - n;
+    SETTINGS.narrator = true; introShot(3); out.slow = V.said.at(-1).text; endIntro(); out.end = !V.now;
+    out.want = [t("story1"), t("story2"), t("story4").replace(/…/g, "")];
+    return out;
+  });
+  expect(r.first).toEqual([r.want[0]]);
+  expect(r.still).toBe(true);
+  expect(r.second).toBe(r.want[1]);
+  expect(r.cut).toBe(true);
+  expect(r.off).toBe(0);
+  expect(r.slow).toBe(r.want[2]); // without the dots, which a voice would read out or pause on
+  expect(r.end).toBe(true);
+});
