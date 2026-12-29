@@ -222,7 +222,7 @@ function driveRival(r, users, R, lap, dt) {
   else { r.skidTo = 0; if (!r.done && r.v > 14 && Math.abs(R.kap[i]) > 0.004 && Math.random() < r.slip / 60 * dt * 4) { r.skid = 0.8 + Math.random() * 0.7; r.skidTo = Math.sign(R.kap[i]) * (0.3 + Math.random() * 0.25); } }
 
   const down = r.air ? 0 : 9.8 * Math.sin(Math.atan((S[Math.min(n - 1, i + 1)].y - S[i].y) / Math.max(0.5, R.len[i + 1] - R.len[i])));
-  r.gas = r.v < want ? 1 : 0;
+  r.gas = r.v < want ? 1 : 0; r.brake = !r.gas && !r.air && r.v > 1 && want < r.v - 0.5 ? 1 : 0; // (its brake lights)
   if (r.air) { /* the wheels have nothing to push on */ }
   else if (r.gas) r.v = Math.min(Math.max(want, r.v), r.v + (r.eng.a * (r.off > 0 ? ch.off : 1) - r.eng.b * r.v - down) * dt);
   else r.v = Math.max(want, r.v - (T.winter ? 7 : 11) * dt);
@@ -294,6 +294,7 @@ function drawRivals(alpha, dt) {
     g.position.set(e(r.px, r.x), e(r.py, r.y), e(r.pz, r.z)); g.rotation.y = r.ph + dh * alpha;
     tiltCar(g, r.i, Math.min(1, dt * 14));
     if (r.dents.length) { dentCar(r.mesh, r.dents, r.dmg); r.dents = []; }
+    brakeLights(r.mesh, r.brake || 0);
     const sag = tyreSag(r.dmg);
     if (!frozen() && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < WEAR_FAR) wearPuffs(g.position, g.rotation.y, r.def, r.dmg, r.v, dt);
     const k = rivalWay ? rivalWay.kap[r.i] || 0 : 0, lean = Math.max(-0.07, Math.min(0.07, k * r.v * r.v * 0.004)), ease = Math.min(1, dt * 6);

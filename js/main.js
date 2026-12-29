@@ -156,6 +156,13 @@ function levelBuilt() {
   st.best = +store.get(BEST + level, 0) || null;
   $("best").textContent = fmt(st.best);
 }
+// ◀ ▶ go through the cars by the year they were built (the game's own first, then yours), the oldest first. CARS keeps
+// its own order: a car's number in it is sent to the others in a room.
+function nextCar(d) {
+  const n = menuMode() === "solo" ? CARS.length : STOCK_CARS, list = [...Array(n).keys()].sort((a, b) => (a >= STOCK_CARS) - (b >= STOCK_CARS) || (CARS[a].year || 0) - (CARS[b].year || 0) || a - b);
+  const at = list.indexOf(carI);
+  return list[((at < 0 ? 0 : at + d) % n + n) % n];
+}
 function setCar(i) {
   const n = menuMode() === "solo" ? CARS.length : STOCK_CARS; // your own cars (own.js) not in a room
   carI = (i + n) % n; store.set("car", CARS[carI].name);
@@ -295,8 +302,8 @@ function menuPlace(force) {
 }
 $("lPrev").onclick = () => stepLevel(-1);
 $("lNext").onclick = () => stepLevel(1);
-$("prev").onclick = () => setCar(carI - 1);
-$("next").onclick = () => setCar(carI + 1);
+$("prev").onclick = () => { setCar(nextCar(-1)); revShow(); };
+$("next").onclick = () => { setCar(nextCar(1)); revShow(); };
 // the first Start on your own plays the intro first (intro.js; an older cached intro.js may be missing)
 let starting = false;
 async function goRace() {
@@ -752,8 +759,8 @@ function uiAction(a, from) {
     else if (a === "select") openHelp("choose");
     else if (from === "stick" || from === "pad" || from === "keys") {
       if (menuMode() === "together") { if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1); }
-      else if (a === "left") setCar(carI - 1);
-      else if (a === "right") setCar(carI + 1);
+      else if (a === "left") { setCar(nextCar(-1)); revShow(); }
+      else if (a === "right") { setCar(nextCar(1)); revShow(); }
       else if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1);
       else if (a === "ok" && from !== "keys" && menuMode() !== "together") goRace();
     }
@@ -1069,16 +1076,32 @@ const ENGINES = {
   i5t: { cyl: 5, lope: 0.55, smooth: 0.5, turbo: true, idle: 750, red: 6500 },
   i6: { cyl: 6, lope: 0.1, smooth: 0.9, turbo: false, idle: 700, red: 6000 }, // a straight six
   i6t: { cyl: 6, lope: 0.1, smooth: 0.9, turbo: true, idle: 700, red: 6500 },
-  v6t: { cyl: 6, lope: 0.25, smooth: 0.8, turbo: true, idle: 750, red: 6500 },
+  v6t: { cyl: 6, lope: 0.25, smooth: 0.8, turbo: true, deep: 1, idle: 750, red: 6500 }, // the 2.8 V6 turbo: a deeper, darker voice
   v8t: { cyl: 8, lope: 0.5, smooth: 0.8, turbo: true, idle: 850, red: 7500 }
 };
+// How much of its turbo a car lets you hear (`spool`, 0…1, read by engineTune() and shiftSound() in audio.js). A car
+// as it left the factory keeps it quiet: a faint whistle, and on a gear change the boost goes back into the intake with
+// a soft whoosh (a recirculating valve). `boost` in CARS sets it per car: lower for the refined 2.0 turbos of about
+// 2010 and the light-pressure turbos, a little higher for the classic turbos of the seventies to nineties, whose whoosh
+// was part of them, and high for a performance car. Tuning bought in the garage (`engineUp`, garage.js) makes it
+// louder: a clear whistle, and the flutter of boost blown off between the gears.
+const TURBO_STOCK = 0.3, TURBO_TUNE = 0.2;
+const engineVoices = new WeakMap();
+function engineOf(c) {
+  const e = ENGINES[c.engine] || ENGINES.i4;
+  if (!e.turbo) return e;
+  const spool = Math.min(1, (c.boost || TURBO_STOCK) + TURBO_TUNE * (c.engineUp || 0));
+  let v = engineVoices.get(c);
+  if (!v || v.base !== e || v.spool !== spool) engineVoices.set(c, (v = Object.assign({}, e, { base: e, spool })));
+  return v;
+}
 // The gearbox and the revs, for the sound and the HUD (the car's speed comes from carEngine(); the gears do not change
 // it). Each car has its own manual gearbox (`gears` in CARS) and engine (ENGINES); the final drive is chosen so the
 // red line comes at the top speed in top gear. Shifting is done for you: up near the red line under gas (earlier when
 // you cruise), down when the revs drop low, with a short pause while the clutch is out. Pulling away, the clutch slips:
 // the revs stay up until the wheels catch up. Before the start you can rev the engine.
 function gearing(c) {
-  const e = ENGINES[c.engine] || ENGINES.i4, g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
+  const e = engineOf(c), g = c.gears || [3.5, 2.1, 1.4, 1.0, 0.8], r = c.shape.r || 0.4;
   const final = (e.red * 0.97 / 60) * 2 * Math.PI * r / ((c.kmh / 3.6) * g[g.length - 1]);
   return { e, g, r, final, belt: c.cvt ? c.kmh / 3.6 : 0 };
 }
@@ -1119,6 +1142,25 @@ function driveTrain(dt) {
   target = Math.min(e.red * 1.02, target);
   st.rpm = (st.rpm || e.idle) + (target - (st.rpm || e.idle)) * Math.min(1, dt * (st.shiftT > 0 ? 18 : live ? 14 : 6));
   st.load = st.shiftT > 0 ? 0 : gas; // what the engine is asked for: the sound's voice under load
+}
+
+// your brake lights: the brake pressed in a race while not backing up (then the brake drives it backwards)
+function myReverse() { return mode === "race" && !st.sunk && !st.air && (st.vf || 0) < -0.5 ? 1 : 0; } // the reversing lights
+function myBrake() { return mode === "race" && !st.sunk && !st.finished && input.brake > 0.05 && (st.vf || 0) > -0.5 ? 1 : 0; }
+
+// Picking a car in the menu or the garage lets you hear it: a short blip of the throttle, then once up to most of the
+// red line and let go (revShow() from the ◀ ▶ buttons, revBlip() in render()). Over REV_LEN seconds, at REV_LEVEL.
+const REV_LEN = 1.8, REV_LEVEL = 0.8;
+let revAt = -1, revRpm = 0, revT = 0;
+function revShow() { revAt = performance.now() / 1000; revRpm = 0; }
+function revBlip(e) {
+  const now = performance.now() / 1000, s = now - revAt, dt = Math.min(0.1, Math.max(0, now - revT)); revT = now;
+  if (revAt < 0 || s > REV_LEN) return null;
+  const gas = s < 0.12 ? 1 : s < 0.4 ? 0 : s < 0.95 ? 1 : 0; // blip, let go, a long pull, let go
+  const target = e.idle + gas * ((s < 0.4 ? 0.45 : 0.78) * e.red - e.idle);
+  if (!revRpm) revRpm = e.idle;
+  revRpm += (target - revRpm) * Math.min(1, dt * (gas ? 5 : 3)); // the revs rise quicker than they fall
+  return { rpm: revRpm, load: gas };
 }
 
 // what the tyres roll over, for their sound: st.surf (0 road, 1 verge, 2 terrain, 3 ice) and the level's road. A winter
@@ -1234,7 +1276,7 @@ function step() {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
       shareBots();
-      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100) });
+      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100), b: myBrake() });
     }
   }
 }
@@ -1344,6 +1386,7 @@ function render(alpha, real) {
   // at night the lamps themselves glow brighter on the car you follow
   if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 1 + 2.2 * lampsOn : 0.12;
   if (me && me.grime) grimeCar(me, st.dirt || 0);
+  brakeLights(me, myBrake()); if (typeof reverseLights === "function") reverseLights(me, myReverse());
   if (typeof stepFog === "function") stepFog(li, dt); // (after the light was set above: js/faro.js)
   stepSky(performance.now() / 1000);
   stepLook(performance.now() / 1000, T.wind ? T.wind[1] : 3, tunDark);
@@ -1360,7 +1403,7 @@ function render(alpha, real) {
 
   // HUD and engine
   const kmh = Math.round(Math.abs(st.vf || 0) * 3.6);
-  const eng = ENGINES[CARS[carI].engine] || ENGINES.i4, rev = st.rpm || eng.idle, g = st.gear || 1;
+  const eng = engineOf(C || CARS[carI]), rev = st.rpm || eng.idle, g = st.gear || 1;
   const rpm = Math.max(0, Math.min(1, (rev - eng.idle) / (eng.red - eng.idle))), dots = Math.round(rpm * 7);
   say("spd", kmh + " " + t("kmh"));
   say("gear", (C.cvt ? (st.vf < -0.5 ? "R" : "D") : g) + " " + "●".repeat(dots) + "○".repeat(7 - dots));
@@ -1391,7 +1434,11 @@ function render(alpha, real) {
   }
   drawMap(cx, cz, w);
   if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
-  else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
+  else if (typeof engineVoice === "function") {
+    const blip = (mode === "menu" || mode === "garage") && revBlip(eng); // a car just picked revs once
+    if (blip) engineVoice(eng, blip.rpm, blip.load, REV_LEVEL, 0);
+    else engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
+  }
   nearEngines(mode === "race" || mode === "watch", w && w.p); // the cars beside you (rivals.js)
   // the tyres on what they roll over (tyreVoice() in audio.js, new in this release: an older cached audio.js has none)
   if (typeof tyreVoice === "function") {

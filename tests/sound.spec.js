@@ -91,16 +91,70 @@ gameTest("a gear change is heard: up and down, a turbo blows off its boost, and 
   expect(r.whistle).toBeGreaterThan(0.02);
 });
 
+gameTest("a turbo as it left the factory is quiet, a performance or tuned one loud, and the V6 turbo deeper", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    unlockAudio(); engineGraph();
+    const car = (n) => CARS.find((c) => c.name === n);
+    const spool = (c) => engineOf(c).spool;
+    const heard = []; const real = shiftSound;
+    window.shiftSound = (up, boost, sp) => { heard.push(sp); return real(up, boost, sp); };
+    EV.gear = 0; EV.boost = 0.8; [2, 3].forEach((g) => engineVoice(engineOf(car("Varg")), 5000, 1, 1, g));
+    window.shiftSound = real;
+    const tuned = tunedCar(car("Varg"), { engine: 3, off: [] }, true, false);
+    return {
+      modern: spool(car("Säl")), classic: spool(car("Hjort")), stock: spool(car("Varg")), estate: spool(car("Järv")), rally: spool(car("Falk")), super: spool(car("Kungsfiskare")),
+      tuned: spool(tuned), plain: engineOf(car("Grönfink")).spool, same: engineOf(car("Varg")) === engineOf(car("Varg")),
+      deep: engineOf(car("Järv")).deep, gearing: gearing(car("Falk")).e.spool, heard
+    };
+  });
+  expect(r.modern).toBeLessThan(r.stock); // a refined 2.0 turbo of about 2010 hardly lets you hear it
+  expect(r.classic).toBeGreaterThan(r.stock); // the first turbo's whoosh was part of it
+  expect(r.stock).toBeLessThan(0.4); // a whisper of a whistle, a soft whoosh between the gears
+  expect(r.estate).toBeLessThan(0.4);
+  expect(r.rally).toBeGreaterThan(0.6); // the works-tuned rally car and the supercar let you hear it
+  expect(r.super).toBe(1);
+  expect(r.tuned).toBeGreaterThan(0.8); // engine tuning from the garage makes it louder
+  expect(r.plain).toBeUndefined(); // no turbo, nothing to hear
+  expect(r.same).toBe(true); // made once per car, not every frame
+  expect(r.deep).toBe(1); // the 2.8 V6 turbo
+  expect(r.gearing).toBeGreaterThan(0.6); // the opponents and film cars sound the same way
+  expect(r.heard).toEqual([r.stock]); // the gear change knows how loud this turbo is
+});
+
+gameTest("picking a car in the menu revs its engine once, then it idles again", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    unlockAudio();
+    const heard = []; const real = engineVoice;
+    window.engineVoice = (e, rpm, load, level, gear) => { heard.push([rpm, load, level, gear]); return real(e, rpm, load, level, gear); };
+    const before = revBlip(engineOf(C));
+    $("next").click();
+    await new Promise((ok) => setTimeout(ok, 900));
+    const mid = heard.slice(-20);
+    await new Promise((ok) => setTimeout(ok, (REV_LEN + 0.3) * 1000));
+    const after = heard[heard.length - 1];
+    window.engineVoice = real;
+    const e = engineOf(C);
+    return { before, top: Math.max(...mid.map((h) => h[0])), level: mid[mid.length - 1][2], gears: mid.map((h) => h[3]), after, idle: e.idle, red: e.red };
+  });
+  expect(r.before).toBeNull(); // nothing before a pick
+  expect(r.top).toBeGreaterThan(r.idle + 0.3 * (r.red - r.idle)); // it revs well up
+  expect(r.top).toBeLessThan(r.red); // but not into the limiter
+  expect(r.level).toBeGreaterThan(0.45); // louder than idling in the menu
+  expect(r.gears.every((g) => g === 0)).toBe(true); // no gear changes heard
+  expect(r.after[2]).toBeCloseTo(0.45, 2); // then idling again
+  expect(r.after[0]).toBeLessThan(r.idle * 1.2);
+});
+
 gameTest("background music: a polska in the menu, a race tune only with Always, nothing when off", async ({ page }) => {
   const r = await page.evaluate(async () => {
     unlockAudio(); await AC.resume();
     const moods = (m) => ["menu", "garage", "result", "race", "watch", "pause", "intro"].map((x) => { SETTINGS.music = m; return musicMood(x); });
     const menuOnly = moods("menu"), always = moods("always"), off = moods("off");
     SETTINGS.music = "menu";
-    const n0 = MUSIC.notes; await new Promise((ok) => setTimeout(ok, 400)); // the game's own loop plays the menu's piece
+    MUSIC.mood = undefined; const n0 = MUSIC.notes; musicStep("menu"); // the menu's piece starts afresh and plans its bars at once, with no frame to wait for
     const menu = { mood: MUSIC.mood, notes: MUSIC.notes - n0 };
     musicBus(); const n1 = MUSIC.notes; musicBar(MUSIC_PIECES.drive, AC.currentTime + 0.1); const drive = MUSIC.notes - n1;
-    SETTINGS.music = "off"; await new Promise((ok) => setTimeout(ok, 200));
+    SETTINGS.music = "off"; musicStep(mode); // as the game's own next frame does, without waiting for it (CI draws slowly)
     const quiet = MUSIC.mood, n2 = MUSIC.notes; await new Promise((ok) => setTimeout(ok, 400));
     const hz = [musicHz(0, 0), musicHz(7, 0), musicHz(6, 0), musicHz(6, 4)];
     return { menuOnly, always, off, menu, drive, quiet, after: MUSIC.notes - n2, hz, choices: MUSIC_CHOICES };

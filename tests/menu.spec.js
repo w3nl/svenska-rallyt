@@ -6,15 +6,25 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("← → choose a car and ↑ ↓ the level", async ({ page }) => {
-  await page.evaluate(() => setCar(CARS.findIndex((c) => c.name === "Vildsvin")));
+  await page.evaluate(() => setCar(CARS.findIndex((c) => c.name === "Örn"))); // 1988: the next by year is from 1990
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#cName")).toHaveText("Varg");
   await expect(page.locator("#spec")).toHaveText("1990 · 220 km/h · 0-100 in 8.7 s · four-cylinder turbo · 5-speed · Trollhättan");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#cName")).toHaveText("Vildsvin");
+  await expect(page.locator("#cName")).toHaveText("Örn");
   await page.keyboard.press("ArrowDown");
   expect(await page.evaluate(() => level)).toBe("goteborg");
   await expect(page.locator("#lName")).toHaveText("Göteborg");
+});
+
+test("◀ ▶ go through the cars by the year they were built, oldest first, and round again", async ({ page }) => {
+  const years = await page.evaluate(() => {
+    const oldest = CARS.reduce((o, c, i) => (c.year < CARS[o].year ? i : o), 0); setCar(oldest);
+    const out = []; for (let i = 0; i < CARS.length; i++) { out.push(CARS[carI].year); $("next").click(); }
+    return { out, back: carI === oldest };
+  });
+  expect(years.out).toEqual([...years.out].sort((a, b) => a - b)); // every year in order
+  expect(years.back).toBe(true); // after the newest the oldest again
 });
 
 test("the order tells the neighbours' story: from home in Småland to the far north, the two towns' cars by turns and ever newer", async ({ page }) => {

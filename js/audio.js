@@ -80,9 +80,9 @@ function engineVoice(e, rpm, load, level, gear) {
   if (!v) return;
   engineTune(v, e, rpm, load);
   // a gear change: the box's clunk, and a turbo blowing off the boost it had (the flutter of the classic Swedish turbos)
-  if (gear && v.gear && gear !== v.gear && level >= 1) shiftSound(gear > v.gear, e.turbo ? v.boost : 0);
+  if (gear && v.gear && gear !== v.gear && level >= 1) shiftSound(gear > v.gear, e.turbo ? v.boost : 0, spoolOf(e));
   // lifting off at boost without a shift lets it hiss
-  else if (e.turbo && level && v.load > 0.6 && load < 0.1 && v.boost > 0.45 && !(gear && gear !== v.gear)) noise(0.2 * v.boost, 0.4, "highpass", 2800, 0.7);
+  else if (e.turbo && level && v.load > 0.6 && load < 0.1 && v.boost > 0.45 && !(gear && gear !== v.gear)) noise(0.2 * v.boost * spoolOf(e), 0.4, "highpass", 2800, 0.7);
   if (gear && gear !== v.gear && e.turbo) v.boost *= 0.35; // the blow-off dumps the boost; it spools up again in the new gear
   v.gear = gear || 0;
   v.load = load;
@@ -111,24 +111,29 @@ function engineTune(v, e, rpm, load) {
   v.cam.frequency.setTargetAtTime(half, now, k);
   v.wob.frequency.setTargetAtTime(e.two ? f / (4 - 2 * load) : half, now, k); // and off the gas it only fires now and then: it pops
   v.fire2G.gain.setTargetAtTime(0.012 * e.smooth * (0.5 + x), now, k);
-  v.camG.gain.setTargetAtTime(0.05 * e.lope, now, k);
+  v.camG.gain.setTargetAtTime(0.05 * e.lope + 0.03 * (e.deep || 0), now, k);
   v.wobG.gain.setTargetAtTime(0.03 * e.lope * (e.two ? 2 - load : 1), now, k);
-  v.lp.frequency.setTargetAtTime(260 + rpm * (0.1 + 0.16 * load) + (e.turbo ? 150 : 0), now, 0.05);
-  v.bp.frequency.setTargetAtTime(300 + rpm * 0.3, now, 0.05);
+  const deep = 1 - 0.25 * (e.deep || 0), sp = spoolOf(e); // a deep engine is darker; a loud turbo brighter
+  v.lp.frequency.setTargetAtTime((260 + rpm * (0.1 + 0.16 * load)) * deep + (e.turbo ? 150 * sp : 0), now, 0.05);
+  v.bp.frequency.setTargetAtTime((300 + rpm * 0.3) * deep, now, 0.05);
   v.nG.gain.setTargetAtTime((0.006 + 0.035 * load * (0.3 + x)) * (e.turbo ? 1.2 : 1), now, 0.05);
   // the turbo spools up slowly and drops quickly; lifting off at boost lets it hiss
   const want = e.turbo ? load * Math.max(0, Math.min(1, (rpm - e.red * 0.35) / (e.red * 0.4))) : 0;
   v.boost += (want - v.boost) * Math.min(1, dt * (want > v.boost ? 1.6 : 6));
   v.tw.frequency.setTargetAtTime(1800 + v.boost * 4200, now, 0.05);
-  v.twG.gain.setTargetAtTime(v.boost * TURBO_WHISTLE, now, 0.05);
+  v.twG.gain.setTargetAtTime(v.boost * TURBO_WHISTLE * sp ** 1.5, now, 0.05);
 }
 
-// how loud the turbo's whistle is at full boost (it was 0.01 and hard to hear over the engine)
+// how loud the turbo's whistle is at full boost for a turbo you hear fully (spool 1: a performance car or a tuned
+// one); a car as it left the factory (spool about 0.3, engineOf() in main.js) whistles at a sixth of it
 const TURBO_WHISTLE = 0.028;
+function spoolOf(e) { return e.turbo ? (typeof e.spool === "number" ? e.spool : 1) : 0; }
 // A gear change: up is the clutch's clunk and the lever going in; down adds a blip of the throttle (the revs rising to
-// meet the lower gear). A turbo with boost blows off: a burst of hiss that flutters (FLUTTER times a second) and dies.
+// meet the lower gear). A turbo with boost lets it go: as it left the factory a soft whoosh back into the intake; the
+// louder its turbo (spool), the brighter the burst of hiss, which then flutters (FLUTTER times a second) and dies.
 const FLUTTER = 22;
-function shiftSound(up, boost) {
+function shiftSound(up, boost, spool) {
+  if (spool === undefined) spool = 1;
   if (!AC || !SETTINGS.sound || !SETTINGS.engine) return;
   const now = AC.currentTime;
   const clunk = (at, f, vol, len) => {
@@ -149,11 +154,12 @@ function shiftSound(up, boost) {
   if (boost > 0.25) {
     const len = 0.25 + boost * 0.3, n = Math.floor(AC.sampleRate * len), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) {
-      const tt = i / AC.sampleRate, flutter = 0.55 + 0.45 * Math.sin(2 * Math.PI * FLUTTER * tt * (1 + tt));
+      const tt = i / AC.sampleRate, depth = 0.45 * Math.max(0, Math.min(1, (spool - 0.4) / 0.5));
+      const flutter = 1 - depth + depth * Math.sin(2 * Math.PI * FLUTTER * tt * (1 + tt));
       d[i] = (Math.random() * 2 - 1) * flutter * (1 - i / n) ** 1.5;
     }
     const src = AC.createBufferSource(), flt = AC.createBiquadFilter(), g = AC.createGain();
-    src.buffer = buf; flt.type = "bandpass"; flt.frequency.value = 2400; flt.Q.value = 0.8; g.gain.value = 0.09 * boost;
+    src.buffer = buf; flt.type = "bandpass"; flt.frequency.value = 900 + 1500 * spool; flt.Q.value = 0.8; g.gain.value = 0.09 * boost * (0.25 + 0.75 * spool);
     src.connect(flt).connect(g).connect(engineBus); src.start(now);
   }
 }
