@@ -97,7 +97,7 @@ function followRivals(dt) {
       const age = (at - c.at) / 1000, late = Math.min(BOT_STALE / 1000, age), to = c.s + c.v * late, e = roadGap(r.s, to, lap);
       if (Math.abs(e) > 25) { r.s = to; r.d = c.d; r.y = r.gy = null; r.vy = 0; r.i = roadIndex(R, to); r.px = null; }
       else { r.s += e * near(6); r.d += (c.d + c.vd * Math.min(0.15, late) - r.d) * near(8); }
-      r.v += ((age < BOT_STALE / 1000 ? c.v : 0) - r.v) * near(10); r.vd = late < 0.3 ? c.vd : 0; r.yaw += (c.yaw - r.yaw) * near(8); r.spin = 0; r.gas = c.gas;
+      r.v += ((age < BOT_STALE / 1000 ? c.v : 0) - r.v) * near(10); r.vd = late < 0.3 ? c.vd : 0; r.yaw += (c.yaw - r.yaw) * near(8); r.spin = 0; r.gas = c.gas; r.brake = !c.gas && c.v < r.v - 0.3 ? 1 : 0;
     }
     const [, wall] = rivalRoom(r.i); r.d = Math.max(-wall, Math.min(wall, r.d));
     rivalAt(r); rivalHeight(r, dt);

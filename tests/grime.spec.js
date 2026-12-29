@@ -72,3 +72,43 @@ test("at night the headlights light the road, a rally car's extra lamps too, and
   expect(r.ahead).toBeGreaterThan(40);
   expect(r.mended).toBeCloseTo(r.rally.rally, 3);
 });
+
+test("braking lights the brake lights: your own, an opponent's and another player's, and the clear ones burn red", async ({ page }) => {
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const k = (car) => [car.tailM.emissiveIntensity, car.tailM.userData.brake];
+    place(100); st.vf = 20; input.brake = 0; render(1, 1 / 60); const free = k(me);
+    input.brake = 1; render(1, 1 / 60); const braking = k(me);
+    st.vf = -3; render(1, 1 / 60); const backing = k(me); // backing up with the brake: no brake lights
+    input.brake = 0; st.vf = 0; render(1, 1 / 60); const off = k(me);
+    // the clear tail lights (Säl) burn red when braking, by day too
+    const sal = raceCar(CARS.find((c) => c.name === "Säl")), lit = [], low = [], none = THREE.Object3D.prototype.onBeforeRender;
+    sal.body.traverse((o) => { if (o.isMesh && o.material === sal.tailM && !o.visible) lit.push(o); if (o.isMesh && o.onBeforeRender !== none && o !== sal.shell[0]) low.push(o); });
+    const show = () => { low[0].onBeforeRender(); return lit.length > 0 && lit.every((o) => o.visible); };
+    const dayOff = show(); brakeLights(sal, 1); const dayOn = show();
+    // another player's car, from what they send
+    const p = { mesh: raceCar(CARS[0]) }; brakeLights(p.mesh, 1); const peer = k(p.mesh);
+    return { free, braking, backing, off, dayOff, dayOn, peer, lamps: T.lamps || 0 };
+  });
+  expect(r.free).toEqual([1, 0]);
+  expect(r.braking[1]).toBe(1);
+  expect(r.braking[0]).toBeGreaterThan(3); // several times as bright
+  expect(r.backing).toEqual([1, 0]);
+  expect(r.off).toEqual([1, 0]);
+  if (!r.lamps) expect(r.dayOff).toBe(false); // clear glass by day
+  expect(r.dayOn).toBe(true); // and red when braking
+  expect(r.peer[1]).toBe(1);
+});
+
+test("an opponent that slows down for a bend shows its brake lights, and one on the gas does not", async ({ page }) => {
+  await seed(page, { settings: { rivalCount: 1 } });
+  await startAndGo(page);
+  const r = await page.evaluate(() => {
+    const rv = RIVALS[0], seen = new Set();
+    for (let i = 0; i < 60 * 40; i++) { step(); if (i % 6 === 0) { drawRivals(1, 0.1); seen.add(rv.brake + ":" + rv.gas + ":" + rv.mesh.tailM.userData.brake); } }
+    return [...seen];
+  });
+  expect(r).toContain("1:0:1"); // braking: lights on
+  expect(r).toContain("0:1:0"); // on the gas: off
+  expect(r.every((s) => !s.startsWith("1:1"))).toBe(true); // never both
+});

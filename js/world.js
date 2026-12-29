@@ -2934,7 +2934,14 @@ function haloTex() {
 const GLOW_HEAD = new THREE.Color(0xfff0c8), GLOW_TAIL = new THREE.Color(0xff2a1c);
 // a glow stands a little towards the camera, or half of it would lie inside the car
 const nearer = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n mvPosition.xyz *= 1.0 - min( 0.5, 0.35 / length( mvPosition.xyz ) ); gl_Position = projectionMatrix * mvPosition;"); };
-function lampGlow(body, head, tail, lampM) {
+// The brake lights: k 0 (off) … 1 (braking). The tail lights burn brighter (tailM, BRAKE_GLOW times as bright), glow at
+// night as by day (lampGlow()), and a tail light of clear glass that burns red only with the lights on burns red too.
+const BRAKE_GLOW = 3;
+function brakeLights(car, k) {
+  if (!car || !car.tailM || car.tailM.userData.brake === k) return;
+  car.tailM.userData.brake = k; car.tailM.emissiveIntensity = 1 + BRAKE_GLOW * k;
+}
+function lampGlow(body, head, tail, lampM, tailM) {
   const at = [];
   for (const l of [head, tail]) for (const k of [-1, 1]) {
     const own = l.filter((m) => m.position.x * k > 0.3), y = Math.max(...own.map((m) => m.position.y)), up = own.filter((m) => m.position.y > y - 0.12);
@@ -2945,7 +2952,7 @@ function lampGlow(body, head, tail, lampM) {
   o.name = "glow"; o.position.y = body.position.y; o.renderOrder = 4;
   o.onBeforeRender = (r, s, cam) => {
     const e = o.matrixWorld.elements, d = v.set(cam.matrixWorld.elements[12] - e[12], 0, cam.matrixWorld.elements[14] - e[14]).length(), f = (v.x * e[8] + v.z * e[10]) / (d || 1), front = f > 0;
-    const on = Math.min(1, Math.max(0, (lampM.emissiveIntensity - 0.12) / 2)), far = s.fog && s.fog.far ? 1 - smooth01((d - s.fog.near) / (s.fog.far - s.fog.near)) : 1, k = on * far * smooth01((Math.abs(f) - 0.1) / 0.6) * (front ? beamShare(head, 1) * 0.65 : beamShare(tail, 1) * 0.55);
+    const lit = Math.min(1, Math.max(0, (lampM.emissiveIntensity - 0.12) / 2)), on = front ? lit : Math.max(lit, (tailM && tailM.userData.brake) || 0), far = s.fog && s.fog.far ? 1 - smooth01((d - s.fog.near) / (s.fog.far - s.fog.near)) : 1, k = on * far * smooth01((Math.abs(f) - 0.1) / 0.6) * (front ? beamShare(head, 1) * 0.65 : beamShare(tail, 1) * 0.55);
     g.setDrawRange(front ? 0 : 2, k > 0.01 ? 2 : 0); m.color.copy(front ? GLOW_HEAD : GLOW_TAIL).multiplyScalar(k); m.size = front ? 4 : 2.4; // (as three.js counts it: about half as many metres across)
   };
   return o;
@@ -4268,7 +4275,7 @@ function makeCar(def, label, extraljus = false) {
         part("tail0", 2.6, swell(L, 0.014), black, { ...o, lift: 0.008, round: 0.12 });
         part("tailTop", 2.6, [[0.61, -2.0, 1.362], [0.647, -2.0, 1.352], [0.752, -2.15, 1.12], [0.828, -2.1, 1.02], [0.838, -2.1, 0.95], [0.652, -2.28, 0.945], [0.655, -2.28, 1.0], [0.672, -2.2, 1.13]], lampHouse("clear"), { ...o, lift: 0.018 });
         const day = part("tailLow", 2.6, [[0.65, -2.28, 0.81], [0.652, -2.28, 0.93], [0.838, -2.1, 0.935], [0.842, -2.1, 0.815]], lampHouse("square"), { ...o, lift: 0.018 });
-        for (const m of day) m.onBeforeRender = () => { const on = !!T.lamps || headLight.intensity > 0; for (const q of lit) q.visible = on; };
+        for (const m of day) m.onBeforeRender = () => { const on = !!T.lamps || headLight.intensity > 0 || tailM.userData.brake > 0.1; for (const q of lit) q.visible = on; };
         for (const q of lit) q.visible = false;
         part("tailRed", 2.6, [[0.645, -2.28, 0.722], [0.648, -2.28, 0.795], [0.775, -2.2, 0.8], [0.775, -2.2, 0.73]], tailM, { ...o, lift: 0.018 }); part("tailRev", 2.6, [[0.785, -2.2, 0.732], [0.785, -2.2, 0.8], [0.842, -2.1, 0.8], [0.842, -2.1, 0.745]], lampHouse("square"), { ...o, lift: 0.018 });
         // the black foot of the glass with its wiper, the lines of the tailgate and a black strip along the top of the bumper
@@ -4512,7 +4519,7 @@ function makeCar(def, label, extraljus = false) {
   // the lamps that light the road (render() in main.js): headlights and rally lamps, dimmer as they break
   const meshesOf = (m) => body.children.filter((c) => c.material === m);
   group.userData.beams = { head: meshesOf(lampM), rally: meshesOf(rallyM) };
-  if (!def.parked) group.add(lampGlow(body, group.userData.beams.head, meshesOf(tailM), lampM));
+  if (!def.parked) group.add(lampGlow(body, group.userData.beams.head, meshesOf(tailM), lampM, tailM));
   if (lit) group.add(treeGlow(body, lit, lampM));
   // at night every car on the road drives with its lamps burning; your own are up to render() in main.js
   shell[0].onBeforeRender = () => { if (typeof me === "undefined" || !me || me.lampM !== lampM) lampM.emissiveIntensity = rallyM.emissiveIntensity = T.lamps ? 1 + 2.2 * T.lamps : 0.12; };

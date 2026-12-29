@@ -156,6 +156,13 @@ function levelBuilt() {
   st.best = +store.get(BEST + level, 0) || null;
   $("best").textContent = fmt(st.best);
 }
+// ◀ ▶ go through the cars by the year they were built (the game's own first, then yours), the oldest first. CARS keeps
+// its own order: a car's number in it is sent to the others in a room.
+function nextCar(d) {
+  const n = menuMode() === "solo" ? CARS.length : STOCK_CARS, list = [...Array(n).keys()].sort((a, b) => (a >= STOCK_CARS) - (b >= STOCK_CARS) || (CARS[a].year || 0) - (CARS[b].year || 0) || a - b);
+  const at = list.indexOf(carI);
+  return list[((at < 0 ? 0 : at + d) % n + n) % n];
+}
 function setCar(i) {
   const n = menuMode() === "solo" ? CARS.length : STOCK_CARS; // your own cars (own.js) not in a room
   carI = (i + n) % n; store.set("car", CARS[carI].name);
@@ -295,8 +302,8 @@ function menuPlace(force) {
 }
 $("lPrev").onclick = () => stepLevel(-1);
 $("lNext").onclick = () => stepLevel(1);
-$("prev").onclick = () => { setCar(carI - 1); revShow(); };
-$("next").onclick = () => { setCar(carI + 1); revShow(); };
+$("prev").onclick = () => { setCar(nextCar(-1)); revShow(); };
+$("next").onclick = () => { setCar(nextCar(1)); revShow(); };
 // the first Start on your own plays the intro first (intro.js; an older cached intro.js may be missing)
 let starting = false;
 async function goRace() {
@@ -752,8 +759,8 @@ function uiAction(a, from) {
     else if (a === "select") openHelp("choose");
     else if (from === "stick" || from === "pad" || from === "keys") {
       if (menuMode() === "together") { if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1); }
-      else if (a === "left") setCar(carI - 1);
-      else if (a === "right") setCar(carI + 1);
+      else if (a === "left") { setCar(nextCar(-1)); revShow(); }
+      else if (a === "right") { setCar(nextCar(1)); revShow(); }
       else if (a === "up" || a === "down") stepLevel(a === "down" ? 1 : -1);
       else if (a === "ok" && from !== "keys" && menuMode() !== "together") goRace();
     }
@@ -1137,6 +1144,9 @@ function driveTrain(dt) {
   st.load = st.shiftT > 0 ? 0 : gas; // what the engine is asked for: the sound's voice under load
 }
 
+// your brake lights: the brake pressed in a race while not backing up (then the brake drives it backwards)
+function myBrake() { return mode === "race" && !st.sunk && !st.finished && input.brake > 0.05 && (st.vf || 0) > -0.5 ? 1 : 0; }
+
 // Picking a car in the menu or the garage lets you hear it: a short blip of the throttle, then once up to most of the
 // red line and let go (revShow() from the ◀ ▶ buttons, revBlip() in render()). Over REV_LEN seconds, at REV_LEVEL.
 const REV_LEN = 1.8, REV_LEVEL = 0.8;
@@ -1265,7 +1275,7 @@ function step() {
       sendTimer = 1 / 15;
       const r = (n) => Math.round(n * 100) / 100;
       shareBots();
-      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100) });
+      sendPos({ x: r(st.x), z: r(st.z), h: r(st.h), v: r(st.vf || 0), s: r(st.steer), l: st.lap, i: st.idx, f: st.finished, r: NET.race, lv: T.key, d: Math.round(((st.finished ? st.endDirt : st.dirt) || 0) * 100), b: myBrake() });
     }
   }
 }
@@ -1375,6 +1385,7 @@ function render(alpha, real) {
   // at night the lamps themselves glow brighter on the car you follow
   if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 1 + 2.2 * lampsOn : 0.12;
   if (me && me.grime) grimeCar(me, st.dirt || 0);
+  brakeLights(me, myBrake());
   if (typeof stepFog === "function") stepFog(li, dt); // (after the light was set above: js/faro.js)
   stepSky(performance.now() / 1000);
   stepLook(performance.now() / 1000, T.wind ? T.wind[1] : 3, tunDark);
