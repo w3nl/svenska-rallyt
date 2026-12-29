@@ -6,9 +6,9 @@
  "car": {
   "name": "Grönfink 2",
   "desc": {
-   "nl": "Dezelfde moderne driedeurs met glazen achterklep, in limoengroen metallic met zwarte wielkastranden en grafiet vijfspaaks velgen. Met een slanke sportieve dakspoiler en in rally-uitvoering met twee grote verstralers. Onder de kap een 2,4-liter vijfcilinder zonder turbo van 170 pk, op benzine, met een vijfbak. Vlot en vergevingsgezind.",
-   "en": "The same modern three-door with a glass tailgate, in lime green metallic with black wheel-arch trims and graphite five-spoke wheels. With a slim sporty roof spoiler, and in rally trim with two big spotlights. Under the bonnet a 2.4-litre naturally aspirated petrol five-cylinder with 170 hp and a five-speed box. Quick and forgiving.",
-   "sv": "Samma moderna tredörrars med glasbaklucka, i limegrön metallic med svarta hjulhuslister och grafitfärgade femekrade fälgar. Med en smal sportig takspoiler och i rallyutförande med två stora extraljus. Under huven en 2,4-liters femcylindrig sugmotor på 170 hk, på bensin, med femväxlad låda. Kvick och förlåtande."
+   "nl": "Dezelfde moderne driedeurs met glazen achterklep, in limoengroen metallic met zwarte wielkastranden en grafiet vijfspaaks velgen. Met een slanke sportieve dakspoiler en in rally-uitvoering met twee grote verstralers. Onder de kap een 2,4-liter vijfcilinder zonder turbo van 170 pk, op benzine, met een vijfbak. Een strak onderstel: vlot, vergevingsgezind en heerlijk in de bocht.",
+   "en": "The same modern three-door with a glass tailgate, in lime green metallic with black wheel-arch trims and graphite five-spoke wheels. With a slim sporty roof spoiler, and in rally trim with two big spotlights. Under the bonnet a 2.4-litre naturally aspirated petrol five-cylinder with 170 hp and a five-speed box. A taut chassis: quick, forgiving and lovely through a bend.",
+   "sv": "Samma moderna tredörrars med glasbaklucka, i limegrön metallic med svarta hjulhuslister och grafitfärgade femekrade fälgar. Med en smal sportig takspoiler och i rallyutförande med två stora extraljus. Under huven en 2,4-liters femcylindrig sugmotor på 170 hk, på bensin, med femväxlad låda. Ett stramt chassi: kvick, förlåtande och härlig i kurvorna."
   },
   "base": "Grönfink",
   "year": 2010,
@@ -23,7 +23,8 @@
   "kg": 1350,
   "kmh": 220,
   "t100": 8.1,
-  "grip": 1.08,
-  "steer": 1.08
+  "grip": 1.14,
+  "steer": 1.1,
+  "roll": 0.6
  }
 }

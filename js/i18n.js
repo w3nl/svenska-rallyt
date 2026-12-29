@@ -405,6 +405,8 @@ const STR = {
   up_brakes_d: { nl: "Later remmen voor de bocht", en: "Brake later for the bend", sv: "Bromsa senare inför kurvan" },
   up_studs: { nl: "Spijkerbanden", en: "Studded tyres", sv: "Dubbdäck" },
   up_studs_d: { nl: "Veel meer grip op sneeuw en ijs; alleen op winterbanen", en: "Much more grip on snow and ice; only on winter tracks", sv: "Mycket mer grepp på snö och is; bara på vinterbanor" },
+  up_springs: { nl: "Sportonderstel", en: "Sports suspension", sv: "Sportchassi" },
+  up_springs_d: { nl: "Helt minder over in de bocht en ligt strakker op de weg", en: "Leans less in a bend and holds the road more tightly", sv: "Krängar mindre i kurvorna och ligger stramare på vägen" },
   up_armour: { nl: "Versterkte carrosserie", en: "Reinforced body", sv: "Förstärkt kaross" },
   up_armour_d: { nl: "Gaat minder snel stuk", en: "Breaks less easily", sv: "Går inte sönder lika lätt" },
   plate: { nl: "Kenteken", en: "Number plate", sv: "Registreringsskylt" },
