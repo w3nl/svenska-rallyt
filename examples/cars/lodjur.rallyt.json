@@ -24,6 +24,7 @@
   "t100": 14.5,
   "grip": 1.12,
   "steer": 1.2,
+  "roll": 1.1,
   "extra": ["lights3", "searchlight", "flaps"]
  }
 }

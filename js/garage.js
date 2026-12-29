@@ -21,6 +21,7 @@ const UPGRADES = {
   engine: { price: [1000, 2500, 5000], fast: true, tune: (c, n) => { c.kmh *= 1 + 0.025 * n; c.t100 *= 1 - 0.06 * n; c.engineUp = n; } }, // and you hear the turbo more (engineOf())
   tyres: { price: [800, 2000, 4000], fast: true, tune: (c, n) => { c.grip *= 1 + 0.05 * n; } },
   brakes: { price: [600, 1500], fast: true, tune: (c, n) => { c.brake = 1 + 0.15 * n; } },
+  springs: { price: [700, 1800], fast: true, tune: (c, n) => { c.roll = (c.roll || 1) * (1 - 0.2 * n); c.grip *= 1 + 0.02 * n; } }, // stiffer springs and dampers: it leans less and holds the road a little better
   studs: { price: [1500], fast: true, tune: (c, n, winter) => { if (winter) c.grip *= 1.15; } },
   armour: { price: [1000, 2500], fast: true, tune: (c, n) => { c.soft = (c.soft || 1) * (1 - 0.2 * n); } },
   spoiler: { price: [1200], look: true, fits: (c) => !/wing/.test(c.extra), tune: (c) => { addExtra(c, c.shape.open ? "bootwing" : "wing"); } },
