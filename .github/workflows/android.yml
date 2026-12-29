@@ -64,7 +64,7 @@ jobs:
         run: |
           # the Android SDK is already on the GitHub runner
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-          node tools/build-site.js
+          node tools/build-site.js --app
           rm -rf android/app/src/main/assets
           mkdir -p android/app/src/main/assets
           cp -r _site android/app/src/main/assets/game

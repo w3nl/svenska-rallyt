@@ -72,7 +72,7 @@ Where that means what:
 | Where | What plays |
 |---|---|
 | Website (GitHub Pages) or a preview, online | The video |
-| Android app, Linux app (AppImage, Flatpak, snap) | The video: the app has every file with it, also offline |
+| Android app, Linux app (AppImage, Flatpak, snap) | The video (WebM): the app has it with it, also offline. The apps leave the MP4 out (`node tools/build-site.js --app`), because their Chromium always plays the WebM: that keeps the Android app some 25 MB smaller |
 | Website installed or opened **offline** | The live film: the videos are not in the offline copy (`CORE`), because they are too big for it |
 | A browser without VP9 and without H.264 | The live film |
 | A release whose films changed but were not recorded again | The live film, for the films that changed |

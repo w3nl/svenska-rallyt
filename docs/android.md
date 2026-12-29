@@ -60,7 +60,7 @@ You need the GitHub CLI (`gh`, signed in with permission to run workflows), 7-Zi
 With the Android SDK, Java 17 or newer and Gradle on your computer:
 
 ```bash
-node tools/build-site.js && rm -rf android/app/src/main/assets && mkdir -p android/app/src/main/assets && cp -r _site android/app/src/main/assets/game
+node tools/build-site.js --app && rm -rf android/app/src/main/assets && mkdir -p android/app/src/main/assets && cp -r _site android/app/src/main/assets/game
 ```
 
 ```bash
