@@ -1,7 +1,7 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: sound, all made in code. A master channel with the volume, and under it the engine and the
-// effects (countdown beeps, lap chime, finish, bumps, menu ticks), each with its own switch in the settings. In a
-// tunnel all of it echoes (tunnelEcho()).
+// effects (countdown beeps, lap chime, finish, bumps, menu ticks), each with its own switch in the settings, and the
+// background music (musicStep()). In a tunnel the engine and effects echo (tunnelEcho()).
 // The AudioContext starts after the first key, tap or click (browsers allow sound only then).
 
 let AC = null, master = null, engineBus = null, fxBus = null, engOsc = null, engFilt = null;
@@ -378,6 +378,135 @@ const SFX = {
   horn: () => { for (const f of [311, 370]) { tone(f, 0.9, "sawtooth", 0.05); setTimeout(() => tone(f, 0.5, "sawtooth", 0.05), 1100); } } // the ore train's horn
 };
 function sfx(name) { if (SFX[name]) SFX[name](); }
+
+// ---------- background music, made in code as well (SETTINGS.music: off, menu or always) ----------
+// Two pieces in A minor, written afresh every few rounds from a little random, so it never repeats exactly:
+// in the menu a polska in 3/4 (a fiddle over plucked chords, the raised seventh on E as in Swedish folk music), in a
+// race a driving piece in 4/4 (kick, hi-hat, a pulsing bass, a pad and an arpeggio), quieter under the engine.
+// musicStep(mode) from render() picks the piece and plans the notes a little ahead on the AudioContext's own clock,
+// so a slow picture does not make it stumble. Nothing of it changes the race.
+const MUSIC_AHEAD = 0.35; // seconds of notes planned ahead
+const MUSIC_SCALE = [0, 2, 3, 5, 7, 8, 10]; // A natural minor, in semitones from A
+const MUSIC_PIECES = {
+  // chords as the scale degree of their root (0 A, 2 C, 3 D, 4 E, 5 F, 6 G)
+  polska: { bpm: 104, beats: 3, steps: 2, chords: [0, 0, 3, 4, 0, 6, 5, 4], level: 1 },
+  drive: { bpm: 132, beats: 4, steps: 4, chords: [0, 5, 2, 6, 0, 5, 3, 4], level: 0.5 }
+};
+// the polska's rhythms for one bar, in eighth notes (six a bar)
+const POLSKA_RHYTHMS = [[2, 1, 1, 2], [1, 1, 1, 1, 2], [3, 1, 2], [1, 1, 2, 1, 1], [2, 2, 2], [1.5, 0.5, 1, 1, 2], [1, 1, 1, 1, 1, 1]];
+const MUSIC = { mood: null, piece: null, next: 0, bar: 0, step: 0, notes: 0, bus: null, tune: null, rnd: Math.random };
+// the frequency of scale degree d (0 is A3, 220 Hz); on an E chord the G is raised to G sharp
+function musicHz(d, chord) {
+  const o = Math.floor(d / 7), k = ((d % 7) + 7) % 7;
+  return 220 * Math.pow(2, (MUSIC_SCALE[k] + (k === 6 && chord === 4 ? 1 : 0) + 12 * o) / 12);
+}
+function musicMood(m) {
+  if (!SETTINGS.music || SETTINGS.music === "off" || m === "intro" || m === "load") return null;
+  const race = m === "race" || m === "watch" || m === "pause";
+  if (race) return SETTINGS.music === "always" ? "drive" : null;
+  return "polska";
+}
+function musicBus() {
+  if (MUSIC.bus && MUSIC.bus.ctx === AC) return MUSIC.bus;
+  const out = AC.createGain(); out.gain.value = 0; out.connect(master);
+  // a little room: an echo that comes back softer and darker
+  const dl = AC.createDelay(1), fb = AC.createGain(), lp = AC.createBiquadFilter(), wet = AC.createGain();
+  dl.delayTime.value = 0.27; fb.gain.value = 0.3; lp.type = "lowpass"; lp.frequency.value = 2200; wet.gain.value = 0.35;
+  out.connect(dl); dl.connect(lp).connect(fb).connect(dl); lp.connect(wet).connect(master);
+  const n = Math.floor(AC.sampleRate * 0.2), hiss = AC.createBuffer(1, n, AC.sampleRate), d = hiss.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return (MUSIC.bus = { ctx: AC, out, wet, hiss, voice: musicVoice(out) });
+}
+// the way in that a piece's notes take to the music's channel
+function musicVoice(out) { const g = AC.createGain(); g.connect(out); return g; }
+// one note: an oscillator through a filter with a short swell and a fade
+function musicNote(at, hz, len, type, vol, cut, vib) {
+  const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
+  o.type = type; o.frequency.value = hz; f.type = "lowpass"; f.frequency.value = cut; f.Q.value = 1.2;
+  const att = Math.min(0.04, len / 4);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + att);
+  g.gain.setValueAtTime(vol, at + Math.max(att, len * 0.6)); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  if (vib) { // a fiddler's vibrato that comes in once the note is held
+    const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = 5.6; lg.gain.setValueAtTime(0, at); lg.gain.linearRampToValueAtTime(hz * vib, at + Math.min(0.3, len));
+    l.connect(lg).connect(o.frequency); l.start(at); l.stop(at + len + 0.05);
+  }
+  o.connect(f).connect(g).connect(MUSIC.bus.voice); o.start(at); o.stop(at + len + 0.05);
+  MUSIC.notes++;
+}
+function musicKick(at) {
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(42, at + 0.14);
+  g.gain.setValueAtTime(0.32, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
+  o.connect(g).connect(MUSIC.bus.voice); o.start(at); o.stop(at + 0.32); MUSIC.notes++;
+}
+function musicHat(at, vol) {
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = MUSIC.bus.hiss; f.type = "highpass"; f.frequency.value = 7000;
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+  s.connect(f).connect(g).connect(MUSIC.bus.voice); s.start(at); s.stop(at + 0.06); MUSIC.notes++;
+}
+// the polska's tune: sixteen bars, a question and its answer twice over, written afresh every two rounds
+function polskaTune(P) {
+  const r = MUSIC.rnd, bars = [];
+  let d = 7; // A4
+  const phrase = (from, end) => {
+    const out = [];
+    for (let b = 0; b < 4; b++) {
+      const chord = P.chords[from + b], rh = b === 3 && end ? [2, 2, 2] : POLSKA_RHYTHMS[Math.floor(r() * POLSKA_RHYTHMS.length)], notes = [];
+      let at = 0;
+      rh.forEach((len, i) => {
+        const strong = at === 0 || at === 2 || at === 4;
+        if (strong) { // a tone of the chord, the nearest one up or down
+          const tones = [0, 2, 4].map((x) => chord + x).flatMap((x) => [x, x + 7, x + 14]).filter((x) => x >= 4 && x <= 13);
+          tones.sort((a, c) => Math.abs(a - d) - Math.abs(c - d) + (r() - 0.5) * 2);
+          d = tones[0];
+        } else d = Math.max(4, Math.min(13, d + (r() < 0.5 ? -1 : 1) * (r() < 0.8 ? 1 : 2)));
+        if (b === 3 && end && i === rh.length - 1) d = chord + 7; // the phrase ends on the chord's root
+        notes.push([at, len, d]); at += len;
+      });
+      out.push(notes);
+    }
+    return out;
+  };
+  const b = phrase(4, true);
+  return [...phrase(0, false), ...b, ...phrase(0, false), ...b]; // a question, its answer, another question, the same answer
+}
+function musicBar(P, at) {
+  const beat = 60 / P.bpm, bar = MUSIC.bar, chord = P.chords[bar % P.chords.length], n = (x) => musicHz(x, chord);
+  if (P === MUSIC_PIECES.polska) {
+    if (bar % 32 === 0 || !MUSIC.tune) MUSIC.tune = polskaTune(P);
+    musicNote(at, n(chord - 14), beat * 1.1, "triangle", 0.16, 700); // the bass on one
+    for (const k of [1, 2]) for (const x of [0, 2, 4]) musicNote(at + k * beat + x * 0.012, n(chord + x - 7), beat * 0.7, "triangle", 0.035, 1600); // plucked on two and three
+    if (bar % 16 >= 2 || bar >= 16) for (const [s, len, d] of MUSIC.tune[bar % 16]) musicNote(at + s * beat / 2, n(d), len * beat / 2 * 0.95, "sawtooth", 0.045, 1900, 0.006);
+  } else {
+    const step = beat / 4, part = Math.floor(bar / 8) % 4;
+    for (let k = 0; k < 4; k++) { musicKick(at + k * beat); musicHat(at + k * beat + beat / 2, 0.05); if (part > 0) musicHat(at + k * beat + beat / 4 * 3, 0.02); }
+    for (let k = 0; k < 8; k++) musicNote(at + k * beat / 2, n(chord - 14), beat / 2 * 0.8, "sawtooth", 0.07, 380 + 160 * (k % 2)); // the bass in eighths
+    for (const x of [0, 2, 4]) musicNote(at, n(chord + x - 7), beat * 4, "triangle", 0.03, 1200); // the pad
+    if (part >= 2) { // an arpeggio up and down the chord in sixteenths
+      const arp = [0, 2, 4, 7, 9, 7, 4, 2];
+      for (let k = 0; k < 16; k++) musicNote(at + k * step, n(chord + arp[k % 8]), step * 0.9, "square", 0.018, 2400);
+    }
+  }
+  MUSIC.bar++;
+}
+function musicStep(m) {
+  if (!AC || AC.state !== "running") return;
+  const mood = musicMood(m), B = musicBus(), now = AC.currentTime;
+  if (mood !== MUSIC.mood) {
+    MUSIC.mood = mood;
+    // what the last piece still had planned fades out on its own way in; the new one gets a fresh one
+    const old = B.voice; old.gain.setTargetAtTime(0, now, 0.12); setTimeout(() => { try { old.disconnect(); } catch (_) {} }, 3000);
+    B.voice = musicVoice(B.out);
+    if (mood) { MUSIC.piece = MUSIC_PIECES[mood]; MUSIC.bar = 0; MUSIC.tune = null; MUSIC.next = Math.max(MUSIC.next, now + 0.15); }
+  }
+  const P = mood && MUSIC.piece, vol = P ? (SETTINGS.musicVol == null ? 50 : SETTINGS.musicVol) / 100 * 0.9 * P.level * (m === "pause" ? 0.5 : 1) : 0;
+  B.out.gain.setTargetAtTime(vol, now, mood ? 0.4 : 0.15);
+  if (!P) return;
+  if (MUSIC.next < now) MUSIC.next = now + 0.05; // after a long stop: start again from now, not all the missed notes at once
+  const barLen = 60 / P.bpm * P.beats;
+  while (MUSIC.next < now + MUSIC_AHEAD) { musicBar(P, MUSIC.next); MUSIC.next += barLen; }
+}
 
 // a hidden page (another tab, another app on the phone) is quiet
 document.addEventListener("visibilitychange", () => {

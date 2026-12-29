@@ -1385,6 +1385,7 @@ function render(alpha, real) {
   if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
   else if (typeof engineVoice === "function") engineVoice(eng, rev, st.load || 0, mode === "race" ? 1 : mode === "menu" ? 0.45 : 0, mode === "race" ? g : 0);
   nearEngines(mode === "race" || mode === "watch", w && w.p); // the cars beside you (rivals.js)
+  if (typeof musicStep === "function") musicStep(mode); // the background music (audio.js, new in this release)
   // the tyres on what they roll over (tyreVoice() in audio.js, new in this release: an older cached audio.js has none)
   if (typeof tyreVoice === "function") {
     const sp = Math.hypot(st.vx || 0, st.vz || 0), slip = (st.vx || 0) * Math.cos(st.h) - (st.vz || 0) * Math.sin(st.h);

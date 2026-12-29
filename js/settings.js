@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 118;
+const GAME_VERSION = 119;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -17,6 +17,7 @@ const STANDALONE = IN_APP || matchMedia("(display-mode: standalone)").matches ||
 
 const SETTINGS_DEFAULT = {
   sound: true, volume: 70, engine: true, effects: true,
+  music: "menu", musicVol: 50, // the background music (musicStep() in audio.js): off, in the menu, or always (also in a race)
   quality: "auto", autoQuality: true, smooth: true,
   cap60: matchMedia("(pointer: coarse)").matches, // at most 60 pictures a second (tick() in main.js)
   calm: matchMedia("(prefers-reduced-motion: reduce)").matches, // less shaking and flashing (applyCalm())
@@ -56,6 +57,8 @@ const SETTINGS = (() => {
   return Object.assign({}, SETTINGS_DEFAULT, kept);
 })();
 if (!Object.prototype.hasOwnProperty.call(QUALITY, SETTINGS.quality)) { SETTINGS.autoQuality = true; SETTINGS.quality = guessQuality(); }
+if (!["off", "menu", "always"].includes(SETTINGS.music)) SETTINGS.music = SETTINGS_DEFAULT.music;
+const MUSIC_CHOICES = ["off", "menu", "always"];
 const Q = () => QUALITY[SETTINGS.quality];
 const fine = () => SETTINGS.quality === "high" || SETTINGS.quality === "ultra"; // the full shapes and lacquer
 // how many pixels per CSS pixel a quality starts with, and how many times that a device with time to spare may get
@@ -125,6 +128,9 @@ function buildSettings() {
     `<div class="setrow"><label for="setVolume">${t("volume")}</label><input type="range" id="setVolume" min="0" max="100" step="5" value="${SETTINGS.volume}"></div>` +
     sw("setEngine", "engine", "engineSound") +
     sw("setEffects", "effects", "effectsSound") +
+    `<div class="setrow stack"><span>${t("music")}</span><div class="seg3" id="setMusic">${seg("music", MUSIC_CHOICES, SETTINGS.music, (k) => t("music_" + k))}</div></div>` +
+    `<div class="setrow"><label for="setMusicVol">${t("musicVol")}</label><input type="range" id="setMusicVol" min="0" max="100" step="5" value="${SETTINGS.musicVol}"></div>` +
+    `<p class="help">${t("musicHelp")}</p>` +
     `<h2>${t("racing")}</h2>` +
     `<div class="setrow stack"><span>${t("difficulty")}</span><div class="seg3" id="setDiff">${seg("diff", Object.keys(DIFFICULTY), myDifficulty(), (k) => t("diff_" + k))}</div></div>` +
     `<p class="help">${t("diffHelp")}</p>` +
@@ -171,6 +177,8 @@ function buildSettings() {
   toggle("setCalm", "calm", applyCalm);
   $("setVolume").oninput = (e) => { SETTINGS.volume = +e.target.value; saveSettings(); applySound(); };
   $("setVolume").onchange = () => sfx("tick");
+  $("setMusicVol").oninput = (e) => { SETTINGS.musicVol = +e.target.value; saveSettings(); };
+  document.querySelectorAll("#setMusic button").forEach((b) => (b.onclick = () => { SETTINGS.music = b.dataset.music; saveSettings(); refreshSettings("m:" + b.dataset.music); }));
   document.querySelectorAll("#setQuality button").forEach((b) => (b.onclick = () => {
     const auto = b.dataset.q === "auto", was = SETTINGS.quality;
     if (auto ? SETTINGS.autoQuality : !SETTINGS.autoQuality && was === b.dataset.q) return;
@@ -196,6 +204,7 @@ function refreshSettings(focusId) {
   const el = focusId && (focusId.startsWith("q:") ? document.querySelector(`#setQuality [data-q="${focusId.slice(2)}"]`)
     : focusId.startsWith("c:") ? document.querySelector(`#setCamera [data-cam="${focusId.slice(2)}"]`)
     : focusId.startsWith("d:") ? document.querySelector(`#setDamage [data-dmg="${focusId.slice(2)}"]`)
+    : focusId.startsWith("m:") ? document.querySelector(`#setMusic [data-music="${focusId.slice(2)}"]`)
     : focusId.startsWith("df:") ? document.querySelector(`#setDiff [data-diff="${focusId.slice(3)}"]`)
     : focusId.startsWith("rn:") ? document.querySelector(`#setRivalCount [data-rn="${focusId.slice(3)}"]`)
     : focusId.startsWith("co:") ? document.querySelector(`#setCodriver [data-co="${focusId.slice(3)}"]`)

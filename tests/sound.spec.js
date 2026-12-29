@@ -90,3 +90,40 @@ gameTest("a gear change is heard: up and down, a turbo blows off its boost, and 
   expect(r.turbos).toEqual([true, true, false]); // the green three-door has the 2.4 five-cylinder without a turbo
   expect(r.whistle).toBeGreaterThan(0.02);
 });
+
+gameTest("background music: a polska in the menu, a race tune only with Always, nothing when off", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    unlockAudio(); await AC.resume();
+    const moods = (m) => ["menu", "garage", "result", "race", "watch", "pause", "intro"].map((x) => { SETTINGS.music = m; return musicMood(x); });
+    const menuOnly = moods("menu"), always = moods("always"), off = moods("off");
+    SETTINGS.music = "menu";
+    const n0 = MUSIC.notes; await new Promise((ok) => setTimeout(ok, 400)); // the game's own loop plays the menu's piece
+    const menu = { mood: MUSIC.mood, notes: MUSIC.notes - n0 };
+    musicBus(); const n1 = MUSIC.notes; musicBar(MUSIC_PIECES.drive, AC.currentTime + 0.1); const drive = MUSIC.notes - n1;
+    SETTINGS.music = "off"; await new Promise((ok) => setTimeout(ok, 200));
+    const quiet = MUSIC.mood, n2 = MUSIC.notes; await new Promise((ok) => setTimeout(ok, 400));
+    const hz = [musicHz(0, 0), musicHz(7, 0), musicHz(6, 0), musicHz(6, 4)];
+    return { menuOnly, always, off, menu, drive, quiet, after: MUSIC.notes - n2, hz, choices: MUSIC_CHOICES };
+  });
+  expect(r.menuOnly).toEqual(["polska", "polska", "polska", null, null, null, null]); // the intro has its own sound
+  expect(r.always).toEqual(["polska", "polska", "polska", "drive", "drive", "drive", null]);
+  expect(r.off).toEqual([null, null, null, null, null, null, null]);
+  expect(r.menu.mood).toBe("polska");
+  expect(r.menu.notes).toBeGreaterThan(0);
+  expect(r.drive).toBeGreaterThan(10); // kick, hi-hat, bass and pad in a bar
+  expect(r.quiet).toBe(null);
+  expect(r.after).toBe(0);
+  expect(r.hz[0]).toBeCloseTo(220, 3);
+  expect(r.hz[1]).toBeCloseTo(440, 3);
+  expect(r.hz[3] / r.hz[2]).toBeCloseTo(Math.pow(2, 1 / 12), 5); // G sharp on the E chord
+  expect(r.choices).toEqual(["off", "menu", "always"]);
+});
+
+gameTest("the music is a choice in the settings, kept after a reload", async ({ page }) => {
+  await page.evaluate(() => openSettings("choose"));
+  await page.click('#setMusic [data-music="always"]');
+  await expect(page.locator('#setMusic [data-music="always"]')).toHaveClass(/on/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).music)).toBe("always");
+  await page.locator("#setMusicVol").fill("20");
+  expect(await page.evaluate(() => SETTINGS.musicVol)).toBe(20);
+});
