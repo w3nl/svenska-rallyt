@@ -34,6 +34,16 @@ npm test                                    # the test
 npx electron-builder --linux AppImage       # or flatpak (with flatpak-builder) or snap (with snapcraft and LXD)
 ```
 
+### With Snapcraft itself (`snapcraft.yaml`)
+
+The workflow makes the snap with electron-builder, but the top folder also has a `snapcraft.yaml`, as Timmy does: for the Snap Store's own **Builds** service (*My snaps → svenska-rallyt → Builds*, linked to this repository) and for building by hand. It builds the game (`npm --prefix linux run game`), makes the app with electron-builder's `dir` target and packs it on `core24` with the GNOME extension, for `amd64` and `arm64`; `GAME_VERSION` N becomes version `1.N.0`, as in the workflow. The window's menu entry is `linux/svenska-rallyt.desktop`. With Snapcraft and LXD, from the top folder:
+
+```bash
+snapcraft pack --use-lxd --build-for=amd64      # or arm64, on an ARM computer
+```
+
+Keep it alike with `linux/electron-builder.json` (summary, plugs, base: `npm run check` compares the summary). Use one way to the store per version and architecture: while the workflow uploads, leave the store's Builds off, or the store gets two revisions of the same thing.
+
 - The game lives at `app://svenska-rallyt/`. **Never change that address**: what players stored hangs on it. `LINUX_APP` in `js/settings.js` knows the app by it, so invitations and challenges point to the website.
 - The TURN key service lets that address in (`ORIGINS` in `cloudflare/turn/worker.mjs`), once the Worker is deployed with it ([turn.md](turn.md)). Until then the app races together without TURN, which fails only on strict networks.
 

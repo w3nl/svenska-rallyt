@@ -18,7 +18,8 @@ const RULES = [ // [which files, the tests that read or open them]
   [/^tools\/play-(upload|store)\.js$/, ["play"]],
   [/^tools\/snap-credentials\.js$/, ["snap"]],
   [/^android\//, []], // the app itself is built by android.yml; the android tests are about the game's side
-  [/^linux\//, []], // linux.yml builds the app and plays it (linux/app-test.js)
+  [/^linux\//, []],
+  [/^snapcraft\.yaml$/, []], // only the Snap Store's own Builds service and snapcraft by hand build it // linux.yml builds the app and plays it (linux/app-test.js)
   [/^cloudflare\/turn\/worker\.mjs$/, ["connection"]],
   [/^cloudflare\//, []],
   [/^relays\.html$/, ["relays", "connection", "pwa"]],
