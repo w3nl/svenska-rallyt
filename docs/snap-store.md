@@ -84,6 +84,6 @@ https://www.youtube.com/watch?v=fJFR1GlGtSc
 - **Contact:** `mailto:w3n@w3news.org`
 - **Source code:** `https://github.com/w3nl/svenska-rallyt`
 - **Issues:** `https://github.com/w3nl/svenska-rallyt/issues`
-- **Donations:** `https://github.com/sponsors/w3nl` and `https://www.patreon.com/w3news` (as `.github/FUNDING.yml`).
+- **Donations:** `https://github.com/sponsors/w3nl` and `https://www.patreon.com/w3news` (as `.github/FUNDING.yml`; `donation` in `snapcraft.yaml` too).
 - **Public metrics:** on if you like; they show only counts per country and version.
 - The snap already carries the title, the summary, a short description and the icon (`linux/electron-builder.json`). What is filled in on the listing page is what the store shows.
