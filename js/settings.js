@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 140;
+const GAME_VERSION = 141;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -91,6 +91,7 @@ let thrift = 0;
 const THRIFT = [1, 0.72, 0.5], thriftK = () => THRIFT[thrift];
 function setThrift(n) { thrift = n; sight.dirty = true; }
 const pixelRatio = () => Math.max(0.4, baseRatio() * paceScale);
+const screenRatio = () => Math.max(baseRatio(), pixelRatio());
 // the race camera: D metres behind the car, H above it, looking at a point ahead metres in front and up metres up;
 // on a screen held upright it stands further back (port). C in a race goes to the next one.
 const CAMS = {
@@ -276,7 +277,7 @@ function closeSettings() {
 // ---------- picture ----------
 function applyQuality(rebuild) {
   const q = Q();
-  renderer.setPixelRatio(pixelRatio());
+  renderer.setPixelRatio(screenRatio());
   sun.castShadow = q.shadow > 0; shadowKind();
   if (q.shadow && sun.shadow.mapSize.x !== q.shadow) {
     sun.shadow.mapSize.setScalar(q.shadow);
@@ -296,7 +297,7 @@ function applyQuality(rebuild) {
 const pace = { n: 0, time: 0, good: 0, before: 0, up: 0, from: 1, top: Infinity, off: false, lower: false, higher: false, full: false, tried: false };
 function keepSharp() { SETTINGS.sharp = Object.assign({}, SETTINGS.sharp, { [SETTINGS.quality]: Math.max(1, paceScale) }); saveSettings(); }
 function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0, up: 0 }); if (k >= 1) { Object.assign(pace, { top: Infinity, off: false, lower: false, higher: false, full: false, tried: false }); setThrift(0); } applyPixels(); }
-function applyPixels() { if (Math.abs(renderer.getPixelRatio() - pixelRatio()) > 0.01) renderer.setPixelRatio(pixelRatio()); }
+function applyPixels() { if (Math.abs(renderer.getPixelRatio() - screenRatio()) > 0.01) renderer.setPixelRatio(screenRatio()); }
 function paceFps(real) {
   if (!SETTINGS.smooth || pace.off || real > 1 || document.hidden || (mode !== "race" && mode !== "watch")) { pace.n = pace.time = 0; return; }
   pace.n++; pace.time += real;

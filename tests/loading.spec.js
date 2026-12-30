@@ -18,9 +18,10 @@ test("the picture of the two neighbours shows while the game starts, then the me
   expect(await page.evaluate(() => [level, T.key])).toEqual(["dalarna", "dalarna"]);
   // the picture comes before the big files, and the spectators only after the menu is there
   const at = (n) => asked.findIndex((u) => u.endsWith(n));
-  expect(at("feud.webp")).toBeLessThan(at("asphalt.webp"));
-  await expect.poll(() => at("people.bin")).toBeGreaterThan(at("asphalt.webp"));
+  expect(at("feud.webp")).toBeGreaterThanOrEqual(0);
+  await expect.poll(() => at("people.bin")).toBeGreaterThan(at("feud.webp"));
   await expect.poll(() => at("roslagen.webp"), { timeout: 60_000 }).toBeGreaterThan(at("people.bin")); // the other tracks' pictures
+  expect(at("asphalt.webp")).toBe(-1); // road grain is generated locally
   noErrors(page);
 });
 

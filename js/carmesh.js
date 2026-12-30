@@ -128,7 +128,8 @@ function raceCar(def, label, extraljus) {
 }
 // near or far, with some room between them so that it does not go back and forth
 function carNet(car) {
-  const w = car.whole, e = car.body.matrixWorld.elements, p = camera.position, d = Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z), at = CAR_NEAR[SETTINGS.quality] || 24, far = d > (w.far ? at - 2 : at);
+  const w = car.whole, e = car.body.matrixWorld.elements, p = camera.position, d = Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z), at = CAR_NEAR[SETTINGS.quality] || 24;
+  const far = (car !== me || mode === "watch") && d > (w.far ? at - 2 : at);
   if (far === w.far) return;
   w.far = far; for (const o of w.nets) o.geometry = o.userData.nets[far ? 1 : 0];
 }

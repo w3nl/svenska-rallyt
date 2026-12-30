@@ -29,6 +29,32 @@ test("the world is made of textured materials and smooth shapes, not of flat fac
   noErrors(page);
 });
 
+test("road and ground tiles keep their grain without repeating broad stains", async ({ page }) => {
+  await open(page, "low");
+  const tiles = await page.evaluate(() => {
+    return ["asphalt", "gravel", "grass", "snow"].map((kind) => {
+      const { width, data } = surface(kind).image, block = width / 8;
+      // Compare the lightness up close and averaged over an eighth of a tile in each direction.
+      let fine = 0, broad = 0;
+      for (let y = 0; y < width; y += block) for (let x = 0; x < width; x += block) {
+        let sum = 0;
+        for (let j = y; j < y + block; j++) for (let i = x; i < x + block; i++) {
+          const light = data[4 * (j * width + i) + 2] - 128;
+          fine += light * light;
+          sum += light;
+        }
+        broad += (sum / (block * block)) ** 2;
+      }
+      return { kind, grain: Math.sqrt(fine) / width, patches: Math.sqrt(broad / 64) };
+    });
+  });
+  for (const tile of tiles) {
+    expect(tile.grain, tile.kind).toBeGreaterThan(2);
+    expect(tile.patches, tile.kind).toBeLessThan(tile.grain * 0.15);
+  }
+  noErrors(page);
+});
+
 test("the picture quality changes how it looks, never where anything stands", async ({ page }) => {
   await open(page, "low");
   const r = await page.evaluate(() => {
@@ -42,6 +68,55 @@ test("the picture quality changes how it looks, never where anything stands", as
   expect(r.smalandlow.length).toBeGreaterThan(1000);
   expect(r.smalandhigh).toBe(r.smalandlow);
   expect(r.gotlandhigh).toBe(r.gotlandlow);
+  noErrors(page);
+});
+
+test("shedding valley shadows keeps the same shaders and the full car", async ({ page }) => {
+  await open(page, "high");
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    startRace(true); run(240);
+    const draw = (n) => {
+      setThrift(n); render(1, 1 / 60);
+      return { programs: renderer.info.programs.length, full: !me.whole.far, wide: shadowWorld === world };
+    };
+    draw(0);
+    return [draw(0), draw(2), draw(0)];
+  });
+  expect(r.map((v) => v.wide)).toEqual([true, false, true]);
+  expect(r.every((v) => v.full && v.programs === r[0].programs)).toBe(true);
+  noErrors(page);
+});
+
+test("half-size scenery leaves the dented car sharp and still hides it behind a wall", async ({ page }) => {
+  await open(page, "low");
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    startRace(true); run(240); render(1, 0);
+    dentCar(me, [{ lx: 0.6, lz: -C.len / 2, nx: 0, nz: 1, d: 1 }], { glass: 0.4, tyre: [0, 1, 0, 0] });
+    const gl = renderer.getContext(), centre = me.group.position.clone();
+    centre.y += 0.7;
+    camera.position.copy(centre).add(new V3(-Math.sin(st.h) * 6, 0, -Math.cos(st.h) * 6));
+    camera.lookAt(centre);
+    const pixels = () => {
+      drawRoadLook(0);
+      const data = new Uint8Array(40 * 24 * 4);
+      gl.readPixels(220, 123, 40, 24, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      return data;
+    };
+    const full = pixels();
+    setPace(0.5);
+    const reduced = pixels();
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x00ff00 }));
+    wall.position.lerpVectors(camera.position, centre, 0.4); scene.add(wall);
+    const hidden = pixels();
+    camera.position.y += 30; me.group.updateMatrixWorld();
+    return { width: gl.drawingBufferWidth, backdrop: roadBackdrop.width, fine: !me.whole.far,
+      same: full.every((v, i) => v === reduced[i]), contrast: Math.max(...full) - Math.min(...full),
+      green: hidden.every((v, i) => v === (i % 2 ? 255 : 0)), error: gl.getError() };
+  });
+  expect(r.contrast).toBeGreaterThan(50);
+  expect(r).toMatchObject({ width: 480, backdrop: 240, fine: true, same: true, green: true, error: 0 });
   noErrors(page);
 });
 
@@ -83,12 +158,17 @@ test("the lake reflects the shore from the causeway, but drops the extra pass wh
     camera.lookAt(s.x + s.tx * 18, s.y, s.z + s.tz * 18);
     stepMirror();
     const lit = world.userData.mirrors.filter((m) => m.u.uMirrorK.value > 0);
-    const bounded = lit.every((m) => m.u.uMirrorT.value.image.width <= 480);
+    const bounded = lit.every((m) => m.u.uMirrorT.value.image.width <= 384);
+    const first = mirrorVP.clone();
+    camera.position.x += 0.2; stepMirror();
+    const reused = first.equals(mirrorVP);
+    camera.position.x += 4; stepMirror();
+    const refreshed = !first.equals(mirrorVP);
     const restored = renderer.getRenderTarget() === null && lit.every((m) => m.mesh.visible);
     setThrift(1); stepMirror();
-    return { lit: lit.length, bounded, restored, skipped: world.userData.mirrors.every((m) => m.u.uMirrorK.value === 0) };
+    return { lit: lit.length, bounded, reused, refreshed, restored, skipped: world.userData.mirrors.every((m) => m.u.uMirrorK.value === 0) };
   });
-  expect(r).toEqual({ lit: 1, bounded: true, restored: true, skipped: true });
+  expect(r).toEqual({ lit: 1, bounded: true, reused: true, refreshed: true, restored: true, skipped: true });
   noErrors(page);
 });
 

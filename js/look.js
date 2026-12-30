@@ -48,24 +48,24 @@ function sharp(t) {
 const TILE = 256;
 const SMALL_SCENERY = matchMedia("(pointer: coarse)").matches;
 const SURFACES = {
-  grass: { m: 2.6, n: 1.8, c: 0.8, paint(g, r, wrap) {
+  grass: { m: 2.6, n: 1.3, c: 0.55, grain: true, paint(g, r, wrap) {
     g.fillStyle = "#4a4a4a"; g.fillRect(0, 0, TILE, TILE);
     for (let i = 0; i < 3400; i++) {
       const x = r() * TILE, y = r() * TILE, a = r() * 6.28, l = 5 + r() * 13, v = Math.round(70 + (i / 3400) * 110 + r() * 60);
       wrap(x, y, l, () => { g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 0.8 + r() * 0.9; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5, x + Math.cos(a + 0.5) * l, y + Math.sin(a + 0.5) * l); g.stroke(); });
     }
   } },
-  gravel: { m: 1.9, n: 0.9, c: 0.34, paint(g, r, wrap) {
+  gravel: { m: 1.9, n: 1.1, c: 0.4, grain: true, paint(g, r, wrap) {
     g.fillStyle = "#555"; g.fillRect(0, 0, TILE, TILE);
-    for (let i = 0; i < 2600; i++) {
-      const x = r() * TILE, y = r() * TILE, s = 1.2 + r() * r() * 6.5, a = r() * 3.14, v = 95 + r() * 130, k = 0.6 + r() * 0.4;
+    for (let i = 0; i < 3600; i++) {
+      const x = r() * TILE, y = r() * TILE, s = 0.8 + r() * r() * 3, a = r() * 3.14, v = 75 + r() * 115, k = 0.6 + r() * 0.4;
       wrap(x, y, s + 2, () => {
         const e = g.createRadialGradient(x - s * 0.2, y - s * 0.2, 0, x, y, s); e.addColorStop(0, `rgb(${v},${v},${v})`); e.addColorStop(0.75, `rgb(${v * 0.8},${v * 0.8},${v * 0.8})`); e.addColorStop(1, "rgb(50,50,50)");
         g.fillStyle = e; g.beginPath(); g.ellipse(x, y, s, s * k, a, 0, 6.3); g.fill();
       });
     }
   } },
-  asphalt: { m: 1.15, n: 1, c: 0.4, paint(g, r, wrap) {
+  asphalt: { m: 1.15, n: 0.85, c: 0.32, grain: true, paint(g, r, wrap) {
     g.fillStyle = "#6e6e6e"; g.fillRect(0, 0, TILE, TILE);
     for (let i = 0; i < 9000; i++) {
       const x = r() * TILE, y = r() * TILE, s = 0.6 + r() * 1.5, v = r() < 0.12 ? 190 + r() * 50 : 70 + r() * 95;
@@ -109,9 +109,9 @@ const SURFACES = {
     const lumps = cloudNoise(S, 10, 4, 93), grit = cloudNoise(S, 38, 3, 251);
     return (x, y, i) => 0.5 + (lumps[i] - 0.5) * 0.65 + (grit[i] - 0.5) * 0.35;
   } },
-  snow: { m: 6, n: 1.3, c: 0.16, at(S) {
-    const f = cloudNoise(S, 4, 5, 63), g = wrapNoise(128, 9);
-    return (x, y, i) => 0.5 + (f[i] - 0.5) * 1.1 + (g(x / S * 128, y / S * 128) - 0.5) * 0.12;
+  snow: { m: 6, n: 0.7, c: 0.11, grain: true, at(S) {
+    const f = cloudNoise(S, 48, 3, 63);
+    return (x, y, i) => 0.5 + (f[i] - 0.5) * 0.55;
   } },
   // rows of curved roof tiles
   tiles: { m: 2.2, n: 3, c: 0.7, at(S) {
@@ -138,12 +138,17 @@ function surface(kind) {
     const d = g.getImageData(0, 0, S, S).data;
     for (let i = 0; i < h.length; i++) h[i] = d[i * 4] / 255;
   } else { const f = K.at(S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) h[y * S + x] = f(x, y, y * S + x); }
-  const variation = cloudNoise(S, 4, 4, 71), patches = kind === "asphalt" ? 0.15 : 0.55;
+  // On the road and land only the fine grain belongs in the tile. Larger stains come from world-space noise.
+  const variation = K.grain ? cloudNoise(S, S / 2, 2, 71) : cloudNoise(S, 4, 4, 71);
+  if (K.grain) {
+    const grit = ownRnd(855);
+    for (let i = 0; i < h.length; i++) h[i] += (grit() - 0.5) * 0.24;
+  }
   let mean = 0; for (const v of h) mean += v / h.length;
   const out = new Uint8Array(S * S * 4), b = (v) => Math.max(0, Math.min(255, Math.round(v)));
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const i = y * S + x, dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x];
-    out.set([b(128 - dx * K.n * 127), b(128 - dy * K.n * 127), b(128 + ((h[i] - mean) + (variation[i] - 0.5) * patches) * K.c * 255), b(128 + (variation[i] - 0.5) * K.c * 56)], i * 4);
+    out.set([b(128 - dx * K.n * 127), b(128 - dy * K.n * 127), b(128 + ((h[i] - mean) + (variation[i] - 0.5) * 0.55) * K.c * 255), b(128 + (variation[i] - 0.5) * K.c * 56)], i * 4);
   }
   surfaceTex[kind] = dataTex(out, S, S, true);
   return surfaceTex[kind];
@@ -153,7 +158,7 @@ function surface(kind) {
 // what every material's shader reads; set once per frame (stepLook()) or per level (lightLook())
 const LOOK = {
   uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uGlowK: { value: 0 },
-  uWindK: { value: 0.3 }, uEnvK: { value: 1 }, uNoise: { value: null }, uExp: { value: 1 }
+  uWindK: { value: 0.3 }, uEnvK: { value: 1 }, uNoise: { value: null }, uExp: { value: 1 }, uWide: { value: false }
 };
 // how the levels' light (T.hemi, T.sun: tuned by eye as plain numbers) becomes light on a linear scale
 const LIGHT = { hemi: 1, sun: 1 };
@@ -243,6 +248,7 @@ const LK_FRAG = LK_GRADE + `
   uniform float uGloss; uniform float uAlong; varying float vGlowK;
 #endif
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uGlow; uniform float uGlowK; uniform float uExp; uniform float uTime; uniform float uEnvK; uniform sampler2D uNoise;
+uniform bool uWide;
 varying vec3 vWP;
 #if defined( LK_TEX ) || defined( LK_PAINT )
   varying vec3 vLP; varying vec3 vLN;
@@ -269,13 +275,24 @@ varying vec3 vWP;
   uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec2 uLids;
 #endif
 #if defined( LK_GROUND ) || defined( LK_STRIP )
-// how the land varies from place to place: drier and greener patches, lighter and darker ones
-vec3 lkLand( vec3 c, vec2 p ) {
+// Keep the verge and the land in step: the same broad colour patches and the same shift of the fine grain.
+vec4 lkLandNoise( vec2 p ) {
   #ifdef LK_FLAT
-    vec4 n = texture2D( uNoise, p / 61.0 ); float a = n.r, b = n.g;
+    return texture2D( uNoise, p / 61.0 ).rgbr;
   #else
-    float a = texture2D( uNoise, p / 97.0 ).r, b = texture2D( uNoise, p.yx / 23.0 ).g;
+    return vec4( texture2D( uNoise, p.yx / 23.0 ).rgb, texture2D( uNoise, p / 97.0 ).r );
   #endif
+}
+vec2 lkLandUV( vec2 p, vec4 n ) {
+  #ifdef LK_SNOW
+    const float metres = ${SURFACES.snow.m.toFixed(2)};
+  #else
+    const float metres = ${SURFACES.grass.m.toFixed(2)};
+  #endif
+  return ( p + 0.45 * ( n.br - 0.5 ) ) / metres;
+}
+vec3 lkLand( vec3 c, vec4 n ) {
+  float a = n.a, b = n.g;
   #ifdef LK_SNOW
     return c * ( 0.94 + 0.12 * a );
   #else
@@ -313,18 +330,28 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
   {
     vec4 lkD; vec3 lkO = abs( vLN );
     #ifdef LK_STRIP
-      lkD = texture2D( uTile, vWP.xz / uTileM ); lkA = viewMatrix[0].xyz; lkB = viewMatrix[2].xyz; lkN = lkSlope( lkD );
-    #elif defined( LK_GROUND ) && defined( LK_FLAT )
-      lkD = texture2D( uTile, vLP.xz / uTileM );
-      diffuseColor.rgb = mix( lkLand( diffuseColor.rgb, vLP.xz ), uRock, smoothstep( 0.76, 0.66, normalize( vLN ).y ) );
+      // Reuse the edge and wear noise to shift the grain gradually, without another texture read.
+      vec4 lkG = texture2D( uNoise, mat2( 0.38, 0.925, 0.925, -0.38 ) * vWP.xz / 6.3 );
+      #ifdef LK_FLAT
+        vec4 lkF = lkG;
+      #else
+        vec4 lkF = texture2D( uNoise, vWP.xz / 31.0 );
+      #endif
+      vec2 lkU = ( vWP.xz + 0.12 * ( lkF.rb - 0.5 ) ) / uTileM;
+      lkD = texture2D( uTile, lkU ); lkA = viewMatrix[0].xyz; lkB = viewMatrix[2].xyz; lkN = lkSlope( lkD );
     #elif defined( LK_GROUND )
-      vec2 lkU = vLP.xz / uTileM; lkA = vLA; lkB = vLC;
-      vec4 lkM2 = texture2D( uNoise, vLP.zx / 23.0 );
+      vec4 lkM2 = lkLandNoise( vLP.xz );
+      vec2 lkU = lkLandUV( vLP.xz, lkM2 );
+      #ifdef LK_FLAT
+      lkD = texture2D( uTile, lkU );
+      diffuseColor.rgb = mix( lkLand( diffuseColor.rgb, lkM2 ), uRock, smoothstep( 0.76, 0.66, normalize( vLN ).y ) );
+      #else
+      lkA = vLA; lkB = vLC;
       vec4 lkFine = texture2D( uTile, lkU ), lkWide = texture2D( uTile, lkU.yx * 0.31 + 0.4 );
       lkD = mix( lkFine, lkWide, 0.35 );
       lkGrainR = mix( 0.90, 1.10, lkD.b );
       lkN = lkSlope( lkFine ) * 0.65 + lkSlope( lkWide ).yx * 0.11;
-      diffuseColor.rgb = lkLand( diffuseColor.rgb, vLP.xz ) * lkTint( lkD );
+      diffuseColor.rgb = lkLand( diffuseColor.rgb, lkM2 ) * lkTint( lkD );
       float lkK = smoothstep( 0.8, 0.62, normalize( vLN ).y + ( lkM2.r - 0.5 ) * 0.25 );
       if ( lkK > 0.0 ) {
         float lkFace = step( lkO.x, lkO.z );
@@ -342,6 +369,7 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
         lkN *= 1.0 - lkK;
       }
       lkD.ba = vec2( 0.5 );
+      #endif
     #elif defined( LK_TRI )
       vec3 lkW = pow( lkO / ( lkO.x + lkO.y + lkO.z ), vec3( 4.0 ) ); lkW /= lkW.x + lkW.y + lkW.z;
       vec4 lkX = texture2D( uTile, vLP.zy / uTileM ), lkY = texture2D( uTile, vLP.xz / uTileM ), lkZ = texture2D( uTile, vLP.xy / uTileM );
@@ -374,12 +402,6 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
     lkN *= uTileN; lkBump *= uTileN;
     #ifdef LK_STRIP
       float lkS = abs( vStrip.x );
-      vec4 lkG = texture2D( uNoise, vWP.zx / 6.3 );
-      #ifdef LK_FLAT
-        vec4 lkF = lkG;
-      #else
-        vec4 lkF = texture2D( uNoise, vWP.xz / 31.0 );
-      #endif
       #ifdef LK_ROAD
         // crumbling edges, two worn wheel tracks each way, stains, and mended patches
         if ( lkS > uHalf - 0.05 - lkG.r * 0.24 * ( 1.0 - vStrip.z ) ) discard;
@@ -414,14 +436,16 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
       #else
         // the verge: gravel that gives way to the grass (or snow) beyond it
         float lkV = smoothstep( uHalf + 0.5, uHalf + 2.6, lkS + ( lkG.r - 0.5 ) * 2.6 + ( lkF.g - 0.5 ) * 2.0 ) * ( 1.0 - vStrip.z );
-        vec4 lkQ = texture2D( uGrassT, vWP.xz / 2.6 );
+        vec4 lkM2 = lkLandNoise( vWP.xz );
+        vec2 lkGrassU = lkLandUV( vWP.xz, lkM2 );
+        vec4 lkQ = texture2D( uGrassT, lkGrassU );
         vec2 lkGrassSlope = lkSlope( lkQ );
         #ifndef LK_FLAT
-          vec4 lkWide = texture2D( uGrassT, vWP.zx * 0.31 / 2.6 + 0.4 );
+          vec4 lkWide = texture2D( uGrassT, lkGrassU.yx * 0.31 + 0.4 );
           lkGrassSlope = lkGrassSlope * 0.65 + lkSlope( lkWide ).yx * 0.11;
           lkQ = mix( lkQ, lkWide, 0.35 );
         #endif
-        diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.8 + 0.4 * lkF.r ), lkLand( uGroundC, vWP.xz ) * lkTint( lkQ ), lkV ); lkN = mix( lkN, lkGrassSlope, lkV );
+        diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.8 + 0.4 * lkF.r ), lkLand( uGroundC, lkM2 ) * lkTint( lkQ ), lkV ); lkN = mix( lkN, lkGrassSlope, lkV );
       #endif
     #endif
   }
@@ -485,6 +509,13 @@ const LK_AMBIENT = `
 #endif
 `;
 const LK_OUT = `
+#if defined( LK_LOW ) && defined( LK_PAINT )
+  // A horizon in the lacquer without a reflection probe.
+  vec3 eye = normalize( vViewPosition );
+  float sky = smoothstep( -0.04, 0.18, dot( reflect( -eye, normal ), viewMatrix[1].xyz ) );
+  float rim = 1.0 - max( 0.0, dot( normal, eye ) );
+  gl_FragColor.rgb += uGlow * sky * uEnvK * ( 0.025 + 0.14 * rim * rim * rim ) / lkR;
+#endif
 #if defined( LK_LEAF ) || ( defined( LK_WATER ) && ! defined( LK_LOW ) )
   {
     vec3 lkV = normalize( vWP - cameraPosition );
@@ -538,7 +569,7 @@ if ( directLight.visible && receiveShadow
     float edge = max( abs( n.x - 0.5 ), abs( n.y - 0.5 ) );
     if ( n.z < 0.0 || n.z > 1.0 ) edge = 0.5;
     if ( edge < 0.49 ) shade = getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
-    if ( edge > 0.36 ) {
+    if ( uWide && edge > 0.36 ) {
       DirectionalLightShadow wide = directionalLightShadows[ 1 ];
       vec3 w = vDirectionalShadowCoord[ 1 ].xyz;
       float fade = 1.0 - smoothstep( 0.39, 0.49, max( abs( w.x - 0.5 ), abs( w.y - 0.5 ) ) );
@@ -568,6 +599,7 @@ const LK_SHADOW = `
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/#if defined\( SHADOWMAP_TYPE_PCF \)\s+vec2 texelSize[\s\S]*?#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)/, LK_SHADOW);
 // a headlight that is off costs nothing (by day, both are)
 const LK_SPOTS = "float lkSun = 1.0;\n" + THREE.ShaderChunk.lights_fragment_begin.replace(/(getSpotDirectLightIrradiance\([\s\S]*?RE_Direct\([^;]*;)/, "if ( spotLight.color.r > 0.0 ) {\n\t\t$1\n\t\t}")
+  .replace("i < NUM_DIR_LIGHTS", "i < 1") // only the first light shines; the second supplies a shadow map
   .replace(LK_SUNNY, LK_CASCADE);
 // a lamp's inside (LK_DEEP): its picture lies a little way behind the glass, so it moves as you go by, but
 // for its edge, which stays where the glass is set in the car. Not at low quality.
@@ -739,7 +771,7 @@ void main() {
           for ( int i = 1; i <= 4; i++ ) {
             vec2 tap = vUV + shift * ( float( i ) * 0.2 - 0.55 );
             float d = texture2D( uDepth, tap ).r;
-            if ( abs( d - z ) < max( 0.002, ( 1.0 - z ) * 0.11 ) && !carArea( tap ) ) {
+            if ( abs( d - z ) < max( 0.002, ( 1.0 - z ) * 0.11 ) ) {
               sum += texture2D( uScene, tap ).rgb;
               weight += 1.0;
             }
@@ -790,12 +822,13 @@ function postCars(u) {
   const add = (g, c) => {
     if (!g || !g.visible || !c || count === POST_CARS || g.position.distanceToSquared(camera.position) > 85 ** 2) return;
     g.updateMatrixWorld();
-    const b = u.uBounds.value[count]; b.set(1, 1, 0, 0);
+    // The longest tap is 0.35 * 0.025 screen heights. One padded test protects all four.
+    const b = u.uBounds.value[count], pad = 0.012 / Math.min(1, camera.aspect); b.set(1, 1, 0, 0);
     for (const x of [-c.wid * 0.66, c.wid * 0.66]) for (const y of [-0.12, c.shape.cab.reduce((h, p) => Math.max(h, p[1]), 1.3) + 0.45]) for (const z of [-c.len * 0.57, c.len * 0.57]) {
       postPoint.set(x, y, z).applyMatrix4(g.matrixWorld).project(camera);
       if (postPoint.z < -1 || postPoint.z > 1) continue;
       const px = postPoint.x * 0.5 + 0.5, py = postPoint.y * 0.5 + 0.5;
-      b.set(Math.min(b.x, px - 0.012), Math.min(b.y, py - 0.02), Math.max(b.z, px + 0.012), Math.max(b.w, py + 0.02));
+      b.set(Math.min(b.x, px - pad), Math.min(b.y, py - 0.02), Math.max(b.z, px + pad), Math.max(b.w, py + 0.02));
     }
     if (b.x < b.z && b.y < b.w) count++;
   };
@@ -804,9 +837,57 @@ function postCars(u) {
   for (const p of Object.values(NET.peers)) if (p.mesh) add(p.mesh.group, CARS[p.car]);
   u.uCars.value = count;
 }
-function drawRoadLook(dt) {
-  if (!fine() || SMALL_SCENERY || !renderer.capabilities.isWebGL2 || thrift || renderer.getRenderTarget()) {
+// When short of pixels, enlarge only the scenery. Copy its depth too, so a wall, tree or another
+// car can still come between the camera and the car drawn at the screen's own resolution.
+const DRIVER_LAYER = 8;
+let roadBackdrop;
+function makeBackdrop() {
+  const target = new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) });
+  const material = new THREE.ShaderMaterial({
+    uniforms: { picture: { value: target.texture }, depth: { value: target.depthTexture } },
+    depthFunc: THREE.AlwaysDepth, vertexShader: POST_VERTEX, extensions: { fragDepth: true },
+    fragmentShader: `varying vec2 vUV; uniform sampler2D picture, depth;
+      void main() {
+        gl_FragColor = texture2D( picture, vUV );
+        gl_FragDepthEXT = texture2D( depth, vUV ).r;
+      }`
+  });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  screen.frustumCulled = false; screen.renderOrder = -Infinity; screen.layers.set(DRIVER_LAYER);
+  scene.add(screen);
+  for (const light of [hemi, sun, valleySun, headLight, rallyLight]) light.layers.enable(DRIVER_LAYER);
+  return target;
+}
+function drawDriver(driver) {
+  const target = roadBackdrop ??= makeBackdrop(), { width, height } = renderer.domElement;
+  target.setSize(Math.max(1, Math.round(width * paceScale)), Math.max(1, Math.round(height * paceScale)));
+  const parts = [], move = (o) => {
+    if (o.visible && o.material && o.layers.test(camera.layers) && o.name !== "carShade") {
+      parts.push(o, o.layers.mask); o.layers.set(DRIVER_LAYER);
+    }
+  };
+  if (driver) driver.traverseVisible(move);
+  move(rain); move(snow); if (tyreSpray) move(tyreSpray.mesh);
+  for (const d of dust) move(d.m);
+  const mask = camera.layers.mask, auto = renderer.shadowMap.autoUpdate, visible = world.visible, update = scene.autoUpdate;
+  try {
+    renderer.setRenderTarget(target); renderer.render(scene, camera);
+    renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = false;
+    scene.autoUpdate = false; world.visible = false; camera.layers.set(DRIVER_LAYER);
+    renderer.render(scene, camera);
+  } finally {
+    camera.layers.mask = mask; scene.autoUpdate = update; world.visible = visible;
+    renderer.shadowMap.autoUpdate = auto; renderer.setRenderTarget(null);
+    for (let i = 0; i < parts.length; i += 2) parts[i].layers.mask = parts[i + 1];
+  }
+}
+function drawRoadLook(dt, driver = me.group) {
+  if (!fine() || SMALL_SCENERY || !renderer.capabilities.isWebGL2 || thrift || paceScale < 1 || renderer.getRenderTarget()) {
     if (roadPost) { roadPost.world = null; roadPost.uniforms.uMotion.value = 0; }
+    if (paceScale < 1 && !renderer.getRenderTarget() &&
+        (renderer.capabilities.isWebGL2 || renderer.extensions.has("WEBGL_depth_texture") && renderer.extensions.has("EXT_frag_depth"))) {
+      drawDriver(driver); return;
+    }
     renderer.render(scene, camera);
     return;
   }
@@ -1039,8 +1120,8 @@ const FOLIAGE = {
   }, 74),
   // a tuft of grass blades, light grey-green for its own colour
   grass: () => leafTex(256, 128, (g, r) => {
-    for (let i = 0; i < 120; i++) {
-      const x = 22 + r() * 212, l = 40 + r() * 82, b = (r() - 0.5) * 62, w = 2.4 + r() * 3, v = 140 + 110 * (i / 120), e = g.createLinearGradient(0, 128, 0, 128 - l);
+    for (let i = 0; i < 90; i++) {
+      const x = 22 + r() * 212, l = (32 + r() * 90) * (1 - 0.65 * ((x - 128) / 106) ** 2), b = (r() - 0.5) * 62, w = 1.4 + r() * 2, v = 128 + 98 * (i / 90), e = g.createLinearGradient(0, 128, 0, 128 - l);
       e.addColorStop(0, `rgb(${v * 0.75},${v * 0.75},${v * 0.62})`); e.addColorStop(1, `rgb(${v},${v},${v * 0.82})`); g.fillStyle = e;
       g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x + b * 0.25, 128 - l * 0.6, x + b, 128 - l); g.quadraticCurveTo(x + b * 0.25 + w, 128 - l * 0.55, x + w, 128); g.fill();
     }

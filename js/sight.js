@@ -70,7 +70,7 @@ function stepSight() {
   camera.updateMatrixWorld();
   sightFr.setFromProjectionMatrix(sightM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   // the box the shadows are drawn in, seen from the sun
-  const cast = sun.castShadow, wide = !!valleySun.parent, half = (wide ? SUN_WIDE + 55 : sun.shadow.camera.right) + SIGHT_MOVE + 2;
+  const cast = sun.castShadow, wide = valleySun.shadow.needsUpdate, half = sun.shadow.camera.right + SIGHT_MOVE + 2;
   sightL.subVectors(sun.position, aim).normalize(); sightR.set(0, 1, 0).cross(sightL).normalize(); sightU.crossVectors(sightL, sightR);
   const P = sightFr.planes, k = SIGHT_FAR[SETTINGS.quality] || 320, fog = scene.fog.far;
   const spare = typeof thriftK === "function" ? thriftK() : 1; // fewer trees in full when the game is too slow (settings.js)
@@ -85,9 +85,11 @@ function stepSight() {
       const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d > far + r + SIGHT_MOVE || !f.far && d > k * Math.sqrt(r)) continue;
       let shade = false;
-      if (cast) { const ax = x - aim.x, ay = y - aim.y, az = z - aim.z, h = half + r; shade = Math.abs(ax * sightR.x + ay * sightR.y + az * sightR.z) < h && Math.abs(ax * sightU.x + ay * sightU.y + az * sightU.z) < h && Math.abs(ax * sightL.x + ay * sightL.y + az * sightL.z) < (wide ? 260 : 150); }
+      if (cast) { const ax = x - aim.x, ay = y - aim.y, az = z - aim.z, h = half + r; shade = Math.abs(ax * sightR.x + ay * sightR.y + az * sightR.z) < h && Math.abs(ax * sightU.x + ay * sightU.y + az * sightU.z) < h && Math.abs(ax * sightL.x + ay * sightL.y + az * sightL.z) < 150; }
       if (!shade) { // out of the picture, to a side
-        const room = -(r + SIGHT_MOVE + 2 + d * SIGHT_TURN * 1.2); let out = false;
+        // Only keep extra trees near the sides of the view when refreshing distant shadows.
+        shade = wide && d < SUN_WIDE + 55 + r;
+        const room = -(r + SIGHT_MOVE + 2 + d * SIGHT_TURN * 1.2 + (shade ? 32 : 0)); let out = false;
         for (let a = 0; a < 4; a++) { const n = P[a].normal; if (n.x * x + n.y * y + n.z * z + P[a].constant < room) { out = true; break; } }
         if (out) continue;
       }

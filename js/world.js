@@ -5,7 +5,7 @@ const V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ antialias: SETTINGS.quality !== "low" || sharpKept() > 1, powerPreference: "high-performance" });
 // how soft the edge of a shadow is read: 16 places per pixel, or at middle quality 9 (LK_SHADOW in look.js)
 function shadowKind() { renderer.shadowMap.type = fine() ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; }
-renderer.setPixelRatio(pixelRatio());
+renderer.setPixelRatio(screenRatio());
 renderer.shadowMap.enabled = true;
 shadowKind();
 document.body.prepend(renderer.domElement);
@@ -41,7 +41,8 @@ valleySun.shadow.normalBias = 0.22; valleySun.shadow.bias = -0.00065;
 const shadowDir = new V3(), shadowX = new V3(), shadowY = new V3(), shadowAt = new V3(), shadowOffset = new V3(), shadowForward = new V3();
 let shadowWorld = null;
 function stepShadows() {
-  const wide = sun.castShadow && fine() && !SMALL_SCENERY && renderer.capabilities.isWebGL2 && thrift === 0 && !T.stars;
+  // Changing the light count recompiles every lit material. Pause the map, not the light, during a race.
+  const wide = sun.castShadow && fine() && !SMALL_SCENERY && renderer.capabilities.isWebGL2;
   if (wide !== !!valleySun.parent) {
     if (wide) scene.add(valleySun, valleySun.target);
     else {
@@ -50,6 +51,8 @@ function stepShadows() {
     }
     shadowWorld = null; sight.dirty = true;
   }
+  LOOK.uWide.value = wide && thrift === 0 && !T.stars;
+  if (!LOOK.uWide.value) { shadowWorld = null; valleySun.shadow.needsUpdate = false; }
   if (!sun.castShadow) return;
   shadowDir.subVectors(sun.position, sun.target.position).normalize();
   shadowX.set(shadowDir.z, 0, -shadowDir.x).normalize(); shadowY.crossVectors(shadowDir, shadowX);
@@ -60,19 +63,20 @@ function stepShadows() {
   };
   const near = snap(sun.target.position, 2 * sun.shadow.camera.right / sun.shadow.mapSize.x);
   sun.target.position.add(near); sun.position.add(near);
-  if (!wide) return;
+  if (!LOOK.uWide.value) return;
   camera.getWorldDirection(shadowForward); shadowForward.y = 0; shadowForward.normalize();
   shadowAt.copy(sun.target.position).addScaledVector(shadowForward, 36);
   if (shadowWorld !== world || shadowAt.distanceToSquared(valleySun.target.position) > 18 ** 2) {
     shadowAt.add(snap(shadowAt, 2 * SUN_WIDE / valleySun.shadow.mapSize.x));
     valleySun.target.position.copy(shadowAt); valleySun.position.copy(shadowAt).addScaledVector(shadowDir, 240);
-    valleySun.shadow.needsUpdate = true; shadowWorld = world;
+    valleySun.shadow.needsUpdate = true; shadowWorld = world; sight.dirty = true;
   }
 }
 
 const mirrorCam = new THREE.PerspectiveCamera(), mirrorVP = new THREE.Matrix4(), mirrorView = new V3(), mirrorUp = new V3();
 const mirrorFrustum = new THREE.Frustum(), mirrorFlat = new THREE.Box3(), mirrorPlane = new THREE.Plane(), mirrorQ = new THREE.Vector4();
-let mirrorTarget;
+const mirrorEye = new V3(), mirrorRot = new THREE.Quaternion(), mirrorCheck = new THREE.Matrix4();
+let mirrorTarget, mirrorAge = 0, mirrorLast = null;
 function mirrorWater(mesh, y, line) {
   if (!fine() || SMALL_SCENERY || !renderer.capabilities.isWebGL2) return mesh;
   const u = { uMirrorT: { value: null }, uMirrorVP: { value: mirrorVP }, uMirrorY: { value: y }, uMirrorK: { value: 0 } };
@@ -87,7 +91,7 @@ function stepMirror() {
   for (const m of mirrors) m.u.uMirrorK.value = 0;
   if (thrift > 0 || !fine() || tunDark > 0.4 || (mode !== "race" && mode !== "watch")) return;
   camera.updateMatrixWorld();
-  mirrorFrustum.setFromProjectionMatrix(mirrorVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  mirrorFrustum.setFromProjectionMatrix(mirrorCheck.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const eye = camera.position;
   let best = null, height, distance = 150;
   for (const m of mirrors) {
@@ -107,8 +111,13 @@ function stepMirror() {
     if (mirrorFrustum.intersectsBox(mirrorFlat)) { best = m; height = y; distance = d; }
   }
   if (!best) return;
-  const w = Math.min(480, Math.max(160, Math.round(renderer.domElement.width * 0.43))), h = Math.round(w / camera.aspect);
+  const w = Math.min(384, Math.max(160, Math.round(renderer.domElement.width * 0.38))), h = Math.round(w / camera.aspect);
   mirrorTarget ??= new THREE.WebGLRenderTarget(w, h);
+  // Reproject the last shore for up to two frames. Ripples still move every frame.
+  if (best.u === mirrorLast && mirrorAge < 2 && mirrorTarget.width === w && mirrorTarget.height === h &&
+      Math.abs(best.u.uMirrorY.value - height) < 0.04 && eye.distanceToSquared(mirrorEye) < 2.5 ** 2 && camera.quaternion.angleTo(mirrorRot) < 0.055) {
+    mirrorAge++; best.u.uMirrorK.value = 1; return;
+  }
   if (mirrorTarget.width !== w || mirrorTarget.height !== h) mirrorTarget.setSize(w, h);
   camera.getWorldDirection(mirrorView); mirrorView.y *= -1;
   mirrorCam.position.copy(eye); mirrorCam.position.y = 2 * height - eye.y;
@@ -134,6 +143,7 @@ function stepMirror() {
     best.mesh.visible = true; if (sky) sky.position.copy(eye);
   }
   best.u.uMirrorY.value = height; best.u.uMirrorT.value = mirrorTarget.texture; best.u.uMirrorK.value = 1;
+  mirrorAge = 0; mirrorLast = best.u; mirrorEye.copy(eye); mirrorRot.copy(camera.quaternion);
 }
 // the car's headlights, on in the dusk and at night (render() puts them in front of the car you follow)
 const headLight = new THREE.SpotLight(0xfff0cc, 0, 80, 0.6, 0.55, 1);
@@ -2900,7 +2910,7 @@ function placeMist(river, big, add) {
 }
 function mistShadows() {
   const near = sun.shadow, wide = valleySun.shadow;
-  const k = T.mist && valleySun.parent && near.map && wide.map && thrift === 0 && !T.overcast ? Math.min(1, sun.intensity * 1.4) : 0;
+  const k = T.mist && LOOK.uWide.value && near.map && wide.map && !T.overcast ? Math.min(1, sun.intensity * 1.4) : 0;
   MIST_LIGHT.uMistSun.value = k;
   if (!k) { MIST_LIGHT.uMistNear.value = MIST_LIGHT.uMistWide.value = null; return; }
   MIST_LIGHT.uMistNear.value = near.map.texture; MIST_LIGHT.uMistNearVP.value = near.matrix;
@@ -4160,7 +4170,7 @@ function makeCar(def, label, extraljus = false) {
   };
   // the paint, with the shut lines of the doors, bonnet and boot drawn in it (LK_PAINT in look.js)
   const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = P.door ? P.door[0] : Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = P.door ? P.door[1] : four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16), doorE = P.wr + R * 0.45;
-  const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
+  const lacquer = (c, lines) => mat(c, { roughness: 0.34, shine: true, envMapIntensity: 1.05, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.08 } : { roughness: 0.22 }), def: lines ? ["LK_PAINT"] : undefined,
     look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) } } });
   const paint = lacquer(def.col, true), roofM = lacquer(def.roof);
 

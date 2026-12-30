@@ -1525,7 +1525,7 @@ function render(alpha, real) {
   if (typeof stepTyreSpray === "function") stepTyreSpray(dt);
   if (typeof mistShadows === "function") mistShadows();
   if (typeof stepMirror === "function") stepMirror();
-  if (typeof drawRoadLook === "function") drawRoadLook(real);
+  if (typeof drawRoadLook === "function") drawRoadLook(real, lit);
   else renderer.render(scene, camera);
 }
 
