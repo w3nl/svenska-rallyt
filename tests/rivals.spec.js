@@ -268,10 +268,12 @@ test("every driver has a character of their own, always the same, and a race get
     RIVALS.length = 1; const doors = [guard("stubborn"), guard("tidy")];
     // the quick one is off first
     const off = (kind) => { q.char = CHARACTERS[kind]; q.off = RIVAL_OFF; q.v = 0; q.s = road.len[60]; for (let k = 0; k < 120; k++) driveRival(q, [], road, road.lap, 1 / 60); return q.v; };
-    return { kinds, same, all, doors, quick: off("quick") / off("tidy"), line: ["nl", "en", "sv"].map((l) => { setLang(l); return driverLine("Astrid"); }) };
+    // everyone once, and the name whole on the number plate
+    const names = [RIVAL_NAMES.length === new Set(RIVAL_NAMES).size, Object.keys(DRIVERS).length === RIVAL_NAMES.length, RIVAL_NAMES.every((n) => plateText(n) === n.toUpperCase())];
+    return { names, kinds, same, all, doors, quick: off("quick") / off("tidy"), line: ["nl", "en", "sv"].map((l) => { setLang(l); return driverLine("Astrid"); }) };
   });
   for (const n of r.kinds) expect(n).toBe(4);
-  expect(r.same).toBe(true); expect(r.all).toBe(true);
+  expect(r.names).toEqual([true, true, true]); expect(r.same).toBe(true); expect(r.all).toBe(true);
   expect(r.doors[0]).toBeGreaterThan(1); expect(Math.abs(r.doors[1])).toBeLessThan(0.3);
   expect(r.quick).toBeGreaterThan(1.1);
   expect(r.line).toEqual(["🔥 waaghals", "🔥 daredevil", "🔥 våghals"]);

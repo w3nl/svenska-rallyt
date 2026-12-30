@@ -8,7 +8,7 @@ each line starts and how long it lasts to vendor/voice/voice.json, by voiceId():
 Needs: pip install piper-tts numpy, and ffmpeg. The voices are downloaded from Hugging Face (rhasspy/piper-voices) into
 tools/.voices/ (not in git); which ones per language are VOICES below, with its licence in vendor/voice/README.md.
 """
-import json, os, subprocess, sys, time, urllib.error, urllib.request, wave
+import json, os, re, subprocess, sys, time, urllib.error, urllib.request, wave
 import numpy as np
 from piper import PiperVoice, SynthesisConfig
 
@@ -32,6 +32,8 @@ VOICES = {
         {"id": "nst", "name": "NST", "voice": "sv/sv_SE/nst/medium/sv_SE-nst-medium"},
     ],
 }
+# names a language's voice reads wrongly, written so that it says them right (the game's text and its hash stay as they are)
+SPOKEN = {"en": {"Ove": "Oover", "Rune": "Roona"}}
 SPEED = {"co": 1.2, "story": 1.0, "trip": 1.0}
 GAP = 0.35  # seconds of silence between two lines in a file: room for the MP3 coder's few milliseconds either way
 RATE = 22050
@@ -49,6 +51,12 @@ def voice_id(text):  # voiceId() in js/codriver.js
         out = digits[r] + out
         if not h:
             return out
+
+
+def spoken(lang, text):
+    for name, sound in SPOKEN.get(lang, {}).items():
+        text = re.sub(rf"\b{name}\b", sound, text)
+    return text
 
 
 def model(name):
@@ -97,7 +105,7 @@ def main(lines_file, out_dir):
                 gap = np.zeros(int(GAP * RATE), np.float32)
                 parts, at, where = [gap], GAP, {}
                 for text in texts:
-                    a = speak(v, text, SPEED[kind], cfg.get("speaker"))
+                    a = speak(v, spoken(lang, text), SPEED[kind], cfg.get("speaker"))
                     where[voice_id(text)] = [round(at, 3), round(len(a) / RATE, 3)]
                     parts += [a, gap]
                     at += len(a) / RATE + GAP

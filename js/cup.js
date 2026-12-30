@@ -19,9 +19,10 @@ const CUPS = {
 };
 // the two neighbours by town (names of DRIVERS in rivals.js, both stubborn) and their cars, one a stage, ever newer
 const DUEL = {
-  goteborg: { name: "Gustav", cars: ["Igelkott", "Uggla", "Räv", "Fasan", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Ejder", "Vessla"] },
-  trollhattan: { name: "Arvid", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Fiskgjuse", "Svala", "Björn", "Järv", "Säl", "Duvhök"] }
+  goteborg: { name: "Rune", cars: ["Igelkott", "Uggla", "Räv", "Fasan", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Ejder", "Vessla"] },
+  trollhattan: { name: "Ove", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Fiskgjuse", "Svala", "Björn", "Järv", "Säl", "Duvhök"] }
 };
+const OLD_NAMES = { Gustav: "Rune", Arvid: "Ove" }; // what the neighbours were called before: a rally that began then goes on (cupRun()). Another opponent may be called Arvid.
 const DUEL_EDGE = 1.03; // how well the other neighbour drives: a little better than most (pickRivals())
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];
 const CUP_PRIZE = [1500, 900, 500]; // garage points for the first three at the end, times how hard it was
@@ -62,9 +63,10 @@ function cupRun(r) {
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), frac = (v) => (v > 0 && isFinite(v) ? +v : 0);
   if (!r || typeof r !== "object" || !own(CUPS, r.key) || !own(DIFFICULTY, r.diff) || !CARS.some((c) => c.name === r.car)) return null;
   const fine = (f) => f && RIVAL_NAMES.includes(f.name) && CARS.some((c) => c.name === f.car) && f.edge > 0.5 && f.edge < 1.5;
-  if (!Array.isArray(r.foes) || r.foes.length !== CUP_FOES || !r.foes.every(fine)) return null;
+  const foes = Array.isArray(r.foes) ? r.foes.map((f, i) => (f && own(OLD_NAMES, f.name) && (!RIVAL_NAMES.includes(f.name) || (r.key === "duel" && i === 0)) ? { ...f, name: OLD_NAMES[f.name] } : f)) : [];
+  if (foes.length !== CUP_FOES || !foes.every(fine)) return null;
   const all = cupIds().sort().join(), whole = (d) => Array.isArray(d) && d.slice().sort().join() === all;
-  if (r.key === "duel" ? !own(DUEL, r.town) || r.foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
+  if (r.key === "duel" ? !own(DUEL, r.town) || foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
   const roads = [CUPS[r.key].stages, ...CUPS[r.key].old].map((road) => cupRoad(r.key, r.town, road)), stages = r.stages === undefined ? roads[1] : r.stages;
   const same = (road) => stages.slice().sort().join() === road.slice().sort().join();
   if (!Array.isArray(stages) || !roads.some(same)) return null;
@@ -72,7 +74,7 @@ function cupRun(r) {
   const d = r.dmg || {}, tyre = Array.isArray(d.tyre) ? d.tyre : [];
   const dent = (x) => x && [x.lx, x.lz, x.nx, x.nz, x.d].every(Number.isFinite);
   return {
-    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes: r.foes, done: r.done, paid: !!r.paid, film: !!r.film, stages: stages.slice(), ...(r.town ? { town: r.town } : {}),
+    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes, done: r.done, paid: !!r.paid, film: !!r.film, stages: stages.slice(), ...(r.town ? { town: r.town } : {}),
     dmg: { f: frac(d.f), r: frac(d.r), l: frac(d.l), rt: frac(d.rt), glass: frac(d.glass), tyre: [0, 1, 2, 3].map((i) => frac(tyre[i])) },
     dents: (Array.isArray(r.dents) ? r.dents : []).filter(dent).slice(-CUP_DENTS)
   };

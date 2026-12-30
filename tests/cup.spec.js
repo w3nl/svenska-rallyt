@@ -226,7 +226,7 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   test.setTimeout(240_000);
   await seed(page);
   const plan = await page.evaluate(() => Object.keys(DUEL).map((town) => {
-    cupBegin("duel", town); const run = cupRead().run, out = { stages: run.stages.join(), foe: run.foes[0].name, names: new Set(run.foes.map((f) => f.name)).size, neighbours: run.foes.filter((f) => ["Gustav", "Arvid"].includes(f.name)).length, ok: true };
+    cupBegin("duel", town); const run = cupRead().run, out = { stages: run.stages.join(), foe: run.foes[0].name, names: new Set(run.foes.map((f) => f.name)).size, neighbours: run.foes.filter((f) => ["Rune", "Ove"].includes(f.name)).length, ok: true };
     let was = 0;
     run.stages.forEach((_, k) => {
       const r = { ...run, done: run.done.concat(Array(k).fill(cupIds())) }, mine = cupCar(r), foes = cupFoes(r), year = CARS.find((c) => c.name === mine).year;
@@ -237,26 +237,26 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
     return out;
   }));
   expect(plan).toEqual([
-    { stages: "smaland,goteborg,gotakanal,granna,osterlen,faro,stockholm,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Arvid", names: 5, neighbours: 1, ok: true },
-    { stages: "smaland,trollhattan,gotakanal,granna,osterlen,faro,stockholm,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Gustav", names: 5, neighbours: 1, ok: true }
+    { stages: "smaland,goteborg,gotakanal,granna,osterlen,faro,stockholm,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Ove", names: 5, neighbours: 1, ok: true },
+    { stages: "smaland,trollhattan,gotakanal,granna,osterlen,faro,stockholm,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Rune", names: 5, neighbours: 1, ok: true }
   ]);
 
   await page.locator("#cupBtn").click();
   await page.locator('[data-town="trollhattan"]').click();
-  await expect(page.locator("#cupTale")).toContainText("Gustav swears by Göteborg, you by Trollhättan");
+  await expect(page.locator("#cupTale")).toContainText("Rune swears by Göteborg, you by Trollhättan");
   await expect(page.locator("#cupGo")).toHaveText("Stage 1: Småland");
   // the story's car stands behind the screen; your own is the one that stays stored
   expect(await page.evaluate(() => [C.name, localStorage["rallyt-car"]])).toEqual(["Groda", "Lodjur"]);
   await open(page);
-  const one = await page.evaluate(() => { stage(0, 0.4); return [RIVALS[0].name, RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("You kept Gustav behind you!")]; });
-  expect(one).toEqual(["Gustav", "Igelkott", "Groda", true]);
+  const one = await page.evaluate(() => { stage(0, 0.4); return [RIVALS[0].name, RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("You kept Rune behind you!")]; });
+  expect(one).toEqual(["Rune", "Igelkott", "Groda", true]);
   await page.locator("#back").click();
-  await expect(page.locator("#cupTale")).toContainText("Gustav has a new car: a Uggla.");
-  await expect(page.locator("#cupTale")).toContainText("you 1 – 0 Gustav");
+  await expect(page.locator("#cupTale")).toContainText("Rune has a new car: a Uggla.");
+  await expect(page.locator("#cupTale")).toContainText("you 1 – 0 Rune");
   await expect(page.locator("#cupGo")).toHaveText("Stage 2: Trollhättan");
   // another car, so a whole one: nothing to repair
   expect(await page.evaluate(() => [C.name, st.dmg.f, cupRead().run.dmg.f, document.querySelectorAll("[data-fix]").length])).toEqual(["Lodjur", 0, 0, 0]);
-  const two = await page.evaluate(() => { stage(1); return [RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("Gustav finished ahead of you")]; });
+  const two = await page.evaluate(() => { stage(1); return [RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("Rune finished ahead of you")]; });
   expect(two).toEqual(["Uggla", "Lodjur", true]);
   await page.locator("#back").click();
 
@@ -288,11 +288,16 @@ test("a longer championship: a run that began with the old stages goes on with t
     const last = put({ ...good, stages: six, done: Array(5).fill(cupIds()) }), over = put({ ...good, stages: six, done: Array(6).fill(cupIds()) });
     // the ten stages of the release after that
     const ten = CUPS.duel.old[1].map((x, i) => (i === 1 ? "trollhattan" : x)), mid = put({ ...good, stages: ten, done: Array(5).fill(cupIds()) }), mine = duelStory(mid); if (ten.length !== 10 || ten[5] !== "falun" || !mine.includes("copper mine") || cupCar(mid) !== "Svala") tales[2] = "";
-    return { up: years.every((y, i) => !i || y > years[i - 1]), rape: tales[2].includes("Coffee among the rapeseed"), end: tales[5].includes("One last time"), cars: [cupCar(last), cupFoes(last)[0].car], over: cupOver(over),
+    // a rally from when the neighbours were called otherwise
+    const named = put({ ...good, foes: good.foes.map((f, i) => (i ? f : { ...f, name: "Gustav" })) }), before = put({ ...good, town: "goteborg", stages: cupRoad("duel", "goteborg"), foes: good.foes.map((f, i) => (i ? f : { ...f, name: "Arvid" })) });
+    // an opponent called Arvid is somebody else today: only the neighbour himself gets his new name
+    const others = put({ ...good, foes: good.foes.map((f, i) => (i === 1 ? { ...f, name: "Arvid" } : f)) }), { town, ...plain } = good;
+    const cup = put({ ...plain, key: Object.keys(CUPS).find((k) => k !== "duel"), stages: undefined, foes: good.foes.map((f, i) => (i > 1 ? f : { ...f, name: ["Arvid", "Gustav"][i] })) });
+    return { who: [others, cup].map((x) => x && x.foes.slice(0, 2).map((f) => f.name)), first: good.foes[0].name, up: years.every((y, i) => !i || y > years[i - 1]), rape: tales[2].includes("Coffee among the rapeseed"), end: tales[5].includes("One last time"), cars: [cupCar(last), cupFoes(last)[0].car], over: cupOver(over), names: [named && named.foes[0].name, before && before.foes[0].name],
       odd: [put({ ...good, stages: six.slice(1) }), put({ ...good, stages: six, done: Array(7).fill(cupIds()) }), put({ ...good, stages: five(six) })] };
     function five(s) { return s.map((x) => (x === "osterlen" ? "gotland" : x)); }
   });
-  expect(old).toEqual({ up: true, rape: true, end: true, cars: ["Duvhök", "Vessla"], over: true, odd: [null, null, null] });
+  expect(old).toEqual({ who: [["Rune", "Arvid"], ["Arvid", "Rune"]], first: "Rune", up: true, rape: true, end: true, cars: ["Duvhök", "Vessla"], over: true, names: ["Rune", "Ove"], odd: [null, null, null] });
 
   await open(page);
   const laps = await page.evaluate(() => {
@@ -355,7 +360,7 @@ test("the outro after the neighbours' rally: once by itself, as it really ended,
   expect(r.plays).toEqual(["intro", true, 6]);
   expect(r.shots.map((s) => s.lv)).toEqual(["riksgransen", "hogakusten", "smaland", "smaland", "smaland", "smaland"]);
   expect(r.shots[0]).toMatchObject({ cap: "The end of the road, and Göteborg has won", cars: ["Vessla", "Duvhök"] });
-  expect(r.shots[2]).toMatchObject({ act: "flag", cap: "You take your flag down in silence. Gustav enjoys it", flags: [true, true], arms: ["up", "hands"] });
+  expect(r.shots[2]).toMatchObject({ act: "flag", cap: "You take your flag down in silence. Rune enjoys it", flags: [true, true], arms: ["up", "hands"] });
   expect(r.shots[2].down[1]).toBeLessThan(-5);
   for (const s of r.shots.slice(3, 5)) expect(s).toMatchObject({ act: "new", flags: [true, false], arms: ["hands", "waves"] });
   expect(r.shots[5].cars[0]).toBe("Kungsfiskare");
@@ -381,7 +386,7 @@ test("the journey of the neighbours' rally: before each stage a map of Sweden, w
   await expect(page.locator("#tripMap .leg")).toHaveCount(0);
   await expect(page.locator(".tripCar.me b")).toHaveText("Igelkott");
   expect(await page.locator(".tripCars img").evaluate((i) => i.decode().then(() => [i.naturalWidth > 0, i.hidden]))).toEqual([true, false]); // both cars on the road
-  await expect(page.locator(".tripCar:not(.me)")).toContainText("Arvid · Trollhättan");
+  await expect(page.locator(".tripCar:not(.me)")).toContainText("Ove · Trollhättan");
   await expect(page.locator(".tripCar:not(.me)")).toContainText("Swedish for frog");
   expect(await page.evaluate(() => said[0].slice(0, 2))).toEqual(["Stage 1 of 12: Småland. This is where the rally starts.", "Now it is Göteborg's Igelkott against Trollhättan's Groda."]);
   expect(await page.evaluate(() => $("cupPanel").scrollWidth <= $("cupPanel").clientWidth)).toBe(true);
