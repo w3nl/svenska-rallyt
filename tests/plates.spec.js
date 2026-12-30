@@ -10,7 +10,7 @@ test("every car has a readable plate at the front and the rear, facing outwards 
     const bad = [], numbers = new Set();
     for (const def of CARS) {
       const car = makeCar(def), plates = car.body.children.filter((m) => m.name === "plate"); car.group.updateMatrixWorld(true);
-      const no = regNo(def.name); numbers.add(no); if (!/^[A-Z]{3} \d{3}$/.test(no) || no !== regNo(def.name)) bad.push(def.name + ": number " + no);
+      const no = regNo(def.name); numbers.add(no); if (!(def.year >= 2019 ? /^[A-Z]{3} \d\d[A-Z]$/ : /^[A-Z]{3} \d{3}$/).test(no) || no !== regNo(def.name)) bad.push(def.name + ": number " + no);
       const all = []; car.group.traverse((o) => { if (o.isMesh && !car.grime.includes(o) && o.visible) all.push(o); });
       for (const dir of [1, -1]) {
         const p = plates.filter((m) => m.position.z * dir > 0); if (p.length !== 1 || p[0].material.map.name !== no) { bad.push(def.name + ": " + p.length + " at " + dir); continue; }

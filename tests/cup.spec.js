@@ -241,6 +241,12 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
     { stages: "smaland,trollhattan,gotakanal,granna,osterlen,faro,stockholm,falun,hogakusten,arjeplog,haparanda,riksgransen", foe: "Rune", names: 5, neighbours: 1, ok: true }
   ]);
 
+  // every car of the two has a plate of its own, no longer than a personal one in Sweden
+  const all = await page.evaluate(() => Object.keys(DUEL).map((town) => DUEL[town].cars.map((c) => duelPlate(town, c))));
+  expect(all.map((l) => [l[0], l[9], l[11], new Set(l).size, l.every((p) => p.length === 7)])).toEqual([["RUNE001", "RUNE010", "RUNE012", 12, true], ["OVE 001", "OVE 010", "OVE 012", 12, true]]);
+  const plates = () => page.evaluate(() => [me, RIVALS[0] && RIVALS[0].mesh, RIVALS[1] && RIVALS[1].mesh].map((c) => c && c.body.children.find((m) => m.name === "plate").material.map.name));
+  await page.evaluate(() => setPlate("MIN BIL"));
+
   await page.locator("#cupBtn").click();
   await page.locator('[data-town="trollhattan"]').click();
   await expect(page.locator("#cupTale")).toContainText("Rune swears by Göteborg, you by Trollhättan");
@@ -249,7 +255,8 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   expect(await page.evaluate(() => [C.name, localStorage["rallyt-car"]])).toEqual(["Groda", "Lodjur"]);
   await open(page);
   const one = await page.evaluate(() => { stage(0, 0.4); return [RIVALS[0].name, RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("You kept Rune behind you!")]; });
-  expect(one).toEqual(["Rune", "Igelkott", "Groda", true]);
+  expect(one).toEqual(["Rune", "Igelkott", "Groda", true]); const on = await plates();
+  expect(on.slice(0, 2)).toEqual(["OVE 001", "RUNE001"]); expect(on[2]).toBe(await page.evaluate(() => plateText(RIVALS[1].name)));
   await page.locator("#back").click();
   await expect(page.locator("#cupTale")).toContainText("Rune has a new car: a Uggla.");
   await expect(page.locator("#cupTale")).toContainText("you 1 – 0 Rune");
@@ -257,7 +264,7 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   // another car, so a whole one: nothing to repair
   expect(await page.evaluate(() => [C.name, st.dmg.f, cupRead().run.dmg.f, document.querySelectorAll("[data-fix]").length])).toEqual(["Lodjur", 0, 0, 0]);
   const two = await page.evaluate(() => { stage(1); return [RIVALS[0].def.name, C.name, $("resultBody").textContent.includes("Rune finished ahead of you")]; });
-  expect(two).toEqual(["Uggla", "Lodjur", true]);
+  expect(two).toEqual(["Uggla", "Lodjur", true]); expect((await plates()).slice(0, 2)).toEqual(["OVE 002", "RUNE002"]); // also in the car you chose yourself
   await page.locator("#back").click();
 
   // the end, both ways; the medal is kept and your own car comes back
@@ -272,6 +279,7 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
   await page.locator("#cupNew").click();
   await expect(page.locator('[data-cup="duel"]')).toHaveCount(2);
   expect(await page.evaluate(() => [C.name, localStorage["rallyt-car"]])).toEqual(["Lodjur", "Lodjur"]);
+  expect((await plates())[0]).toBe("MIN BIL"); // and so does your own plate
   await page.locator('[data-town="goteborg"]').click();
   await page.locator("#cupBack").click();
   expect(await page.evaluate(() => [C.name, localStorage["rallyt-car"], cupRead().run.town])).toEqual(["Lodjur", "Lodjur", "goteborg"]);
