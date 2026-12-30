@@ -68,7 +68,7 @@ for (const car of ["Säl", "Varg"]) test(`it pulls away slower, and keeps quietl
   await open(page, { cars: [car] });
   const r = await page.evaluate(() => {
     const pull = () => { place(30); let n = 0; run(1200, () => { drive(200); if (st.vf < 80 / 3.6) n++; }); return n / 60; };
-    go(); const tow = pull(); at(85); let most = 0; run(600, () => { drive(85); most = Math.max(most, fold()); }); const still = towing();
+    go(); const tow = pull(); go(); at(85); let most = 0; run(600, () => { drive(85); most = Math.max(most, fold()); }); const still = towing();
     loseCaravan("off"); dropWreck(); return { tow, most, still, alone: pull() }; // (not into the caravan it just lost)
   });
   expect(r.tow).toBeGreaterThan(r.alone * 1.4); expect(r.still).toBe(true); expect(r.most).toBeLessThan(0.3);
@@ -187,7 +187,7 @@ test("a camper top fits only Trollhättan's hatchbacks: bought it takes the plac
     const other = cleanParts(CARS.find((c) => c.name === "Svala"), { camper: 1 }), wasRoom = NET.room; NET.room = {}; buildMyCar(); const room = { camper: !!C.camper, up: myHello().up.camper }; NET.room = wasRoom;
     return { fits, before, mine, on, shapes: fits.map(box), drives, other: !!other.camper, room };
   });
-  expect(r.fits.sort()).toEqual(["Fiskgjuse", "Hjort", "Varg"]); expect(r.before.rig).toBe(true); expect(r.on).toHaveLength(1);
+  expect(r.fits.sort()).toEqual(["Fiskgjuse", "Hjort", "Varg"]); expect(r.before.rig).toBe(true); expect(r.on).toEqual(["caravan", "roofbox", "spoiler"]);
   expect(r.mine).toMatchObject({ camper: true, rig: false, seen: true }); expect(r.mine.kmh).toBeLessThan(r.before.kmh * 0.85); expect(r.mine.kg).toBeGreaterThan(100);
   for (const s of r.shapes) { expect(s.high).toBeGreaterThan(2); expect(s.high).toBeLessThan(2.4); expect(s.low).toBeGreaterThan(0.9); expect(s.wide).toBeLessThan(0.05); expect(s.back).toBeGreaterThan(-0.05); expect(s.front).toBeLessThan(0.8); }
   expect(r.drives.kmh).toBeGreaterThan(90); expect(r.drives.camper).toBe(true); expect(r.other).toBe(false); expect(r.room.camper).toBe(false); expect(r.room.up).toBeUndefined();
