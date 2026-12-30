@@ -3889,6 +3889,13 @@ function treeGlow(body, geo, lampM) {
 
 const THIRD_STOP = 1986; // the year from which a car has a third brake light (makeCar())
 // how much room the wheel arch leaves round the tyre: a round body's bevel takes some 0.09 of it, so a car of today has more (`arch` sets it)
+// where the front door's rear shut line runs, from the side windows: in the gap between the first two windows, or at the
+// first post (a two-door's door ends at its rear edge, a four-door's front door just in front of its middle)
+const doorAt = (P, four) => {
+  if (P.wins && P.wins.length > 1) return (Math.min(...P.wins[0].map((p) => p[0])) + Math.max(...P.wins[1].map((p) => p[0]))) / 2;
+  if (P.win && P.posts && P.posts.length) return four ? P.posts[0][0] + 0.04 : P.posts[0][0] - P.posts[0][1] / 2;
+  return null;
+};
 const archRoom = (P) => P.arch ?? (P.round && !P.old && P.kit !== "mid" ? 0.14 : 0.08);
 function makeCar(def, label, extraljus = false) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
@@ -3918,7 +3925,7 @@ function makeCar(def, label, extraljus = false) {
     return add(g, m, x, y, z);
   };
   // the paint, with the shut lines of the doors, bonnet and boot drawn in it (LK_PAINT in look.js)
-  const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = P.door ? P.door[0] : Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = P.door ? P.door[1] : four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16), doorE = P.wr + R * 0.45;
+  const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = P.door ? P.door[0] : Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = P.door ? P.door[1] : doorAt(P, four) ?? (four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16)), doorE = P.wr + R * 0.45;
   const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
     look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) } } });
   const paint = lacquer(def.col, true), roofM = lacquer(def.roof);
