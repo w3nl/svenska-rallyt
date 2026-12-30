@@ -28,7 +28,7 @@ jobs:
         if: steps.plan.outputs.races == 'true'
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps --no-shell chromium
       - name: Compare moving races on this runner
         if: steps.plan.outputs.races == 'true'
         run: npm run benchmark -- --quick HEAD^1

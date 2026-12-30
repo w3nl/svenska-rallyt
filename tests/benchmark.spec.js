@@ -10,9 +10,11 @@ test("pool actual frame times, not the rates or percentiles of unequal runs", ()
 
 test("a slower candidate is reported against the base, never hidden by the interleaved order", () => {
   const trees = [{ sha: "base", bytes: 1000 }, { sha: "after", bytes: 900 }];
-  const runs = [0, 1, 1, 0].map((side) => ({ side, profile: "high", level: "dalsland", gpu: "SwiftShader", intervals: [side ? 40 : 20] }));
+  const runs = [0, 1, 1, 0].map((side) => ({ side, profile: "high", level: "dalsland", gpu: "SwiftShader",
+    intervals: [side ? 40 : 20], changes: [{ scale: 1 }, { scale: side ? 0.7 : 1 }] }));
   const text = report(trees, runs, true);
   expect(text).toContain("1000 → 900 (-10.0%)");
   expect(text).toContain("50.00 → 25.00 | -50.0% | 20.0 → 40.0");
+  expect(text).toContain("1.00 → 0.70");
   expect(report(trees, [], true)).toContain("Races skipped");
 });

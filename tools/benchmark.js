@@ -53,7 +53,7 @@ function snapshot(ref) {
 }
 
 // In the page: leave scheduling to the benchmark, but let the game's tick decide whether to draw.
-async function drive({ level, at, ms }) {
+async function drive({ level, at, quick }) {
   const gl = renderer.getContext(), debug = gl.getExtension("WEBGL_debug_renderer_info");
   const gpu = gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
   if (T.key !== level || C.name !== "Lodjur") throw new Error(`Unexpected start: ${T.key}, ${C.name}`);
@@ -68,10 +68,10 @@ async function drive({ level, at, ms }) {
   pollInput = window.sceneDrive;
   render(1, 0);
   while (warmLeft()) warmUp(64);
-  for (let i = 0; i < 8; i++) render(1, 1 / 60);
+  for (let i = 0; i < (quick ? 2 : 8); i++) render(1, 1 / 60);
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 
-  const intervals = [], changes = [];
+  const ms = quick ? 6000 : 12000, intervals = [], changes = [];
   let first, previous, reflected = 0;
   acc = 0;
   do {
@@ -86,8 +86,8 @@ async function drive({ level, at, ms }) {
     const programs = renderer.info.programs.length, prior = changes.at(-1);
     if (!prior || prior.thrift !== thrift || prior.scale !== paceScale || prior.programs !== programs)
       changes.push({ frame: intervals.length, thrift, scale: paceScale, programs });
-    if (typeof mirrors !== "undefined" && mirrors?.some((m) => m.u.uMirrorK.value)) reflected++;
-  } while (previous - first < ms);
+    if (world.userData.mirrors?.some((m) => m.u.uMirrorK.value)) reflected++;
+  } while (previous - first < ms || intervals.length < 12);
   const error = gl.getError();
   if (error || gl.isContextLost() || !st.running || !(st.idx > start) || RIVALS.length !== 3 || !intervals.length)
     throw new Error(`Invalid race: GL ${error}, ${mode}, samples ${start} → ${st.idx}, ${RIVALS.length} rivals, ${intervals.length} intervals`);
@@ -103,6 +103,7 @@ async function race(browser, tree, profile, level, quick) {
   const page = await browser.newPage({ baseURL: ORIGIN, viewport: { width, height }, hasTouch: touch,
     deviceScaleFactor: touch ? 2 : 1, serviceWorkers: "block" });
   try {
+    page.on("pageerror", (e) => console.error(e));
     await page.route("**/*", tree.route);
     await page.addInitScript((lv) => {
       localStorage.setItem("rallyt-level", lv);
@@ -112,7 +113,7 @@ async function race(browser, tree, profile, level, quick) {
     await seed(page, { settings: { quality, smooth, autoQuality: quality === "auto", rivalCount: 3, sound: false } });
     await page.waitForFunction(() => figures && beasts && !COMING.size);
     await page.evaluate(`window.sceneDrive = ${sceneDrive};`);
-    const data = await page.evaluate(drive, { level, at: TRACKS[level], ms: quick ? 6000 : 12000 });
+    const data = await page.evaluate(drive, { level, at: TRACKS[level], quick });
     noErrors(page);
     if (GL === "mesa" && /swiftshader/i.test(data.gpu)) throw new Error("Mesa requested, got " + data.gpu);
     return data;
@@ -134,15 +135,19 @@ function report(trees, runs, quick) {
   if (!runs.length) return lines.concat("No game or benchmark changes. Races skipped.").join("\n");
   lines.push(`${runs.length} runs · ${quick ? "short, reduced viewport" : "full"} · ${runs[0].gpu}`, "",
     "Advisory only. Touch is emulated; software WebGL is not a measure of device FPS. Lower frame times are better.", "",
-    "| Profile / track | Frames | FPS | Δ FPS | p95 ms | p99 ms | Worst ms | >50 ms |",
-    "|---|---:|---:|---:|---:|---:|---:|---:|");
+    "| Profile / track | Frames | FPS | Δ FPS | p95 ms | p99 ms | Worst ms | >50 ms | Min. scale |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|");
   for (const [profile, config] of Object.entries(PROFILES)) {
     const group = runs.filter((r) => r.profile === profile);
     if (!group.length) continue;
-    const [a, b] = [0, 1].map((side) => stats(group.filter((r) => r.side === side)));
+    const [a, b] = [0, 1].map((side) => {
+      const part = group.filter((r) => r.side === side);
+      const scale = Math.min(...part.flatMap((r) => r.changes.map((c) => c.scale)));
+      return { ...stats(part), scale };
+    });
     const pair = (key, digits = 0) => `${a[key].toFixed(digits)} → ${b[key].toFixed(digits)}`;
     const name = `${config.touch ? "Touch" : "Desktop"} ${profile} / ${quick ? group[0].level : "3 tracks"}`;
-    lines.push(`| ${name} | ${pair("frames")} | ${pair("fps", 2)} | ${pct(a.fps, b.fps)} | ${pair("p95", 1)} | ${pair("p99", 1)} | ${pair("worst", 1)} | ${pair("slow")} |`);
+    lines.push(`| ${name} | ${pair("frames")} | ${pair("fps", 2)} | ${pct(a.fps, b.fps)} | ${pair("p95", 1)} | ${pair("p99", 1)} | ${pair("worst", 1)} | ${pair("slow")} | ${pair("scale", 2)} |`);
   }
   return lines.join("\n");
 }
@@ -168,7 +173,9 @@ async function main() {
   const { chromium } = require("@playwright/test"), { GL } = require("./promo-video");
   const args = ["--use-gl=angle", "--ignore-gpu-blocklist", ...(GL === "mesa" ?
     ["--use-angle=gl-egl", "--enable-gpu"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])];
-  const browser = await chromium.launch({ args, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : { channel: "chromium" }) });
+  // Full Chromium for timing; its GPU process can refuse software Mesa.
+  const channel = GL === "mesa" && process.env.LIBGL_ALWAYS_SOFTWARE ? undefined : "chromium";
+  const browser = await chromium.launch({ args, channel, executablePath: process.env.PW_CHROMIUM });
   try {
     const cases = quick ? QUICK : Object.keys(PROFILES).flatMap((p) => Object.keys(TRACKS).map((lv) => [p, lv]));
     for (const [profile, level] of cases) for (const side of [0, 1, 1, 0]) {
