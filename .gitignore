@@ -3,6 +3,7 @@ _site/
 dist/
 playwright-report/
 test-results/
+benchmark-results/
 .DS_Store
 
 # Android app: the game is copied in by the workflow; the build and the key stay out

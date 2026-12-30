@@ -15,6 +15,9 @@ Last checked against the code: 29 December 2026. *(next)* marks what we would do
 
 - **More with a friend's ghost**: open a challenge in the Android app itself instead of the browser, or race the ghosts of the others in a room.
 - **More from the co-driver**: distances on long straights ("left 3, 200"), "tightens" and "don't cut", and a comment after a hard hit.
+- **A racing wheel with pedals**: find out with a real one what the browser gives (often no standard mapping, a pedal per axis, a range of 900°), then a screen to set it up. `js/input.js` now reads the standard mapping only.
+- **Driving about** without opponents, clock or finish, to look at the landscape. Goes well with *Postcards* below.
+- **Time added for a long short cut** on a stage: since version 147 crossing the grass to another stretch counts as being there.
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 
 ### Cars
@@ -59,6 +62,16 @@ And for the levels there are:
 - **Save codes**: copy your best times to another device.
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
 - **More places to play**: itch.io first (a zip of the built site, and people find games there), then a Chrome and Firefox extension. *(from Timmy)*
+- **"Is something wrong with this car?"** in the garage: a link to a report with the car's name and the game's version filled in. Owners of the real cars see a wrong wheel or lamp at once, and are glad to say so. The report is public, so say that, and send nothing by itself.
+- **A museum to drive through**: a hall with every car by its `year`, with its line of history; stop beside one, step in and drive it out onto the road. A nicer way to choose a car than ◀ ▶, not instead of it.
+
+### Finding players
+
+What people who write about free car games stop at: cars they recognise by their grille and lamps, that it costs nothing, and that somebody made it out of love for them.
+
+- **A press note** in Dutch, English and Swedish, with a few sharp pictures and the film, for the fan sites, clubs and magazines of both car towns. Our story: two neighbours, two towns, one rally through Sweden, at once in the browser where others ask for gigabytes. Owners have missed the Swedish cars in the big racing games since the nineties; here everything is about them. No makes, model names or other games in it: "in the spirit of Swedish classics from Göteborg and Trollhättan".
+- **"Drive your own old car"** larger on the promo page and in that note. People want *their* car: choose it, its colour, its number plate, or make it yourself from a file (`js/own.js`). That last one is hard to find now.
+- **Current films of our own on the promo page** instead of the videos on YouTube, whenever new ones have been made anyway (`npm run video`); not a reason to make them.
 
 ### Cars, weather and ways to play
 
@@ -69,7 +82,7 @@ In the order we would build them:
 3. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
 4. **Looking back at the race**: a replay with the intro's cameras, and a photo mode. The ghost already writes down where you drove, and the free camera flies.
 5. **The driver's seat** as a camera: dashboard, hands on the wheel, mirror, wipers. The biggest one: our cabins are made to be seen from outside.
-6. **Races by year**: only cars of one time against each other. The cars already have their `year`.
+6. **Races by year**: only cars of one time against each other. The cars already have their `year`. Also small events round one moment in a car's life (its first winter, its first turbo), told in a line or two.
 7. **Worn cars**: the faults a model is known for (rust, a warning lamp, a smoking turbo), as a wink.
 
 What makes its cars look good, for when we draw ours again (the lamp glass, the glow and the shut lines are built, version 117): clear lamp glass with the reflectors deep behind it and a soft glow round a lit lamp, grey rubbing strips and sills with a shade of their own, thin shut lines, tyres with a visible side wall, and drivers with a face. For the levels: real street plans from open map data (OpenStreetMap; that needs its credit in the game), and near the road guard rails, tyre stacks, cones and warning signs that make a road into a course: that fits *Rally day* in `docs/roadmap.md`.
@@ -92,6 +105,16 @@ More seen in other driving games, in December 2026: in the garage each car's own
 - **Making textures in a worker.** The `SURFACES` worked out in code (`surface()` in `js/look.js`) could be made in a Web Worker as typed arrays, so the main thread only uploads them.
 - **Fetching ahead by the line.** `<link rel="prefetch">` for what the next track or car needs, more of it on a fast line (`navigator.connection.downlink`) and nothing with `saveData`, as `bigPics()` already does for the pictures.
 - **A start that failed**: remember a lost or refused WebGL start and offer low quality the next time at once.
+
+### Other countries (on hold)
+
+The owner put this aside in December 2026. What is worth knowing when it comes back:
+
+- **One game with a land to pick, not a copy per country.** Two copies on `w3nl.github.io` would break each other: they share `localStorage` (every key starts with `rallyt-`), and `sw.js` deletes every cache starting with `rallyt-` but its own. A separate app later would be an *edition* built from this repository (its own name, icon, app id, storage prefix and cache name), never a fork. Keep the app id, web address and `rallyt-` keys whatever the game is called, or players lose their progress and links.
+- **What is Swedish in the code**, and would need to come from a land: the flag, the finish arch and the blue and yellow of `css/game.css`; the red cottages (`house()`, also behind the edge's fence); the midsummer pole, snowman and hunting tower at the start; the gärdsgård fence; moose and reindeer with their signs; spruce, pine and birch; lupins, road posts and snow poles; town fronts (`facade()`); `RIVAL_NAMES`; `CUPS`; the intro; the first level `"smaland"` in `js/main.js` and `js/loading.js`. The driving, collisions, opponents, garage, ghost, rooms and most level fields work anywhere.
+- **How it could fit:** a table `LANDS` (Sweden first) and a file per land that adds its levels and cars; a level says `land: "de"`, without it it is Swedish; a new shape is a word in the data and a builder in code, never `if (land === …)` in `world.js`; level keys and car names stay unique over all lands; raise `NET_PROTO` when a land adds cars (`hello` sends a car's number). First step: `LANDS` with only Sweden and every level's `obstacles` exactly the same as before.
+- **New needs:** driving on the left (signs on the other side, the wheel on the right) and a km/h or mph setting; a new language means some 390 texts and `num()`'s decimal comma.
+- **Order if it comes:** Germany first (forest, waterfalls, castles over rivers, a harbour: most of it the game can already do), then Italy or France, the United Kingdom, Japan, the USA. Every car name is checked against car models and trademarks first; places are real, but avoid the names of existing rallies and circuits.
 
 ## Being worked on
 
@@ -126,6 +149,8 @@ Matched comparisons: Dalsland on desktop ([before](screenshots/graphics-dalsland
 
 #### What it cost in a race
 
+Release 141 also reduced the offline files from 17,106,411 to 15,413,761 bytes (−9.9%). Count each file in the service worker's `CORE` once: `./` and `index.html` are the same file. This measures file sizes, not compressed network traffic.
+
 Compared the scripts from `eae020c` with release 141 in headless Chromium on an Intel Iris Xe (Mesa, WebGL 2). For each profile we drove Småland, Dalsland and wet Dalarna in the order **old, new, new, old**: 48 runs of 12 seconds after warming up. Lodjur started at 24 m/s with three opponents in the race, using the promo video's driver at 0.86 pace. We measured intervals between game frames, not simulation steps. Each row pools six runs per version; FPS is frames divided by elapsed time. Lower frame times are better.
 
 | Profile (before → after) | FPS | 95th percentile (ms) | Longest interval (ms) | Intervals over 50 ms |
@@ -138,6 +163,23 @@ Compared the scripts from `eae020c` with release 141 in headless Chromium on an 
 Desktop was 1280×720. Touch was an emulated 800×360 landscape viewport on the **same GPU**, drawing at 1200×540 on medium and 800×360 on low. The adaptive runs briefly tried 85% resolution before returning to 100%. Frame delivery clustered around 30 FPS in both versions, so this does not establish 60 FPS performance or the cost on a real phone. Test those separately.
 
 Watch the causeway in Dalsland: at fixed high, its 95th percentile rose from 33.7 to 39.5 ms despite similar average FPS. Keep the reflection budget bounded and check frame times when crossing water and when adaptive quality changes, not just the average on a dry straight.
+
+#### Repeating the comparison
+
+Every pull request has a **Race benchmark** check. Open its GitHub Actions **Summary** for the base → proposed merge comparison. It always reports the offline size. When the game or benchmark inputs change it also drives 12 short races on the same runner, alternating versions as above: high on Dalsland (480×270), adaptive medium on Småland and low on wet Dalarna (both touch, 400×180 CSS pixels at DPR 2). Each lasts at least six seconds and 12 frame intervals after warm-up. The **race-benchmark** artifact keeps the raw measurements for 14 days.
+
+These are **software WebGL** measurements, not device FPS. Compare like with like within a run. On a slow runner a small sample can put the 95th and 99th percentiles at the longest frame. Look at the frame count, the worst pause and how often a frame took over 50 ms. A slower result calls for investigation, not a failed check. A broken race, WebGL error or missing measurement fails the check.
+
+After `npm ci` and `npx playwright install chromium`, run from the repository root:
+
+```sh
+npm run benchmark -- --quick origin/main HEAD
+GL=mesa npm run benchmark -- eae020c ca3b58c
+```
+
+Without `--quick` this runs the full 48-race protocol above. The second command uses the two historical revisions on Linux with Mesa. Without revisions the defaults are `origin/main` and `HEAD`. Both must be present locally; **uncommitted edits are not measured**. The current driver runs against the files of each revision, not just its scripts. The default renderer is SwiftShader; check the reported renderer even with Mesa, which can use software too.
+
+Each completed comparison replaces `benchmark-results/races.json` locally. It records both commit IDs, offline bytes, Chromium version and individual races (`side` 0 = base, 1 = candidate), including the frame intervals in milliseconds, effective quality, scenery scale, detail and shader changes. Compare those changes before attributing similar FPS to similar cost. The table pools intervals by profile and revision, not averages of run averages.
 
 ### Driving
 

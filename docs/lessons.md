@@ -238,6 +238,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   silence was some 0.4 s, but on CI the test once took 44 instead of 30 seconds and failed twice in a row, and passed
   when run again, with the same code on `main` and the branch. Before calling a change guilty, measure the same thing on
   both (the longest gap between timers in the page), and keep such a test well within its limit.
+- **A clock of the test's own must begin with a known state.** The test above got its own clock and still failed on CI: before that
+  clock ran the machine had already stood still for 1.5 s, so the other player rightly drove the opponents. Such a test now
+  says itself who drives them when its clock starts. Make the failure happen on purpose first: a first imitation in the wrong
+  order passed with the old test too, and so proved nothing.
 - **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
   real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
   Check fleeting state, such as a countdown just starting, in the same browser evaluation that triggers it.
@@ -295,6 +299,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Measure the moment the game gets cheaper.** Removing a shadow light when the frame rate dropped made three.js
   build 36 new shader programs in a race, with a pause of 7.7 seconds on an Intel Xe. Keep the light count stable,
   skip updating the distant shadow map and switch its lookup with a uniform. Test both directions of the switch.
+- **Similar FPS can hide a worse drive.** On Dalsland the slowest frames got longer even though the average stayed
+  near 30 FPS. Compare moving races on the same machine in both orders, pool the actual frame intervals and check
+  whether the game bought speed with fewer pixels or less scenery. Keep the [raw measurements](ideas.md#repeating-the-comparison)
+  with the comparison; neither an emulated touch screen nor a software renderer tells us how a real phone performs.
 - **Nothing may wait for a download.** Textures and models replace a simple version that is already there. A test blocks
   them all and still races, and another compares every obstacle with and without them.
 - **A crowd needs no skeleton.** One weight per point (how much it moves with an arm) and a pose per instance lift the
@@ -482,6 +490,22 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   wrong way there: the playhouse had a V for a roof and the swing's legs crossed. Tip such a shape by `back` times its angle.
 - **A loading picture is a still: it must make sense without the moment before it.** Arjeplog's, from beside the road over a
   jump with the kicker out of sight, showed a car floating in the air; a shot along the road reads at once.
+- **Check a graphics change up close, on every kind of thing it touches.** A new look for all materials was judged from the road and on
+  small loading pictures. Up close the snow on the spruces was checked cloth, the wooden town houses had fur (a pattern of sawn
+  wood lay over a front whose boards and windows are painted on already) and brick was lumpy rock. Crop the sharp pictures of
+  `icons/scenes/big/` beside the old ones, a tree, a house, a car and the road at least, before calling them right.
+- **A pattern goes on a plain colour, not over a painted picture.** `facade()` draws its own boards, bricks and windows; a `tex` in
+  `mat()` over it covers the windows too. And a tile needs the thing itself: brick is courses with joints, not small rock.
+- **Snow lies along a branch.** Colouring whole twigs white gave hard stripes, loose dots gave a leopard. One uneven layer along the
+  branch and its twigs, thinner towards the tip, with needles sticking out through it, reads as snow (`FOLIAGE.spruce`).
+- **What is drawn once for a new level must not fall in a picture nobody draws.** `stepTreePics()` bakes the distant trees on a level's first
+  picture. A tool that skips drawing to run a film ahead threw that picture away, and the distance was bare. Call it first.
+- **A search near the last place misses a short cut.** `nearest()` looks 40 samples each way, so a car that crossed the grass to another
+  stretch of road stood on the land under it, 0.35 m too low. `roadUnder()` looks along the whole road for a car off its own stretch.
+- **Decide which way a strip faces from its whole path.** `sweepGeo()` went by its first piece, and four chrome bumpers that begin with a
+  curl were drawn inside out for days. Compare a car's old and new pictures from the front after changing a shared shape.
+- **Stack pull requests that wait for each other.** Three waiting at once each took the next version number and clashed. Fix the order,
+  merge each into the next and give each its own number at once: then they go in one after the other without new test runs.
 
 ## A second world needs every global that a world sets
 
