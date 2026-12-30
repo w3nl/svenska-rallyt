@@ -3942,7 +3942,7 @@ function makeCar(def, label, extraljus = false) {
     floor.push([wz + ar, R], [wz + ar, yb]);
   }
   const bodyPts = out.concat(floor);
-  const darkAt = (y, z) => y <= yb + 0.03 || [P.wf, P.wr].some((wz) => { const ar = R + archRoom(P) + 0.004, ah = P.spats || Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
+  const darkAt = (y, z) => y <= yb + (P.clad === 2 ? 0.03 : 0.002) || [P.wf, P.wr].some((wz) => { const ar = R + archRoom(P) + 0.004, ah = P.spats || Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
   const bodyTop = Math.max(...P.body.map((q) => q[1]));
   const bodyPinch = (y) => (round ? 0.1 : 0.045) * smooth((y - 0.6) / (bodyTop - 0.6)) ** 2 + (round ? 0.07 : 0.05) * smooth((0.56 - y) / 0.3) ** 1.6;
   const bev = round ? 0.09 : 0.05; // the rounded edge stands this far outside the profile
@@ -4130,7 +4130,7 @@ function makeCar(def, label, extraljus = false) {
     // big lamps whose slanting inner end stands right beside the grille, running back round the corner to a point well
     // before the wheel arch: a dark house with two projectors in bright rings
     const L = Nl([[0.425, 0.662], [0.515, 0.812], [0.64, 0.842]]).concat([[0.77, 2.18, 0.856], [0.845, 2.03, 0.86], [0.86, 1.97, 0.845], [0.86, 2.05, 0.775], [0.82, 2.16, 0.705]].map(([x, z, y]) => (P.low != null ? [x * Wd / 1.8, z + half - 2.37, y - low] : [x, z, y])), Nl([[0.66, 0.655]]));
-    part("lampRim", 0.62, swell(L, 0.009), black, { both: true, neat: 1, lift: 0.005, round: 0.08 }); part("lamp", 0.62, L, lampHouse("smoke"), { both: true, neat: 1, lift: 0.012, round: 0.08 });
+    part("lampRim", 0.62, swell(L, 0.009), black, { both: true, neat: 1, lift: 0.005, round: 0.08 }); part("lamp", 0.62, L, lampHouse(P.ice === 2 ? "clear" : "smoke"), { both: true, neat: 1, lift: 0.012, round: 0.08 }); // clear on a car whose tail lights are clear too
     for (const [i, x, y, r] of [[0, 0.575, 0.738, 0.054], [1, 0.705, 0.752, 0.046]]) {
       part("ring" + i, 0.62, disc(x, y - low, r), mat(0xdfe4e8, { roughness: 0.15, metalness: 0.7, shine: true }), { both: true, neat: 1, lift: 0.017 }); part("well" + i, 0.62, disc(x, y - low, r - 0.008), black, { both: true, neat: 1, lift: 0.021 });
       part("beam" + i, 0.62, disc(x, y - low, r - 0.017), lampM, { both: true, neat: 1, lift: 0.026 });
@@ -4453,14 +4453,14 @@ function makeCar(def, label, extraljus = false) {
     // an estate's lights: from the bumper up the rear pillars to the roof (ice: the top part clear, as on newer cars)
     if (now) {
       const L = [[0.6, -2.0, 1.375], [0.655, -2.0, 1.365], [0.775, -2.15, 1.12], [0.87, -2.1, 1.0], [0.88, -2.1, 0.73], [0.8, -2.2, 0.705], [0.62, -2.3, 0.7], [0.635, -2.28, 0.98], [0.655, -2.2, 1.13]];
-      if (P.ice === 2) { // all clear glass in a black house: a tall ribbed part up the pillar, a block that burns red at night, and a red foot with the reversing lamp
-        const o = { both: true, neat: 1, over: 0.04, round: 0.1 }, lit = part("tailLit", 2.6, [[0.65, -2.28, 0.81], [0.652, -2.28, 0.93], [0.838, -2.1, 0.935], [0.842, -2.1, 0.815]], tailM, { ...o, lift: 0.024 });
-        part("tail0", 2.6, swell(L, 0.014), black, { ...o, lift: 0.008, round: 0.12 });
-        part("tailTop", 2.6, [[0.61, -2.0, 1.362], [0.647, -2.0, 1.352], [0.752, -2.15, 1.12], [0.828, -2.1, 1.02], [0.838, -2.1, 0.95], [0.652, -2.28, 0.945], [0.655, -2.28, 1.0], [0.672, -2.2, 1.13]], lampHouse("clear"), { ...o, lift: 0.018 });
-        const day = part("tailLow", 2.6, [[0.65, -2.28, 0.81], [0.652, -2.28, 0.93], [0.838, -2.1, 0.935], [0.842, -2.1, 0.815]], lampHouse("square"), { ...o, lift: 0.018 });
+      if (P.ice === 2) { // all clear glass, slim up the pillar in a thin bright edge: a tall ribbed part up the pillar, a block that burns red at night, and a red foot with the reversing lamp
+        const o = { both: true, neat: 1, over: 0.04, round: 0.1 }, N2 = (A) => A.map(([x, z, y]) => [x > 0.6 ? 0.6 + (x - 0.6) * 0.8 : x, z, y]), lit = part("tailLit", 2.6, [[0.64, -2.28, 0.81], [0.642, -2.28, 0.93], [0.79, -2.1, 0.935], [0.794, -2.1, 0.815]], tailM, { ...o, lift: 0.024 });
+        part("tail0", 2.6, swell(N2(L), 0.006), mat(0x8c9298, { roughness: 0.25, metalness: 0.6, shine: true }), { ...o, lift: 0.008, round: 0.12 });
+        part("tailTop", 2.6, [[0.608, -2.0, 1.362], [0.638, -2.0, 1.352], [0.722, -2.15, 1.12], [0.782, -2.1, 1.02], [0.79, -2.1, 0.95], [0.642, -2.28, 0.945], [0.644, -2.28, 1.0], [0.658, -2.2, 1.13]], lampHouse("clear"), { ...o, lift: 0.018 });
+        const day = part("tailLow", 2.6, [[0.64, -2.28, 0.81], [0.642, -2.28, 0.93], [0.79, -2.1, 0.935], [0.794, -2.1, 0.815]], lampHouse("square"), { ...o, lift: 0.018 });
         for (const m of day) m.onBeforeRender = () => { const on = !!T.lamps || headLight.intensity > 0 || tailM.userData.brake > 0.1; for (const q of lit) q.visible = on; };
         for (const q of lit) q.visible = false;
-        part("tailRed", 2.6, [[0.645, -2.28, 0.722], [0.648, -2.28, 0.795], [0.775, -2.2, 0.8], [0.775, -2.2, 0.73]], tailM, { ...o, lift: 0.018 }); part("tailRev", 2.6, [[0.785, -2.2, 0.732], [0.785, -2.2, 0.8], [0.842, -2.1, 0.8], [0.842, -2.1, 0.745]], lampHouse("square"), { ...o, lift: 0.018 });
+        part("tailRed", 2.6, [[0.636, -2.28, 0.722], [0.638, -2.28, 0.795], [0.74, -2.2, 0.8], [0.74, -2.2, 0.73]], tailM, { ...o, lift: 0.018 }); part("tailRev", 2.6, [[0.748, -2.2, 0.732], [0.748, -2.2, 0.8], [0.794, -2.1, 0.8], [0.794, -2.1, 0.745]], lampHouse("square"), { ...o, lift: 0.018 });
         // the black foot of the glass with its wiper, the lines of the tailgate and a black strip along the top of the bumper
         part("glassEdge", Math.PI, mirrored([[0.57, -2.0, 1.4], [0.59, -2.1, 1.3], [0.63, -2.2, 1.1], [0.62, -2.28, 1.0]]), black, { lift: 0.009, round: 0.08, over: 0.05, neat: 1, hole: mirrored([[0.5, -2.0, 1.37], [0.52, -2.1, 1.3], [0.555, -2.2, 1.17], [0.545, -2.25, 1.15]]) });
         part("wiper", Math.PI, [[-0.03, -2.25, 1.055], [-0.03, -2.25, 1.095], [0.03, -2.25, 1.1], [0.42, -2.2, 1.142], [0.42, -2.2, 1.128], [0.04, -2.25, 1.07]], mat(0x43464b, { roughness: 0.6 }), { neat: 1, over: 0.05, round: 0.08, lift: 0.024 });
