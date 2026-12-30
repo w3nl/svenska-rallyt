@@ -93,6 +93,16 @@ More seen in other driving games, in December 2026: in the garage each car's own
 - **Fetching ahead by the line.** `<link rel="prefetch">` for what the next track or car needs, more of it on a fast line (`navigator.connection.downlink`) and nothing with `saveData`, as `bigPics()` already does for the pictures.
 - **A start that failed**: remember a lost or refused WebGL start and offer low quality the next time at once.
 
+### Other countries (on hold)
+
+The owner put this aside in December 2026. What is worth knowing when it comes back:
+
+- **One game with a land to pick, not a copy per country.** Two copies on `w3nl.github.io` would break each other: they share `localStorage` (every key starts with `rallyt-`), and `sw.js` deletes every cache starting with `rallyt-` but its own. A separate app later would be an *edition* built from this repository (its own name, icon, app id, storage prefix and cache name), never a fork. Keep the app id, web address and `rallyt-` keys whatever the game is called, or players lose their progress and links.
+- **What is Swedish in the code**, and would need to come from a land: the flag, the finish arch and the blue and yellow of `css/game.css`; the red cottages (`house()`, also behind the edge's fence); the midsummer pole, snowman and hunting tower at the start; the gärdsgård fence; moose and reindeer with their signs; spruce, pine and birch; lupins, road posts and snow poles; town fronts (`facade()`); `RIVAL_NAMES`; `CUPS`; the intro; the first level `"smaland"` in `js/main.js` and `js/loading.js`. The driving, collisions, opponents, garage, ghost, rooms and most level fields work anywhere.
+- **How it could fit:** a table `LANDS` (Sweden first) and a file per land that adds its levels and cars; a level says `land: "de"`, without it it is Swedish; a new shape is a word in the data and a builder in code, never `if (land === …)` in `world.js`; level keys and car names stay unique over all lands; raise `NET_PROTO` when a land adds cars (`hello` sends a car's number). First step: `LANDS` with only Sweden and every level's `obstacles` exactly the same as before.
+- **New needs:** driving on the left (signs on the other side, the wheel on the right) and a km/h or mph setting; a new language means some 390 texts and `num()`'s decimal comma.
+- **Order if it comes:** Germany first (forest, waterfalls, castles over rivers, a harbour: most of it the game can already do), then Italy or France, the United Kingdom, Japan, the USA. Every car name is checked against car models and trademarks first; places are real, but avoid the names of existing rallies and circuits.
+
 ## Being worked on
 
 - **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a colour for the wheels of your choice, stickers and number roundels.
