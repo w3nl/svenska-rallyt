@@ -1804,7 +1804,7 @@ async function startGame() {
   last = performance.now(); render(0, 0); loadBar(1);
   requestAnimationFrame(tick);
   await gpuSettled(); // the menu's first pictures are done on the card before they show (the game runs meanwhile)
-  if (mode === "menu" && !starting && !covered && !pickT) hideLoading(); // unless a click meanwhile has its own picture up
+  if (mode !== "intro" && !starting && !covered && !pickT) hideLoading(); // unless a click meanwhile has its own picture up
   if (typeof loadModels === "function") loadModels();
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
   for (const k of PHOTOS) chore(() => surface(k));
