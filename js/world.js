@@ -3495,7 +3495,8 @@ function kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }) {
   const round = (dir, from, y = 0.5) => {
     const E = Math.abs(dir > 0 ? fz(y) : rz(y)), H = []; for (let i = 0; i <= 10; i++) H.push([(X - bev) * i / 10, E]);
     for (let i = 1; i < 6; i++) { const a = i * Math.PI / 12; H.push([X - bev + bev * Math.sin(a), E - bev + bev * Math.cos(a)]); }
-    for (let i = 0; i <= 6; i++) H.push([X, E - bev + (from - E + bev) * i / 6]);
+    const end = Math.min(from, E - bev - 0.03); // (a wheel arch that reaches into the corner must not make it run back)
+    for (let i = 0; i <= 6; i++) H.push([X, E - bev + (end - E + bev) * i / 6]);
     return normals(H.slice(1).reverse().map(([x, z]) => [-x, z]).concat(H).map(([x, z]) => { const v = shape(x, y, dir * z); return [v[0], v[2]]; }));
   };
   const along = (k, a, b, y) => { const L = []; for (let i = 0; i <= 8; i++) { const v = shape(k * X, y, a + (b - a) * i / 8); L.push([v[0], v[2]]); } return normals(L); };
@@ -5162,12 +5163,20 @@ function stepAnimals(time) {
     // from a car (stepFlight() in collide.js: fx, fz, how far it ran from its walk), at a gallop, head up
     const o = a.o, sx = o.sx || 0, sz = o.sz || 0, sg = o.stagger || 0, rv = Math.hypot(o.fvx || 0, o.fvz || 0);
     x += sx + (o.fx || 0); z += sz + (o.fz || 0);
-    if (rv > 0.3) { h = Math.atan2(o.fvx, o.fvz); head = rv > 3 ? -0.2 : 0; walked = 0.6 + (o.run || 0) * (rv > 3 ? 0.9 : 1); }
+    if (rv > 0.3) { h = o.fh ?? Math.atan2(o.fvx, o.fvz); head = rv > 3 ? -0.2 : 0; walked = 0.6 + (o.run || 0) * (rv > 3 ? 0.9 : 1); }
     if (a.pen) [x, z] = intoPen(a.pen, x, z); // its walk went on while it ran: together they may not carry it through the fence
     o.x = x; o.z = z;
     if (a.small && !g.visible) { g.position.x = x; g.position.z = z; g.rotation.y = h; continue; } // too far away to see: only where it is
     g.position.set(x, groundY(x, z) + (a.hop && walked ? Math.abs(Math.sin(walked * 2.2)) * a.hop : 0), z); g.rotation.y = h;
-    g.rotation.z = sg ? Math.sin(time * 9) * 0.25 * sg : 0;
+    // all four feet on the slope: nose down where it goes down, and leaning along with it a little (level, its front
+    // legs hung in the air downhill); far away nobody sees it
+    let up = 0, side = 0;
+    if (Math.hypot(x - camera.position.x, z - camera.position.z) < 150) {
+      const sn = Math.sin(h), cs = Math.cos(h), at = (f, l) => groundY(x + sn * f + cs * l, z + cs * f - sn * l), lean = (v) => Math.max(-0.55, Math.min(0.55, v));
+      up = lean(Math.atan2(at(-0.7, 0) - at(0.7, 0), 1.4)); side = lean(Math.atan2(at(0, 0.4) - at(0, -0.4), 0.8)) * 0.5;
+    }
+    g.rotation.order = "YXZ"; g.rotation.x = up;
+    g.rotation.z = side + (sg ? Math.sin(time * 9) * 0.25 * sg : 0);
     a.head.rotation.x = head > 0 && a.dip ? head * a.dip : head;
     const stride = rv > 3 ? 0.75 : 0.4, pace = a.small && a.dip ? 2.2 / Math.max(0.6, g.scale.x) : 2.2; // a gallop takes longer strides
     a.legs.forEach((leg, i) => (leg.rotation.x = walked ? Math.sin(walked * pace + (i === 0 || i === 3 ? 0 : Math.PI)) * stride : 0));
@@ -5533,6 +5542,18 @@ function nearest(x, z, hint, range) {
   let b = 1e9, bi = hint;
   for (let k = -range; k <= range; k++) { const i = ((hint + k) % M + M) % M, s = S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < b) { b = d; bi = i; } }
   return bi;
+}
+
+// The sample of the road under a car at (x, z), y high, that was last at sample i. nearest() only looks a little way along
+// the road, so a car that cut across the land onto another stretch stayed with the one it had left: it drove on tarmac as if
+// it were grass, and sank into it. So off the road the whole road is looked at, and a stretch the car really stands on (not
+// one on a bridge over it or in a tunnel below) counts from there.
+function roadUnder(x, z, y, i) {
+  i = nearest(x, z, i, 40);
+  const off = (s) => Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz), edge = W / 2 + 3.5;
+  if (off(S[i]) < edge) return i;
+  const j = nearest(x, z, i, M >> 1), s = S[j];
+  return j !== i && off(s) < edge && Math.abs((x - s.x) * s.tx + (z - s.z) * s.tz) < edge && Math.abs(s.y - y) < 1.5 ? j : i;
 }
 
 // The height of the land under (x, z): the road's own height on the road and its verges (along the samples, so a
