@@ -66,6 +66,7 @@ function carsAhead() {
     const car = raceCar(def, undefined, xl); car.kept = k; keepCar(car);
     chore(carsAhead, true); return; // one car per quiet moment
   }
+  if (typeof buildRivalsAhead === "function") chore(buildRivalsAhead, true); // then the opponents of the next race
 }
 // a car as good as new: no damage (st.dmg, collide.js), no dents, lamps on; on every race start and back in the menu
 function repairCar() {
@@ -693,6 +694,7 @@ function toMenu() {
   statSave(); saveGarage();
   if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
   const wasRacing = racingNow() || mode === "result", cup = st.cup;
+  chore(carsAhead, true); // and then the opponents of the next race (buildRivalsAhead() in rivals.js)
   st.cup = cupNext = st.cupRows = null;
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = ""; clearRivals(); if (typeof clearGhost === "function") clearGhost();
   document.body.classList.remove("watching"); NET.watch = "";

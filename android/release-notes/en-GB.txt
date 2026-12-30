@@ -1,4 +1,4 @@
-• Switching cars and tracks is instant, without a stutter
+• Switching cars and tracks and starting a race is instant, without a stutter
 • New in the Neighbours' Rally: before every stage a map of Sweden with the journey, both cars and the narrator
 • The co-driver and the narrator talk with voices of their own, also offline. Pick one in the settings
 • The intro and the ending play as smooth films

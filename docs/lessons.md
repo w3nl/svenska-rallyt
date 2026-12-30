@@ -141,6 +141,17 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   low quality, none under 4 GB. Where the browser says how full the page's memory is (`performance.memory`, Chrome),
   `memTight()` past `MEM_FULL` stops keeping anything and `freeMemory()` lets go of the spares and kept cars. The
   shaders are small and capped (`KEEP_MAX`); the shared pictures wait only until the next world stands.
+- **Look for one long piece, not the total.** A track is built in pieces of `LAY_MS`, but a piece lasts as long as the
+  work between two `yield`s: placing the trees checked each tree against every place kept free and every wall of a
+  town, some 0.35 s in one go. `cellsOf()` and `keepGrid()` in `world.js` look only in the cells round a point (the
+  longest piece is now some 0.13 s), and a dump of every obstacle on every level, old against new, showed the same
+  world. Moving animals and people differ from run to run anyway: leave them out of such a comparison.
+- **Start built the opponents' cars**, some 0.3 s each, after the click. They are picked and built ahead in the menu
+  (`buildRivalsAhead()` in `rivals.js`) and dropped when you change car or how many you race. A test that seeds
+  `Math.random()` for its races drops them first (`dropRivalsAhead()`), or it would race other opponents.
+- **Two top-level functions with the same name do not clash**: the later one silently takes the earlier one's place, and
+  the game broke elsewhere (`rivalsAhead()` already counted who is ahead of you). `npm run check` now refuses a
+  top-level name that is declared twice.
 - **A second link of the same shader comes from the browser's cache** (0.6 instead of 8 ms in software), and
   software WebGL has no `KHR_parallel_shader_compile`. Three.js r128 asks for a program's uniforms right after
   linking it, so it waits for each in turn; linking ahead side by side would need a second renderer (`docs/ideas.md`).

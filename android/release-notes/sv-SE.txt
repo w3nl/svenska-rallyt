@@ -1,4 +1,4 @@
-• Byte av bil och bana sker direkt, utan hack
+• Byte av bil och bana och start sker direkt, utan hack
 • Nytt i Grannrallyt: före varje sträcka en karta över Sverige med resan, båda bilarna och berättaren
 • Kartläsaren och berättaren talar med egna röster, även offline. Välj din favorit i inställningarna
 • Introt och slutet spelas som jämna filmer
