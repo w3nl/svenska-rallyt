@@ -119,6 +119,16 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   picture, a bar), never a few seconds of nothing; a stutter is prevented, and where it cannot be, hidden (under the
   loading picture, before the race starts). What is not too large stays loaded; look at what really has to be thrown
   away and made again before keeping or dropping it.
+- **Faster by building smarter, never by looking worse.** The owner wants the game to stay graphically beautiful: the
+  gain comes from building at the right moment, preparing ahead, keeping what is used again and looking things up
+  faster, not from less detail, lower quality or a shorter view. After a speed-up, check that the world is the same
+  (a dump of every obstacle on every level, old against new).
+- **A longer load is better than a stutter afterwards.** If work has to happen somewhere, do it under the loading
+  picture, before the race shows, even when that makes the load a little longer: once the game moves, it must move
+  smoothly.
+- **Work ahead must not steal from the race.** Chores (`chore()`) never run in a race, while watching, in a film or
+  while a track is half built; what is built ahead for the next race is built in the menu, one piece per quiet
+  moment, and dropped when it no longer fits (another car, another count) or memory gets tight (`freeMemory()`).
 - **Measure before making anything faster, and count rather than time.** Software WebGL draws a frame in some 120 ms,
   so its times say little about a phone, but counts hold everywhere: wrap `linkProgram`, `texImage2D` and
   `bufferData` on the context and count what a car or a track sends a second time (December 2026). In a profile,
@@ -181,6 +191,11 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Never expect text that the game redraws on a clock.** The room's search note counts seconds and is redrawn every
   second; a test that expected "(7 s)" passed here and failed on slow CI, where it already said "(8 s)". Read such a
   text at once in `page.evaluate()` (`searchNote()`), not with a waiting `toHaveText()`.
+- **A test that hangs on a time limit of the game fails on a slow CI machine.** In `fill`, the player who drives the
+  room's opponents must not fall silent for `BOT_STALE` (1.5 s), or the next one takes them over. Locally the longest
+  silence was some 0.4 s, but on CI the test once took 44 instead of 30 seconds and failed twice in a row, and passed
+  when run again, with the same code on `main` and the branch. Before calling a change guilty, measure the same thing on
+  both (the longest gap between timers in the page), and keep such a test well within its limit.
 - **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
   real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
   Check fleeting state, such as a countdown just starting, in the same browser evaluation that triggers it.
