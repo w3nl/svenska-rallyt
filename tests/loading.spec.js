@@ -88,6 +88,23 @@ test("a race that starts by itself (a room) never waits for the picture", async 
   expect(await page.evaluate(() => { stepLevel(1); startRace(true); return [mode, T.key, $("loading").classList.contains("away")]; })).toEqual(["race", "goteborg", true]);
 });
 
+test("a car or track seen before builds no shader again (keepPrograms())", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const gl = renderer.getContext(), link = gl.linkProgram; window.links = 0;
+    gl.linkProgram = function () { window.links++; return link.apply(this, arguments); };
+    const draw = () => { while (warmLeft()) warmUp(50); render(1, 1 / 60); };
+    const tour = () => { setCar(nextCar(1)); draw(); setCar(nextCar(-1)); draw(); for (const d of [1, -1]) { stepLevel(d); ensureWorld(); draw(); } };
+    tour(); const first = window.links; window.links = 0;
+    tour(); tour();
+    return { first, again: window.links, kept: renderer.info.programs.every((p) => p.usedTimes > 0), car: CARS[carI].name, level };
+  });
+  expect(r.first).toBeGreaterThan(0);
+  expect(r).toMatchObject({ again: 0, kept: true, car: "Lodjur", level: "smaland" });
+  noErrors(page);
+});
+
 test("every level has its picture, small enough to be there at once", async ({ page, request }) => {
   await seed(page);
   for (const k of await page.evaluate(() => Object.keys(LEVELS))) {
