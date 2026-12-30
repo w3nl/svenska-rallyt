@@ -54,6 +54,33 @@ function towPull(a, slope, v, surf) { return towing() && surf < 2 && Math.abs(v)
 // the speed (m/s) from which it sways more and more: a heavy car keeps it quiet for longer
 function swaySpeed(c = C) { return SWAY_V * Math.max(0.9, Math.min(1.15, Math.sqrt((c.kg || 1100) / c.tow.m / 1.25))); }
 
+// ---------- a camper top instead ----------
+// A bedroom that takes the place of the tailgate and reaches over the roof (UPGRADES.camper), for the hatchbacks from
+// Trollhättan it was made for. No trailer, so nothing sways: it is weight and wind high up on the car itself.
+const CAMPERS = ["Varg", "Hjort", "Fiskgjuse"];
+function camperFits(c) { return !c.own && CAMPERS.includes(c.name); }
+function camperOn(c) { c.extra = (c.extra + " camper").trim(); c.camper = true; c.kg = (c.kg || 1100) + 170; c.kmh *= 0.8; c.t100 *= 1.22; c.brake = (c.brake || 1) * 0.88; c.grip *= 0.92; c.roll = (c.roll || 1) * 1.55; }
+// half: half the body's width, cab: the glasshouse's outline, top: the roof's height, body: the body's outline
+function camperTop({ add, half, cab, top, body }) {
+  const roofR = cab[cab.length - 3][0], end = Math.min(...body.map(([z]) => z)), belt = 0.985, zr = end + 0.04, zf = 0.62, zs = roofR + 0.1, y1 = top + 0.74, hw = half - 0.035, bev = 0.07;
+  const O = [[zf - 0.1, top + 0.03], [zf, top + 0.12], [zf - 0.07, top + 0.3], [zf - 0.42, y1 - 0.13], [zf - 0.72, y1 - 0.02], [zf - 1.1, y1], [zr + 0.45, y1 - 0.03], [zr + 0.16, y1 - 0.12], [zr + 0.05, y1 - 0.36], [zr, belt + 0.12], [zr + 0.05, belt], [zs, belt], [zs + 0.12, top + 0.03]];
+  let g = new THREE.ExtrudeGeometry(new THREE.Shape(O.map(([z, y]) => new THREE.Vector2(z, y))), { depth: hw * 2 - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4 });
+  g.rotateY(-Math.PI / 2); g.translate(hw - bev, 0, 0); g = creaseNormals(g.index ? g.toNonIndexed() : g, 42);
+  const [a, b] = cutLevel(g, top + 0.1), [c, d] = cutLevel(b, top + 0.2), white = 0xf0ece2, paint = [[a, white], [c, 0xc8703a], [d, white]], glass = [], lens = [], dark = 0x26282b;
+  const box = (w, h, l, x, y, z, col, list = paint, rx = 0) => { const q = roundBox(w, h, l, 0.012); if (rx) q.rotateX(rx); q.translate(x, y, z); list.push(list === paint ? [q, col] : q); };
+  for (const k of [1, -1]) {
+    const x = k * hw, zm = (zs + zr) / 2 + 0.02, l = Math.min(0.8, zs - zr - 0.36), y = (belt + top) / 2 + 0.05, pane = (w, h, yy, z) => { box(0.02, h, w, x, yy, z, dark); box(0.02, h - 0.05, w - 0.05, x + k * 0.004, yy, z, 0, glass); };
+    pane(l, 0.27, y, zm); for (const e of [-1, 1]) box(0.008, 0.2, l * 0.2, x + k * 0.012, y, zm + e * l * 0.34, 0xd08a55); // the window beside the table, with its curtains
+    pane(0.62, 0.2, y1 - 0.26, zf - 1.0); // the bed's, up over the roof
+    box(0.02, 0.03, 0.08, x, belt + 0.05, zr + 0.3, 0xc41a1a); box(0.05, 0.045, 0.03, k * (hw - 0.15), y1 - 0.24, zf - 0.33, 0xf4f1e2); box(0.07, 0.05, 0.03, k * (hw - 0.14), y1 - 0.2, zr + 0.09, 0, lens);
+  }
+  { const [z0, h0] = O[8], [z1, h1] = O[9], tilt = Math.atan2(z0 - z1, h0 - h1), hy = (h0 + h1) / 2, hz = (z0 + z1) / 2; // the door at the back, with a window in it
+    box(0.74, h0 - h1 + 0.12, 0.02, 0, hy, hz, 0xd9d4c8, paint, tilt); box(0.7, h0 - h1 + 0.08, 0.02, 0, hy, hz - 0.003, white, paint, tilt); box(0.56, 0.4, 0.02, 0, hy + 0.12, hz - 0.006 + 0.12 * Math.tan(tilt), dark, paint, tilt); box(0.51, 0.35, 0.02, 0, hy + 0.12, hz - 0.012 + 0.12 * Math.tan(tilt), 0, glass, tilt); box(0.1, 0.03, 0.03, 0.27, hy - 0.2, hz - 0.03, dark, paint); }
+  box(0.5, 0.06, 0.5, 0, y1 + 0.015, zf - 1.35, 0xd9dcdd); box(hw * 2 - 0.1, 0.03, 0.05, 0, belt - 0.005, zr + 0.06, dark); // the hatch in its roof, and the rubber it stands on
+  const e = add(mergeGeo(paint), mat(0xffffff, { vertexColors: true, roughness: 0.42, shine: true }), 0, 0, 0); e.name = "camper"; e.castShadow = true;
+  add(mergeGeo(glass), mat(0x2b3036, { roughness: 0.1, shine: true }), 0, 0, 0); add(mergeGeo(lens), mat(0x9c1414, { roughness: 0.3, emissive: 0xff2412, emissiveIntensity: T.lamps ? 0.7 : 0.1 }), 0, 0, 0);
+}
+
 // ---------- hitching and losing it ----------
 // Whole and behind the car again, or away: with every repairCar() (a race start, the menu, another car)
 function freshCaravan() {
@@ -285,7 +312,7 @@ function drawCaravan(alpha, dt) {
 }
 // how far the camera stands back for it, 0 … 1, eased when it is lost
 let towCam = 0;
-function caravanCam(dt) { towCam += ((towing() ? 1 : 0) - towCam) * Math.min(1, dt * (mode === "race" ? 1.2 : 20)); return towCam; }
+function caravanCam(dt) { towCam += ((towing() ? 1 : C.camper ? 0.3 : 0) - towCam) * Math.min(1, dt * (mode === "race" ? 1.2 : 20)); return towCam; }
 // for the picture's motion blur, which leaves the cars sharp (postCars() in look.js)
 function caravanBox() { const r = rig; return { visible: r.root.visible, position: r.root.position, matrixWorld: r.core.matrixWorld, updateMatrixWorld: () => r.root.updateMatrixWorld() }; }
 

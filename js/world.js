@@ -4880,6 +4880,7 @@ function* carSteps(def, label, extraljus = false) {
     const L = Math.max(1.3, Math.min(1.95, front - rear)), zf = front - Math.max(0, front - rear - L) / 2;
     roofBox({ add, box, black, roof, half: gx(roofY) - 0.02, zs: [zf, zf - L], feet: [Math.min(roofF - 0.12, zf - L * 0.25), Math.max(roofR + 0.12, zf - L * 0.78)], up: ex2.includes("rails") ? 0.13 : 0.1 });
   }
+  if (ex2.includes("camper")) camperTop({ add, half: Wd / 2, cab, top: roofY + (neat ? 0.03 : roofUp), body: P.body }); // (caravan.js)
   let lit = null; // the lights of a Christmas tree on the roof
   yield; // (a piece of the car: carSteps())
   if (ex2.includes("tree") && open) lit = roofTree({ add, roof: () => 0, half: 0.5, zs: [0, -1.95], low: 0, at: [0.68, -0.54, 0.44] });

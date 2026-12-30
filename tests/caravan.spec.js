@@ -68,7 +68,7 @@ for (const car of ["Säl", "Varg"]) test(`it pulls away slower, and keeps quietl
   await open(page, { cars: [car] });
   const r = await page.evaluate(() => {
     const pull = () => { place(30); let n = 0; run(1200, () => { drive(200); if (st.vf < 80 / 3.6) n++; }); return n / 60; };
-    go(); const tow = pull(); go(); at(85); let most = 0; run(600, () => { drive(85); most = Math.max(most, fold()); }); const still = towing();
+    go(); const tow = pull(); at(85); let most = 0; run(600, () => { drive(85); most = Math.max(most, fold()); }); const still = towing();
     loseCaravan("off"); dropWreck(); return { tow, most, still, alone: pull() }; // (not into the caravan it just lost)
   });
   expect(r.tow).toBeGreaterThan(r.alone * 1.4); expect(r.still).toBe(true); expect(r.most).toBeLessThan(0.3);
@@ -173,4 +173,22 @@ test("cutting across onto another stretch of road, it stands on that road too, n
   });
   expect(r.length).toBeGreaterThan(5);
   for (const q of r) { expect(Math.abs(q.idx - q.to), JSON.stringify(q)).toBeLessThan(8); expect(q.off, JSON.stringify(q)).toBeLessThan(0.15); }
+});
+
+test("a camper top fits only Trollhättan's hatchbacks: bought it takes the place of the caravan, the box and the spoiler, weighs, and never sways off", async ({ page }) => {
+  await open(page, { cars: ["Varg"] });
+  const r = await page.evaluate(() => {
+    const fits = CARS.filter((c) => UPGRADES.camper.fits(c)).map((c) => c.name), def = CARS.find((c) => c.name === "Varg"), before = { rig: !!rig, kmh: C.tow.free.kmh };
+    openGarage(); garageTab = "look"; buildGarage(); document.querySelector('[data-buy="camper"]').click(); closeGarage();
+    const p = cleanParts(def, { camper: 1, caravan: 1, roofbox: 1, spoiler: 1 }), on = ["camper", "caravan", "roofbox", "spoiler"].filter((id) => onCar(p, id));
+    const box = (name) => { const c = makeCar(tunedCar(CARS.find((q) => q.name === name), { camper: 1, off: [], paints: [], paint: 0 }, true, false)); c.group.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(c.group.getObjectByName("camper")), d = CARS.find((q) => q.name === name); return { high: b.max.y, low: b.min.y, wide: b.max.x * 2 - d.wid, back: b.min.z + d.len / 2, front: b.max.z }; };
+    const mine = { camper: !!C.camper, rig: !!rig, kmh: C.kmh, kg: C.kg - def.kg, seen: !!me.group.getObjectByName("camper") };
+    go(); at(120); run(600, () => drive(130)); const drives = { kmh: st.vf * 3.6, camper: !!C.camper };
+    const other = cleanParts(CARS.find((c) => c.name === "Svala"), { camper: 1 }), wasRoom = NET.room; NET.room = {}; buildMyCar(); const room = { camper: !!C.camper, up: myHello().up.camper }; NET.room = wasRoom;
+    return { fits, before, mine, on, shapes: fits.map(box), drives, other: !!other.camper, room };
+  });
+  expect(r.fits.sort()).toEqual(["Fiskgjuse", "Hjort", "Varg"]); expect(r.before.rig).toBe(true); expect(r.on).toHaveLength(1);
+  expect(r.mine).toMatchObject({ camper: true, rig: false, seen: true }); expect(r.mine.kmh).toBeLessThan(r.before.kmh * 0.85); expect(r.mine.kg).toBeGreaterThan(100);
+  for (const s of r.shapes) { expect(s.high).toBeGreaterThan(2); expect(s.high).toBeLessThan(2.4); expect(s.low).toBeGreaterThan(0.9); expect(s.wide).toBeLessThan(0.05); expect(s.back).toBeGreaterThan(-0.05); expect(s.front).toBeLessThan(0.8); }
+  expect(r.drives.kmh).toBeGreaterThan(90); expect(r.drives.camper).toBe(true); expect(r.other).toBe(false); expect(r.room.camper).toBe(false); expect(r.room.up).toBeUndefined();
 });
