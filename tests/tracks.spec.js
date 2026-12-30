@@ -1526,8 +1526,9 @@ for (const part of [0, 1]) test(`a bridge has no verge: planks or slabs with a k
     // the car on the planks, and on the verge before the bridge
     const i = on[on.length >> 1], at = (i) => { const s = S[i]; place(i); st.x = s.x + s.nx * (W / 2 + 1.5); st.z = s.z + s.nz * (W / 2 + 1.5); st.idx = i; stepCar(1 / 60); return st.surf; };
     let land = on[0]; while (bridgeK[land] || tunnelK[land] || iceK[land]) land = (land + M - 1) % M; land = (land + M - 6) % M;
-    return { k, n, off, high, step, bare: on.filter((i) => !near.has(i) && !near.has(i + 1)).length, surf: at(i), verge: at(land) };
+    const planks = list.every((o) => o.material.userData.look.uTile.value === surface("plank")); // (the grain of planks, not wood's streaks that look like waves)
+    return { k, n, planks, wood: !!T.river && T.river.bridge === "wood", off, high, step, bare: on.filter((i) => !near.has(i) && !near.has(i + 1)).length, surf: at(i), verge: at(land) };
   }).filter(Boolean), part);
   expect(r.length).toBeGreaterThan(5);
-  for (const x of r) { expect(x, x.k).toMatchObject({ off: 0, bare: 0, surf: 0 }); expect(x.verge, x.k).not.toBe(0); expect(x.n, x.k).toBeGreaterThan(10); expect(x.step, x.k).toBeLessThan(0.01); expect(x.high, x.k).toBeLessThan(0.3); }
+  for (const x of r) { expect(x, x.k).toMatchObject({ off: 0, bare: 0, surf: 0 }); expect(x.planks, x.k).toBe(x.wood); expect(x.verge, x.k).not.toBe(0); expect(x.n, x.k).toBeGreaterThan(10); expect(x.step, x.k).toBeLessThan(0.01); expect(x.high, x.k).toBeLessThan(0.3); }
 });

@@ -3129,8 +3129,8 @@ function bridges(wet, arch, gy, cable = -1, riverAt = null) { // cable -2: only 
           const f = (q + 0.5) / n, at = (o) => { const a = side(s, o * k), b = side(t, o * k); return a.map((v, e) => v + (b[e] - v) * f); }, a = at(W / 2 + 0.24), b = at(W / 2 + 3.55), up = VERGE_UP - 0.05 - own() * 0.012;
           // lying on the road's slope, or a steep bridge would get steps
           X.set(t.x - s.x, t.y - s.y, t.z - s.z).normalize(); Z.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = Z.length(); Z.divideScalar(len); Y.crossVectors(Z, X).normalize(); if (Y.y < 0) { Y.negate(); Z.negate(); }
-          dummy.matrix.makeBasis(X, Y, Z).scale(V.set(gap / n * (arch ? 0.985 : 0.93), 0.1, len)).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + up, (a[2] + b[2]) / 2); put("side");
-          tints.push(base.clone().multiplyScalar(0.86 + own() * 0.24).lerp(snow, T.winter ? 0.55 + own() * 0.3 : 0));
+          dummy.matrix.makeBasis(X, Y, Z).scale(V.set(gap / n * (arch ? 0.985 : 0.9), 0.1, len)).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + up, (a[2] + b[2]) / 2); put("side");
+          tints.push(base.clone().multiplyScalar(arch ? 0.86 + own() * 0.24 : 0.74 + own() * 0.4).lerp(snow, T.winter ? 0.55 + own() * 0.3 : 0));
         }
       }
     }
@@ -3168,7 +3168,7 @@ function bridges(wet, arch, gy, cable = -1, riverAt = null) { // cable -2: only 
   const mats = cable === -2 ? { deck: 0xb4b1a8, rail: 0xc3ccd2, kerb: 0xc2bfb6 } : arch ? { deck: 0x8f8b84, rail: 0x55705f, pillar: 0x8a857d, arch: 0x55705f, kerb: 0xbcb8ae } : { deck: 0x6b5038, rail: 0x7a5a3c, pillar: 0x4d3a28, kerb: 0x6b5038 };
   mats.side = 0xffffff;
   for (const k in parts) {
-    const im = new THREE.InstancedMesh(k === "rail" || (k === "arch") ? roundBox(1, 1, 1, 0.12) : box, mat(mats[k], arch ? { tex: k === "arch" || k === "rail" ? undefined : "asphalt", tm: 3, roughness: k === "arch" || k === "rail" ? 0.55 : 1 } : { tex: "wood", along: true }), parts[k].length);
+    const im = new THREE.InstancedMesh(k === "rail" || (k === "arch") ? roundBox(1, 1, 1, 0.12) : box, mat(mats[k], arch ? { tex: k === "arch" || k === "rail" ? undefined : "asphalt", tm: 3, roughness: k === "arch" || k === "rail" ? 0.55 : 1 } : { tex: k === "side" ? "plank" : "wood", along: true }), parts[k].length);
     parts[k].forEach((m, i) => { im.setMatrixAt(i, m); if (k === "side") im.setColorAt(i, tints[i]); });
     if (k === "side") im.name = "bridgeSides";
     im.castShadow = k !== "side" && k !== "kerb"; im.receiveShadow = true; world.add(im);
@@ -3495,7 +3495,8 @@ function kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }) {
   const round = (dir, from, y = 0.5) => {
     const E = Math.abs(dir > 0 ? fz(y) : rz(y)), H = []; for (let i = 0; i <= 10; i++) H.push([(X - bev) * i / 10, E]);
     for (let i = 1; i < 6; i++) { const a = i * Math.PI / 12; H.push([X - bev + bev * Math.sin(a), E - bev + bev * Math.cos(a)]); }
-    for (let i = 0; i <= 6; i++) H.push([X, E - bev + (from - E + bev) * i / 6]);
+    const end = Math.min(from, E - bev - 0.03); // (a wheel arch that reaches into the corner must not make it run back)
+    for (let i = 0; i <= 6; i++) H.push([X, E - bev + (end - E + bev) * i / 6]);
     return normals(H.slice(1).reverse().map(([x, z]) => [-x, z]).concat(H).map(([x, z]) => { const v = shape(x, y, dir * z); return [v[0], v[2]]; }));
   };
   const along = (k, a, b, y) => { const L = []; for (let i = 0; i <= 8; i++) { const v = shape(k * X, y, a + (b - a) * i / 8); L.push([v[0], v[2]]); } return normals(L); };

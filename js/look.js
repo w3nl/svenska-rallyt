@@ -89,6 +89,16 @@ const SURFACES = {
     const f = cloudNoise(S, 3, 4, 8), g = wrapNoise(64, 91, 4), h = wrapNoise(128, 17, 8);
     return (x, y, i) => 0.5 + (g(x / S * 64 + f[i] * 2, y / S * 4) - 0.5) * 0.45 + (h(x / S * 128, y / S * 8) - 0.5) * 0.25;
   } },
+  // a planed plank, for a bridge: long quiet grain along v that bends round a knot here and there. (wood's short dark
+  // streaks run on from plank to plank, so that a row of planks looks like waves)
+  plank: { m: 2.4, n: 0.8, c: 0.6, at(S) {
+    const g = wrapNoise(48, 23, 2), h = wrapNoise(128, 71, 3), knots = [[0.13, 0.22], [0.38, 0.71], [0.62, 0.4], [0.86, 0.9]];
+    return (x, y, i) => {
+      const u = x / S, v = y / S; let bend = 0, dark = 0;
+      for (const [a, b] of knots) { const du = u - a - Math.round(u - a), dv = v - b - Math.round(v - b), k = Math.exp(-((du / 0.02) ** 2 + (dv / 0.05) ** 2)); bend += k * Math.sign(du) * 0.012; dark += Math.exp(-((du / 0.008) ** 2 + (dv / 0.011) ** 2)); }
+      return 0.52 + (g((u - bend + 1) % 1 * 48, v * 2) - 0.5) * 0.24 + (h((u - bend + 1) % 1 * 128, v * 3) - 0.5) * 0.16 - Math.min(1, dark) * 0.26;
+    };
+  } },
   bark: { m: 1.9, n: 3, c: 0.6, at(S) {
     const f = cloudNoise(S, 8, 4, 77), g = wrapNoise(32, 3, 8);
     return (x, y, i) => { const v = g(x / S * 32 + f[i] * 1.6, y / S * 8 + f[i] * 1.2); return 0.28 + 0.5 * Math.min(1, Math.abs(v - 0.5) * 4) + (f[i] - 0.5) * 0.3; };
@@ -650,7 +660,7 @@ uniform sampler2D uMirrorT; uniform mat4 uMirrorVP; uniform float uMirrorY; unif
 // all of them; they drop out when they are disposed of
 const SHINY = new Set();
 const TILE_ROUGHNESS = {
-  grass: 0.98, gravel: 0.92, asphalt: 0.82, straw: 0.97, boards: 0.84, wood: 0.83,
+  grass: 0.98, gravel: 0.92, asphalt: 0.82, straw: 0.97, boards: 0.84, wood: 0.83, plank: 0.85,
   bark: 0.96, birch: 0.92, rock: 0.86, plaster: 0.97, snow: 0.91, tiles: 0.76, fur: 0.94
 };
 let envRT = null;
@@ -1501,7 +1511,9 @@ function sweepGeo(path, sec) {
   const at = path.map(([x, z, nx, nz]) => sec.map(([o, y]) => [x + nx * o, y, z + nz * o])), tri = [], n = path.length - 1;
   for (let i = 0; i < n; i++) for (let j = 0; j < sec.length - 1; j++) { const a = at[i][j], b = at[i + 1][j], c = at[i + 1][j + 1], d = at[i][j + 1]; tri.push([a, b, c], [a, c, d]); }
   for (let j = 1; j < sec.length - 1; j++) tri.push([at[0][0], at[0][j], at[0][j + 1]], [at[n][0], at[n][j + 1], at[n][j]]);
-  const q = path[0], tx = path[1][0] - q[0], tz = path[1][1] - q[1], flip = tz * q[2] - tx * q[3] < 0; // which way round the path runs
+  // which way round the path runs, by the whole of it: a little step back at its start would turn all of it inside out
+  let way = 0; for (let i = 0; i < n; i++) { const [x, z, nx, nz] = path[i]; way += (path[i + 1][1] - z) * nx - (path[i + 1][0] - x) * nz; }
+  const flip = way < 0;
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(tri.flatMap(([a, b, c]) => (flip ? [a, c, b] : [a, b, c]).flat()), 3));
   return creaseNormals(g, 38);
 }
