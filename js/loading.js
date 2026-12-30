@@ -54,7 +54,8 @@ const arrived = (ms) => Promise.race([Promise.all([...COMING]), new Promise((don
 // Work for a quiet moment: one piece at a time, while the browser has nothing better to do, and never while driving.
 const CHORES = [];
 let choring = false;
-function chore(fn) { CHORES.push(fn); if (!choring) { choring = true; nextChore(); } }
+// soon: what a click of the player's may need next (the next car), before the rest
+function chore(fn, soon) { if (!CHORES.includes(fn)) CHORES[soon ? "unshift" : "push"](fn); if (!choring) { choring = true; nextChore(); } }
 function nextChore() {
   const go = () => {
     if (!CHORES.length) { choring = false; return; }
