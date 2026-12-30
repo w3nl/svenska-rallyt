@@ -68,8 +68,8 @@ for (const car of ["Säl", "Varg"]) test(`it pulls away slower, and keeps quietl
   await open(page, { cars: [car] });
   const r = await page.evaluate(() => {
     const pull = () => { place(30); let n = 0; run(1200, () => { drive(200); if (st.vf < 80 / 3.6) n++; }); return n / 60; };
-    go(); const tow = pull(); at(85); let most = 0; run(600, () => { drive(85); most = Math.max(most, fold()); }); const still = towing();
-    loseCaravan("off"); place(30); return { tow, most, still, alone: pull() };
+    go(); const tow = pull(); go(); at(85); let most = 0; run(600, () => { drive(85); most = Math.max(most, fold()); }); const still = towing();
+    loseCaravan("off"); dropWreck(); return { tow, most, still, alone: pull() }; // (not into the caravan it just lost)
   });
   expect(r.tow).toBeGreaterThan(r.alone * 1.4); expect(r.still).toBe(true); expect(r.most).toBeLessThan(0.3);
 });
