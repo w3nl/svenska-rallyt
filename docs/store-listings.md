@@ -316,15 +316,194 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 | `thumbnail-duel-<lang>.jpg` | another one: Göteborg vs Trollhättan |
 | `icons/icon-512.png` | the channel's picture |
 
-**The texts for YouTube**, the same story as the intro and the store page (one video per language):
+**The texts for YouTube**, the same story as the intro and the store page (one video per language; `[link]` is the same video in the other languages). The chapters are the scenes' times in `SCENES` (`tools/promo-video.js`): work them out again when those change. The Short takes the promo's title with `#shorts` and the first two sentences.
 
-| | Title | First lines of the description |
-|---|---|---|
-| Promo, en | Göteborg vs Trollhättan: two neighbours, one rally through Sweden | Two neighbours in Småland. One swears by the cars of Göteborg, the other by those of Trollhättan. When one buys a new car, the other gets an even newer one. Now they settle it: a rally right through Sweden. Who wins? That is up to you. |
-| Promo, nl | Göteborg vs Trollhättan: twee buren, één rally door Zweden | Twee buren in Småland. De een zweert bij auto's uit Göteborg, de ander bij die uit Trollhättan. Koopt de een een nieuwe auto, dan haalt de ander een nóg nieuwere. Nu maken ze het uit: een rally door heel Zweden. Wie er wint? Dat beslis jij. |
-| Promo, sv | Göteborg mot Trollhättan: två grannar, ett rally genom Sverige | Två grannar i Småland. Den ene svär vid bilar från Göteborg, den andre vid dem från Trollhättan. Köper den ene en ny bil hämtar den andre en ännu nyare. Nu ska det avgöras: ett rally genom hela Sverige. Vem vinner? Det avgör du. |
-| Short | the promo's title and `#shorts` | the first two sentences |
+#### YouTube, English
 
-Then, in every language, the links: *Android* `https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt`, *Linux* `https://snapcraft.io/svenska-rallyt` and *in the browser* `https://w3nl.github.io/svenska-rallyt/`, that it is free without ads or an account, the languages it speaks, and at the end, quietly, who would like to support it: *GitHub Sponsors* `https://github.com/sponsors/w3nl` and *Patreon* `https://www.patreon.com/w3news` (the same as `.github/FUNDING.yml`). Not in Google Play's texts: Play wants money for an app to go through its own billing, so the Android app does not show these links either. Thumbnail: `thumbnail-duel-<lang>.jpg`.
+Title:
+
+```text
+Göteborg vs Trollhättan: two neighbours, one rally through Sweden
+```
+
+Description:
+
+```text
+Two neighbours in Småland. One swears by the cars of Göteborg, the other by those of Trollhättan. When one buys a new car, the other gets an even newer one. Now they settle it: a rally right through Sweden. Who wins? That is up to you.
+
+▶ Play it free: https://rallyt.online/
+
+Svenska Rallyt is a free rally game, without ads and without an account. Everything in this video is recorded from the game itself.
+
+🏁 Race from the forests of Småland to the end of the road in the far north
+🌊 Waves over the road in Bohuslän, an icebreaker in the frozen sea, the ore train in Kiruna
+🚗 Cars in the spirit of Swedish classics, and a garage to make them your own
+🏆 One race, a championship or the neighbours' rally
+👥 Race with your friends over the internet
+🗣 In English, Dutch and Swedish
+
+Where to play
+In the browser: https://w3nl.github.io/svenska-rallyt/
+Android: https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt
+Linux: https://snapcraft.io/svenska-rallyt
+
+Chapters
+0:00 Two neighbours in Småland
+0:15 From Göteborg to lake Vättern
+0:31 The garage and the bridge to Öland
+0:47 Pick a track, up to the far north
+1:01 Championship and racing together
+
+This video in other languages
+Nederlands: [link]
+Svenska: [link]
+
+The game is open source: https://github.com/w3nl/svenska-rallyt
+Would you like to support it?
+GitHub Sponsors: https://github.com/sponsors/w3nl
+Patreon: https://www.patreon.com/w3news
+
+#SvenskaRallyt #RallyGame #Sweden
+```
+
+Tags:
+
+```text
+svenska rallyt, rally game, free rally game, racing game, browser game, free browser game, sweden, swedish cars, classic cars, göteborg, trollhättan, småland, kiruna, winter rally, ice racing, multiplayer racing game, android racing game, linux game, open source game, indie game
+```
+
+Pinned comment:
+
+```text
+Göteborg or Trollhättan: whose side are you on? 🇸🇪 Play it free, without an account: https://rallyt.online/
+```
+
+Thumbnail: `thumbnail-duel-en.jpg`.
+
+#### YouTube, Dutch
+
+Title:
+
+```text
+Göteborg vs Trollhättan: twee buren, één rally door Zweden
+```
+
+Description:
+
+```text
+Twee buren in Småland. De een zweert bij auto's uit Göteborg, de ander bij die uit Trollhättan. Koopt de een een nieuwe auto, dan haalt de ander een nóg nieuwere. Nu maken ze het uit: een rally door heel Zweden. Wie er wint? Dat beslis jij.
+
+▶ Speel gratis: https://rallyt.online/nl/
+
+Svenska Rallyt is een gratis rallygame, zonder reclame en zonder account. Alles in deze video is opgenomen in het spel zelf.
+
+🏁 Race van de bossen van Småland naar het einde van de weg in het hoge noorden
+🌊 Golven over de weg in Bohuslän, een ijsbreker in de bevroren zee, de ertstrein in Kiruna
+🚗 Auto's in de geest van Zweedse klassiekers, en een garage om ze naar je eigen smaak te maken
+🏆 Eén race, een kampioenschap of de rally van de buren
+👥 Race met je vrienden via internet
+🗣 In het Nederlands, Engels en Zweeds
+
+Waar speel je het?
+In de browser: https://w3nl.github.io/svenska-rallyt/
+Android: https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt
+Linux: https://snapcraft.io/svenska-rallyt
+
+Hoofdstukken
+0:00 Twee buren in Småland
+0:15 Van Göteborg naar het Vättern
+0:31 De garage en de brug naar Öland
+0:47 Kies een baan, tot in het hoge noorden
+1:01 Kampioenschap en samen racen
+
+Deze video in andere talen
+English: [link]
+Svenska: [link]
+
+Het spel is open source: https://github.com/w3nl/svenska-rallyt
+Wil je het steunen?
+GitHub Sponsors: https://github.com/sponsors/w3nl
+Patreon: https://www.patreon.com/w3news
+
+#SvenskaRallyt #Rallygame #Zweden
+```
+
+Tags:
+
+```text
+svenska rallyt, rallygame, rally spel, gratis rallyspel, racegame, racespel, gratis racespel, browsergame, zweden, zweedse auto's, klassieke auto's, göteborg, trollhättan, småland, kiruna, winterrally, racen op ijs, samen racen, android racespel, linux game, open source game
+```
+
+Pinned comment:
+
+```text
+Göteborg of Trollhättan: aan wiens kant sta jij? 🇸🇪 Speel gratis, zonder account: https://rallyt.online/nl/
+```
+
+Thumbnail: `thumbnail-duel-nl.jpg`.
+
+#### YouTube, Swedish
+
+Title:
+
+```text
+Göteborg mot Trollhättan: två grannar, ett rally genom Sverige
+```
+
+Description:
+
+```text
+Två grannar i Småland. Den ene svär vid bilar från Göteborg, den andre vid dem från Trollhättan. Köper den ene en ny bil hämtar den andre en ännu nyare. Nu ska det avgöras: ett rally genom hela Sverige. Vem vinner? Det avgör du.
+
+▶ Spela gratis: https://rallyt.online/sv/
+
+Svenska Rallyt är ett gratis rallyspel, utan reklam och utan konto. Allt i videon är inspelat i själva spelet.
+
+🏁 Kör från Smålands skogar till vägens slut längst i norr
+🌊 Vågor över vägen i Bohuslän, en isbrytare i det frusna havet, malmtåget i Kiruna
+🚗 Bilar i samma anda som svenska klassiker, och ett garage där du gör dem till dina egna
+🏆 Ett lopp, ett mästerskap eller grannarnas rally
+👥 Tävla mot dina vänner över internet
+🗣 På svenska, engelska och nederländska
+
+Här spelar du
+I webbläsaren: https://w3nl.github.io/svenska-rallyt/
+Android: https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt
+Linux: https://snapcraft.io/svenska-rallyt
+
+Kapitel
+0:00 Två grannar i Småland
+0:15 Från Göteborg till Vättern
+0:31 Garaget och bron till Öland
+0:47 Välj en bana, ända upp i norr
+1:01 Mästerskap och att köra tillsammans
+
+Videon på andra språk
+English: [link]
+Nederlands: [link]
+
+Spelet har öppen källkod: https://github.com/w3nl/svenska-rallyt
+Vill du stödja det?
+GitHub Sponsors: https://github.com/sponsors/w3nl
+Patreon: https://www.patreon.com/w3news
+
+#SvenskaRallyt #Rallyspel #Sverige
+```
+
+Tags:
+
+```text
+svenska rallyt, rallyspel, gratis rallyspel, bilspel, racingspel, gratis bilspel, webbläsarspel, sverige, svenska bilar, klassiska bilar, veteranbilar, göteborg, trollhättan, småland, kiruna, vinterrally, isracing, tävla mot vänner, android bilspel, linux spel, öppen källkod
+```
+
+Pinned comment:
+
+```text
+Göteborg eller Trollhättan: vem håller du på? 🇸🇪 Spela gratis, utan konto: https://rallyt.online/sv/
+```
+
+Thumbnail: `thumbnail-duel-sv.jpg`.
+
+The support links are not in Google Play's texts: Play wants money for an app to go through its own billing, so the Android app does not show them either (they are the same as `.github/FUNDING.yml`).
 
 As everywhere: no real brand names in the pictures, titles or descriptions.
