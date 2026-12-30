@@ -15,6 +15,9 @@ Last checked against the code: 29 December 2026. *(next)* marks what we would do
 
 - **More with a friend's ghost**: open a challenge in the Android app itself instead of the browser, or race the ghosts of the others in a room.
 - **More from the co-driver**: distances on long straights ("left 3, 200"), "tightens" and "don't cut", and a comment after a hard hit.
+- **A racing wheel with pedals**: find out with a real one what the browser gives (often no standard mapping, a pedal per axis, a range of 900°), then a screen to set it up. `js/input.js` now reads the standard mapping only.
+- **Driving about** without opponents, clock or finish, to look at the landscape. Goes well with *Postcards* below.
+- **Time added for a long short cut** on a stage: since version 147 crossing the grass to another stretch counts as being there.
 - **An arcade setting** with quicker acceleration for younger players, next to the real 0-100 times.
 
 ### Cars
@@ -59,6 +62,16 @@ And for the levels there are:
 - **Save codes**: copy your best times to another device.
 - **A demo that plays itself** after a while in the menu, and **the maker's notes**: small optional secrets. *(from Timmy)*
 - **More places to play**: itch.io first (a zip of the built site, and people find games there), then a Chrome and Firefox extension. *(from Timmy)*
+- **"Is something wrong with this car?"** in the garage: a link to a report with the car's name and the game's version filled in. Owners of the real cars see a wrong wheel or lamp at once, and are glad to say so. The report is public, so say that, and send nothing by itself.
+- **A museum to drive through**: a hall with every car by its `year`, with its line of history; stop beside one, step in and drive it out onto the road. A nicer way to choose a car than ◀ ▶, not instead of it.
+
+### Finding players
+
+What people who write about free car games stop at: cars they recognise by their grille and lamps, that it costs nothing, and that somebody made it out of love for them.
+
+- **A press note** in Dutch, English and Swedish, with a few sharp pictures and the film, for the fan sites, clubs and magazines of both car towns. Our story: two neighbours, two towns, one rally through Sweden, at once in the browser where others ask for gigabytes. Owners have missed the Swedish cars in the big racing games since the nineties; here everything is about them. No makes, model names or other games in it: "in the spirit of Swedish classics from Göteborg and Trollhättan".
+- **"Drive your own old car"** larger on the promo page and in that note. People want *their* car: choose it, its colour, its number plate, or make it yourself from a file (`js/own.js`). That last one is hard to find now.
+- **Current films of our own on the promo page** instead of the videos on YouTube, whenever new ones have been made anyway (`npm run video`); not a reason to make them.
 
 ### Cars, weather and ways to play
 
@@ -69,7 +82,7 @@ In the order we would build them:
 3. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
 4. **Looking back at the race**: a replay with the intro's cameras, and a photo mode. The ghost already writes down where you drove, and the free camera flies.
 5. **The driver's seat** as a camera: dashboard, hands on the wheel, mirror, wipers. The biggest one: our cabins are made to be seen from outside.
-6. **Races by year**: only cars of one time against each other. The cars already have their `year`.
+6. **Races by year**: only cars of one time against each other. The cars already have their `year`. Also small events round one moment in a car's life (its first winter, its first turbo), told in a line or two.
 7. **Worn cars**: the faults a model is known for (rust, a warning lamp, a smoking turbo), as a wink.
 
 What makes its cars look good, for when we draw ours again (the lamp glass, the glow and the shut lines are built, version 117): clear lamp glass with the reflectors deep behind it and a soft glow round a lit lamp, grey rubbing strips and sills with a shade of their own, thin shut lines, tyres with a visible side wall, and drivers with a face. For the levels: real street plans from open map data (OpenStreetMap; that needs its credit in the game), and near the road guard rails, tyre stacks, cones and warning signs that make a road into a course: that fits *Rally day* in `docs/roadmap.md`.
