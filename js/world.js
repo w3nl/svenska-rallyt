@@ -4199,6 +4199,8 @@ function makeCar(def, label, extraljus = false) {
       part("ring" + i, 0.62, disc(x, y - low, r), mat(0xdfe4e8, { roughness: 0.15, metalness: 0.7, shine: true }), { both: true, neat: 1, lift: 0.017 }); part("well" + i, 0.62, disc(x, y - low, r - 0.008), black, { both: true, neat: 1, lift: 0.021 });
       part("beam" + i, 0.62, disc(x, y - low, r - 0.017), lampM, { both: true, neat: 1, lift: 0.026 });
     }
+    // `washers` in its extras: the headlight washers' caps in the bumper, just under the inner part of each lamp
+    if (def.extra.split(" ").includes("washers")) { const W0 = Nl([[0.495, 0.642], [0.565, 0.645], [0.565, 0.617], [0.495, 0.614]]); part("washRim", 0.62, swell(W0, 0.006), black, { both: true, neat: 1, lift: 0.012, round: 0.3 }); part("wash", 0.62, W0, paint, { both: true, neat: 1, lift: 0.016, round: 0.3 }); }
   }
   else if (P.lamps === "sweep") {
     // slim dark lamps that sweep back round the corner, a slanting strip of light at their inner end, two projectors and amber outside
@@ -4602,7 +4604,32 @@ function makeCar(def, label, extraljus = false) {
   // extras, as whole words (lights is not lights2, lip is not bootlip, spoiler is not roofspoiler): rally lamps, roof rack,
   // mud flaps, rally wing, roof wing, roof spoiler, spoiler, boot wing
   const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
-  if (ex2.includes("jets")) for (const k of [-1, 1]) { const x = k * Wd * 0.17, z = P.cab[0][0] + 0.2; onTop([[x - 0.018, z - 0.02], [x + 0.018, z - 0.02], [x + 0.018, z + 0.02], [x - 0.018, z + 0.02]], black, 0.008); } // the windscreen washers' two little jets on the bonnet
+  if (ex2.includes("jets")) for (const k of [-1, 0, 1]) { const x = k * Wd * 0.2, z = P.cab[0][0] + 0.2 + Math.abs(k) * 0.03; onTop([[x - 0.018, z - 0.02], [x + 0.018, z - 0.02], [x + 0.018, z + 0.02], [x - 0.018, z + 0.02]], black, 0.008); } // the windscreen washers' three little jets on the bonnet
+  // `badge`: a round badge at the front of the bonnet, a bright ring round a dark blue disc, without any picture on it
+  if (ex2.includes("badge")) {
+    // just over the grille: the top of whatever was drawn in the middle of the nose (not the skin, the plate or the lamps)
+    body.updateMatrixWorld(true); const inv = body.matrixWorld.clone().invert(), skinM = new Set(shell); let gy = 0;
+    body.traverse((m) => { if (!m.isMesh || skinM.has(m) || m.material === lampM) return; const b = new THREE.Box3().setFromObject(m).applyMatrix4(inv); if (b.max.z > half - 0.45 && Math.abs(b.min.x + b.max.x) < 0.1 && b.max.x - b.min.x > 0.2 && b.max.y < topAt(half - 0.6) - 0.05 && b.min.y > 0.45) gy = Math.max(gy, b.max.y); });
+    const y = (gy || P.ly + 0.08) + (P.badge || 0.045), o = { neat: 1 };
+    // laid on from the front, a circle on a nose that slopes back would come out long: squash it by the slope, so it is round on the nose
+    const round = (r, k) => N(Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12) * r * 1.8 / Wd, y + Math.sin(i * Math.PI / 12) * r * k]));
+    const [t] = part("badgeTry", 0, round(0.04, 1), chrome, o), q = t.geometry.attributes.position, v = []; body.remove(t);
+    for (let i = 0; i < q.count; i++) v.push(new V3(q.getX(i), q.getY(i), q.getZ(i)));
+    const hi = v.reduce((a, e) => (e.y > a.y ? e : a)), lo = v.reduce((a, e) => (e.y < a.y ? e : a)), wide = Math.max(...v.map((e) => e.x)) - Math.min(...v.map((e) => e.x)), sq = wide / hi.distanceTo(lo); // how long it came out on the nose
+    part("badge", 0, round(0.04, sq), chrome, { ...o, lift: 0.012, round: 0.02 }); part("badgeIn", 0, round(0.032, sq), mat(0x1c3a8a, { roughness: 0.55 }), { ...o, lift: 0.016, round: 0.02 });
+  }
+  // `wipers`: the little wipers that rest along the foot of each headlight, as many cars of the seventies to the nineties had;
+  // found from where the headlights themselves were drawn, so they fit every kind of lamp
+  if (ex2.includes("wipers")) {
+    body.updateMatrixWorld(true); const inv = body.matrixWorld.clone().invert(), side = {};
+    body.traverse((m) => { if (!m.isMesh || m.material !== lampM) return; const b = new THREE.Box3().setFromObject(m).applyMatrix4(inv); if (b.max.z < 0.5 || b.getCenter(new V3()).y < P.ly - 0.15) return; const k = b.min.x + b.max.x > 0 ? 1 : -1; side[k] = side[k] ? side[k].union(b) : b; });
+    for (const k of [-1, 1]) {
+      const b = side[k]; if (!b) continue;
+      const w = b.max.x - b.min.x, y = b.min.y + 0.012, z = b.max.z + 0.012, out = k > 0 ? b.max.x : b.min.x, px = out + k * 0.01, py = b.min.y - 0.035;
+      box(w * 0.86, 0.014, 0.012, black, (b.min.x + b.max.x) / 2, y, z); // the blade
+      const mx = (b.min.x + b.max.x) / 2, len = Math.hypot(mx - px, y - py), arm = box(len, 0.01, 0.01, black, (px + mx) / 2, (py + y) / 2, z + 0.006); arm.rotation.z = Math.atan2(y - py, mx - px);
+    }
+  }
   // the rally lamps share one material (rallyM), so they glow at night and break one by one like the headlights
   const rallyM = mat(0xf6f3e4, { map: lensTex(), emissive: 0xffe9a0, emissiveIntensity: 0.12, roughness: 0.1, shine: true });
   lamps.push(rallyM);
