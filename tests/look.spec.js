@@ -589,3 +589,22 @@ test("the small hatchback with a belt drive: yellow lamps, a sloping tailgate yo
   expect(r.f).toBeGreaterThan(14); expect(r.b).toBeLessThan(-14); expect(Math.abs(r.f + r.b)).toBeLessThan(0.8); expect(r.other).toBeGreaterThan(-10.5);
   expect(r.early).toBeGreaterThan(0.7); expect(r.late).toBeLessThan(0.98); expect(r.top).toBeCloseTo(0.97, 2);
 });
+
+test("a car's bumpers and strips show their outside, also where a wheel arch reaches into the corner", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const real = sweepGeo, wrong = []; let name = "", n = 0;
+    // the way a strip's faces look, as drawn (the order of their corners), against the way out along its path
+    const out = (path, g) => { const p = g.attributes.position.array; let sum = 0;
+      for (let i = 0; i < p.length; i += 9) {
+        const u = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], v = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]];
+        const x = p[i], z = p[i + 2]; let near = path[0], d = Infinity; for (const q of path) { const e = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (e < d) { d = e; near = q; } }
+        sum += (u[1] * v[2] - u[2] * v[1]) * near[2] + (u[0] * v[1] - u[1] * v[0]) * near[3];
+      } return sum; };
+    sweepGeo = (path, sec) => { const g = real(path, sec); n++; if (out(path, g) <= 0) wrong.push(name); return g; };
+    try { for (const c of CARS) { name = c.name; makeCar(c, "X"); } } finally { sweepGeo = real; }
+    return { n, wrong: [...new Set(wrong)] };
+  });
+  expect(r.n).toBeGreaterThan(40);
+  expect(r.wrong).toEqual([]);
+});

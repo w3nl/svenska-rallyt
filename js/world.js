@@ -3499,7 +3499,8 @@ function kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }) {
   const round = (dir, from, y = 0.5) => {
     const E = Math.abs(dir > 0 ? fz(y) : rz(y)), H = []; for (let i = 0; i <= 10; i++) H.push([(X - bev) * i / 10, E]);
     for (let i = 1; i < 6; i++) { const a = i * Math.PI / 12; H.push([X - bev + bev * Math.sin(a), E - bev + bev * Math.cos(a)]); }
-    for (let i = 0; i <= 6; i++) H.push([X, E - bev + (from - E + bev) * i / 6]);
+    const end = Math.min(from, E - bev - 0.03); // (a wheel arch that reaches into the corner must not make it run back)
+    for (let i = 0; i <= 6; i++) H.push([X, E - bev + (end - E + bev) * i / 6]);
     return normals(H.slice(1).reverse().map(([x, z]) => [-x, z]).concat(H).map(([x, z]) => { const v = shape(x, y, dir * z); return [v[0], v[2]]; }));
   };
   const along = (k, a, b, y) => { const L = []; for (let i = 0; i <= 8; i++) { const v = shape(k * X, y, a + (b - a) * i / 8); L.push([v[0], v[2]]); } return normals(L); };
