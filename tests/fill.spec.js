@@ -91,6 +91,9 @@ test("who drives them goes on doing so while watching the others after the finis
     window.turn = () => { at += 100; tick(at); };
   });
   const turns = async (n, ...pages) => { for (let k = 0; k < n; k++) for (const p of pages) await p.evaluate(() => turn()); };
+  // the same may have happened before that clock ran: the test begins with Anna driving them
+  await anna.evaluate(() => Object.assign(NET.bots, { mine: true, sent: performance.now() }));
+  await bo.evaluate(() => Object.assign(NET.bots, { mine: false, src: "anna", at: performance.now() }));
   await turns(3, anna, bo);
   const s0 = await anna.evaluate(() => { st.laps = [40, 41, 39]; finish(); $("resultWatch").click(); return RIVALS.map((r) => r.s); });
   await turns(35, anna, bo); // longer than BOT_STALE: Bo would have taken them over
