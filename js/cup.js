@@ -22,7 +22,7 @@ const DUEL = {
   goteborg: { name: "Rune", cars: ["Igelkott", "Uggla", "Räv", "Fasan", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Ejder", "Vessla"] },
   trollhattan: { name: "Ove", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Fiskgjuse", "Svala", "Björn", "Järv", "Säl", "Duvhök"] }
 };
-const OLD_NAMES = { Gustav: "Rune", Arvid: "Ove" }; // what the neighbours were called before: a rally that began then goes on (cupRun())
+const OLD_NAMES = { Gustav: "Rune", Arvid: "Ove" }; // what the neighbours were called before: a rally that began then goes on (cupRun()). Another opponent may be called Arvid.
 const DUEL_EDGE = 1.03; // how well the other neighbour drives: a little better than most (pickRivals())
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];
 const CUP_PRIZE = [1500, 900, 500]; // garage points for the first three at the end, times how hard it was
@@ -63,7 +63,7 @@ function cupRun(r) {
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), frac = (v) => (v > 0 && isFinite(v) ? +v : 0);
   if (!r || typeof r !== "object" || !own(CUPS, r.key) || !own(DIFFICULTY, r.diff) || !CARS.some((c) => c.name === r.car)) return null;
   const fine = (f) => f && RIVAL_NAMES.includes(f.name) && CARS.some((c) => c.name === f.car) && f.edge > 0.5 && f.edge < 1.5;
-  const foes = Array.isArray(r.foes) ? r.foes.map((f) => (f && own(OLD_NAMES, f.name) ? { ...f, name: OLD_NAMES[f.name] } : f)) : [];
+  const foes = Array.isArray(r.foes) ? r.foes.map((f, i) => (f && own(OLD_NAMES, f.name) && (!RIVAL_NAMES.includes(f.name) || (r.key === "duel" && i === 0)) ? { ...f, name: OLD_NAMES[f.name] } : f)) : [];
   if (foes.length !== CUP_FOES || !foes.every(fine)) return null;
   const all = cupIds().sort().join(), whole = (d) => Array.isArray(d) && d.slice().sort().join() === all;
   if (r.key === "duel" ? !own(DUEL, r.town) || foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;

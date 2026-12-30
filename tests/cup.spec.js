@@ -290,11 +290,14 @@ test("a longer championship: a run that began with the old stages goes on with t
     const ten = CUPS.duel.old[1].map((x, i) => (i === 1 ? "trollhattan" : x)), mid = put({ ...good, stages: ten, done: Array(5).fill(cupIds()) }), mine = duelStory(mid); if (ten.length !== 10 || ten[5] !== "falun" || !mine.includes("copper mine") || cupCar(mid) !== "Svala") tales[2] = "";
     // a rally from when the neighbours were called otherwise
     const named = put({ ...good, foes: good.foes.map((f, i) => (i ? f : { ...f, name: "Gustav" })) }), before = put({ ...good, town: "goteborg", stages: cupRoad("duel", "goteborg"), foes: good.foes.map((f, i) => (i ? f : { ...f, name: "Arvid" })) });
-    return { up: years.every((y, i) => !i || y > years[i - 1]), rape: tales[2].includes("Coffee among the rapeseed"), end: tales[5].includes("One last time"), cars: [cupCar(last), cupFoes(last)[0].car], over: cupOver(over), names: [named && named.foes[0].name, before && before.foes[0].name],
+    // an opponent called Arvid is somebody else today: only the neighbour himself gets his new name
+    const others = put({ ...good, foes: good.foes.map((f, i) => (i === 1 ? { ...f, name: "Arvid" } : f)) }), { town, ...plain } = good;
+    const cup = put({ ...plain, key: Object.keys(CUPS).find((k) => k !== "duel"), stages: undefined, foes: good.foes.map((f, i) => (i > 1 ? f : { ...f, name: ["Arvid", "Gustav"][i] })) });
+    return { who: [others, cup].map((x) => x && x.foes.slice(0, 2).map((f) => f.name)), first: good.foes[0].name, up: years.every((y, i) => !i || y > years[i - 1]), rape: tales[2].includes("Coffee among the rapeseed"), end: tales[5].includes("One last time"), cars: [cupCar(last), cupFoes(last)[0].car], over: cupOver(over), names: [named && named.foes[0].name, before && before.foes[0].name],
       odd: [put({ ...good, stages: six.slice(1) }), put({ ...good, stages: six, done: Array(7).fill(cupIds()) }), put({ ...good, stages: five(six) })] };
     function five(s) { return s.map((x) => (x === "osterlen" ? "gotland" : x)); }
   });
-  expect(old).toEqual({ up: true, rape: true, end: true, cars: ["Duvhök", "Vessla"], over: true, names: ["Rune", "Ove"], odd: [null, null, null] });
+  expect(old).toEqual({ who: [["Rune", "Arvid"], ["Arvid", "Rune"]], first: "Rune", up: true, rape: true, end: true, cars: ["Duvhök", "Vessla"], over: true, names: ["Rune", "Ove"], odd: [null, null, null] });
 
   await open(page);
   const laps = await page.evaluate(() => {
