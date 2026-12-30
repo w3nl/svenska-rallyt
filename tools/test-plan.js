@@ -26,9 +26,10 @@ const RULES = [ // [which files, the tests that read or open them]
   [/^connection\.html$/, ["connection"]],
   [/^privacy\.html$/, []],
   [/^tools\/(promo-video|scenes)\.js$/, ["intro"]],
+  [/^tools\/benchmark\.js$/, ["benchmark", "plan"]],
   [/^(tools\/(own|examples)\.js|examples\/.*)$/, ["own"]],
   [/^tools\/(\w+\.py|(build-aab|build-site|check|fauna|levels|maps|race-order-sim|store-assets|vendor-trystero)\.js)$/, []], // npm run check, or by hand
-  [/^\.github\/workflows\/(android|check|linux|pages|store|video)\.yml$/, []],
+  [/^\.github\/workflows\/(android|benchmark|check|linux|pages|store|video)\.yml$/, []],
   [/^\.gitignore$/, []],
   [/^\.github\/FUNDING\.yml$/, []], // GitHub's Sponsor button; the game's own links are in js/settings.js
 ];

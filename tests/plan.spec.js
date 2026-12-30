@@ -3,7 +3,16 @@ const { test, expect } = require("@playwright/test");
 const { execFileSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const { planFor, output, RULES, ALL } = require("../tools/test-plan");
+const { needsRaces } = require("../tools/benchmark");
 const ROOT = path.join(__dirname, "..");
+
+test("the PR report skips races only outside the game and benchmark inputs", () => {
+  const docs = ["docs/ideas.md", "README.md", "android/release-notes/nl-NL.txt", "privacy.html"];
+  expect(needsRaces(docs)).toBe(false);
+  for (const f of ["js/look.js", "vendor/models/animals.bin", "index.html", "sw.js", "tools/benchmark.js",
+    "tools/promo-video.js", "tests/helpers.js", ".github/workflows/benchmark.yml"])
+    expect(needsRaces([...docs, f]), f).toBe(true);
+});
 
 test("documents need no tests, a page or a tool its own, and anything of the game every test", () => {
   const plan = (...files) => planFor(files).tests;

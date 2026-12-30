@@ -1,0 +1,41 @@
+name: Race benchmark
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD is the proposed merge; its first parent is the exact base tested
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node tools/benchmark.js --plan HEAD^1
+      - name: Install Chromium
+        if: steps.plan.outputs.races == 'true'
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Compare moving races on this runner
+        if: steps.plan.outputs.races == 'true'
+        run: npm run benchmark -- --quick HEAD^1
+      - uses: actions/upload-artifact@v7
+        if: steps.plan.outputs.races == 'true'
+        with:
+          name: race-benchmark
+          path: benchmark-results/races.json
+          if-no-files-found: error
+          retention-days: 14
