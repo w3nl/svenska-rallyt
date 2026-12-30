@@ -4013,7 +4013,7 @@ function makeCar(def, label, extraljus = false) {
   const darkAt = (y, z) => y <= yb + 0.03 || [P.wf, P.wr].some((wz) => { const ar = R + archRoom(P) + 0.004, ah = P.spats || Math.max(0.15, Math.min(R + ARCH_UP + 0.004, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
   const bodyTop = Math.max(...P.body.map((q) => q[1]));
   const bodyPinch = (y) => (round ? 0.1 : 0.045) * smooth((y - 0.6) / (bodyTop - 0.6)) ** 2 + (round ? 0.07 : 0.05) * smooth((0.56 - y) / 0.3) ** 1.6;
-  const bev = round ? 0.09 : 0.05; // the rounded edge stands this far outside the profile
+  const bev = round ? 0.09 : P.sharp ? 0.022 : 0.05; // the rounded edge stands this far outside the profile
   const shape = (x, y, z) => {
     const u = Math.min(1, Math.abs(x) / (Wd / 2)), end = smooth((Math.abs(z) / half - 0.6) / 0.4);
     // narrower towards the nose and tail, drawn in above and below the waist, and a bonnet with a little crown
