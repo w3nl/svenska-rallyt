@@ -223,6 +223,26 @@ test("too slow: fewer pixels; when that does not help, all of them back and a lo
   expect(r.quality).toBe("low"); expect(r.off).toBe(1);
 });
 
+test("under load in a race: it tries again after a rest, and stutters count even when the average looks fine", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; mode = "race"; SETTINGS.quality = "mid"; SETTINGS.autoQuality = false; setPace(1);
+    const at = (fps, secs) => { for (let i = 0; i < fps * secs + 1; i++) paceFps(1 / fps); return +paceScale.toFixed(2); }, out = {};
+    // fewer pixels did not help: all of them back, and a rest; not for good, as it was
+    at(40, 2.1); at(40, 2.1); at(40, 2.1); out.gaveUp = [at(40, 2.1), pace.rest > 0]; out.resting = at(20, PACE_REST - 1);
+    out.again = at(20, 3); // the rest is over: it tries again
+    out.longer = (at(20, 2.2), pace.restFor > PACE_REST * 2 - 0.01); // and rests longer the next time
+    // sixty a second on average, but now and then a picture far too late: less to draw, and no sharper picture
+    setPace(1); const lumpy = (secs) => { for (let i = 0; i < secs * 60; i++) paceFps(i % 30 === 29 ? 0.08 : 1 / 62); };
+    lumpy(2.1); out.lumpy = [paceScale, thrift]; lumpy(20); out.still = [paceScale <= 1, thrift];
+    setPace(1); at(60, 20); out.even = thrift; // an even sixty: nothing changes
+    return out;
+  });
+  expect(r).toMatchObject({ gaveUp: [1, true], resting: 1, longer: true, lumpy: [1, 1], still: [true, 2], even: 0 });
+  expect(r.again).toBeLessThan(1);
+  noErrors(page);
+});
+
 test("time to spare: sharper step by step, back when a step costs pictures, remembered, and a higher automatic quality", async ({ page }) => {
   await seed(page);
   const r = await page.evaluate(() => {

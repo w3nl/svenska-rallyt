@@ -1,4 +1,4 @@
-• Switching cars and tracks and starting is instant
+• Switching cars and tracks is instant and smooth
 • Several cars redrawn to the real proportions: wheelbase, windscreen, length and wheels
 • The Neighbours' Rally: Rune against Ove, with before every stage a map of the route, both cars and the narrator
 • More opponents with real Swedish names
