@@ -75,6 +75,33 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 The launcher icons in `android/app/src/main/res/` come from `npm run icons` (`tools/icons.py`, Pillow): a square icon for Android 7, an adaptive icon (foreground on the Swedish blue) and a monochrome car for themed icons.
 
+## Size
+
+We keep the app **under 100 MB**. Every build checks it (*Check the app's size* in `android.yml`):
+
+- **Warning:** from 80 MB a build shows a warning.
+- **Failure:** over 100 MB it fails, so a pull request that makes the app too large cannot reach `main`.
+- **Size table:** each run's summary lists the size of the `.apk` and the bundle, with the largest parts of the game inside the app.
+
+The app holds the whole game, so nothing needs downloading after installing. For comparison, the APK on the GitHub releases:
+
+| Game | APK |
+|---|---|
+| v25 (17 Dec 2026) | 1.4 MB |
+| v109 | 7.4 MB |
+| v120 (sharp loading pictures) | 22 MB |
+| v127 (recorded films and voices) | 43 MB |
+| v134 (the neighbours' journey) | 48 MB |
+
+That is still small for a 3D racing game, because the land, the cars, the sound and the music are made in code.
+
+**Before raising the limit**, see what can go. Two big parts are not needed on a phone:
+
+- **Sharp pictures (about 15 MB):** the sharp pictures for big screens (`icons/scenes/big/`, `icons/film/big/`).
+- **Recorded films (about 16 MB):** without them the game makes the film live, as it already does offline in a browser.
+
+`tools/build-site.js --app` already leaves the films' MP4 out.
+
 ## Installing the .apk without Google Play
 
 1. Download `svenska-rallyt.apk` from the newest **Android app** release on GitHub, on the phone or tablet.

@@ -107,6 +107,37 @@ jobs:
           gradle -p android bundleRelease --no-daemon
           if [ "$HAS_KEY" = "true" ]; then cp android/app/build/outputs/bundle/release/app-release.aab svenska-rallyt.aab; fi
 
+      # Keep the app small: under APK_MAX_MB (docs/android.md, "Size"). A warning from APK_WARN_MB on, so we see it coming;
+      # past APK_MAX_MB the build fails, on a pull request before it reaches main. Before raising the limit, see what can go.
+      - name: Check the app's size
+        env:
+          APK_WARN_MB: 80
+          APK_MAX_MB: 100
+        run: |
+          mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1000000 }'; }
+          APK=$(stat -c %s svenska-rallyt.apk)
+          AAB=$(stat -c %s android/app/build/outputs/bundle/release/app-release.aab 2>/dev/null || echo 0)
+          {
+            echo "### The app's size"
+            echo "| | MB |"
+            echo "|---|---|"
+            echo "| svenska-rallyt.apk | $(mb "$APK") (warning from $APK_WARN_MB, limit $APK_MAX_MB) |"
+            [ "$AAB" -gt 0 ] && echo "| app bundle (.aab) | $(mb "$AAB") |"
+            echo ""
+            echo "The largest parts of the game in the app:"
+            echo '```'
+            (cd android/app/src/main/assets && du -ak . | sort -rn | awk '$2 != "." { printf "%6.1f MB  %s\n", $1 / 1000, $2 }' | head -12)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$APK" -gt $((APK_MAX_MB * 1000000)) ]; then
+            echo "::error::The app is $(mb "$APK") MB, over the limit of $APK_MAX_MB MB. Make it smaller first (docs/android.md, Size)."
+            exit 1
+          elif [ "$APK" -gt $((APK_WARN_MB * 1000000)) ]; then
+            echo "::warning::The app is $(mb "$APK") MB, close to the limit of $APK_MAX_MB MB (docs/android.md, Size)."
+          else
+            echo "The app is $(mb "$APK") MB (limit $APK_MAX_MB MB)."
+          fi
+
       - name: Notice when there is no key
         if: env.HAS_KEY != 'true'
         run: |
