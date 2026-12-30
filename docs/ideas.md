@@ -6,6 +6,11 @@ Last checked against the code: 29 December 2026. *(next)* marks what we would do
 
 ## Open
 
+### Graphics follow-up
+
+- **Measure on real hardware.** Compare frame times on a typical phone and a desktop across forest, fog and wet roads before raising any default. Chromium's software renderer checks shaders and pictures, not phone FPS.
+- **Consider a separate low-resolution mist pass** if it would make shadowed beams clearer or cheaper than marching inside the existing local mist sprites. Avoid a full-screen effect where the mist only takes up a small part of the picture.
+
 ### Driving
 
 - **More with a friend's ghost**: open a challenge in the Android app itself instead of the browser, or race the ghosts of the others in a room.
@@ -86,7 +91,6 @@ More seen in other driving games, in December 2026: in the garage each car's own
 - **Uploading textures one at a time**, `renderer.initTexture()` (also in r128), a few per frame and on a phone one, instead of all of them in the first picture that shows them.
 - **Making textures in a worker.** The `SURFACES` worked out in code (`surface()` in `js/look.js`) could be made in a Web Worker as typed arrays, so the main thread only uploads them.
 - **Fetching ahead by the line.** `<link rel="prefetch">` for what the next track or car needs, more of it on a fast line (`navigator.connection.downlink`) and nothing with `saveData`, as `bigPics()` already does for the pictures.
-- **Light textures for a light device**: a smaller set of photographed tiles at low quality, as the loading pictures have `big/` beside them.
 - **A start that failed**: remember a lost or refused WebGL start and offer low quality the next time at once.
 
 ## Being worked on
@@ -94,6 +98,29 @@ More seen in other driving games, in December 2026: in the garage each car's own
 - **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a colour for the wheels of your choice, stickers and number roundels.
 
 ## Built
+
+### A more believable rally picture
+
+The goal is to make the roads, cars and Swedish landscape feel real from the driver's camera, not to change how the rally drives. Keep the HUD and road hazards readable at speed. Generate the scenery and vegetation in the browser; keep UI, loading pictures and model textures. Boats remain background scenery.
+
+The rendering changes went in this order so each could be judged from the rally camera before the next:
+
+1. **Procedural materials.** Layered terrain, timber, plaster, roof tile and foam patterns, generated needle and leaf cards, and ridged distant mountains that leave the drivable ground alone.
+2. **Height-derived normals.** Surface relief packed with colour and blended on slopes and round shapes. Three independently moving ripple scales on open water above low quality.
+3. **Roughness.** The same PBR lighting distinguishes lacquer, water and damp rock from bark, moss and plaster.
+4. **Ambient occlusion.** Soft contact darkness under trees and walls, inside crowns and in the cockpit, applied to ambient light.
+5. **HDR sky.** Two lit cloud layers, the level's sun and weather, and the same sky for ambient tint and reflections.
+6. **Soft sun shadows.** A stable near map and, at high quality where there is headroom, a wider valley map.
+7. **Planar reflections.** One clipped mirrored view of nearby water, broken by ripples and stronger at grazing angles. The sky reflection remains when the extra pass is not used.
+8. **Transmission.** Backlighting through leaves and thin wave crests.
+9. **Particles.** Bounded, gravity-driven tyre spray and mist on wet surfaces.
+10. **Volumetric light.** Sample sun shadows through the existing local mist, without a separate full-screen pass.
+11. **Motion blur.** Reproject static scenery using depth and the previous camera. Mask the nearby cars, leave the HUD outside the effect and discard history on camera cuts or with reduced motion.
+12. **Colour grade.** Warm highlights and cool shadows through the filmic curve on all qualities. Soft bloom, a slight vignette and fine grain where the desktop can afford them.
+
+**Performance gate:** drop costly effects and distant scenery before sacrificing sharpness. Reuse the game's adaptive resolution; smaller scenery tiles and simpler foliage keep the phone path light.
+
+Matched comparisons: Dalsland on desktop ([before](screenshots/graphics-dalsland-desktop-before.webp), [after](screenshots/graphics-dalsland-desktop-after.webp)) and Gotland on a landscape phone ([before](screenshots/graphics-gotland-phone-before.webp), [after](screenshots/graphics-gotland-phone-after.webp)).
 
 ### Driving
 

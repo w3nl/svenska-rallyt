@@ -10,6 +10,15 @@ test("the menu fits, and Start is in reach", async ({ page }) => {
   await expect(page.locator(".pad").first()).toBeHidden();
 });
 
+test("the phone generates smaller scenery tiles without changing their world scale", async ({ page }) => {
+  const tiles = await page.evaluate(() => {
+    const road = mat(0xffffff, { tex: "asphalt" }), needles = foliage("spruce");
+    const { uTile, uTileM } = road.userData.look;
+    return { asphalt: uTile.value.image.width, spruce: needles.image.width, metres: uTileM.value };
+  });
+  expect(tiles).toEqual({ asphalt: 128, spruce: 256, metres: 1.15 });
+});
+
 test("the touch buttons show in a race, and GAS drives", async ({ page }) => {
   await page.locator("#go").tap();
   await page.waitForFunction(() => mode === "race"); // after its loading screen

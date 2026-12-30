@@ -45,6 +45,53 @@ test("the picture quality changes how it looks, never where anything stands", as
   noErrors(page);
 });
 
+test("road motion uses consecutive racing frames and resets on camera cuts or reduced motion", async ({ page }) => {
+  await seed(page, { settings: { quality: "high", calm: false } });
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    startRace(true); run(4 * 60);
+    setThrift(0);
+    st.vf = 40;
+    const frame = () => {
+      camera.position.x += 0.6;
+      drawRoadLook(1 / 60);
+      return roadPost.world === world && roadPost.uniforms.uMotion.value > 0;
+    };
+    const first = frame(), next = frame();
+    SETTINGS.camera = "low";
+    const cut = frame(), afterCut = frame();
+    SETTINGS.calm = true;
+    const calm = frame();
+    SETTINGS.calm = false;
+    const back = frame(), moving = frame();
+    setThrift(1);
+    const slow = frame();
+    return { first, next, cut, afterCut, calm, back, moving, slow, glError: renderer.getContext().getError() };
+  });
+  expect(r).toEqual({ first: false, next: true, cut: false, afterCut: true, calm: false, back: false, moving: true, slow: false, glError: 0 });
+  noErrors(page);
+});
+
+test("the lake reflects the shore from the causeway, but drops the extra pass when slow", async ({ page }) => {
+  await open(page, "high");
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0;
+    setLevel("dalsland", true); needWorld(); startRace(true);
+    setThrift(0);
+    const s = S[Math.floor((T.lake.from * 0.4 + T.lake.to * 0.6) * M)];
+    camera.position.set(s.x - s.tx * 6, s.y + 3, s.z - s.tz * 6);
+    camera.lookAt(s.x + s.tx * 18, s.y, s.z + s.tz * 18);
+    stepMirror();
+    const lit = world.userData.mirrors.filter((m) => m.u.uMirrorK.value > 0);
+    const bounded = lit.every((m) => m.u.uMirrorT.value.image.width <= 480);
+    const restored = renderer.getRenderTarget() === null && lit.every((m) => m.mesh.visible);
+    setThrift(1); stepMirror();
+    return { lit: lit.length, bounded, restored, skipped: world.userData.mirrors.every((m) => m.u.uMirrorK.value === 0) };
+  });
+  expect(r).toEqual({ lit: 1, bounded: true, restored: true, skipped: true });
+  noErrors(page);
+});
+
 // how many of each tree are drawn, near (in full) and far (the simple shape); the camera at x, z looking at tx, tz
 const LOOK_AT = `(x, z, tx, tz) => { camera.position.set(x, groundY(x, z) + 4, z); camera.lookAt(tx, groundY(tx, tz) + 1, tz); camera.updateMatrixWorld(); sun.target.position.set(tx, groundY(tx, tz), tz); sun.position.copy(sun.target.position).add(new V3(...(T.sunAt || [-40, 70, -30]))); sight.dirty = true; stepSight(); }`;
 
@@ -149,9 +196,13 @@ test("a screen of 120 Hz shows 60 even pictures a second when asked, slower scre
   expect(r).toEqual({ 60: 60, 90: 90, 120: 60, 144: 72, "60 all": 60, "90 all": 90, "120 all": 120, "144 all": 144 });
 });
 
-test("photo textures and 3D models come in on their own time, and stand where the simple ones stood", async ({ page }) => {
+test("the scenery uses generated tiles; 3D models still stand where the simple ones stood", async ({ page }) => {
+  const photos = [];
+  page.on("request", (req) => { if (new URL(req.url()).pathname.includes("/vendor/textures/")) photos.push(req.url()); });
   await open(page, "high");
-  await page.waitForFunction(() => !!figures && !!beasts && surfaceTex.asphalt.photo && foliageTex.spruce.photo);
+  await page.waitForFunction(() => !!figures && !!beasts);
+  expect(photos).toEqual([]);
+  expect(await page.evaluate(() => [surface("asphalt"), foliage("spruce")].map((tile) => tile.image.data instanceof Uint8Array))).toEqual([true, true]);
   expect(await page.evaluate(() => figures.every((f) => figureTex[f.name].image.width > 0))).toBe(true); // no spectator without a picture: it would be invisible
   const r = await page.evaluate(() => {
     // everybody and everything that moves by the clock at one and the same moment

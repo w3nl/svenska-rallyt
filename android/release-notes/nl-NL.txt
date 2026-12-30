@@ -1,7 +1,4 @@
-• Wisselen van auto en baan en starten gaat direct
-• De burenrally: Rune tegen Ove, met vóór elke etappe een kaart van de reis, beide auto's en de verteller
-• Meer tegenstanders met Zweedse namen
-• De bijrijder en de verteller praten met eigen stemmen, ook offline. Kies je favoriet in de instellingen
-• De intro en het einde spelen als vloeiende film
-• Je eigen banen en auto's! Laat een AI er een maken en deel het
-• Elke auto helt over zoals het echte model. Nieuw in de garage: een sportonderstel
+• Natuurlijker grind, asfalt, bomen en berglandschap
+• Zachtere schaduwen, rijkere luchten en fijne nevel van de banden op nat wegdek
+• Telefoons gebruiken kleinere landschapstexturen om het beeld vlot te tekenen
+• Rijgedrag, routes en spelregels zijn ongewijzigd

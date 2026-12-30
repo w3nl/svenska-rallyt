@@ -38,7 +38,7 @@ function facade(kind, v) {
   }
   return (FACADES[key] = [a, b].map((c) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }));
 }
-const facadeMat = (kind, v) => { const [map, emissiveMap] = facade(kind, v); return mat(0xffffff, { map, emissiveMap, emissive: 0xffffff, emissiveIntensity: T.lamps ? 0.95 : 0, roughness: 0.9 }); };
+const facadeMat = (kind, v) => { const [map, emissiveMap] = facade(kind, v); return mat(0xffffff, { map, emissiveMap, emissive: 0xffffff, emissiveIntensity: T.lamps ? 0.95 : 0, roughness: 0.9, tex: kind === "house" ? "wood" : "plaster", tn: 0.45 }); };
 // a box w × h × d on the ground (and `foot` metres into it) with the facade once round each side; the top is plain
 function facadeBox(w, h, d, foot) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;

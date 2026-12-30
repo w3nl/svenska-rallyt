@@ -20,7 +20,8 @@ function finShader(sh) {
     .replace("0.3 * uEnvK", "0.3 * uEnvK * step( 0.001, vFin.z )").replace("envMapIntensity * uEnvK", "envMapIntensity * uEnvK * vFin.z").replace("uGloss > 0.5", "vFin.z > 0.5");
 }
 function finMat(m) {
-  const n = mat(0xffffff, { def: "LK_DEEP" in m.defines ? ["LK_DEEP"] : undefined, vertexColors: true, roughness: 1, metalness: 1, shine: true, side: m.side, map: m.map || null, emissive: m.emissive.getHex(), emissiveIntensity: m.emissiveIntensity, physical: !!m.isMeshPhysicalMaterial, ...(m.isMeshPhysicalMaterial ? { clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness } : {}) });
+  const def = ["LK_DEEP", "LK_CABIN"].filter((d) => d in m.defines);
+  const n = mat(0xffffff, { def: def.length ? def : undefined, vertexColors: true, roughness: 1, metalness: 1, shine: true, side: m.side, map: m.map || null, emissive: m.emissive.getHex(), emissiveIntensity: m.emissiveIntensity, physical: !!m.isMeshPhysicalMaterial, ...(m.isMeshPhysicalMaterial ? { clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness } : {}) });
   n.onBeforeCompile = finShader;
   return n;
 }
@@ -28,7 +29,7 @@ function finMat(m) {
 // one to itself, the others go together
 function finKey(m, keep) {
   const own = keep.includes(m) || m.transparent || !m.isMeshStandardMaterial || m.onBeforeCompile !== THREE.MeshStandardMaterial.prototype.onBeforeCompile || "LK_PAINT" in m.defines || m.defines.LK_TEX != null && !("LK_LOW" in m.defines) || m.userData.look && m.userData.look.uAlong && m.userData.look.uAlong.value;
-  return own ? m.uuid : [m.side, "LK_DEEP" in m.defines, m.map ? m.map.uuid : "", m.emissive.getHex(), m.emissive.getHex() && m.emissiveIntensity, m.isMeshPhysicalMaterial ? m.clearcoat + ":" + m.clearcoatRoughness : ""].join();
+  return own ? m.uuid : [m.side, "LK_DEEP" in m.defines, "LK_CABIN" in m.defines, m.map ? m.map.uuid : "", m.emissive.getHex(), m.emissive.getHex() && m.emissiveIntensity, m.isMeshPhysicalMaterial ? m.clearcoat + ":" + m.clearcoatRoughness : ""].join();
 }
 
 // Many meshes as a few, as they lie in the group `root`: { geo (the points they share), parts, sets: Map(key → { m,

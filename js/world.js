@@ -32,6 +32,109 @@ sun.castShadow = Q().shadow > 0;
 Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 220 });
 sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
+// The second light supplies only a shadow map. LK_CASCADE blends both maps for the actual sun.
+const SUN_WIDE = 170, valleySun = new THREE.DirectionalLight(0xffffff, 0);
+valleySun.castShadow = true; valleySun.shadow.autoUpdate = false;
+valleySun.shadow.mapSize.setScalar(1024);
+Object.assign(valleySun.shadow.camera, { left: -SUN_WIDE, right: SUN_WIDE, top: SUN_WIDE, bottom: -SUN_WIDE, near: 1, far: 550 });
+valleySun.shadow.normalBias = 0.22; valleySun.shadow.bias = -0.00065;
+const shadowDir = new V3(), shadowX = new V3(), shadowY = new V3(), shadowAt = new V3(), shadowOffset = new V3(), shadowForward = new V3();
+let shadowWorld = null;
+function stepShadows() {
+  const wide = sun.castShadow && fine() && !SMALL_SCENERY && renderer.capabilities.isWebGL2 && thrift === 0 && !T.stars;
+  if (wide !== !!valleySun.parent) {
+    if (wide) scene.add(valleySun, valleySun.target);
+    else {
+      scene.remove(valleySun, valleySun.target);
+      if (valleySun.shadow.map) { valleySun.shadow.map.dispose(); valleySun.shadow.map = null; }
+    }
+    shadowWorld = null; sight.dirty = true;
+  }
+  if (!sun.castShadow) return;
+  shadowDir.subVectors(sun.position, sun.target.position).normalize();
+  shadowX.set(shadowDir.z, 0, -shadowDir.x).normalize(); shadowY.crossVectors(shadowDir, shadowX);
+  const snap = (p, step) => {
+    const x = shadowX.dot(p), y = shadowY.dot(p);
+    return shadowOffset.copy(shadowX).multiplyScalar(Math.round(x / step) * step - x)
+      .addScaledVector(shadowY, Math.round(y / step) * step - y);
+  };
+  const near = snap(sun.target.position, 2 * sun.shadow.camera.right / sun.shadow.mapSize.x);
+  sun.target.position.add(near); sun.position.add(near);
+  if (!wide) return;
+  camera.getWorldDirection(shadowForward); shadowForward.y = 0; shadowForward.normalize();
+  shadowAt.copy(sun.target.position).addScaledVector(shadowForward, 36);
+  if (shadowWorld !== world || shadowAt.distanceToSquared(valleySun.target.position) > 18 ** 2) {
+    shadowAt.add(snap(shadowAt, 2 * SUN_WIDE / valleySun.shadow.mapSize.x));
+    valleySun.target.position.copy(shadowAt); valleySun.position.copy(shadowAt).addScaledVector(shadowDir, 240);
+    valleySun.shadow.needsUpdate = true; shadowWorld = world;
+  }
+}
+
+const mirrorCam = new THREE.PerspectiveCamera(), mirrorVP = new THREE.Matrix4(), mirrorView = new V3(), mirrorUp = new V3();
+const mirrorFrustum = new THREE.Frustum(), mirrorFlat = new THREE.Box3(), mirrorPlane = new THREE.Plane(), mirrorQ = new THREE.Vector4();
+let mirrorTarget;
+function mirrorWater(mesh, y, line) {
+  if (!fine() || SMALL_SCENERY || !renderer.capabilities.isWebGL2) return mesh;
+  const u = { uMirrorT: { value: null }, uMirrorVP: { value: mirrorVP }, uMirrorY: { value: y }, uMirrorK: { value: 0 } };
+  mesh.material.defines.LK_PLANAR = "";
+  Object.assign(mesh.material.userData.look, u);
+  (world.userData.mirrors ??= []).push({ mesh, u, y, line, box: null });
+  return mesh;
+}
+function stepMirror() {
+  const mirrors = world.userData.mirrors;
+  if (!mirrors) return;
+  for (const m of mirrors) m.u.uMirrorK.value = 0;
+  if (thrift > 0 || !fine() || tunDark > 0.4 || (mode !== "race" && mode !== "watch")) return;
+  camera.updateMatrixWorld();
+  mirrorFrustum.setFromProjectionMatrix(mirrorVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const eye = camera.position;
+  let best = null, height, distance = 150;
+  for (const m of mirrors) {
+    if (!m.mesh.visible) continue;
+    m.box ??= new THREE.Box3().setFromObject(m.mesh);
+    if (!mirrorFrustum.intersectsBox(m.box)) continue;
+    let d = m.box.distanceToPoint(eye), y = m.y;
+    if (m.line) {
+      d = Infinity;
+      for (const p of m.line) {
+        const n = Math.hypot(p.x - eye.x, p.z - eye.z);
+        if (n < d) { d = n; y = p.y; }
+      }
+    }
+    if (d >= distance || eye.y < y + 0.3) continue;
+    mirrorFlat.copy(m.box); mirrorFlat.min.y = y - 0.35; mirrorFlat.max.y = y + 0.35;
+    if (mirrorFrustum.intersectsBox(mirrorFlat)) { best = m; height = y; distance = d; }
+  }
+  if (!best) return;
+  const w = Math.min(480, Math.max(160, Math.round(renderer.domElement.width * 0.43))), h = Math.round(w / camera.aspect);
+  mirrorTarget ??= new THREE.WebGLRenderTarget(w, h);
+  if (mirrorTarget.width !== w || mirrorTarget.height !== h) mirrorTarget.setSize(w, h);
+  camera.getWorldDirection(mirrorView); mirrorView.y *= -1;
+  mirrorCam.position.copy(eye); mirrorCam.position.y = 2 * height - eye.y;
+  mirrorUp.setFromMatrixColumn(camera.matrixWorld, 1); mirrorUp.y *= -1;
+  mirrorCam.up.copy(mirrorUp);
+  mirrorCam.lookAt(mirrorView.add(mirrorCam.position)); mirrorCam.updateMatrixWorld();
+  mirrorCam.projectionMatrix.copy(camera.projectionMatrix);
+  mirrorVP.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse);
+  // Oblique near plane: the mirrored camera sees the shore above the water, not the lake bed.
+  mirrorPlane.setComponents(0, 1, 0, -height + 0.04).applyMatrix4(mirrorCam.matrixWorldInverse);
+  const n = mirrorPlane.normal, p = mirrorCam.projectionMatrix.elements;
+  mirrorQ.set((Math.sign(n.x) + p[8]) / p[0], (Math.sign(n.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]);
+  const k = 2 / (n.x * mirrorQ.x + n.y * mirrorQ.y + n.z * mirrorQ.z + mirrorPlane.constant * mirrorQ.w);
+  p[2] = n.x * k; p[6] = n.y * k; p[10] = n.z * k + 1; p[14] = mirrorPlane.constant * k;
+  mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert();
+  const target = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, update = renderer.shadowMap.needsUpdate;
+  if (sky) sky.position.copy(mirrorCam.position);
+  best.mesh.visible = false;
+  renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false;
+  try { renderer.setRenderTarget(mirrorTarget); renderer.render(scene, mirrorCam); }
+  finally {
+    renderer.setRenderTarget(target); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = update;
+    best.mesh.visible = true; if (sky) sky.position.copy(eye);
+  }
+  best.u.uMirrorY.value = height; best.u.uMirrorT.value = mirrorTarget.texture; best.u.uMirrorK.value = 1;
+}
 // the car's headlights, on in the dusk and at night (render() puts them in front of the car you follow)
 const headLight = new THREE.SpotLight(0xfff0cc, 0, 80, 0.6, 0.55, 1);
 scene.add(headLight, headLight.target);
@@ -102,6 +205,7 @@ function keepGrid(keep) {
   return (x, z, pad) => { for (const k of near(x, z, pad)) if (!((k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2)) return false; return true; };
 }
 function disposeTree(o) {
+  if (o.userData.groundAO) o.userData.groundAO.dispose();
   o.traverse((n) => {
     if (n.geometry) n.geometry.dispose();
     if (n.userData.nets) n.userData.nets.forEach((g) => g.dispose()); // (a car's, near and far: carmesh.js)
@@ -367,6 +471,7 @@ function* worldSteps(key, side) {
   // how far the land reaches: the track's box plus a margin, and the terrain round it (HALF metres each way, so that
   // its edge stays hidden in the fog); decor is scattered over the box, more of it on a longer lap
   const bx = Math.max(...S.map((s) => Math.abs(s.x))), bz = Math.max(...S.map((s) => Math.abs(s.z)));
+  const aoLook = SETTINGS.quality !== "low" && { uGroundAO: { value: null }, uGroundBounds: { value: new THREE.Vector4() } };
   const HALF = Math.max(800, Math.ceil((Math.max(bx, bz) + 760) / 50) * 50), fill = lapLen / 1400;
   const spot = (m = 0) => [(rnd() - 0.5) * 2 * (bx + 40 + m), (rnd() - 0.5) * 2 * (bz + 100 + m)];
 
@@ -742,6 +847,7 @@ function* worldSteps(key, side) {
     const a = 1 - Math.abs(Math.sin(x * 0.0061 + z * 0.0023 + T.seed)), b = 1 - Math.abs(Math.sin(z * 0.0074 - x * 0.0031 + 1.7));
     return a * a * 0.55 + b * b * 0.35 + (0.5 + 0.5 * Math.sin(x * 0.017 + z * 0.013)) * 0.1;
   };
+  const crags = T.peaks ? [24, 48, 96].map((n) => wrapNoise(n, T.seed + n)) : null;
   // lakes: water you cannot drive into in summer, ice to drift on in winter; they lie where the land is low (where
   // the hills dip, not up in the mountains), so they never sit in a pit on a slope
   yield;
@@ -818,7 +924,18 @@ function* worldSteps(key, side) {
       let kl = wide ? 1 - (T.view ? 0.92 : 0.75) * smooth(-VIEW - 120, -VIEW, offshore(x, z)) : 1;
       for (const l of lakes) kl = Math.min(kl, smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z)));
       h += Math.min(f, kl) * hill(x, z) * (T.hills || 20) * vy + m * kl;
-      if (T.peaks) h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl * vy;
+      if (T.peaks) {
+        h += smooth(140, 380, d) * (0.2 + ridge(x, z)) * T.peaks * kl * vy;
+        // Distant relief only: leave ground heights, crossings and scenery placement unchanged.
+        if (mesh && d > 240) {
+          let detail = 0;
+          for (let k = 0; k < crags.length; k++) {
+            const a = (1 << k) / 170, r = 1 - Math.abs(2 * crags[k](x * a, z * a) - 1);
+            detail += (r * r - 0.4) / (1 << k);
+          }
+          h += smooth(240, 430, d) * detail * 0.14 * T.peaks * kl * vy;
+        }
+      }
       if (hilly) for (const l of lakes) h = l.y + (h - l.y) * smooth(l.r + 4, l.r + 30, Math.hypot(x - l.x, z - l.z));
     } else if (!river && !hilly && !T.sea) return 0;
     // upstream of a great waterfall the valley floor lies as high as the river above it (vy read rd above); the mesh
@@ -902,8 +1019,15 @@ function* worldSteps(key, side) {
     g.computeVertexNormals();
     yield;
     const landM = mat(0xffffff, { vertexColors: true, tex: T.winter ? "snow" : "grass", def: T.winter ? ["LK_GROUND", "LK_SNOW"] : ["LK_GROUND"],
-      look: { uRockT: { value: surface("rock") }, uRock: { value: new THREE.Color(T.pit ? 0x8a6450 : T.skerries ? 0x9c8986 : T.winter ? 0x8b8d92 : 0x7f7a70) } } });
-    for (const q of landPieces(g, N, 10)) { const ground = add(new THREE.Mesh(q, landM)); ground.name = "land"; ground.receiveShadow = true; ground.renderOrder = 2; } // after what stands on it, so that little is drawn twice
+      look: { ...aoLook, uRockT: { value: surface("rock") }, uRock: { value: new THREE.Color(T.pit ? 0x8a6450 : T.skerries ? 0x9c8986 : T.winter ? 0x8b8d92 : 0x7f7a70) } } });
+    if (aoLook) landM.defines.LK_GROUND_AO = "";
+    for (const q of landPieces(g, N, 10)) {
+      const ground = add(new THREE.Mesh(q, landM));
+      const { center, radius } = q.boundingSphere;
+      // Only off-road hills cast into the mist, not the terrain immediately below the road.
+      ground.castShadow = !!T.mist && fine() && !SMALL_SCENERY && trackDistNear(center.x, center.z) > radius + 42;
+      ground.name = "land"; ground.receiveShadow = true; ground.renderOrder = 2;
+    }
   }
 
   // the frozen big lake's ice: one sheet over the lake (its edge runs under the bank), polished blue-grey where the wind
@@ -966,7 +1090,7 @@ function* worldSteps(key, side) {
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    add(new THREE.Mesh(g, waterMat(new THREE.Color(T.river.col).multiplyScalar(0.62)))).receiveShadow = true;
+    mirrorWater(add(new THREE.Mesh(g, waterMat(new THREE.Color(T.river.col).multiplyScalar(0.62)))), P[0].y, P).receiveShadow = true;
     // in winter a shelf of ice along both banks, the dark water running open between them
     if (T.winter && !T.river.quay) for (const k of [-1, 1]) {
       const sp = [], si = [];
@@ -993,6 +1117,7 @@ function* worldSteps(key, side) {
     const wsea = x1 + HALF;
     const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(wsea, HALF * 2), waterMat(new THREE.Color(T.seaCol || 0x356a8e).multiplyScalar(0.6), { side: THREE.FrontSide })));
     sea.rotation.x = -Math.PI / 2; sea.position.set(E * (x1 - wsea / 2), seaY, 0); sea.receiveShadow = true;
+    mirrorWater(sea, seaY);
     if (shoreX) {
       // the shallows: a band of lighter, greener water along the shore, fading out to sea
       const pos = [], col = [], idx = [], deep = new THREE.Color(T.seaCol || 0x356a8e), lite = new THREE.Color(0x6fb3b8);
@@ -1823,9 +1948,36 @@ function* worldSteps(key, side) {
   if (T.swans || T.seals) yield* placeSwimmers(add);
   if (T.wild) yield* placeWild({ sm, wet, corr: shut, dam, free });
   if (FAIRWAY) { FAIRWAY.set = true; stepChannel(chanTime(), 1e9, 1e9); } // from here on only what the ship has cut is water
+  if (aoLook) yield* groundAO(aoLook, bx + EDGE_BACK + 16, bz + EDGE_BACK + 16, trees);
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
   dropUnused(); // the pictures the last world shared with this one stay on the graphics card
+}
+
+// Bake soft skylight occlusion into one bounded texture, without drawing a second scene or changing the obstacles.
+function* groundAO(look, bx, bz, trees) {
+  const w = Math.min(1024, Math.ceil(2 * bx / 2.4)), h = Math.min(1024, Math.ceil(2 * bz / 2.4));
+  const dx = 2 * bx / w, dz = 2 * bz / h, px = new Uint8Array(w * h * 4);
+  const stamp = (x, z, hx, hz, angle, reach, opacity) => {
+    const r = Math.hypot(hx, hz) + reach, c = Math.cos(angle), s = Math.sin(angle), rr = reach * reach;
+    for (let j = Math.max(0, Math.floor((z + bz - r) / dz)); j < Math.min(h, (z + bz + r) / dz); j++)
+      for (let i = Math.max(0, Math.floor((x + bx - r) / dx)); i < Math.min(w, (x + bx + r) / dx); i++) {
+        const a = (i + 0.5) * dx - bx - x, b = (j + 0.5) * dz - bz - z;
+        const d2 = Math.max(0, Math.abs(a * c - b * s) - hx) ** 2 + Math.max(0, Math.abs(a * s + b * c) - hz) ** 2;
+        const off = opacity * Math.max(0, 1 - d2 / rr) ** 2, p = (j * w + i) * 4;
+        px[p] = Math.min(130, Math.round(px[p] + off * (255 - px[p])));
+      }
+  };
+  for (let i = 0; i < trees.length; i++) {
+    const { x, z, s, kind } = trees[i];
+    stamp(x, z, 0, 0, 0, Math.max(2.8, 4.1 * s), kind === "birch" && T.winter ? 0.12 : 0.3);
+    if (i % 256 === 255) yield;
+  }
+  for (const o of obstacles) if (o.kind === "house" && o.hx && o.hz) stamp(o.x, o.z, o.hx, o.hz, o.rot || 0, 3.2, 0.42);
+  const tex = new THREE.DataTexture(px, w, h);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  world.userData.groundAO = look.uGroundAO.value = tex;
+  look.uGroundBounds.value.set(-bx, -bz, 1 / (2 * bx), 1 / (2 * bz));
 }
 
 // What stands along the edge of the world (edgeAt() = 0, see buildWorld()): the line is found on a grid, walked in steps
@@ -2000,6 +2152,7 @@ function plantTrees(list, add) {
   for (const kind in KINDS) {
     const ts = list.filter((o) => o.kind === kind), K = KINDS[kind], n = ts.length;
     if (!n) continue;
+    for (const [shapes, m] of K.parts) if (shapes.every((g) => g.hasAttribute("occluded"))) m.defines.LK_CROWN = "";
     // (with pictures further away, treepics.js, a tree is one of four, so that it is the very tree of its picture)
     const mats = new Float32Array(n * 16), pick = ts.map((o) => Math.floor(o.r * 10) % (pics ? PIC_KINDS : 1e9)), near = pics ? treePicNear() : TREE_NEAR[SETTINGS.quality], all = Math.min(T.fog[1], TREE_FAR[SETTINGS.quality] || 1e9);
     ts.forEach((o, i) => { dummy.rotation.set(0, pics ? PIC_TURNS[pick[i]] : o.r, 0); dummy.scale.set(o.s, o.s * K.sy, o.s); dummy.position.set(o.x, o.y, o.z); dummy.updateMatrix(); dummy.matrix.toArray(mats, i * 16); });
@@ -2219,7 +2372,7 @@ function placeSkerries(coastX, seaY, fill, bz, add) {
     rocks.push([x, seaY - 0.4, z, w, h, rnd() * 6, 0.55 + rnd() * 0.4]);
     if (w > 7 && rnd() < 0.55) for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) pines.push([x + (rnd() - 0.5) * w * 0.6, seaY - 0.4 + h * 0.8, z + (rnd() - 0.5) * w * 0.5, 0.6 + rnd() * 0.5]);
   }
-  const rm = add(new THREE.InstancedMesh(boulderGeo(SETTINGS.quality === "low" ? 2 : 5, 2, 0.3), mat(0xa08c89, { roughness: 0.9, tex: "rock", tm: 7, tn: 1.6, round: true }), rocks.length));
+  const rm = add(new THREE.InstancedMesh(boulderGeo(SETTINGS.quality === "low" ? 2 : 5, 2, 0.3), mat(0xa08c89, { roughness: T.rain ? 0.5 : 0.88, shine: !!T.rain, tex: "rock", tm: 7, tn: 1.6, round: true }), rocks.length));
   rocks.forEach(([x, y, z, w, h, r, d], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r, 0); dummy.scale.set(w, h, w * d); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
   rm.castShadow = true; rm.receiveShadow = true;
   const trunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 4, 9), mat(0x7a5038, { tex: "bark" }), pines.length));
@@ -2506,7 +2659,7 @@ function placeFalls(F, river, wet, keep, add) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx); geo.computeVertexNormals();
-  const rock = new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, tex: "rock", tm: 6, tn: 1.8, round: true })); rock.castShadow = rock.receiveShadow = true; grp.add(rock);
+  const rock = new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, tex: "rock", tm: 6, tn: 1.8, round: true, roughness: 0.48, shine: true })); rock.castShadow = rock.receiveShadow = true; grp.add(rock);
   const edge = topY(0, 0);
   if (F.frozen) { frozenFalls(F, grp, edge, wy, x0, z0, topY, RL); life.falls = { x: x0, z: z0, y: wy, h: edge, grp, sheets: [], foam: [], mist: [], side, frozen: true }; return; }
 
@@ -2539,7 +2692,7 @@ function placeFalls(F, river, wet, keep, add) {
   const pool = new THREE.Mesh(new THREE.CircleGeometry(8, 24), waterMat(new THREE.Color(T.river.col).multiplyScalar(0.7), { side: THREE.FrontSide }));
   pool.rotation.x = -Math.PI / 2; pool.scale.set(1, 0.75, 1); pool.position.set(0, Math.max(0, groundY(x0, z0) - wy) + 0.08, 4); grp.add(pool);
   for (let i = 0; i < 3; i++) {
-    const f = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: softT, transparent: true, opacity: 0.8, depthWrite: false }));
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: foamDot(), transparent: true, opacity: 0.8, depthWrite: false }));
     f.rotation.x = -Math.PI / 2; f.position.set(0, pool.position.y + 0.05 + i * 0.02, 4.2); grp.add(f); foam.push(f);
   }
   const mist = [];
@@ -2556,7 +2709,19 @@ function streaks(r) {
   for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "120,170,195"},${0.25 + r() * 0.6})`; g.fillRect(r() * 64, r() * 256, 1 + r() * 3, 20 + r() * 90); }
   return cv;
 }
-// a soft white dot, for foam and mist
+let foamT;
+function foamDot() {
+  if (foamT) return foamT;
+  const size = 64, patches = cloudNoise(size, 6, 4, 137), cells = cloudNoise(size, 18, 3, 83), data = new Uint8Array(size * size * 4);
+  const ramp = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < patches.length; i++) {
+    const r = Math.hypot(i % size - 31.5, Math.floor(i / size) - 31.5) / 32;
+    const edge = 1 - ramp(r + (patches[i] - 0.5) * 0.26, 0.25, 1);
+    data.set([249, 253, 255, 255 * edge * ramp(patches[i] * 0.68 + cells[i] * 0.32, 0.27, 0.68)], 4 * i);
+  }
+  return (foamT = dataTex(data, size, size));
+}
+// a soft white dot for mist
 function softDot() {
   const cv = document.createElement("canvas"); cv.width = cv.height = 64;
   const g = cv.getContext("2d"), k = g.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -2577,7 +2742,7 @@ function* openLake({ dam, lakeK, openK, iceY, w, isles, keep }, add) {
   for (let j = 0; j < nz; j++, yield) for (let i = 0; i < nx; i++) { const x = x0 + i * C, z = z0 + j * C; pos.push(x, iceY, z); k[j * nx + i] = openK(x, z); }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (Math.max(k[a], k[a + 1], k[a + nx], k[a + nx + 1]) > 0) idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
   const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); wg.setIndex(idx); wg.computeVertexNormals();
-  const water = add(new THREE.Mesh(wg, waterMat(T.lake.col || 0x24465c))); water.name = "openLake"; water.receiveShadow = true;
+  const water = mirrorWater(add(new THREE.Mesh(wg, waterMat(T.lake.col || 0x24465c))), iceY); water.name = "openLake"; water.receiveShadow = true;
   // the causeway: from the verge's edge down into the water, grass at the top and then stones
   const D = [3.3, 4.6, 6, 7.6, 9.4, 11.5, 14], grass = new THREE.Color(T.berm), stone = new THREE.Color(0x8b867d), dark = new THREE.Color(0x4a4a48), c = new THREE.Color();
   for (const side of [-1, 1]) {
@@ -2724,13 +2889,22 @@ function placeMist(river, big, add) {
   }
   for (const l of lakes) at.push([l.x, l.y, l.z, l.r * 2.2]);
   if (river) river.pts.forEach((q, i) => { if (i % 14 === 5 && trackDistNear(q.x, q.z) < 160) at.push([q.x, q.y, q.z, 34 + r() * 16]); });
+  const tex = softDot();
   at.forEach(([x, y, z, w], i) => {
     if (low && i % 2) return;
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: T.mist, transparent: true, opacity: 0, depthWrite: false })), h = 9 + r() * 6;
+    const m = new THREE.Sprite(mistMaterial(tex)), h = 9 + r() * 6;
     m.scale.set(w, h, 1); m.renderOrder = 4; m.name = "mist"; add(m);
     life.mist.push({ m, x, y: y + h * 0.4, z, w, ph: r() * 6, k: 0.55 + r() * 0.25 });
   });
   stepMist(0, 0, 0);
+}
+function mistShadows() {
+  const near = sun.shadow, wide = valleySun.shadow;
+  const k = T.mist && valleySun.parent && near.map && wide.map && thrift === 0 && !T.overcast ? Math.min(1, sun.intensity * 1.4) : 0;
+  MIST_LIGHT.uMistSun.value = k;
+  if (!k) { MIST_LIGHT.uMistNear.value = MIST_LIGHT.uMistWide.value = null; return; }
+  MIST_LIGHT.uMistNear.value = near.map.texture; MIST_LIGHT.uMistNearVP.value = near.matrix;
+  MIST_LIGHT.uMistWide.value = wide.map.texture; MIST_LIGHT.uMistWideVP.value = wide.matrix;
 }
 const trackDistNear = (x, z) => { let b = 1e18; for (let i = 0; i < M; i += 12) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
 function stepMist(t, wx, wz) {
@@ -2792,7 +2966,7 @@ function greatFalls(C, w, add) {
   for (let i = 0; i < I; i++) for (let j = 0; j < R - 1; j++) { const a = i * R + j; idx.push(a, a + 1, a + R, a + R, a + 1, a + R + 1); }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-  const rock = new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, tex: "rock", tm: 6, tn: 1.8, round: true })); rock.castShadow = rock.receiveShadow = true; grp.add(rock);
+  const rock = new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, tex: "rock", tm: 6, tn: 1.8, round: true, roughness: 0.48, shine: true })); rock.castShadow = rock.receiveShadow = true; grp.add(rock);
   // solid all along the cliff
   for (const x of [-0.75, -0.25, 0.25, 0.75]) obstacles.push({ x: C.x + x * REACH * cos - 1.5 * sin, z: C.z - x * REACH * sin - 1.5 * cos, r: REACH / 4 + 1, kind: "rock", hx: REACH / 4 + 0.5, hz: 3, rot: turn });
 
@@ -2829,7 +3003,7 @@ function greatFalls(C, w, add) {
   apron.rotation.x = -Math.PI / 2; apron.position.set(0, 0.12, 27); grp.add(apron);
   const softT = softDot(), foam = [], mist = [];
   for (let i = 0; i < 9; i++) {
-    const f = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: softT, transparent: true, opacity: 0.8, depthWrite: false }));
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: foamDot(), transparent: true, opacity: 0.8, depthWrite: false }));
     f.rotation.x = -Math.PI / 2; f.position.set((i / 8 * 2 - 1) * w * 0.85, 0.16 + i * 0.01, 8 + rr() * 3); grp.add(f); foam.push(f);
   }
   for (let i = 0; i < 22; i++) {
@@ -3335,7 +3509,7 @@ function kitCabin({ def, P, cab, belt, shell, shape, topAt, gx, seatZ }, own, op
   if (P.kit !== "mid") { const rz2 = open ? -0.93 : -1.02; const wide2 = P.prow ? 2 * gx(belt) - 0.16 : 1.25; slab(wide2, 0.16, 0.44, seatC, 0, 0.55, rz2 + 0.2); slab(wide2, 0.56, 0.13, seatC, 0, belt - 0.16, rz2 - 0.06, -0.2); // the rear seats
   for (const x of [-0.32, 0.32]) { slab(0.4, 0.44, 0.05, seam, x, belt - 0.16, rz2 + 0.005, -0.2); if (Math.max(...cab.map((c) => c[1])) > 1.3 && !["hump", "frog"].includes(P.kit)) slab(0.25, 0.13, 0.08, seatC, x, belt + 0.17, rz2 - 0.13, -0.1); }
   if (!open) slab(1.32, 0.03, rz2 - 0.1 - zB, 0x2b2d31, 0, belt - 0.06, (rz2 - 0.1 + zB) / 2); } // the cover over the boot (a mid-engined car has two seats, and its engine there)
-  own(mergeGeo(inside), mat(0xffffff, { vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }));
+  own(mergeGeo(inside), mat(0xffffff, { vertexColors: true, roughness: 0.78, side: THREE.DoubleSide, def: open ? undefined : ["LK_CABIN"] }));
   return { hole, deck, zB };
 }
 
@@ -5068,20 +5242,8 @@ function buildSky() {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf4f1e2, fog: false }));
     moon.position.copy(sa); g.add(moon);
   }
-  if (!T.stars && !T.overcast) {
-    // the sun where the light comes from, low and orange at dusk, with a soft glow round it
-    const sa = new THREE.Vector3(...(T.sunAt || [-40, 70, -30])).normalize().multiplyScalar(T.cuts ? 860 : 600), dusk = !!T.lamps; // (the midnight sun hangs behind the fells)
-    const disc = new THREE.Mesh(new THREE.SphereGeometry(dusk ? 20 : 15, 20, 14), new THREE.MeshBasicMaterial({ color: T.cuts ? 0xfff3d0 : dusk ? 0xffb36b : 0xfff6dc, fog: false }));
-    disc.position.copy(sa); g.add(disc);
-    const cv = document.createElement("canvas"); cv.width = cv.height = 64;
-    const c = cv.getContext("2d"), gr = c.createRadialGradient(32, 32, 4, 32, 32, 32);
-    gr.addColorStop(0, "rgba(255,240,200,0.9)"); gr.addColorStop(1, "rgba(255,240,200,0)"); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: dusk ? 0xffa060 : 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
-    glow.position.copy(sa); glow.scale.setScalar(dusk ? 170 : 120); g.add(glow); if (T.cuts) { glow.scale.multiplyScalar(1.4); disc.scale.setScalar(1.3); }
-    g.userData.sun = disc;
-  }
   g.userData.stars = !!T.stars;
-  g.add(skyDome()); // from the horizon up to the zenith, with the glow round the sun and thin high clouds (look.js)
+  g.add(skyDome());
   if (T.aurora) {
     // three curtains on arcs round the sky: green at the foot, fading to violet and nothing at the top
     g.userData.aurora = [];
@@ -5127,6 +5289,76 @@ function stepDust(dt, wx = 0, wz = 0) {
     d.m.material.opacity = Math.max(0, d.life) * 0.55 * d.max;
     if (d.life <= 0) d.m.visible = false;
   }
+}
+
+// Short-lived droplets from the tyres. Use one draw and no collision queries for the spray itself.
+const SPRAY_MAX = 1536;
+let tyreSpray;
+function makeTyreSpray() {
+  const g = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(SPRAY_MAX * 6), 3), fade = new THREE.BufferAttribute(new Float32Array(SPRAY_MAX * 2), 1);
+  g.setAttribute("position", pos.setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute("fade", fade.setUsage(THREE.DynamicDrawUsage));
+  const mesh = new THREE.LineSegments(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { tint: { value: new THREE.Color() } },
+    vertexShader: `attribute float fade; varying float alpha;
+      void main() { alpha = fade; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
+    fragmentShader: `uniform vec3 tint; varying float alpha;
+      void main() { gl_FragColor = vec4( tint, alpha ); }`
+  }));
+  mesh.frustumCulled = false; mesh.renderOrder = 3; scene.add(mesh);
+  return { mesh, g, pos, fade, drops: Array.from({ length: SPRAY_MAX }, () => ({ age: 0 })), n: 0, emit: 0, mist: 0, world: null };
+}
+function stepTyreSpray(dt) {
+  const wet = T.rain || st.waveT > 0 || st.fordT > 0;
+  if (!tyreSpray && (!wet || mode !== "race")) return;
+  const spray = tyreSpray ??= makeTyreSpray();
+  if (spray.world !== world || (mode !== "race" && mode !== "pause")) {
+    for (let i = 0; i < spray.n; i++) spray.drops[i].age = 0;
+    spray.world = world; spray.n = spray.emit = spray.mist = 0; spray.mesh.visible = false;
+  }
+  if (mode === "pause" || mode !== "race") return;
+  const { mesh, g, pos, fade, drops } = spray, speed = Math.abs(st.vf);
+  const limit = fine() && !SMALL_SCENERY && thrift === 0 ? SPRAY_MAX : SMALL_SCENERY || SETTINGS.quality === "low" ? 160 : 440;
+  let live = 0;
+  for (let i = 0; i < spray.n; i++) {
+    const d = drops[i]; d.age -= dt;
+    if (d.age <= 0 || d.y < d.floor || live >= limit) continue;
+    d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vy -= 9.81 * dt;
+    if (live !== i) { drops[i] = drops[live]; drops[live] = d; }
+    live++;
+  }
+  spray.n = live;
+  if (wet && speed > 8 && st.running && !st.air && !st.sunk) {
+    const strong = st.waveT > 0 || st.fordT > 0, k = Math.min(1, (speed - 8) / 22), v = Math.sign(st.vf);
+    spray.emit += dt * limit * (strong ? 2.8 : 1.55) * k;
+    const count = Math.floor(spray.emit); spray.emit -= count;
+    const x = Math.sin(st.h), z = Math.cos(st.h), axle = v > 0 ? C.shape.wr : C.shape.wf;
+    const bx = st.x + axle * x, bz = st.z + axle * z;
+    mesh.material.uniforms.tint.value.setHex(T.lamps ? 0x8e9ba8 : 0xe7f4fa);
+    for (let i = 0; i < count && spray.n < limit; i++) {
+      const d = drops[spray.n++], side = i % 2 ? -1 : 1, out = side * (0.5 + Math.random() * 3.4) * k;
+      const w = C.wid * 0.47 * side, trail = v * (4 + Math.random() * speed * 0.42), along = st.vf * 0.58 - trail;
+      d.x = bx + z * w; d.y = st.y + 0.11 + Math.random() * 0.13; d.z = bz - x * w;
+      d.vx = x * along + z * out; d.vz = z * along - x * out; d.vy = 0.6 + Math.random() * (strong ? 4.4 : 2.8) * k;
+      d.age = 0.2 + Math.random() * 0.42; d.floor = st.y - 0.18;
+    }
+    spray.mist += dt * k;
+    if (spray.mist > 0.08 && limit > 160) {
+      spray.mist = 0;
+      puff(bx - x * v * 0.5, bz - z * v * 0.5, strong ? 0.26 : 0.12, T.lamps ? 0x8597a8 : 0xc6d8df, st.y + 0.07);
+    }
+  }
+  mesh.visible = spray.n > 0;
+  if (!mesh.visible) return;
+  for (let i = 0; i < spray.n; i++) {
+    const d = drops[i], tail = 0.014;
+    pos.setXYZ(2 * i, d.x, d.y, d.z);
+    pos.setXYZ(2 * i + 1, d.x - d.vx * tail, d.y - d.vy * tail, d.z - d.vz * tail);
+    fade.setX(2 * i, Math.min(0.54, d.age * 1.3)); fade.setX(2 * i + 1, 0);
+  }
+  g.setDrawRange(0, spray.n * 2); pos.updateRange.count = spray.n * 6; fade.updateRange.count = spray.n * 2;
+  pos.needsUpdate = fade.needsUpdate = true;
 }
 
 const SN = 1400, snowPos = new Float32Array(SN * 3);

@@ -11,6 +11,10 @@ The order in which we add things from `docs/ideas.md`. That file says what an id
 
 Size: S is a small change, M a normal pull request, L more than one part of the game at once.
 
+## Graphics: a more believable rally picture
+
+The [twelve graphics upgrades](ideas.md#a-more-believable-rally-picture) went from materials, normals and roughness to lighting, reflections and finally the camera effects. Next, [measure on real hardware](ideas.md#graphics-follow-up) before raising quality defaults.
+
 ## Round 1: a country where people live
 
 | Step | What | Size |

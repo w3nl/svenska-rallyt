@@ -93,4 +93,4 @@ See `docs/blueprint.md` for what the game stands for and the pull-request agreem
 
 ## Licence
 
-GPL-3.0-or-later (`LICENSE`), copyright © 2026 Pieter Wigboldus. three.js and Trystero (with @noble/secp256k1), both in `vendor/`, are MIT-licensed. The photo textures come from Poly Haven (CC0, `vendor/textures/LICENSE.md`) and the spectators from the Microsoft Rocketbox avatars (MIT, `vendor/models/LICENSE.md`).
+GPL-3.0-or-later (`LICENSE`), copyright © 2026 Pieter Wigboldus. three.js and Trystero (with @noble/secp256k1), both in `vendor/`, are MIT-licensed. Scenery materials and foliage are generated in the browser. The repository retains the original Poly Haven reference textures (CC0, `vendor/textures/LICENSE.md`); the spectators are from the Microsoft Rocketbox avatars (MIT, `vendor/models/LICENSE.md`).

@@ -267,7 +267,7 @@ test("Trollhättan: headlights in the rain and mist, with the lock and waterfall
     const clear = S.every((s) => bounds.distanceToPoint(new V3(s.x, lock.position.y, s.z)) > W / 2 + 3.5);
     const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     return {
-      raining: rain.visible, lamps: headLight.intensity > 0, mist: scene.fog.far < SEASONS.host.fog[1] && !sky.userData.sun,
+      raining: rain.visible, lamps: headLight.intensity > 0, mist: scene.fog.far < SEASONS.host.fog[1] && skyU.uSunK.value === 0,
       lockInWater: waterAt(lock.position.x, lock.position.z) !== null, clear,
       fallsIntoRiver: waterAt(falls.x, falls.z) !== null && groundY(falls.x, falls.z) < falls.y,
       town: ['townHouses', 'carFactory'].every((n) => !!world.getObjectByName(n)),
@@ -1111,7 +1111,7 @@ test("Fårö: a stage in the mist, by the co-driver's notes, among limestone sta
   const r = await page.evaluate(() => {
     startRace(true); run(5 * 60);
     const draw = renderer.render; renderer.render = () => {}; // (only what a picture would show)
-    const at = (i) => { place(i); for (let k = 0; k < 40; k++) render(1, 1 / 10); return { far: scene.fog.far, want: fogFar[i], haze: skyU.uHaze.value, sun: sky.userData.sun.visible, wisps: life.wisps.filter((q) => q.m.visible).length, sunk: sun.intensity }; };
+    const at = (i) => { place(i); for (let k = 0; k < 40; k++) render(1, 1 / 10); return { far: scene.fog.far, want: fogFar[i], haze: skyU.uHaze.value, sun: skyU.uSunK.value > 0, wisps: life.wisps.filter((q) => q.m.visible).length, sunk: sun.intensity }; };
     const thin = (a, b, i) => T.stacks.some(([p, q]) => i > p * M && i < q * M);
     const lowest = fogFar.indexOf(Math.min(...fogFar)), thick = at(lowest), clear = at(T.fin);
     const trees = () => FIELDS.filter((f) => f.far).reduce((n, f) => n + f.draws.reduce((m, d) => m + d.ims[0].count, 0), 0);

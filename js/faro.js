@@ -37,7 +37,7 @@ function stepFog(i, dt) {
   if (Math.abs(n.far - scene.fog.far) > 0.06 * scene.fog.far) sight.dirty = true;
   const h = n.haze = hazeOf(n.far);
   scene.fog.far = n.far; scene.fog.near = n.far * (0.18 - 0.42 * h); // (below 0: a little of it hangs before your bonnet too)
-  skyU.uHaze.value = h;
+  skyU.uHaze.value = h; skyU.uSunK.value = skySun(h);
   hemi.intensity *= 1 + 0.22 * h; sun.intensity *= 1 - 0.78 * h; // no hard shadows in it
   for (const m of sky.children) if (m.name !== "skyDome") { m.visible = h < 0.97; m.material.transparent = true; m.material.opacity = (1 - h) ** 1.5; }
   for (const c of life.clouds) { c.visible = h < 0.95; for (const m of c.children) m.material.opacity = 0.95 * (1 - h); }

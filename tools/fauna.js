@@ -200,7 +200,7 @@ if (require.main === module) (async () => {
       await page.evaluate(() => localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "low", smooth: false, rivalCount: 0 })));
       await page.goto(`http://127.0.0.1:${PORT}/?lang=en`);
       await page.waitForFunction(() => mode === "menu" && figures && beasts, null, { timeout: 90000 });
-      await page.evaluate(async () => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); PHOTOS.forEach(surface); await arrived(20000); });
+      await page.evaluate(() => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); Object.keys(SURFACES).forEach(surface); });
       fs.mkdirSync(PICS, { recursive: true });
       for (const [key, list] of Object.entries(jobs)) {
         // a night level is photographed by day, so that you see the animal

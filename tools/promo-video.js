@@ -318,7 +318,7 @@ async function openGame(browser, lang, secs, base, errors) {
   }, [lang, QUAL]);
   await page.goto(BASE + "?lang=" + lang);
   await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts, null, { polling: 100, timeout: 120000 }); // (polling: there are no animation frames, pageSetup())
-  await page.evaluate(async () => { PHOTOS.forEach(surface); await arrived(60000); }); // the photo textures of every season
+  await page.evaluate(() => Object.keys(SURFACES).forEach(surface));
   if (GL === "mesa") { // Chromium quietly takes SwiftShader when the libraries are not there
     const by = await page.evaluate(() => { const g = renderer.getContext(), x = g.getExtension("WEBGL_debug_renderer_info"); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); });
     if (/swiftshader/i.test(by)) throw new Error("GL=mesa, but it draws with " + by + " (install libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri)");
