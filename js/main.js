@@ -983,7 +983,8 @@ function stepCar(dt) {
   let vf = st.vx * fx + st.vz * fz, vl = st.vx * rx + st.vz * rz;
 
   // surface: 0 road, 1 verge, 2 terrain, 3 ice
-  st.idx = nearest(st.x, st.z, st.idx, 40);
+  const was = st.idx; st.idx = roadUnder(st.x, st.z, st.y, was);
+  if (T.stage && Math.abs(st.idx - was) > 80 && st.idx > M * 0.55) st.half = true; // cut past the middle of a stage: it can still be finished
   const s = S[st.idx], lat = Math.abs((st.x - s.x) * s.nx + (st.z - s.z) * s.nz);
   let surf = lat < W / 2 + 0.3 ? 0 : lat < W / 2 + 3.5 ? (bridgeK[st.idx] ? 0 : 1) : 2; // (a bridge has no verge: planks or slabs up to the railing)
   if (T.winter && lakes.some((l) => (l.x - st.x) ** 2 + (l.z - st.z) ** 2 < l.r * l.r)) surf = 3;
@@ -1355,7 +1356,7 @@ function step() {
   if (mode === "intro") { // the intro film (intro.js): its cars are planned ahead, the dust and snow drift as in a race
     const f = typeof stepIntro === "function" ? stepIntro(STEP) : null, wn = windNow(-1);
     stepDust(STEP, wn.x, wn.z);
-    stepSnow(STEP, now, camera.position.x, camera.position.z, wn.x, wn.z);
+    stepSnow(STEP, wn.x, wn.z);
     if (!f && mode === "intro") mode = "menu";
     return;
   }
@@ -1367,7 +1368,7 @@ function step() {
   driveTrain(STEP);
   const wn = windNow(-1);
   stepDust(STEP, wn.x, wn.z);
-  stepSnow(STEP, now, st.x, st.z, wn.x, wn.z);
+  stepSnow(STEP, wn.x, wn.z);
   // send our position to the others
   if (netOn() && NET.race && mode !== "menu") { // (a spectator has no NET.race; who watches after finishing does)
     sendTimer -= STEP;
