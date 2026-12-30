@@ -442,7 +442,7 @@ const STR = {
   up_flaps: { nl: "Spatlappen", en: "Mud flaps", sv: "Stänklappar" },
   up_flaps_d: { nl: "Achter alle vier de wielen", en: "Behind all four wheels", sv: "Bakom alla fyra hjulen" },
   up_caravan: { nl: "Caravan Snigel", en: "Snigel caravan", sv: "Husvagnen Snigel" },
-  up_caravan_d: { nl: "Achter elke auto, op vakantie dwars door Zweden. Trekt traag op, slingert boven de 100 en kiepert om in een te snelle bocht. Niet in een kamer.", en: "Behind any car, on holiday right across Sweden. Slow to pull away, sways above 100 and tips over in a bend taken too fast. Not in a room.", sv: "Bakom vilken bil som helst, på semester tvärs genom Sverige. Trög i starten, vinglar över 100 och välter i en för snabb kurva. Inte i ett rum." },
+  up_caravan_d: { nl: "Achter elke auto een die erbij past, op vakantie dwars door Zweden. Trekt traag op, slingert boven de 100 en kiepert om in een te snelle bocht. Niet in een kamer.", en: "One to match every car, on holiday right across Sweden. Slow to pull away, sways above 100 and tips over in a bend taken too fast. Not in a room.", sv: "En som passar till varje bil, på semester tvärs genom Sverige. Trög i starten, vinglar över 100 och välter i en för snabb kurva. Inte i ett rum." },
   caravanSways: { nl: "⚠️ De caravan slingert: gas los!", en: "⚠️ The caravan is swaying: lift off!", sv: "⚠️ Husvagnen vinglar: släpp gasen!" },
   caravanTips: { nl: "⚠️ De caravan staat op één wiel!", en: "⚠️ The caravan is up on one wheel!", sv: "⚠️ Husvagnen står på ett hjul!" },
   caravanOver: { nl: "💥 De caravan is omgeslagen", en: "💥 The caravan has turned over", sv: "💥 Husvagnen har vält" },

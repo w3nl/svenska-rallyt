@@ -11,13 +11,17 @@
 // something to drive round for the opponents. The next race has it whole again. Everything runs in the fixed step
 // (stepCaravan() from stepCar()) and by no chance at all, so the same driving always ends the same.
 
-// The two there are: an angular one with ribbed sides behind the cars from before CARAVAN_NEW, a smooth white one with
-// blue lines behind the newer. bar: the tow bar from the ball to the body; len, wid, top: the body, floor: its underside;
-// axle: the axle's place along the body (0 the nose … 1 the tail); kg
+// The three there are (caravanKind()): behind the cars from before CARAVAN_NEW an angular one with ribbed sides, or behind
+// those from Trollhättan a small rounded one in two colours, white over a pastel; behind the newer cars of both towns a tall
+// white one with a broad red band and a big window in a nose that leans back. bar: the tow bar from the ball to the body; len, wid, top: the body, floor: its underside;
+// axle: the axle's place along the body (0 the nose … 1 the tail); hc: how high its weight is; kg
 const CARAVANS = {
-  old: { bar: 1.25, len: 4.2, wid: 2.1, top: 2.42, floor: 0.4, axle: 0.56, kg: 800 },
-  new: { bar: 1.35, len: 5.2, wid: 2.3, top: 2.6, floor: 0.4, axle: 0.56, kg: 1250 }
+  old: { bar: 1.25, len: 4.2, wid: 2.1, top: 2.42, floor: 0.4, axle: 0.56, hc: 1.12, kg: 800 },
+  small: { bar: 1.15, len: 3.6, wid: 1.96, top: 2.24, floor: 0.38, axle: 0.55, hc: 1.05, kg: 480 },
+  new: { bar: 1.35, len: 5.4, wid: 2.34, top: 2.72, floor: 0.4, axle: 0.56, hc: 1.12, kg: 1250 }
 };
+const CARAVAN_TINTS = [0x8fc4b7, 0xe6c56a, 0x8db4d6, 0xe09a83]; // mint, straw yellow, sky blue and coral: the small one's lower half, by the car
+function caravanKind(c) { return (c.year || 2000) >= CARAVAN_NEW ? "new" : !c.own && typeof townOf === "function" && townOf(c.name) === "trollhattan" ? "small" : "old"; }
 const CARAVAN_NEW = 1995, TOW_SHARE = 0.8; // the most it weighs, as a share of the car: a small car gets it nearly empty
 const TOW_TOP = 0.72, TOW_BRAKE = 0.6, TOW_GRIP = 0.95; // what is left of the car's top speed, brakes and grip
 const TOW_LONG = 9; // metres of road it needs behind the car on the grid
@@ -37,13 +41,13 @@ const towing = () => !!(rig && !rig.off);
 // tune() of the upgrade: a car's copy of its entry in CARS, with the caravan's weight and wind to pull along. What it
 // was without (tow.free) comes back when the caravan is lost.
 function hitchUp(c) {
-  const kind = (c.year || 2000) < CARAVAN_NEW ? "old" : "new", kg = c.kg || 1100, m = Math.min(CARAVANS[kind].kg, kg * TOW_SHARE);
+  const kind = caravanKind(c), kg = c.kg || 1100, m = Math.min(CARAVANS[kind].kg, kg * TOW_SHARE);
   const free = { kmh: c.kmh, t100: c.t100, brake: c.brake, grip: c.grip };
   // the same engine moves both (a), and settles at a lower speed; over 100 km/h, because carEngine() goes by 0-100
   const a = carEngine(c).a * kg / (kg + m), top = Math.max(Math.min(104, c.kmh), c.kmh * TOW_TOP);
   c.kmh = top; c.t100 = -Math.log(1 - 100 / top) * (top / 3.6) / a;
   c.brake = (c.brake || 1) * TOW_BRAKE; c.grip *= TOW_GRIP;
-  c.tow = { kind, m, free };
+  c.tow = { kind, m, free, tint: [...c.name].reduce((n, x) => n + x.charCodeAt(0), 0) % CARAVAN_TINTS.length };
 }
 // Any car gets its caravan up the steepest road, if only just: in first gear it pulls at least this much
 function towPull(a, slope, v, surf) { return towing() && surf < 2 && Math.abs(v) < 10 ? Math.max(a, 9.8 * Math.max(0, slope) + 1) : a; }
@@ -55,10 +59,10 @@ function swaySpeed(c = C) { return SWAY_V * Math.max(0.9, Math.min(1.15, Math.sq
 function freshCaravan() {
   dropWreck();
   if (C.was) C = C.was; // the car as it was with it
-  const want = C.tow && !netOn() ? C.tow.kind + SETTINGS.quality : "";
+  const want = C.tow && !netOn() ? C.tow.kind + C.tow.tint + SETTINGS.quality : "";
   if (rig && rig.key !== want) { scene.remove(rig.root); disposeTree(rig.root); rig = null; }
   if (!want) return;
-  if (!rig) { rig = Object.assign(buildCaravan(C.tow.kind), { key: want }); scene.add(rig.root); }
+  if (!rig) { rig = Object.assign(buildCaravan(C.tow.kind, C.tow.tint), { key: want }); scene.add(rig.root); }
   Object.assign(rig, { m: C.tow.m, off: false, hurt: 0, sway: 0, told: -1e9 });
   platesOn(rig); if (worldOk) straightCaravan(); // (else place() does, once there is a road)
 }
@@ -289,76 +293,112 @@ function caravanBox() { const r = rig; return { visible: r.root.visible, positio
 // drawn from the ball: +z forward, the axle at −L, y 0 the ground. r.root > r.tip (turns over) > the shapes
 const CARAVAN_NAME = "Snigel"; // a name of our own, as every car has: a snail
 function platesOn(r) { r.plateM.map = plateTex(C.plate || regNo(C.name)); }
-function buildCaravan(kind) {
-  const V = CARAVANS[kind], neu = kind === "new", L = V.bar + V.len * V.axle, zf = -V.bar, zr = zf - V.len, hw = V.wid / 2, y0 = V.floor, y1 = V.top, R = 0.33;
+// a shape cut through at height y: what lies below it and what lies above
+function cutLevel(g, y) {
+  const P = g.attributes.position, N = g.attributes.normal, out = [[[], []], [[], []]];
+  for (let i = 0; i < P.count; i += 3) {
+    const v = [0, 1, 2].map((k) => [P.getX(i + k), P.getY(i + k), P.getZ(i + k), N.getX(i + k), N.getY(i + k), N.getZ(i + k)]);
+    for (const up of [0, 1]) {
+      const inside = (q) => (up ? q[1] >= y : q[1] < y), poly = [];
+      v.forEach((q, k) => {
+        const n = v[(k + 1) % 3]; if (inside(q)) poly.push(q);
+        if (inside(q) !== inside(n)) { const f = (y - q[1]) / (n[1] - q[1]); poly.push(q.map((c, j) => c + (n[j] - c) * f)); }
+      });
+      for (let k = 2; k < poly.length; k++) for (const q of [poly[0], poly[k - 1], poly[k]]) { out[up][0].push(q[0], q[1], q[2]); out[up][1].push(q[3], q[4], q[5]); }
+    }
+  }
+  return out.map(([p, n]) => { const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); o.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); return o; });
+}
+function buildCaravan(kind, tint = 0) {
+  const V = CARAVANS[kind], pick = (old, small, neu) => ({ old, small, new: neu })[kind], old = kind === "old", L = V.bar + V.len * V.axle, zf = -V.bar, zr = zf - V.len, hw = V.wid / 2, y0 = V.floor, y1 = V.top, R = pick(0.33, 0.3, 0.34);
   const root = new THREE.Group(), tip = new THREE.Group(), core = new THREE.Object3D(); root.add(tip); root.name = "caravan"; tip.add(core); core.position.set(0, 0, (zf + zr) / 2);
-  const paint = [], glass = [], tail = [], white = neu ? 0xf3f3ef : 0xe9e4d6, grey = neu ? 0xa9adb1 : 0xa79c8d, line = neu ? 0x27408f : 0x8d8173, dark = 0x26282b;
+  const paint = [], glass = [], tail = [], white = pick(0xe9e4d6, 0xf1ece0, 0xf4f4f1), grey = pick(0xa79c8d, 0xc9ccce, 0xa9adb1), low = CARAVAN_TINTS[tint], red = 0xa5202b, dark = 0x26282b;
   const box = (w, h, l, x, y, z, col, list = paint, rx = 0, r0 = 0.012) => { const g = roundBox(w, h, l, r0); if (rx) g.rotateX(rx); g.translate(x, y, z); list.push(list === paint ? [g, col] : g); };
-  // the side as an outline [z, y], drawn across its width: the new one with a belly under its sloping window and round
-  // edges, the old one with a straight nose that folds back twice
-  const O = neu ? [[zf - 0.16, y0], [zf - 0.02, y0 + 0.22], [zf, y0 + 0.55], [zf - 0.09, y0 + 0.88], [zf - 0.5, y1 - 0.42], [zf - 0.72, y1 - 0.14], [zf - 1.1, y1], [zr + 0.42, y1], [zr + 0.12, y1 - 0.12], [zr, y1 - 0.42], [zr + 0.02, y0 + 0.3], [zr + 0.1, y0]]
-    : [[zf, y0], [zf - 0.01, y0 + 0.75], [zf - 0.24, y1 - 0.5], [zf - 0.42, y1 - 0.32], [zf - 0.86, y1 - 0.03], [zf - 1.0, y1], [zr + 0.3, y1], [zr + 0.08, y1 - 0.08], [zr, y1 - 0.3], [zr, y0]];
-  const shape = new THREE.Shape(O.map(([z, y]) => new THREE.Vector2(z, y))), bev = 0.05;
-  let shell = new THREE.ExtrudeGeometry(shape, { depth: V.wid - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 3 });
+  // the side as an outline [z, y], drawn across its width: the new one with a belly under a tall nose that leans back, the
+  // old one with a straight nose that folds back twice, the small one round at both ends
+  const egg = [[0.3, y0], [0.07, y0 + 0.2], [0, y0 + 0.56], [0.05, y0 + 0.88], [0.27, y1 - 0.42], [0.52, y1 - 0.19], [0.9, y1 - 0.05], [1.4, y1]];
+  const O = pick([[zf, y0], [zf - 0.01, y0 + 0.75], [zf - 0.24, y1 - 0.5], [zf - 0.42, y1 - 0.32], [zf - 0.86, y1 - 0.03], [zf - 1.0, y1], [zr + 0.3, y1], [zr + 0.08, y1 - 0.08], [zr, y1 - 0.3], [zr, y0]],
+    [...egg.map(([z, y]) => [zf - z, y]), ...egg.map(([z, y]) => [zr + z, y]).reverse()],
+    [[zf - 0.2, y0], [zf - 0.03, y0 + 0.2], [zf, y0 + 0.46], [zf - 0.06, y0 + 0.66], [zf - 0.74, y1 - 0.3], [zf - 0.9, y1 - 0.12], [zf - 1.2, y1], [zr + 0.34, y1], [zr + 0.1, y1 - 0.1], [zr, y1 - 0.36], [zr + 0.02, y0 + 0.3], [zr + 0.1, y0]]);
+  const outline = kind === "small" ? new THREE.SplineCurve(O.map(([z, y]) => new THREE.Vector2(z, y))).getPoints(64) : O.map(([z, y]) => new THREE.Vector2(z, y));
+  // where its nose (k 1) or its tail (k −1) is at height y
+  const endZ = (y, k) => { let far = 0; outline.forEach((p, i) => { const q = outline[(i + 1) % outline.length]; if ((p.y - y) * (q.y - y) > 0 || p.y === q.y) return; const z = p.x + (q.x - p.x) * (y - p.y) / (q.y - p.y), out = k * (z - (zf + zr) / 2); if (out > far) far = out; }); return (zf + zr) / 2 + k * far; };
+  const bev = pick(0.05, 0.17, 0.06), shape = new THREE.Shape(outline);
+  let shell = new THREE.ExtrudeGeometry(shape, { depth: V.wid - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: pick(3, 6, 3) });
   shell.rotateY(-Math.PI / 2); shell.translate(hw - bev, 0, 0); shell = creaseNormals(shell.index ? shell.toNonIndexed() : shell, 42);
-  paint.push([shell, white]);
-  // a flat thing on the slope between two points of the nose, `w` wide
-  const slope = (i, j, w, k, col, list, out, th = 0.03) => { const [za, ya] = O[i], [zb, yb] = O[j], l = Math.hypot(zb - za, yb - ya), a = Math.atan2(za - zb, yb - ya); box(w, l * k, th, 0, (ya + yb) / 2 + Math.sin(a) * out, (za + zb) / 2 + Math.cos(a) * out, col, list, -a, 0.014); };
-  const [wa, wb] = neu ? [3, 4] : [1, 2]; // the front window: a rubber, the glass and the curtains behind it
-  slope(wa, wb, V.wid * 0.76, 0.96, dark, paint, 0.004); slope(wa, wb, V.wid * 0.7, 0.84, 0, glass, 0.01);
+  if (old) paint.push([shell, white]);
+  else if (kind === "small") { const [a, b] = cutLevel(shell, 1.13); paint.push([a, low], [b, white]); }
+  else { const [a, b] = cutLevel(shell, 1.24), [c, d] = cutLevel(b, 1.98); paint.push([a, white], [c, red], [d, white]); }
+  // a flat thing on the slope between two points of the nose (k 1) or of a round tail (k −1), `w` wide
+  const slope = (i, j, w, f, col, list, out, th = 0.03, k = 1) => { const [za, ya] = O[i], [zb, yb] = O[j], l = Math.hypot(zb - za, yb - ya), a = Math.atan2(za - zb, yb - ya), z = (za + zb) / 2 + Math.cos(a) * out; box(w, l * f, th, 0, (ya + yb) / 2 + Math.sin(a) * out, k > 0 ? z : zf + zr - z, col, list, -a * k, 0.014); };
+  const [wa, wb] = pick([1, 2], [3, 4], [3, 4]), fat = pick(0, 0.012, 0); // the front window: a rubber, the glass and the curtains behind it
+  for (const k of kind === "small" ? [1, -1] : [1]) { slope(wa, wb, V.wid * pick(0.76, 0.62, 0.82), pick(0.96, 1.05, 0.97), dark, paint, 0.004 + fat, 0.03, k); slope(wa, wb, V.wid * pick(0.7, 0.57, 0.78), pick(0.84, 0.88, 0.92), 0, glass, 0.01 + fat, 0.03, k); }
   for (const k of [1, -1]) {
-    const x = k * hw, e = (d) => x + k * d, strip = (y, h, col, a = zf - (neu ? 0.1 : 0.03), b0 = zr + 0.04) => box(0.012, h, a - b0, e(0.001), y, (a + b0) / 2, col);
-    if (neu) { strip(1.0, 0.055, line); strip(0.905, 0.055, line); strip(0.79, 0.15, 0xc3c6c9); strip(1.92, 0.012, 0x8a8f96, zf - 0.5); strip(1.98, 0.012, 0x8a8f96, zf - 0.55); }
+    const x = k * hw, e = (d) => x + k * d, strip = (y, h, col, a = endZ(y, 1) - bev - 0.02, b0 = endZ(y, -1) + bev + 0.02) => box(0.012, h, a - b0, e(0.001), y, (a + b0) / 2, col);
+    if (kind === "new") { strip(1.12, 0.05, red); strip(1.02, 0.02, 0x3c3f45); strip(0.62, 0.2, 0xd5d8da); strip(2.03, 0.02, 0x3c3f45, zf - 0.72); }
+    else if (kind === "small") { strip(1.13, 0.045, 0xdfe2e3); strip(0.6, 0.02, 0xdfe2e3); }
     else { strip(1.22, 0.16, grey); strip(1.09, 0.03, grey); strip(0.6, 0.05, grey); strip(0.52, 0.02, grey); strip(1.95, 0.02, 0x77736b, zf - 0.3); for (let y = 0.5; y < 1.95; y += 0.075) strip(y, 0.006, 0xd3cdbd, zf - 0.04 - Math.max(0, y - 1.15) * 0.3); }
     // windows: two on the left; on the right one, and the door
-    const win = (a, w, y, h) => { box(0.03, h, w, e(0), y, a, dark); box(0.03, h - 0.09, w - 0.09, e(0.006), y, a, 0, glass); for (const c of [-1, 1]) box(0.008, h - 0.13, w * 0.26, e(0.0225), y, a + c * w * 0.3, neu ? 0x8d8e93 : 0x8a8378); };
-    const wy = neu ? 1.58 : 1.6, wh = neu ? 0.56 : 0.5; win(zf - V.len * 0.24, neu ? 0.86 : 0.8, wy, wh);
-    if (k > 0) { win(zf - V.len * (neu ? 0.76 : 0.52), neu ? 1.2 : 0.72, wy, wh); if (neu) { box(0.014, 0.28, 0.72, e(0.004), 0.78, zf - 0.95, 0xe2e3e2); box(0.014, 0.36, 0.3, e(0.004), 0.8, zf - 1.62, 0xe2e3e2); } else for (const [z, y] of [[1.95, 1.42], [1.95, 0.85]]) box(0.02, 0.13, 0.34, e(0.004), y, zf - z, dark); }
-    else { const z = zf - V.len * 0.72, dh = y1 - y0 - 0.42; box(0.012, dh + 0.03, 0.68, e(0), y0 + 0.08 + dh / 2, z, grey); box(0.02, dh, 0.64, e(0.002), y0 + 0.08 + dh / 2, z, white); box(0.02, 0.5, 0.4, e(0.006), wy + 0.04, z, 0, glass); box(0.03, 0.04, 0.12, e(0.012), 1.15, z + 0.24, dark); box(0.3, 0.05, 0.5, e(-0.1), y0 - 0.03, z, dark); }
+    const pane = (w, h, d, col, list, y, z, out) => { const q = Math.min(w, h) * pick(0.06, 0.3, 0.14), sh = new THREE.Shape(), a = w / 2, b = h / 2; sh.moveTo(-a + q, -b); sh.lineTo(a - q, -b); sh.quadraticCurveTo(a, -b, a, -b + q); sh.lineTo(a, b - q); sh.quadraticCurveTo(a, b, a - q, b); sh.lineTo(-a + q, b); sh.quadraticCurveTo(-a, b, -a, b - q); sh.lineTo(-a, -b + q); sh.quadraticCurveTo(-a, -b, -a + q, -b); const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 5 }); g.rotateY(k * Math.PI / 2); g.translate(e(out), y, z); list.push(list === paint ? [g, col] : g); };
+    const win = (a, w, y, h) => { if (old) { box(0.03, h, w, e(0), y, a, dark); box(0.03, h - 0.09, w - 0.09, e(0.006), y, a, 0, glass); } else { pane(w, h, 0.014, kind === "small" ? 0xdfe2e3 : dark, paint, y, a, 0); pane(w - 0.07, h - 0.07, 0.006, 0, glass, y, a, 0.013); } for (const c of [-1, 1]) box(0.008, h - pick(0.13, 0.17, 0.13), w * pick(0.26, 0.18, 0.22), e(pick(0.0225, 0.018, 0.018)), y, a + c * w * pick(0.3, 0.27, 0.32), pick(0x8a8378, 0xcf6f5c, 0x77787d)); };
+    const wy = pick(1.6, 1.53, 1.61), wh = pick(0.5, 0.46, 0.56); win(zf - V.len * pick(0.24, 0.31, 0.3), pick(0.8, 0.72, 0.95), wy, wh);
+    if (k > 0) { win(zf - V.len * pick(0.52, 0.66, 0.74), pick(0.72, 0.72, 1.3), wy, wh); if (kind === "new") { box(0.014, 0.28, 0.72, e(0.004), 0.72, zf - 0.95, 0xe2e3e2); box(0.014, 0.34, 0.3, e(0.004), 0.74, zf - 1.62, 0xe2e3e2); } else if (old) for (const [z, y] of [[1.95, 1.42], [1.95, 0.85]]) box(0.02, 0.13, 0.34, e(0.004), y, zf - z, dark); }
+    else {
+      const z = zf - V.len * pick(0.72, 0.68, 0.7), dh = y1 - y0 - pick(0.42, 0.44, 0.42), base = y0 + pick(0.08, 0.2, 0.08); box(0.012, dh + 0.03, 0.68, e(0), base + dh / 2, z, grey);
+      if (old) box(0.02, dh, 0.64, e(0.002), base + dh / 2, z, white);
+      else { const [m0, m1, cb, cm] = kind === "small" ? [1.13, 1.13, low, low] : [1.24, 1.98, white, red], part = (a, b, col) => { if (b > a) box(0.02, b - a, 0.64, e(0.002), (a + b) / 2, z, col, paint, 0, 0.004); }; part(base, m0, cb); part(m0, m1, cm); part(m1, base + dh, white); }
+      if (old) box(0.02, 0.5, 0.4, e(0.006), wy + 0.04, z, 0, glass); else pane(0.38, kind === "small" ? 0.36 : 0.48, 0.016, 0, glass, wy + 0.02, z, 0);
+      box(0.03, 0.04, 0.12, e(0.012), 1.07, z + 0.24, dark); box(0.3, 0.05, 0.5, e(-0.1), y0 - 0.03, z, dark);
+    }
     // the wheel arch: a dark hole with a rim over it; orange lamps low on the side
-    const arch = new THREE.TorusGeometry(R + 0.09, 0.04, 8, 22, Math.PI); arch.rotateY(Math.PI / 2); arch.translate(e(-0.005), R + 0.06, -L); paint.push([arch, neu ? white : grey]);
+    const arch = new THREE.TorusGeometry(R + 0.09, 0.04, 8, 22, Math.PI); arch.rotateY(Math.PI / 2); arch.translate(e(-0.005), R + 0.06, -L); paint.push([arch, pick(grey, low, white)]);
     const disc = new THREE.CircleGeometry(R + 0.08, 24, 0, Math.PI); disc.rotateY(k * Math.PI / 2); disc.translate(e(0.003), R + 0.06, -L); paint.push([disc, 0x101112]);
-    for (const z of [zf - 0.45, -L + 0.75, zr + 0.35]) box(0.02, 0.035, 0.09, e(0.004), y0 + 0.07, z, 0xf08a1c);
-    box(0.06, 0.05, 0.03, k * (hw - 0.14), y1 - (neu ? 0.42 : 0.42), neu ? zf - 0.48 : zf - 0.32, 0xf4f1e2); // the white lamps at the front
-    // the tail: a block of lamps in each corner over a red triangle
-    box(neu ? 0.13 : 0.3, neu ? 0.42 : 0.13, 0.05, k * (hw - (neu ? 0.13 : 0.24)), neu ? 0.86 : 0.88, zr - 0.012, dark); box(neu ? 0.09 : 0.13, neu ? 0.2 : 0.09, 0.05, k * (hw - (neu ? 0.13 : 0.18)), neu ? 0.94 : 0.88, zr - 0.02, 0, tail); box(neu ? 0.09 : 0.09, neu ? 0.1 : 0.09, 0.05, k * (hw - (neu ? 0.13 : 0.31)), neu ? 0.76 : 0.88, zr - 0.02, 0xf08a1c);
-    const tri = new THREE.CylinderGeometry(0.09, 0.09, 0.015, 3); tri.rotateX(Math.PI / 2); tri.rotateZ(Math.PI); tri.translate(k * (hw - 0.2), 0.58, zr - 0.006); paint.push([tri, 0xc41a1a]);
-    const leg = [k * (hw - 0.3), y0 - 0.03]; box(0.06, 0.06, 0.5, leg[0], leg[1], zf - 0.4, 0x8b8f93); box(0.06, 0.06, 0.5, leg[0], leg[1], zr + 0.4, 0x8b8f93); // the corner legs, folded up
+    for (const z of kind === "small" ? [zf - 0.55, zr + 0.55] : [zf - 0.45, -L + 0.75, zr + 0.35]) box(0.02, 0.035, 0.09, e(0.004), y0 + pick(0.07, 0.24, 0.07), z, 0xf08a1c);
+    { const y = y1 - pick(0.42, 0.34, 0.24), z = endZ(y, 1); box(0.06, 0.05, 0.03, k * (hw - pick(0.14, 0.3, 0.16)), y, z + 0.004, 0xf4f1e2); } // the white lamps at the front
+    // the tail: a block of lamps in each corner (round ones on the small one) over a red triangle
+    if (kind === "small") for (const [y, col] of [[0.98, 0], [0.83, 0xf08a1c]]) { const g = new THREE.CylinderGeometry(0.062, 0.07, 0.06, 18); g.rotateX(Math.PI / 2); g.translate(k * (hw - 0.3), y, endZ(y, -1) - 0.008); if (col) paint.push([g, col]); else tail.push(g); }
+    else {
+      const neu = !old; box(neu ? 0.13 : 0.3, neu ? 0.42 : 0.13, 0.05, k * (hw - (neu ? 0.13 : 0.24)), neu ? 0.86 : 0.88, zr - 0.012, dark); box(neu ? 0.09 : 0.13, neu ? 0.2 : 0.09, 0.05, k * (hw - (neu ? 0.13 : 0.18)), neu ? 0.94 : 0.88, zr - 0.02, 0, tail); box(0.09, neu ? 0.1 : 0.09, 0.05, k * (hw - (neu ? 0.13 : 0.31)), neu ? 0.76 : 0.88, zr - 0.02, 0xf08a1c);
+    }
+    const tri = new THREE.CylinderGeometry(0.09, 0.09, 0.015, 3); tri.rotateX(Math.PI / 2); tri.rotateZ(Math.PI); tri.translate(k * (hw - pick(0.2, 0.34, 0.2)), pick(0.58, 0.66, 0.58), endZ(pick(0.58, 0.72, 0.58), -1) - 0.008); paint.push([tri, 0xc41a1a]);
+    const leg = [k * (hw - 0.3), y0 - 0.03]; box(0.06, 0.06, 0.5, leg[0], leg[1], zf - pick(0.4, 0.65, 0.5), 0x8b8f93); box(0.06, 0.06, 0.5, leg[0], leg[1], zr + pick(0.4, 0.65, 0.4), 0x8b8f93); // the corner legs, folded up
     // the tow bar: an A from the ball to under the floor
     const bar = roundBox(0.07, 0.11, Math.hypot(0.62, V.bar + 0.5), 0.015); bar.rotateY(-k * Math.atan2(0.62, V.bar + 0.5)); bar.translate(k * 0.31, BALL_Y - 0.03, -(V.bar + 0.5) / 2 - 0.05); paint.push([bar, 0x7e8488]);
   }
-  box(V.wid * 0.62, neu ? 0.56 : 0.6, 0.03, 0, neu ? 1.62 : 1.6, zr - 0.004, dark); box(V.wid * 0.57, neu ? 0.47 : 0.51, 0.03, 0, neu ? 1.62 : 1.6, zr - 0.01, 0, glass); // the rear window
+  if (kind !== "small") { box(V.wid * 0.62, old ? 0.6 : 0.58, 0.03, 0, old ? 1.6 : 1.61, zr - 0.004, dark); box(V.wid * 0.57, old ? 0.51 : 0.5, 0.03, 0, old ? 1.6 : 1.61, zr - 0.01, 0, glass); } // the rear window
   box(V.wid - 0.3, 0.08, V.len - 0.5, 0, y0 - 0.02, (zf + zr) / 2, dark); box(V.wid - 0.2, 0.07, 0.07, 0, R, -L, 0x55595d); // floor and axle
   box(0.13, 0.13, 0.34, 0, BALL_Y + 0.02, -0.12, dark); box(0.05, 0.16, 0.05, 0, BALL_Y + 0.13, -0.3, dark); // the coupling with its handbrake
   box(0.05, 0.62, 0.05, 0.13, BALL_Y + 0.12, -0.45, 0x9da2a6); { const g = new THREE.CylinderGeometry(0.1, 0.1, 0.05, 14); g.rotateZ(Math.PI / 2); g.translate(0.13, 0.2, -0.45); paint.push([g, dark]); } // the jockey wheel, wound up
-  box(0.62, 0.09, 0.62, 0, y1 + 0.03, zf - (neu ? 1.75 : 1.5), 0xd9dcdd); box(0.4, 0.07, 0.4, 0.3, y1 + 0.03, zr + 0.9, 0xd9dcdd); // the hatches in the roof
-  if (neu) box(0.06, 0.07, V.len - 1.9, hw - 0.12, y1 + 0.02, (zf + zr) / 2 - 0.2, 0xb9bdc0); // the awning's rail
-  bicycle(paint, neu ? 0x2f4f46 : 0xe8e8e4, zf + (neu ? 0.32 : 0.26), 0.52);
+  box(0.62, 0.09, 0.62, 0, y1 + 0.03, zf - pick(1.5, 1.6, 1.9), 0xd9dcdd); if (kind !== "small") box(0.4, 0.07, 0.4, 0.3, y1 + 0.03, zr + 0.9, 0xd9dcdd); // the hatches in the roof
+  if (kind === "new") box(0.06, 0.07, V.len - 1.9, hw - 0.12, y1 + 0.02, (zf + zr) / 2 - 0.2, 0xb9bdc0); // the awning's rail
+  bicycle(paint, pick(0xe8e8e4, 0xb8322a, 0x2f4f46), zf + pick(0.26, 0.22, 0.32), 0.52);
 
   const add = (g, m, o = tip) => { const e = new THREE.Mesh(g, m); e.castShadow = true; o.add(e); return e; };
   add(mergeGeo(paint), mat(0xffffff, { vertexColors: true, roughness: 0.42, shine: true }));
   add(mergeGeo(glass), mat(0x2b3036, { roughness: 0.1, shine: true })).castShadow = false;
   const tailM = mat(0x9c1414, { roughness: 0.3, emissive: 0xff2412, emissiveIntensity: 0.1 }); add(mergeGeo(tail), tailM).castShadow = false;
   const flat = (w, h, x, y, z, m, turn, lean = 0) => { const e = add(new THREE.PlaneGeometry(w, h), m); e.castShadow = false; e.position.set(x, y, z); e.rotation.set(lean, turn, 0, "YXZ"); };
-  const plateM = mat(0xffffff, { map: plateTex(regNo(C.name)), roughness: 0.5 }), nameM = mat(0xffffff, { map: caravanName(neu), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
-  flat(0.52, 0.13, 0, neu ? 0.66 : 0.7, zr - 0.012, plateM, Math.PI);
-  flat(0.8, 0.2, neu ? 0 : -0.45, neu ? 2.13 : 2.08, zr - 0.012, nameM, Math.PI);
-  { const [za, ya] = O[neu ? 4 : 3], [zb, yb] = O[neu ? 5 : 4], a = Math.atan2(za - zb, yb - ya); flat(0.8, 0.2, 0, (ya + yb) / 2 + Math.sin(a) * 0.012, (za + zb) / 2 + Math.cos(a) * 0.012, nameM, 0, -a); }
+  const plateM = mat(0xffffff, { map: plateTex(regNo(C.name)), roughness: 0.5 }), nameM = mat(0xffffff, { map: caravanName(kind), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
+  { const y = pick(0.7, 0.9, 0.66); flat(0.52, 0.13, 0, y, endZ(y, -1) - 0.012, plateM, Math.PI); }
+  if (kind !== "small") flat(0.8, 0.2, old ? -0.45 : 0, old ? 2.08 : 2.15, zr - 0.012, nameM, Math.PI);
+  if (kind === "small") for (const k of [1, -1]) flat(0.66, 0.165, k * (hw + 0.006), 0.86, zf - 0.95, nameM, k * Math.PI / 2);
+  else { const [za, ya] = O[old ? 3 : 2], [zb, yb] = O[old ? 4 : 3], a = Math.atan2(za - zb, yb - ya); flat(0.8, 0.2, 0, (ya + yb) / 2 + Math.sin(a) * 0.012, (za + zb) / 2 + Math.cos(a) * 0.012, nameM, 0, -a); }
   const wheels = [1, -1].map((k) => {
     const w = new THREE.Group(); w.position.set(k * (hw - 0.07), R, -L); w.rotation.y = k > 0 ? 0 : Math.PI; tip.add(w);
     const spin = new THREE.Group(); w.add(spin); add(tyreGeo(R, 0.19), mat(0x17181a, { roughness: 0.9 }), spin); add(rimGeo(R, 0.19, false, 0xc9cdd0, 0x2a2c2f), mat(0xffffff, { vertexColors: true, roughness: 0.4, shine: true }), spin).castShadow = false;
     spin.userData.k = k; return spin; // (the right one is turned round, so it rolls the other way)
   });
   // d: its weight's place behind the ball, a little before the axle; K: how unwillingly it turns (m²); hc: how high its weight is
-  return { V, kind, root, tip, core, L, d: L * 0.94, K: (V.len * V.len + V.wid * V.wid) / 12, hw: hw - 0.08, hc: 1.12, R, wheels, tailM, plateM };
+  return { V, kind, root, tip, core, L, d: L * 0.94, K: (V.len * V.len + V.wid * V.wid) / 12, hw: hw - 0.08, hc: V.hc, R, wheels, tailM, plateM };
 }
 const caravanNames = {};
-function caravanName(neu) {
-  if (caravanNames[neu]) return caravanNames[neu];
+function caravanName(kind) {
+  const neu = kind !== "old";
+  if (caravanNames[kind]) return caravanNames[kind];
   const c = document.createElement("canvas"); c.width = 256; c.height = 64; const x = c.getContext("2d");
-  x.fillStyle = x.strokeStyle = neu ? "#33457c" : "#3d3a35"; x.textAlign = "center"; x.font = (neu ? "italic 600 44px Georgia, serif" : "800 38px Rubik, Arial, sans-serif"); x.fillText(neu ? CARAVAN_NAME : CARAVAN_NAME.toUpperCase(), 128, 42);
+  x.fillStyle = x.strokeStyle = kind === "new" ? "#8e1c26" : neu ? "#4a4038" : "#3d3a35"; x.textAlign = "center"; x.font = (neu ? "italic 600 44px Georgia, serif" : "800 38px Rubik, Arial, sans-serif"); x.fillText(neu ? CARAVAN_NAME : CARAVAN_NAME.toUpperCase(), 128, 42);
   x.lineWidth = 3; x.beginPath(); if (neu) { x.moveTo(72, 50); x.quadraticCurveTo(128, 64, 184, 50); } else for (const y of [22, 31, 40]) { x.moveTo(8, y); x.lineTo(32, y); x.moveTo(224, y); x.lineTo(248, y); } x.stroke();
-  const q = new THREE.CanvasTexture(c); q.anisotropy = 4; return (caravanNames[neu] = q);
+  const q = new THREE.CanvasTexture(c); q.anisotropy = 4; return (caravanNames[kind] = q);
 }
 // a bicycle across the tow bar, at z, its wheels at height y: always along on a holiday
 function bicycle(list, col, z, y) {

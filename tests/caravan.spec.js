@@ -27,6 +27,17 @@ async function open(page, { cars = ["Säl"], level = "smaland", points = 9999, b
 }
 test.afterEach(({ page }) => noErrors(page));
 
+test("the caravan goes with the car: a tall one behind the newer cars, a small round one behind Trollhättan's classics, an angular one behind Göteborg's", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const size = (kind) => { const v = buildCaravan(kind, 1), b = new THREE.Box3().setFromObject(v.root), s = b.getSize(new THREE.Vector3()); return { low: b.min.y, high: b.max.y, wide: s.x, ball: b.max.z }; };
+    return { kinds: Object.fromEntries(CARS.map((c) => [c.name, caravanKind(c)])), own: caravanKind({ name: "Mård", year: 1970, own: true }), size: Object.fromEntries(Object.keys(CARAVANS).map((k) => [k, size(k)])), top: Object.fromEntries(Object.keys(CARAVANS).map((k) => [k, CARAVANS[k].top])) };
+  });
+  expect(r.kinds).toMatchObject({ Säl: "new", Falk: "new", Groda: "small", Lodjur: "small", Varg: "small", Uggla: "old", Älg: "old", Hare: "old" }); expect(r.own).toBe("old");
+  for (const k in r.size) { const s = r.size[k]; expect(s.low, k).toBeGreaterThan(-0.02); expect(s.high, k).toBeLessThan(r.top[k] + 0.15); expect(s.wide, k).toBeLessThan(2.5); expect(s.ball, k).toBeLessThan(0.3); }
+  expect(r.size.small.high).toBeLessThan(r.size.old.high); expect(r.size.new.high).toBeGreaterThan(r.size.old.high);
+});
+
 test("bought in the garage it hangs behind the car, on a tow bar, and you can leave it at home", async ({ page }) => {
   await open(page, { bought: false, points: 8000 });
   const r = await page.evaluate(() => {
@@ -49,12 +60,12 @@ test("every car can pull one: old cars the old one, new cars the new one, all of
   await open(page);
   const r = await page.evaluate(() => CARS.map((c) => { const k = Object.assign({}, c); hitchUp(k); return { name: c.name, year: c.year, kind: k.tow.kind, kmh: k.kmh, was: c.kmh, t100: k.t100, t0: c.t100 }; }));
   for (const c of r) {
-    expect(c.kind, c.name).toBe(c.year < 1995 ? "old" : "new"); expect(c.kmh, c.name).toBeLessThanOrEqual(c.was); expect(c.t100, c.name).toBeGreaterThan(c.t0 * 1.2); expect(Number.isFinite(c.t100), c.name).toBe(true);
+    if (c.year < 1995) expect(["old", "small"], c.name).toContain(c.kind); else expect(c.kind, c.name).toBe("new"); expect(c.kmh, c.name).toBeLessThanOrEqual(c.was); expect(c.t100, c.name).toBeGreaterThan(c.t0 * 1.2); expect(Number.isFinite(c.t100), c.name).toBe(true);
   }
 });
 
-test("it pulls away slower, and keeps quietly in line at 85", async ({ page }) => {
-  await open(page);
+for (const car of ["Säl", "Varg"]) test(`it pulls away slower, and keeps quietly in line at 85 (${car})`, async ({ page }) => {
+  await open(page, { cars: [car] });
   const r = await page.evaluate(() => {
     const pull = () => { place(30); let n = 0; run(1200, () => { drive(200); if (st.vf < 80 / 3.6) n++; }); return n / 60; };
     go(); const tow = pull(); at(85); let most = 0; run(600, () => { drive(85); most = Math.max(most, fold()); }); const still = towing();
@@ -63,8 +74,8 @@ test("it pulls away slower, and keeps quietly in line at 85", async ({ page }) =
   expect(r.tow).toBeGreaterThan(r.alone * 1.4); expect(r.still).toBe(true); expect(r.most).toBeLessThan(0.3);
 });
 
-test("too fast it sways more and more and turns over; lifting off in time saves it", async ({ page }) => {
-  await open(page);
+for (const car of ["Säl", "Varg"]) test(`too fast it sways more and more and turns over; lifting off in time saves it (${car})`, async ({ page }) => {
+  await open(page, { cars: [car] });
   const r = await page.evaluate(() => {
     go(); at(132); let told = ""; const say = () => { const x = document.getElementById("toast"); if (!x.hidden) told += x.textContent; };
     let n = 0; run(900, () => { drive(135); if (!rig.off) n++; say(); }); const over = { off: rig.off, goal: rig.goal, sec: n / 60, light: C.kmh === C.was.tow.free.kmh, told };
@@ -75,8 +86,8 @@ test("too fast it sways more and more and turns over; lifting off in time saves 
   expect(r.back).toBe(true); expect(r.saved).toBe(true); expect(r.line).toBeLessThan(0.3);
 });
 
-test("a sharp bend: calmly it stays on its wheels, too fast it goes over", async ({ page }) => {
-  await open(page);
+for (const car of ["Säl", "Varg"]) test(`a sharp bend: calmly it stays on its wheels, too fast it goes over (${car})`, async ({ page }) => {
+  await open(page, { cars: [car] });
   const r = await page.evaluate(() => {
     const R = filmRoad(); let k = 60; for (let i = 60; i < M - 60; i++) if (Math.abs(R.kap[i]) > Math.abs(R.kap[k]) && !bridgeK[i]) k = i; // the tightest bend
     const bend = (kmh) => { go(); at(kmh, k - 25); run(420, () => drive(kmh)); return rig.off; };
