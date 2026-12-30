@@ -4017,6 +4017,12 @@ function makeCar(def, label, extraljus = false) {
     if (P.quarter) { // an estate's window behind the rear doors, in black: beyond a broad pillar in the car's colour, on to the glass of the tailgate
       const q = roundCorners(P.quarter, 0.08), c = q.reduce((a, v) => [a[0] + v[0] / q.length, a[1] + v[1] / q.length], [0, 0]), f = q.map(([z, y]) => [z + Math.sign(z - c[0]) * 0.02, y + (y > c[1] ? 0.016 : -0.016)]);
       lay([out], frames.concat([f]), roofM, 0.004); lay([f], [q], black, 0.008);
+      if (P.tint) { // the pillar behind it is black glass too, up to the tailgate's glass
+        const up = P.tint === 2, zb = up ? Math.min(...f.filter((v) => v[1] > c[1]).map((v) => v[0])) + 0.01 : Math.min(...f.map((v) => v[0])) + 0.14, back = f.filter((v) => v[0] < zb).sort((a, b) => b[1] - a[1]), lo = up ? cab[cab.length - 1][1] + 0.02 : back[back.length - 1][1], hi = up ? profileTop(cab, back[0][0]) - 0.015 : back[0][1]; // 2: from the roof down to the tail lights
+        const zc = (y) => { for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; if (z1 < -1 && (y - y1) * (y - y2) <= 0 && y1 !== y2) return z1 + (z2 - z1) * (y - y1) / (y2 - y1) + 0.012; } return back[0][0]; };
+        const edge = []; for (let k = 0; k <= 8; k++) { const y = lo + (hi - lo) * k / 8; edge.push([zc(y), y]); }
+        lay([back.concat(edge)], [], black, 0.008);
+      }
     } else lay([out], frames, roofM, 0.004);
     lay(frames, panes, lineM, 0.008);
     if (P.visor) lay([[[cab[0][0] - 0.05, cab[0][1] + 0.055], [cab[1][0] + 0.02, cab[1][1] - 0.012], P.win[1], P.win[0]]], [], black, 0.006); // black from the windscreen to the side window
