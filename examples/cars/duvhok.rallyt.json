@@ -28,7 +28,6 @@
   "t100": 6.6,
   "grip": 1.1,
   "steer": 0.92,
-  "roll": 0.95,
-  "extra": ["bootlip", "fin"]
+  "roll": 0.95
  }
 }

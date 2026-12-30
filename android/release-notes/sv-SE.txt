@@ -1,5 +1,6 @@
-• Himlen speglas i lacken. Din bil förblir skarp, med bucklor och allt, även när omgivningen visas i lägre upplösning
-• Finare grus och asfalt, mindre upprepning på vägar och vägkanter, naturligare träd och berg
-• Mjukare skuggor, fylligare himlar och fint vattenstänk från däcken på våta vägar
-• Telefoner använder mindre landskapstexturer för att hålla bilden lätt att rita
-• Köregenskaper, banor och tävlingsregler är oförändrade
+• Verklighetstrogna landskap: finare grus och asfalt, naturligare träd och berg, mjukare skuggor och lack som speglar himlen
+• Flera bilar omritade i verkliga proportioner
+• Din bil förblir skarp, med bucklor och allt, även när omgivningen ritas mindre fint
+• Byte av bil och bana sker direkt, utan hack
+• Grannrallyt: Rune mot Ove, med karta, båda bilarna och berättaren före varje sträcka
+• Kartläsaren har en egen röst, även offline

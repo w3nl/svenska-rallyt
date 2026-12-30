@@ -1,5 +1,6 @@
-• The paint reflects the sky. Your car stays sharp, dents and all, even when the scenery resolution drops
-• Finer gravel and tarmac, less repetition on roads and verges, more natural trees and mountains
-• Softer shadows, richer skies and fine spray from the tyres on wet roads
-• Phones use smaller scenery textures to keep the picture light to draw
-• Handling, routes and race rules are unchanged
+• Lifelike scenery: finer gravel and tarmac, more natural trees and mountains, softer shadows, and paint that reflects the sky
+• Several cars redrawn to the real proportions
+• Your car stays sharp, dents and all, also when the scenery is drawn less finely
+• Switching cars and tracks is instant and smooth
+• The Neighbours' Rally: Rune against Ove, with a map, both cars and the narrator before every stage
+• The co-driver talks with a voice of their own, also offline
