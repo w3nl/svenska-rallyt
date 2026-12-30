@@ -122,7 +122,9 @@ test("a car or track seen before builds no shader again and sends no shared pict
     tour(); tour();
     // the car you had is the car you get back, and the next one is ready before you pick it
     const mine = me; setCar(nextCar(1)); setCar(nextCar(-1)); const same = me === mine;
-    while (CHORES.includes(carsAhead)) { CHORES.splice(CHORES.indexOf(carsAhead), 1); carsAhead(); }
+    // built a piece at a time: the next car takes many small steps, none of them a whole car (aheadStep() in main.js)
+    carsAhead(); let pieces = 0; while (aheadJob && pieces < 500) { aheadStep(0); pieces++; }
+    while (CHORES.includes(carsAhead) || aheadJob) { if (aheadJob) aheadDone(); else { CHORES.splice(CHORES.indexOf(carsAhead), 1); carsAhead(); } }
     const ahead = carsKept.has(carKey(tunedFor(nextCar(1)), extraljus())) && carsKept.has(carKey(tunedFor(nextCar(-1)), extraljus()));
     // and when the page's memory fills up, what is kept goes and nothing more is built ahead
     const had = carsKept.size;
@@ -130,9 +132,10 @@ test("a car or track seen before builds no shader again and sends no shared pict
     keepCar(Object.assign(raceCar(CARS[0]), { kept: "x" })); carsAhead(); const full = carsKept.size;
     freeMemory(); const freed = carsKept.size + SPARES.length;
     delete performance.memory;
-    return { first, links: window.links, ups: window.ups, kept: renderer.info.programs.every((p) => p.usedTimes > 0), same, ahead, had, full, freed, car: CARS[carI].name, level };
+    return { first, links: window.links, ups: window.ups, kept: renderer.info.programs.every((p) => p.usedTimes > 0), same, ahead, had, full, freed, car: CARS[carI].name, level, pieces };
   });
   expect(r.first[0]).toBeGreaterThan(0);
+  expect(r.pieces).toBeGreaterThan(8);
   expect(r).toMatchObject({ links: 0, kept: true, same: true, ahead: true, full: 0, freed: 0, car: "Lodjur", level: "smaland" });
   expect(r.had).toBeGreaterThanOrEqual(2);
   // a round sends some 5 large pictures again (what a track makes anew: its own signs and banners), not some 15
@@ -144,7 +147,7 @@ test("Start does not build the opponents' cars: they are picked and built ahead 
   test.setTimeout(120_000);
   await seed(page, { settings: { rivalCount: 3 } });
   const r = await page.evaluate(() => {
-    const ahead = () => { buildRivalsAhead(); while (CHORES.includes(buildRivalsAhead)) { CHORES.splice(CHORES.indexOf(buildRivalsAhead), 1); buildRivalsAhead(); } };
+    const ahead = () => { buildRivalsAhead(); while (CHORES.includes(buildRivalsAhead) || aheadJob) { if (aheadJob) aheadDone(); else { CHORES.splice(CHORES.indexOf(buildRivalsAhead), 1); buildRivalsAhead(); } } };
     ahead(); const built = rivalNext.foes.map((f) => f.mesh);
     // another car: others that fit it
     setCar(nextCar(1)); ahead(); const other = rivalNext.foes.every((f, k) => f.mesh && f.mesh !== built[k]) && built.every((m) => !m.group.parent);

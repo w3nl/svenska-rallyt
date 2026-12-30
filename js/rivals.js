@@ -100,13 +100,14 @@ function buildRivalsAhead() {
   const n = SETTINGS.rivalCount;
   if (!rivalNext || rivalNext.like !== carI || rivalNext.n !== n || rivalNext.cars !== CARS.length) { dropRivalsAhead(); rivalNext = { like: carI, n, cars: CARS.length, foes: pickRivals(n) }; }
   const f = rivalNext.foes.find((x) => !x.mesh);
-  if (f) { f.mesh = raceCar(f.def, f.name); chore(buildRivalsAhead, true); } // one car per quiet moment
+  if (f && !aheadJob) aheadCar("rival", raceSteps(f.def, f.name), (car) => { if (rivalNext && rivalNext.foes.includes(f)) { f.mesh = car; chore(buildRivalsAhead, true); } else disposeTree(car.group); }); // a piece at a time (aheadStep() in main.js)
 }
 function dropRivalsAhead() {
   if (rivalNext) for (const f of rivalNext.foes) if (f.mesh) disposeTree(f.mesh.group);
   rivalNext = null;
 }
 function placeRivals() {
+  if (typeof aheadDone === "function") aheadDone("rival"); // one half built ahead: the rest now
   clearRivals();
   const n = rivalTotal(), B = netOn() ? NET.bots : null;
   const ahead = !B && !st.cup && rivalNext && rivalNext.like === carI && rivalNext.n === n && rivalNext.cars === CARS.length ? rivalNext.foes : null;

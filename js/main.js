@@ -28,7 +28,7 @@ function playerName() { return ($("name").value || "").trim().slice(0, 16) || t(
 // ---------- the car ----------
 function buildMyCar() {
   if (me) { scene.remove(me.group); keepCar(me); }
-  C = myTunedCar(); me = takeCar(C, extraljus()); scene.add(me.group);
+  C = myTunedCar(); me = takeCar(C, extraljus()); scene.add(me.group); settle();
   repairCar();
   carInfo();
   chore(carsAhead, true); // (chores wait while driving)
@@ -46,6 +46,7 @@ function CARS_KEPT() {
 function dropCars() { for (const c of carsKept.values()) disposeTree(c.group); carsKept.clear(); }
 const carKey = (def, xl) => SETTINGS.quality + (xl ? "+" : "-") + JSON.stringify(def);
 function takeCar(def, xl) {
+  aheadDone(carKey(def, xl)); // (half built ahead: the rest at once)
   const k = carKey(def, xl), car = carsKept.get(k) || raceCar(def, undefined, xl);
   carsKept.delete(k); car.kept = k; return car;
 }
@@ -57,14 +58,24 @@ function keepCar(car) {
 }
 // the car the list would give you for car number i, as myTunedCar() makes yours
 function tunedFor(i) { const was = carI; carI = i; try { return myTunedCar(); } finally { carI = was; } }
+// A car built ahead (the next and previous in the list, the next race's opponents) is built a piece at a time
+// (raceSteps() in carmesh.js), a share of each picture in the menu (aheadStep() from tick()): a whole car at once
+// made the picture stand still a moment right after you had picked a car or a track. aheadDone(key) finishes it at once
+// when it is needed now.
+let aheadJob = null; // { key, it, done(car) }
+function aheadCar(key, it, done) { aheadJob = { key, it, done }; }
+function aheadStep(ms) {
+  const j = aheadJob, end = performance.now() + ms;
+  do { const n = j.it.next(); if (n.done) { aheadJob = null; j.done(n.value); return; } } while (performance.now() < end);
+}
+function aheadDone(key) { const j = aheadJob; if (!j || key && j.key !== key) return; aheadJob = null; j.done(allSteps(j.it)); }
 function carsAhead() {
-  if (!me || !CARS_KEPT()) return;
+  if (!me || !CARS_KEPT() || aheadJob) return;
   const xl = extraljus();
   for (const d of [1, -1]) {
     const def = tunedFor(nextCar(d)), k = carKey(def, xl);
     if (k === me.kept || carsKept.has(k)) continue;
-    const car = raceCar(def, undefined, xl); car.kept = k; keepCar(car);
-    chore(carsAhead, true); return; // one car per quiet moment
+    aheadCar(k, raceSteps(def, undefined, xl), (car) => { car.kept = k; keepCar(car); chore(carsAhead, true); }); return; // one car at a time
   }
   if (typeof buildRivalsAhead === "function") chore(buildRivalsAhead, true); // then the opponents of the next race
 }
@@ -295,11 +306,12 @@ function layWorld() {
   if (covered && !pickT) {
     if (mode === "menu" && warmLeft() && performance.now() - covered < COVER_MAX) { warmSome(); return true; }
     // first the card finishes warming up, then the first whole picture (it takes longest) under the photo still, and that too
-    if (!gpuFence || gpuFence.at !== covered) { gpuDrop(gpuFence); gpuFence = { at: covered, f: gpuMark(), drawn: mode !== "menu" }; }
-    if (gpuBusy(gpuFence) && performance.now() - covered < COVER_MAX + GPU_WAIT) return true;
-    if (!gpuFence.drawn) { gpuDrop(gpuFence); render(1, 0); gpuFence = { at: covered, f: gpuMark(), drawn: true }; return true; }
+    // (GPU_WAIT from when it began to wait for the card: on a slow computer warming up alone can take longer than that)
+    if (!gpuFence || gpuFence.at !== covered) { gpuDrop(gpuFence); gpuFence = { at: covered, f: gpuMark(), drawn: mode !== "menu", t: performance.now() }; }
+    if (gpuBusy(gpuFence) && performance.now() - gpuFence.t < GPU_WAIT) return true;
+    if (!gpuFence.drawn) { gpuDrop(gpuFence); render(1, 0); gpuFence = { at: covered, f: gpuMark(), drawn: true, t: gpuFence.t }; return true; }
     covered = 0; gpuFence = gpuDrop(gpuFence);
-    hideLoading(); return true;
+    hideLoading(); settle(); return true;
   }
   return false;
 }
@@ -1686,14 +1698,13 @@ function tick(ts) {
   if (filmWaits()) { acc = 0; requestAnimationFrame(tick); return; } // the intro's next level is on its way, under a photo
   render(acc / STEP, real);
   paceFps(real);
-  spareStep(real);
+  if (aheadJob && aheadOk()) aheadStep(aheadMs(real)); else spareStep(real); // (a car the menu may need first)
   requestAnimationFrame(tick);
 }
 // The levels that will most likely come next are built beside this one in quiet moments (SPARES in world.js), so that
 // they are there at once: in the menu the track the way you last went through them and then the one on the other side
 // (back and forth is quick both ways), in a film the next shot's level (or the one the film goes back to), in a
-// championship the next stage. SPARE_MS a picture, or when pictures are slow (more than 22 ms) an eighth of one: as
-// little as it can do while costing hardly anything that shows.
+// championship the next stage, a share of each picture (aheadMs()), and a car the menu may need first (aheadJob).
 let spareDir = 1, spareKeys = [], spareAt = 0;
 const SPARE_MS = 8;
 function spareNext() {
@@ -1709,8 +1720,16 @@ function spareStep(real) {
   const now0 = performance.now();
   if (now0 - spareAt > 500) { spareAt = now0; spareKeys = spareNext().slice(0, spareMax()); } // (asked now and then: a championship's is read from storage)
   const key = spareKeys.find((k) => k !== T.key && !spareReady(k)); // the first that is not there yet
-  if (key && worldOk && !BUILD) spareWork(key, real < 0.022 ? SPARE_MS : Math.min(40, real * 1000 / 8), spareKeys);
+  if (key && worldOk && !BUILD && performance.now() - settled > SETTLE_MS) spareWork(key, aheadMs(real), spareKeys);
 }
+// Work ahead (a spare world, a car) takes a share of each picture: SPARE_MS at most, and no more than a third of the
+// time between two pictures, so that a fast screen (120 or 144 a second) keeps its pace too. And none at all for
+// SETTLE_MS after something new has come into view (settle(): a track, a car), whose first moments must be smooth.
+const SETTLE_MS = 1500;
+let settled = 0;
+function settle() { settled = performance.now(); }
+function aheadMs(real) { return Math.max(1, Math.min(SPARE_MS, real * 1000 / 3)); }
+const aheadOk = () => !["race", "watch", "intro", "load"].includes(mode) && worldOk && !BUILD && !covered && !pickT && !starting && performance.now() - settled > SETTLE_MS;
 
 // ---------- the Android app's Back button ----------
 // One step back, like B on a controller: a race pauses, a screen closes, watching stops. In the main menu it returns
@@ -1795,6 +1814,10 @@ async function startGame() {
   setLevel(level, true); st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; loadBar(0.55); await painted();
   await arrived(2500); loadBar(0.75); await painted();
   ownGuard(false);
+  // every drawn picture of needles, leaves and grass, now under the loading picture: made later, the first of a season
+  // cost a whole moment in the middle of building a track (a photo replaces most of them once it has come in)
+  let made = performance.now();
+  for (const [k, a] of FOLIAGE_ALL) { foliage(k, a); if (performance.now() - made > 60) { await painted(); made = performance.now(); } } // (the bar keeps moving)
   await gpuSettled(); // what the card still has to do for the track, before anything runs
   mode = "menu"; showPanel("choose"); onNetChange(); checkPortrait();
   if (invite) {

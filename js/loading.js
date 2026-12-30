@@ -59,7 +59,8 @@ function chore(fn, soon) { if (!CHORES.includes(fn)) CHORES[soon ? "unshift" : "
 function nextChore() {
   const go = () => {
     if (!CHORES.length) { choring = false; return; }
-    if (typeof mode !== "undefined" && (["race", "watch", "intro", "load"].includes(mode) || !worldOk)) { setTimeout(nextChore, 700); return; }
+    // (nor while a track is laid under its photo: that waits for the card, and work here would only hold it up)
+    if (typeof mode !== "undefined" && (["race", "watch", "intro", "load"].includes(mode) || !worldOk || covered)) { setTimeout(nextChore, 700); return; }
     try { CHORES.shift()(); } catch (_) { /* it is only work ahead: done again when it is needed */ }
     nextChore();
   };
