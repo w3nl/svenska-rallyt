@@ -4390,13 +4390,13 @@ function makeCar(def, label, extraljus = false) {
     // corners, red with a clear reversing lamp at their inner foot; the glass with a black border and a wiper, the
     // tailgate's shut lines down beside the lamps, the plate in a hollow under a slim bright strip, and a dark foot
     const at = (P0) => P0.map(([x, z, y]) => [x * Wd / 1.8, z - half + 2.44, y]), o = { both: true, neat: 1, round: 0.08 }, coat = lacquer(def.col); tailM.map = lampPicture("ribs"); tailM.color.set(0xb0161b); tailM.emissive.set(0x6a0406);
-    const L = at([[0.47, -2.44, 0.985], [0.72, -2.41, 0.998], [0.86, -2.28, 0.993], [0.9, -2.08, 0.97], [0.9, -2.02, 0.86], [0.87, -2.2, 0.75], [0.7, -2.4, 0.735], [0.47, -2.44, 0.745]]);
-    part("tail0", 2.62, swell(L, 0.005), black, { ...o, lift: 0.008 }); part("tail", 2.62, L, tailM, { ...o, lift: 0.017 });
-    part("tailW", 2.62, at([[0.49, -2.44, 0.76], [0.49, -2.44, 0.825], [0.64, -2.42, 0.825], [0.64, -2.42, 0.756]]), lampHouse("square"), { ...o, lift: 0.024, round: 0.06 });
-    part("tailT", 2.62, at([[0.5, -2.44, 0.968], [0.72, -2.41, 0.98], [0.85, -2.29, 0.976], [0.85, -2.29, 0.958], [0.72, -2.41, 0.961], [0.5, -2.44, 0.95]]), lampHouse("clear"), { ...o, lift: 0.024, round: 0.04 });
+    const L = at([[0.47, -2.44, 1.0], [0.74, -2.41, 1.012], [0.875, -2.26, 1.008], [0.905, -2.04, 1.0], [0.905, -1.86, 0.99], [0.905, -1.95, 0.955], [0.9, -2.12, 0.8], [0.86, -2.28, 0.69], [0.72, -2.4, 0.672], [0.47, -2.44, 0.68]]);
+    part("tail0", 2.62, swell(L, 0.008), black, { ...o, lift: 0.008 }); part("tail", 2.62, L, tailM, { ...o, lift: 0.017 });
+    part("tailW", 2.62, at([[0.49, -2.44, 0.7], [0.49, -2.44, 0.77], [0.62, -2.42, 0.77], [0.62, -2.42, 0.696]]), lampHouse("square"), { ...o, lift: 0.024, round: 0.06 });
+    part("tailT", 2.62, at([[0.49, -2.44, 0.842], [0.49, -2.44, 0.882], [0.74, -2.41, 0.89], [0.885, -2.24, 0.887], [0.905, -2.06, 0.89], [0.905, -2.06, 0.855], [0.885, -2.24, 0.849], [0.74, -2.41, 0.848]]), mat(0x939ba1, { roughness: 0.22, shine: true }), { ...o, lift: 0.024, round: 0.04 });
     part("glassEdge", Math.PI, mirrored([[0.6, -2.1, 1.43], [0.64, -2.2, 1.22], [0.66, -2.32, 0.99]]), black, { lift: 0.008, round: 0.08, over: 0.05, neat: 1, hole: mirrored([[0.555, -2.12, 1.395], [0.595, -2.2, 1.22], [0.59, -2.25, 1.13]]) });
     part("wiper", Math.PI, [[-0.03, -2.29, 1.08], [-0.03, -2.29, 1.12], [0.03, -2.29, 1.125], [0.45, -2.22, 1.17], [0.45, -2.22, 1.155], [0.04, -2.29, 1.095]], mat(0x43464b, { roughness: 0.6 }), { neat: 1, over: 0.05, round: 0.08, lift: 0.024 });
-    part("gate", Math.PI, at([[0.47, -2.44, 0.735], [0.462, -2.44, 0.735], [0.457, -2.44, 0.53], [0.465, -2.44, 0.53]]), black, { ...o, round: 0.05, lift: 0.004 });
+    part("gate", Math.PI, at([[0.47, -2.44, 0.68], [0.462, -2.44, 0.68], [0.457, -2.44, 0.53], [0.465, -2.44, 0.53]]), black, { ...o, round: 0.05, lift: 0.004 });
     part("sillR", Math.PI, mirrored(at([[0.461, -2.44, 0.535], [0.461, -2.44, 0.527]])), black, { neat: 1, round: 0.03, lift: 0.004 });
     part("barC", Math.PI, mirrored(at([[0.4, -2.44, 0.775], [0.4, -2.44, 0.757]])), chrome, { neat: 1, round: 0.03, lift: 0.012 });
     part("hollowR", Math.PI, mirrored(at([[0.34, -2.44, 0.74], [0.31, -2.44, 0.6], [0.25, -2.44, 0.585]])), black, { neat: 1, round: 0.08, lift: 0.004 });
