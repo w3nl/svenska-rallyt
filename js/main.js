@@ -186,9 +186,9 @@ function gridBack(from, metres) {
 }
 function gridSlot(n, total) {
   if (total < 2) return { i: 10, side: 0 };
-  let front = 10; const tail = C.tow && !netOn() ? TOW_LONG : 0; // (room for your caravan behind you)
-  while (gridBack(front, (total - 1) * GRID_GAP + tail) <= 1 && front < M / 4) front++;
-  return { i: gridBack(front, n * GRID_GAP), side: n % 2 ? -GRID_SIDE : GRID_SIDE };
+  let front = 10; const tow = towRace(), gap = tow ? TOW_GAP : GRID_GAP, tail = (C.tow || tow) && !netOn() ? TOW_LONG : 0; // (room for your caravan behind you)
+  while (gridBack(front, (total - 1) * gap + tail) <= 1 && front < M / 4) front++;
+  return { i: gridBack(front, n * gap), side: n % 2 ? -GRID_SIDE : GRID_SIDE };
 }
 const SUNK_TIME = 2.5; // seconds in the water before you are put back on the road
 function resetCar() { place(nearest(st.x, st.z, 0, M / 2)); }
@@ -706,6 +706,7 @@ function beginRace(lv, order, id, ago = 0, bots = null) {
   place(slot.i, slot.side); st.startIdx = slot.i; camH = st.h;
   Object.assign(st, { lap: 1, laps: [], half: false, running: false, finished: false, diff: "" });
   C = myTunedCar(); // on your own with what you bought for it, in a room as it comes
+  if (towRace()) buildMyCar(); // with a tow bar, whatever you bought (js/towrace.js)
   resetDebris(); // snowmen and hay bales back where they stood
   repairCar(); if (st.cup) cupDress(st.cup);
   if (typeof placeGhost === "function") placeGhost(); // your best race on this track (ghost.js)
@@ -731,14 +732,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && mod
 function toMenu() {
   statSave(); saveGarage();
   if (typeof updateReady !== "undefined" && updateReady && !netOn()) { location.reload(); return; } // a new release came in during the race: load it now
-  const wasRacing = racingNow() || mode === "result", cup = st.cup;
+  const wasRacing = racingNow() || mode === "result", cup = st.cup, lent = towRace();
   chore(carsAhead, true); // and then the opponents of the next race (buildRivalsAhead() in rivals.js)
   st.cup = cupNext = st.cupRows = null;
   mode = "menu"; st.running = false; countdown = 0; $("big").textContent = ""; clearRivals(); if (typeof clearGhost === "function") clearGhost();
   document.body.classList.remove("watching"); NET.watch = "";
   NET.race = ""; // back in the menu you are out of that race (NET.top keeps the order of races)
   if (wasRacing) netSend("hello", myHello()); // tell the room we stopped racing
-  repairCar();
+  if (lent) buildMyCar(); else repairCar(); // (the caravan race's caravan stays behind)
   document.body.classList.add("inmenu"); showPanel("choose"); menuPlace(true); onNetChange();
   if (typeof paceMenu === "function") paceMenu();
   if (cup) openCup(); // on to the table and the service
@@ -778,8 +779,8 @@ function doneToast(name, total, mine) { // mine(row): their own row, for two who
 }
 // The result of the last race you drove or watched: everyone who finished, fastest first (their position)
 function resultRows() {
-  const rows = NET.mine ? [{ name: playerName() + " (" + t("you") + ")", total: NET.mine.total, best: NET.mine.best, me: true }] : [];
-  return rows.concat(Object.values(NET.results), rivalRows()).sort((a, b) => a.total - b.total);
+  const rows = NET.mine ? [{ name: playerName() + " (" + t("you") + ")", total: NET.mine.total, best: NET.mine.best, me: true, ...(towRace() && st.towed === "lost" ? { lost: true } : {}) }] : [];
+  return rows.concat(Object.values(NET.results), rivalRows()).sort((a, b) => !!a.lost - !!b.lost || a.total - b.total); // (lost: its caravan, in the caravan race)
 }
 // The result screen: everyone who finished, then the racers of this race still on the track (in the room, no
 // result yet), furthest first, with their lap; it is drawn again whenever a result or a position comes in
@@ -794,7 +795,7 @@ function standings() {
 function resultList(rows) {
   return `<ol class="standings">${rows.map((r, i) => r.driving
     ? `<li class="driving"><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${T.stage ? t("stillStage", { km: lapText(1, r.i) }) : t("stillDriving", { lap: r.lap + " / " + raceLaps() })}</small></li>`
-    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc([r.car, driverLine(r.name)].filter(Boolean).join(" · "))}</small>` : ""} ${fmt(r.total)}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
+    : `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b>${r.car ? ` <small>${esc([r.car, driverLine(r.name)].filter(Boolean).join(" · "))}</small>` : ""} ${fmt(r.total)}${r.lost ? ` <small>${t("vanLost")}</small>` : ""}${T.stage ? "" : ` <small>${t("bestLapSmall", { t: fmt(r.best) })}</small>`}</li>`).join("")}</ol>`;
 }
 function showResult() {
   showPanel("result");
@@ -1270,7 +1271,7 @@ function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + 
 // A point-to-point stage (T.stage) is driven once, from its start to its finish; a lap level LAPS times. Instead of
 // the lap the HUD shows how far along the stage you are (stageKm()), and the best time is the stage's.
 // (In a championship a long lap only twice, so that no stage takes twice as long as the others.)
-function raceLaps() { return T && T.stage ? 1 : st.cup && T.len > CUP_LONG ? 2 : LAPS; }
+function raceLaps() { return T && T.stage ? 1 : st.cup && (T.len > CUP_LONG || towRace()) ? 2 : LAPS; }
 function stageKm(i) { return num(Math.max(0, Math.min(i, T.fin)) / T.fin * T.len / 1000, 1); }
 // On a lap level the HUD also shows the km driven of the whole race, small under the lap (#lapKm): behind the line on
 // the grid (past the far half without having been half way round) counts as nothing of this lap yet
@@ -1364,7 +1365,7 @@ function step() {
   if (life.tram && raceSec() != null) stepTram();
   if (life.work.length && raceSec() != null) stepWork();
   stepRivals(STEP);
-  stepCar(STEP); if (typeof stepGhost === "function") stepGhost();
+  stepCar(STEP); stepVans(STEP); if (typeof stepGhost === "function") stepGhost();
   driveTrain(STEP);
   const wn = windNow(-1);
   stepDust(STEP, wn.x, wn.z);

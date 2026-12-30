@@ -107,7 +107,7 @@ function tunedCar(def, p, fast, winter) {
   if (p.paint) c.col = c.roof = PAINTS[p.paint];
   return c;
 }
-function myTunedCar() { return Object.assign(tunedCar(CARS[carI], partsOf(CARS[carI]), !netOn(), !!SEASONS[LEVELS[level].season].winter), { plate: (typeof duelPlate === "function" && duelPlate(duelTown, CARS[carI].name)) || myPlate() }); }
+function myTunedCar() { return Object.assign(tunedCar(CARS[carI], towParts(partsOf(CARS[carI])), !netOn(), !!SEASONS[LEVELS[level].season].winter), { plate: (typeof duelPlate === "function" && duelPlate(duelTown, CARS[carI].name)) || myPlate() }); }
 // what stands on your number plates: a text of your own (for every car, localStorage["rallyt-plate"]), else the car's own number
 let ownPlate = null;
 function myPlate() { if (ownPlate == null) ownPlate = plateText(store.get("plate", ""), PLATE_OWN); return ownPlate || regNo(CARS[carI].name); }

@@ -23,7 +23,9 @@ const CARAVANS = {
 const CARAVAN_TINTS = [0x8fc4b7, 0xe6c56a, 0x8db4d6, 0xe09a83]; // mint, straw yellow, sky blue and coral: the small one's lower half, by the car
 function caravanKind(c) { return (c.year || 2000) >= CARAVAN_NEW ? "new" : !c.own && typeof townOf === "function" && townOf(c.name) === "trollhattan" ? "small" : "old"; }
 const CARAVAN_NEW = 1995, TOW_SHARE = 0.8; // the most it weighs, as a share of the car: a small car gets it nearly empty
-const TOW_TOP = 0.72, TOW_BRAKE = 0.6, TOW_GRIP = 0.95; // what is left of the car's top speed, brakes and grip
+const TOW_TOP = 0.72, TOW_BRAKE = 0.6, TOW_GRIP = 0.95; // what is left of an ordinary tow car's top speed, brakes and grip (towCar())
+// how much an engine pulls from low revs, 0 … 1: a turbo is at its best there, a two-stroke has nothing until it sings
+const TOW_TORQUE = { i2s: 0, v4: 0.25, i4: 0.3, i5: 0.45, i6: 0.6, i4t: 0.7, i5t: 0.8, i6t: 0.9, v6t: 0.9, v8t: 1 };
 const TOW_LONG = 9; // metres of road it needs behind the car on the grid
 const BALL_OUT = 0.12, BALL_Y = 0.42; // the ball, behind the car's tail and over the road
 const TOW_SLIP = 0.09, TOW_HOLD = 2.1; // the tyres: the slip angle at which they give up, and what they hold (m/s² per unit of the surface's grip)
@@ -38,21 +40,29 @@ let rig = null; // your caravan: { V, kind, m, root, …, off: broken off }
 const towing = () => !!(rig && !rig.off);
 
 // ---------- the car that pulls it ----------
+// How good a car is at towing, which is something else than being fast: heavy, so that the caravan does not wag it about
+// and it can brake; torque low down; gears to choose from; four driven wheels. Each 0 … 1, 0.5 an ordinary one, and `all`
+function towCar(c) {
+  const k = (v) => Math.max(0, Math.min(1, v)), weight = k(((c.kg || 1100) - 850) / 900), torque = TOW_TORQUE[c.engine] == null ? 0.5 : TOW_TORQUE[c.engine], gears = c.cvt ? 0.3 : k(((c.gears || []).length - 3) / 3);
+  const pull = torque * 0.75 + gears * 0.25; return { weight, pull, all: weight * 0.45 + pull * 0.45 + (c.awd ? 0.1 : 0) };
+}
+function towStars(c) { return 1 + Math.round(towCar(c).all * 4); }
 // tune() of the upgrade: a car's copy of its entry in CARS, with the caravan's weight and wind to pull along. What it
 // was without (tow.free) comes back when the caravan is lost.
 function hitchUp(c) {
   const kind = caravanKind(c), kg = c.kg || 1100, m = Math.min(CARAVANS[kind].kg, kg * TOW_SHARE);
   const free = { kmh: c.kmh, t100: c.t100, brake: c.brake, grip: c.grip };
+  const { weight, pull } = towCar(c);
   // the same engine moves both (a), and settles at a lower speed; over 100 km/h, because carEngine() goes by 0-100
-  const a = carEngine(c).a * kg / (kg + m), top = Math.max(Math.min(104, c.kmh), c.kmh * TOW_TOP);
+  const a = carEngine(c).a * kg / (kg + m) * (0.84 + 0.32 * pull), top = Math.max(Math.min(104, c.kmh), c.kmh * (TOW_TOP - 0.06 + 0.12 * pull));
   c.kmh = top; c.t100 = -Math.log(1 - 100 / top) * (top / 3.6) / a;
-  c.brake = (c.brake || 1) * TOW_BRAKE; c.grip *= TOW_GRIP;
+  c.brake = (c.brake || 1) * (TOW_BRAKE - 0.08 + 0.16 * weight); c.grip *= TOW_GRIP - 0.03 + 0.06 * weight;
   c.tow = { kind, m, free, tint: [...c.name].reduce((n, x) => n + x.charCodeAt(0), 0) % CARAVAN_TINTS.length };
 }
 // Any car gets its caravan up the steepest road, if only just: in first gear it pulls at least this much
 function towPull(a, slope, v, surf) { return towing() && surf < 2 && Math.abs(v) < 10 ? Math.max(a, 9.8 * Math.max(0, slope) + 1) : a; }
 // the speed (m/s) from which it sways more and more: a heavy car keeps it quiet for longer
-function swaySpeed(c = C) { return SWAY_V * Math.max(0.9, Math.min(1.15, Math.sqrt((c.kg || 1100) / c.tow.m / 1.25))); }
+function swaySpeed(c = C) { return SWAY_V * Math.max(0.9, Math.min(1.2, Math.sqrt((c.kg || 1100) / c.tow.m / 1.25) * (0.93 + 0.14 * towCar(c).weight))); }
 
 // ---------- a camper top instead ----------
 // A bedroom that takes the place of the tailgate and reaches over the roof (UPGRADES.camper), for the hatchbacks from
@@ -86,10 +96,10 @@ function camperTop({ add, half, cab, top, body }) {
 function freshCaravan() {
   dropWreck();
   if (C.was) C = C.was; // the car as it was with it
-  const want = C.tow && !netOn() ? C.tow.kind + C.tow.tint + SETTINGS.quality : "";
+  const want = C.tow && !netOn() ? C.tow.kind + C.tow.tint + SETTINGS.quality + (towRace() ? "race" + C.num : "") : "";
   if (rig && rig.key !== want) { scene.remove(rig.root); disposeTree(rig.root); rig = null; }
   if (!want) return;
-  if (!rig) { rig = Object.assign(buildCaravan(C.tow.kind, C.tow.tint), { key: want }); scene.add(rig.root); }
+  if (!rig) { rig = Object.assign(buildCaravan(C.tow.kind, C.tow.tint, towRace() ? towPaint(C) : null), { key: want }); scene.add(rig.root); }
   Object.assign(rig, { m: C.tow.m, off: false, hurt: 0, sway: 0, told: -1e9 });
   platesOn(rig); if (worldOk) straightCaravan(); // (else place() does, once there is a road)
 }
@@ -104,24 +114,27 @@ function straightCaravan() {
 function keepCaravan(r) { r.px = r.x; r.py = r.y; r.pz = r.z; r.ph = r.h; r.pr = r.roll; }
 // your car as it goes on once its caravan lies behind (carInfo() may work it out again in the middle of a race)
 function caravanLost(c) { return rig && rig.off && c.tow && !c.was ? Object.assign({}, c, c.tow.free, { was: c }) : c; }
+// caravan r lies behind from now on, turned over or not, let go at v m/s; gives the side it falls to. Solid for as long
+// as this race lasts; `shove` in MATERIAL: your car pushes it along a little
+function wreckCaravan(r, over, v) {
+  const s = Math.sign(r.roll) || 1, c = Math.cos(r.h), q = Math.sin(r.h), b = r.V.len / 2 + r.V.bar - r.L; // the middle of the body, ahead of the axle by −b
+  r.off = true; r.vx = r.hvx - r.L * r.w * c; r.vz = r.hvz + r.L * r.w * q;
+  r.goal = over ? (v > 24 ? Math.PI : Math.PI / 2) : 0; r.side = s; r.rollV = s * Math.max(1.8, Math.abs(r.rollV));
+  r.o = { x: r.x - q * b, z: r.z - c * b, r: r.V.len / 2 + 0.5, kind: "caravan", m: r.m, hx: r.V.wid / 2, hz: r.V.len / 2, rot: r.h, svx: 0, svz: 0 };
+  r.mid = b; r.list = obstacles; obstacles.push(r.o); return s;
+}
 // it breaks off: how: "over" (turned over) or "off" (hit too hard). The car jumps, and is light again
 function loseCaravan(how) {
-  const r = rig, s = Math.sign(r.roll) || 1, c = Math.cos(r.h), q = Math.sin(r.h), v = Math.hypot(st.vx, st.vz);
-  r.off = true; r.vx = r.hvx - r.L * r.w * c; r.vz = r.hvz + r.L * r.w * q;
-  r.goal = how === "over" ? (v > 24 ? Math.PI : Math.PI / 2) : 0; r.side = s; r.rollV = s * Math.max(1.8, Math.abs(r.rollV));
-  // solid from now on, for as long as this race lasts; `shove` in MATERIAL: your car pushes it along a little
-  const b = r.V.len / 2 + r.V.bar - r.L; // the middle of the body, ahead of the axle by −b
-  r.o = { x: r.x - q * b, z: r.z - c * b, r: r.V.len / 2 + 0.5, kind: "caravan", m: r.m, hx: r.V.wid / 2, hz: r.V.len / 2, rot: r.h, svx: 0, svz: 0 };
-  r.mid = b; r.list = obstacles; obstacles.push(r.o);
+  const r = rig, v = Math.hypot(st.vx, st.vz), s = wreckCaravan(r, how === "over", v);
   st.w -= s * Math.min(1.4, v / 14); st.vx *= 0.85; st.vz *= 0.85;
   C = caravanLost(C);
   hitSound("metal", 1); rumble(0.9, 350); caravanSays(how === "over" ? "caravanOver" : "caravanOff");
 }
 function dropWreck() { if (rig && rig.o) { const i = rig.list.indexOf(rig.o); if (i >= 0) rig.list.splice(i, 1); rig.o = rig.list = null; } }
 // a line in the picture for a few seconds
-function caravanSays(key) {
+function caravanSays(key, vars) {
   const el = document.getElementById("toast"); if (!el || mode !== "race") return;
-  el.textContent = t(key); el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 3500);
+  el.textContent = t(key, vars); el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 3500);
 }
 // the result's line about it
 function caravanLine() { return st.towed ? `<p>${t(st.towed === "home" ? "caravanHome" : "caravanLost")}</p>` : ""; }
@@ -245,6 +258,7 @@ function hitCaravan(r) {
     bumpRival(o, -ct.nx * j / ob.m, -ct.nz * j / ob.m, -ct.nx * half, -ct.nz * half, -(ez * ct.nx - ex * ct.nz) * j / ob.I); mid();
     if (j) { note(j, MATERIAL.car, ct); const mark = hitMark(j / ob.m, MATERIAL.car.dmg, { px: ct.px, pz: ct.pz, nx: -ct.nx, nz: -ct.nz }, o, o.def.soft || 1); if (mark) bendRival(o, mark); }
   }
+  if (typeof hitVanVan === "function") hitVanVan(r, x, z, (j, ct) => note(j, MATERIAL.car, ct));
   if (!worst) return;
   hitEffects(worst, r.m);
   if (worst.hard > TOW_BREAK || r.hurt > 1) loseCaravan("off");
@@ -291,6 +305,10 @@ const towAt = new THREE.Vector3();
 function drawCaravan(alpha, dt) {
   const r = rig; if (!r) return;
   r.root.visible = me.group.visible; if (!r.root.visible) return;
+  me.group.updateMatrix(); drawTow(r, me.group.matrix, C.len, myBrake(), alpha, dt);
+}
+// caravan r behind a car that stands at `car` (its matrix) and is `len` long; brake: its brake lights
+function drawTow(r, car, len, brake, alpha, dt) {
   const mix = (a, b) => a + (b - a) * alpha; let dh = r.h - r.ph; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const h = r.ph + dh * alpha, x = mix(r.px, r.x), z = mix(r.pz, r.z), y = mix(r.py, r.y) + roadLift(x, z, r.idx), roll = mix(r.pr, r.roll), p = Math.abs(roll), s = Math.sign(roll), { hw, V } = r, q = Math.sin(h), c = Math.cos(h);
   let nose;
@@ -299,7 +317,7 @@ function drawCaravan(alpha, dt) {
     if (p < 0.5) nose -= 0.1; // on its wheels, but the bar on the ground
     towAt.set(x + q * r.L * Math.cos(nose), y + r.L * Math.sin(nose), z + c * r.L * Math.cos(nose));
   } else {
-    me.group.updateMatrix(); towAt.set(0, BALL_Y, -C.len / 2 - BALL_OUT).applyMatrix4(me.group.matrix); towAt.y -= BALL_Y;
+    towAt.set(0, BALL_Y, -len / 2 - BALL_OUT).applyMatrix4(car); towAt.y -= BALL_Y;
     nose = Math.asin(Math.max(-0.5, Math.min(0.5, (towAt.y - y) / r.L)));
   }
   r.root.position.copy(towAt); r.root.rotation.set(-nose, h, 0, "YXZ");
@@ -308,13 +326,13 @@ function drawCaravan(alpha, dt) {
   if (p <= Math.PI / 2) r.tip.position.set(-s * hw * (1 - Math.cos(p)), hw * Math.sin(p), 0);
   else r.tip.position.set(-s * (hw + H) + s * (hw * Math.cos(p) + H * Math.sin(p)), hw * Math.sin(p) - H * Math.cos(p), 0);
   if (!r.off || p < 0.5) { const v = r.off ? r.vx * q + r.vz * c : r.hvx * q + r.hvz * c; if (Math.abs(v) > 0.05) for (const w of r.wheels) w.rotation.x += w.userData.k * v * dt / r.R; }
-  r.tailM.emissiveIntensity = r.off ? 0.05 : (T.lamps ? 0.9 : 0.1) + 3 * myBrake();
+  r.tailM.emissiveIntensity = r.off ? 0.05 : (T.lamps ? 0.9 : 0.1) + 3 * brake;
 }
 // how far the camera stands back for it, 0 … 1, eased when it is lost
 let towCam = 0;
 function caravanCam(dt) { towCam += ((towing() ? 1 : C.camper ? 0.3 : 0) - towCam) * Math.min(1, dt * (mode === "race" ? 1.2 : 20)); return towCam; }
 // for the picture's motion blur, which leaves the cars sharp (postCars() in look.js)
-function caravanBox() { const r = rig; return { visible: r.root.visible, position: r.root.position, matrixWorld: r.core.matrixWorld, updateMatrixWorld: () => r.root.updateMatrixWorld() }; }
+function caravanBox(r = rig) { return { visible: r.root.visible, position: r.root.position, matrixWorld: r.core.matrixWorld, updateMatrixWorld: () => r.root.updateMatrixWorld() }; }
 
 // ---------- the caravans themselves ----------
 // drawn from the ball: +z forward, the axle at −L, y 0 the ground. r.root > r.tip (turns over) > the shapes
@@ -336,10 +354,11 @@ function cutLevel(g, y) {
   }
   return out.map(([p, n]) => { const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); o.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); return o; });
 }
-function buildCaravan(kind, tint = 0) {
+// race: { num, col }: painted for the caravan race (js/towrace.js), in that colour, with the car's number on it
+function buildCaravan(kind, tint = 0, race = null) {
   const V = CARAVANS[kind], pick = (old, small, neu) => ({ old, small, new: neu })[kind], old = kind === "old", L = V.bar + V.len * V.axle, zf = -V.bar, zr = zf - V.len, hw = V.wid / 2, y0 = V.floor, y1 = V.top, R = pick(0.33, 0.3, 0.34);
   const root = new THREE.Group(), tip = new THREE.Group(), core = new THREE.Object3D(); root.add(tip); root.name = "caravan"; tip.add(core); core.position.set(0, 0, (zf + zr) / 2);
-  const paint = [], glass = [], tail = [], white = pick(0xe9e4d6, 0xf1ece0, 0xf4f4f1), grey = pick(0xa79c8d, 0xc9ccce, 0xa9adb1), low = CARAVAN_TINTS[tint], red = 0xa5202b, dark = 0x26282b;
+  const paint = [], glass = [], tail = [], white = pick(0xe9e4d6, 0xf1ece0, 0xf4f4f1), grey = pick(0xa79c8d, 0xc9ccce, 0xa9adb1), low = race ? race.col : CARAVAN_TINTS[tint], red = race ? race.col : 0xa5202b, dark = 0x26282b;
   const box = (w, h, l, x, y, z, col, list = paint, rx = 0, r0 = 0.012) => { const g = roundBox(w, h, l, r0); if (rx) g.rotateX(rx); g.translate(x, y, z); list.push(list === paint ? [g, col] : g); };
   // the side as an outline [z, y], drawn across its width: the new one with a belly under a tall nose that leans back, the
   // old one with a straight nose that folds back twice, the small one round at both ends
@@ -353,7 +372,7 @@ function buildCaravan(kind, tint = 0) {
   const bev = pick(0.05, 0.17, 0.06), shape = new THREE.Shape(outline);
   let shell = new THREE.ExtrudeGeometry(shape, { depth: V.wid - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: pick(3, 6, 3) });
   shell.rotateY(-Math.PI / 2); shell.translate(hw - bev, 0, 0); shell = creaseNormals(shell.index ? shell.toNonIndexed() : shell, 42);
-  if (old) paint.push([shell, white]);
+  if (old && race) { const [a, b] = cutLevel(shell, 1.32); paint.push([a, race.col], [b, white]); } else if (old) paint.push([shell, white]);
   else if (kind === "small") { const [a, b] = cutLevel(shell, 1.13); paint.push([a, low], [b, white]); }
   else { const [a, b] = cutLevel(shell, 1.24), [c, d] = cutLevel(b, 1.98); paint.push([a, white], [c, red], [d, white]); }
   // a flat thing on the slope between two points of the nose (k 1) or of a round tail (k −1), `w` wide
@@ -364,7 +383,7 @@ function buildCaravan(kind, tint = 0) {
     const x = k * hw, e = (d) => x + k * d, strip = (y, h, col, a = endZ(y, 1) - bev - 0.02, b0 = endZ(y, -1) + bev + 0.02) => box(0.012, h, a - b0, e(0.001), y, (a + b0) / 2, col);
     if (kind === "new") { strip(1.12, 0.05, red); strip(1.02, 0.02, 0x3c3f45); strip(0.62, 0.2, 0xd5d8da); strip(2.03, 0.02, 0x3c3f45, zf - 0.72); }
     else if (kind === "small") { strip(1.13, 0.045, 0xdfe2e3); strip(0.6, 0.02, 0xdfe2e3); }
-    else { strip(1.22, 0.16, grey); strip(1.09, 0.03, grey); strip(0.6, 0.05, grey); strip(0.52, 0.02, grey); strip(1.95, 0.02, 0x77736b, zf - 0.3); for (let y = 0.5; y < 1.95; y += 0.075) strip(y, 0.006, 0xd3cdbd, zf - 0.04 - Math.max(0, y - 1.15) * 0.3); }
+    else { strip(1.22, 0.16, grey); strip(1.09, 0.03, grey); strip(0.6, 0.05, grey); strip(0.52, 0.02, grey); strip(1.95, 0.02, 0x77736b, zf - 0.3); for (let y = 0.5; y < 1.95; y += 0.075) strip(y, 0.006, race ? 0x9b958a : 0xd3cdbd, zf - 0.04 - Math.max(0, y - 1.15) * 0.3); }
     // windows: two on the left; on the right one, and the door
     const pane = (w, h, d, col, list, y, z, out) => { const q = Math.min(w, h) * pick(0.06, 0.3, 0.14), sh = new THREE.Shape(), a = w / 2, b = h / 2; sh.moveTo(-a + q, -b); sh.lineTo(a - q, -b); sh.quadraticCurveTo(a, -b, a, -b + q); sh.lineTo(a, b - q); sh.quadraticCurveTo(a, b, a - q, b); sh.lineTo(-a + q, b); sh.quadraticCurveTo(-a, b, -a, b - q); sh.lineTo(-a, -b + q); sh.quadraticCurveTo(-a, -b, -a + q, -b); const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 5 }); g.rotateY(k * Math.PI / 2); g.translate(e(out), y, z); list.push(list === paint ? [g, col] : g); };
     const win = (a, w, y, h) => { if (old) { box(0.03, h, w, e(0), y, a, dark); box(0.03, h - 0.09, w - 0.09, e(0.006), y, a, 0, glass); } else { pane(w, h, 0.014, kind === "small" ? 0xdfe2e3 : dark, paint, y, a, 0); pane(w - 0.07, h - 0.07, 0.006, 0, glass, y, a, 0.013); } for (const c of [-1, 1]) box(0.008, h - pick(0.13, 0.17, 0.13), w * pick(0.26, 0.18, 0.22), e(pick(0.0225, 0.018, 0.018)), y, a + c * w * pick(0.3, 0.27, 0.32), pick(0x8a8378, 0xcf6f5c, 0x77787d)); };
@@ -372,8 +391,8 @@ function buildCaravan(kind, tint = 0) {
     if (k > 0) { win(zf - V.len * pick(0.52, 0.66, 0.74), pick(0.72, 0.72, 1.3), wy, wh); if (kind === "new") { box(0.014, 0.28, 0.72, e(0.004), 0.72, zf - 0.95, 0xe2e3e2); box(0.014, 0.34, 0.3, e(0.004), 0.74, zf - 1.62, 0xe2e3e2); } else if (old) for (const [z, y] of [[1.95, 1.42], [1.95, 0.85]]) box(0.02, 0.13, 0.34, e(0.004), y, zf - z, dark); }
     else {
       const z = zf - V.len * pick(0.72, 0.68, 0.7), dh = y1 - y0 - pick(0.42, 0.44, 0.42), base = y0 + pick(0.08, 0.2, 0.08); box(0.012, dh + 0.03, 0.68, e(0), base + dh / 2, z, grey);
-      if (old) box(0.02, dh, 0.64, e(0.002), base + dh / 2, z, white);
-      else { const [m0, m1, cb, cm] = kind === "small" ? [1.13, 1.13, low, low] : [1.24, 1.98, white, red], part = (a, b, col) => { if (b > a) box(0.02, b - a, 0.64, e(0.002), (a + b) / 2, z, col, paint, 0, 0.004); }; part(base, m0, cb); part(m0, m1, cm); part(m1, base + dh, white); }
+      if (old && !race) box(0.02, dh, 0.64, e(0.002), base + dh / 2, z, white);
+      else { const [m0, m1, cb, cm] = old ? [1.32, 1.32, low, low] : kind === "small" ? [1.13, 1.13, low, low] : [1.24, 1.98, white, red], part = (a, b, col) => { if (b > a) box(0.02, b - a, 0.64, e(0.002), (a + b) / 2, z, col, paint, 0, 0.004); }; part(base, m0, cb); part(m0, m1, cm); part(m1, base + dh, white); }
       if (old) box(0.02, 0.5, 0.4, e(0.006), wy + 0.04, z, 0, glass); else pane(0.38, kind === "small" ? 0.36 : 0.48, 0.016, 0, glass, wy + 0.02, z, 0);
       box(0.03, 0.04, 0.12, e(0.012), 1.07, z + 0.24, dark); box(0.3, 0.05, 0.5, e(-0.1), y0 - 0.03, z, dark);
     }
@@ -407,6 +426,7 @@ function buildCaravan(kind, tint = 0) {
   const flat = (w, h, x, y, z, m, turn, lean = 0) => { const e = add(new THREE.PlaneGeometry(w, h), m); e.castShadow = false; e.position.set(x, y, z); e.rotation.set(lean, turn, 0, "YXZ"); };
   const plateM = mat(0xffffff, { map: plateTex(regNo(C.name)), roughness: 0.5 }), nameM = mat(0xffffff, { map: caravanName(kind), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
   { const y = pick(0.7, 0.9, 0.66); flat(0.52, 0.13, 0, y, endZ(y, -1) - 0.012, plateM, Math.PI); }
+  if (race) { const m = mat(0xffffff, { map: vanNumber(race.num), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -3 }), s = pick(0.62, 0.56, 0.7); for (const k of [1, -1]) flat(s, s, k * (hw + 0.012), pick(1.02, 0.86, 0.92), k > 0 ? zf - V.len * pick(0.4, 0.86, 0.5) : zf - V.len * pick(0.3, 0.42, 0.36), m, k * Math.PI / 2); }
   if (kind !== "small") flat(0.8, 0.2, old ? -0.45 : 0, old ? 2.08 : 2.15, zr - 0.012, nameM, Math.PI);
   if (kind === "small") for (const k of [1, -1]) flat(0.66, 0.165, k * (hw + 0.006), 0.86, zf - 0.95, nameM, k * Math.PI / 2);
   else { const [za, ya] = O[old ? 3 : 2], [zb, yb] = O[old ? 4 : 3], a = Math.atan2(za - zb, yb - ya); flat(0.8, 0.2, 0, (ya + yb) / 2 + Math.sin(a) * 0.012, (za + zb) / 2 + Math.cos(a) * 0.012, nameM, 0, -a); }

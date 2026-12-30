@@ -224,6 +224,7 @@ function collideStep(dt) {
       if (mark) { bendRival(r, mark); if (netOn()) tellDent(r, mark); }
     }
   }
+  if (RIVALS.length && RIVALS[0].van) hitVans(body, impulse, (j, ct) => note(j, "metal", ct, MATERIAL.car)); // their caravans (js/towrace.js)
   stepKicks(dt);
   stepShoves(dt);
   stepFlight(dt);
