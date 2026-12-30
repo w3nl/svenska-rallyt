@@ -1,6 +1,6 @@
+• Lifelike scenery: finer gravel and tarmac, more natural trees and mountains, softer shadows, and paint that reflects the sky
+• Several cars redrawn to the real proportions
+• Your car stays sharp, dents and all, also when the scenery is drawn less finely
 • Switching cars and tracks is instant and smooth
-• Several cars redrawn to the real proportions: wheelbase, windscreen, length and wheels
-• The Neighbours' Rally: Rune against Ove, with before every stage a map of the route, both cars and the narrator
-• More opponents with real Swedish names
-• The co-driver and the narrator talk with voices of their own, also offline. Pick one in the settings
-• Every car leans like the real model. New in the garage: sports suspension
+• The Neighbours' Rally: Rune against Ove, with a map, both cars and the narrator before every stage
+• The co-driver talks with a voice of their own, also offline

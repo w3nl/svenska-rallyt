@@ -116,7 +116,7 @@ async function main() {
       }, lang);
       await page.reload();
       await page.waitForFunction(() => typeof mode !== "undefined" && mode === "menu" && figures && beasts);
-      await page.evaluate(async () => { PHOTOS.forEach(surface); await arrived(60000); }); // the photo textures of every season
+      await page.evaluate(() => Object.keys(SURFACES).forEach(surface));
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (fn) => (fn === tick ? 0 : raf(fn)); }); // the game stands still between the scenes
       for (const [n, scene] of SCENES.entries()) {

@@ -160,7 +160,7 @@ const filmShots = () => {
       await page.evaluate(() => localStorage.setItem("rallyt-settings", JSON.stringify({ quality: "low", smooth: false })));
       await page.goto(`http://127.0.0.1:${PORT}/?lang=en`);
       await page.waitForFunction(() => mode === "menu" && figures && beasts, null, { timeout: 60000 });
-      await page.evaluate(async () => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); PHOTOS.forEach(surface); await arrived(20000); });
+      await page.evaluate(() => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); Object.keys(SURFACES).forEach(surface); });
       await page.evaluate(`DRAW = ${DRAW}; ${photo}; ${finest}`);
       for (let job; (job = keys.shift());) {
         if (job === "feud") {

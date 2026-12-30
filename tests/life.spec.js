@@ -104,7 +104,7 @@ test("the sky: a sun, clouds and birds by day; at night no sun and no birds; rai
     const look = (lv) => {
       setLevel(lv, true); stepLife(0.5, 2, 1e9, 1e9);
       const b = life.birds[0] && life.birds[0].birds[0].g.position.clone(); stepLife(0.5, 2.5, 1e9, 1e9);
-      return { sun: !!sky.userData.sun, clouds: life.clouds.length > 0, birds: life.birds.length > 0, flying: !!b && b.distanceTo(life.birds[0].birds[0].g.position) > 0.5, rain: rain.visible };
+      return { sun: skyU.uSunK.value > 0, clouds: life.clouds.length > 0, birds: life.birds.length > 0, flying: !!b && b.distanceTo(life.birds[0].birds[0].g.position) > 0.5, rain: rain.visible };
     };
     return { smaland: look("smaland"), dalarna: look("dalarna"), abisko: look("abisko") };
   });

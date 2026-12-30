@@ -18,7 +18,7 @@ function clearTreePics() { for (const p of TREE_PICS) { p.rt.dispose(); p.mesh.m
 function treePics(parts, sy, n) {
   const box = new THREE.Box3(); let R = 0;
   for (const [[full]] of parts) { full.computeBoundingBox(); box.union(full.boundingBox); const p = full.attributes.position; for (let i = 0; i < p.count; i++) R = Math.max(R, Math.hypot(p.getX(i), p.getZ(i))); }
-  const H = box.max.y * 1.1, low = -box.max.y * 0.03, wide = R * 2.08, h = PIC_HIGH[SETTINGS.quality], w = Math.ceil(h * wide / ((H - low) * sy));
+  const H = box.max.y * 1.1, low = -box.max.y * 0.03, wide = R * 2.08, h = PIC_HIGH[SETTINGS.quality] / (SMALL_SCENERY ? 2 : 1), w = Math.ceil(h * wide / ((H - low) * sy));
   const rt = new THREE.WebGLRenderTarget(w * PIC_VIEWS, h * PIC_KINDS, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -44,18 +44,17 @@ void main() {
     fog: true, side: THREE.DoubleSide, alphaToCoverage: true
   });
   const mesh = sightMesh(g, m, n, true); mesh.name = "trees"; mesh.frustumCulled = false;
-  TREE_PICS.push({ rt, mesh, parts, sy, w, h, wide, low, H, seen: null });
+  TREE_PICS.push({ rt, mesh, parts, sy, w, h, wide, low, H, ready: false });
   return mesh;
 }
 
-// before a picture (render() in main.js): take what is not there yet, again when a photograph of bark or leaves came in
+// Before a picture (render() in main.js): bake each atlas once, from the generated branch and bark tiles.
 function stepTreePics() {
   if (!TREE_PICS.length) return;
   const all = T.hemi[2] * LIGHT.hemi + T.sun[1] * LIGHT.sun, lit = Math.min(1.1, Math.max(0.05, (hemi.intensity + sun.intensity) / all) ** 0.45);
   for (const p of TREE_PICS) {
     p.mesh.material.uniforms.uLit.value = lit;
-    const seen = p.parts.map(([, m]) => (m.map ? m.map.version + ":" + (m.map.photo || 0) : "")).join() + Object.values(surfaceTex).filter((x) => x && x.photo).length;
-    if (p.seen !== seen) { p.seen = seen; shootTree(p); }
+    if (!p.ready) { shootTree(p); p.ready = true; }
   }
 }
 let picCopy = null;

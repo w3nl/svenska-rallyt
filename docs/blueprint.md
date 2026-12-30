@@ -12,7 +12,7 @@ The foundations:
 - **One clear focus per screen.** The menu is for the track, the car and Start; details such as upgrades, looks and statistics have a screen or tab of their own.
 - **Together without a server.** Rooms with a code; the cars go straight from browser to browser over WebRTC, or, on a network that does not allow that, encrypted through a TURN server (`docs/turn.md`). A race that has started is not joined halfway: newcomers watch it and race the next one.
 - **Our own work.** The cars are our own designs in the spirit of classic Swedish cars, recognisable by the real models' characteristic features, as closely as we can, but with names of their own and no real brand names, badges or logos. Textures and models for the land, trees, animals and people may come from others when their licence is free (CC0 where possible); we keep the licence and source with them.
-- **Beautiful, and still quick.** Smooth shapes, textured ground, foliage, water and lacquer in real light, with photo textures and 3D models that come in while you play; the picture quality setting scales it down for a slow device and never changes the race itself.
+- **Beautiful, and still quick.** Smooth shapes, procedural ground and foliage, water and lacquer in real light. Scenery tiles are smaller on touch-first devices, and 3D spectator and animal models still come in while you play. Picture quality never changes the race itself.
 - **Three languages:** Dutch (nl-NL), English (en-GB) and Swedish (sv-SE).
 
 ## Technical basics

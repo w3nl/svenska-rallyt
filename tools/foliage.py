@@ -1,4 +1,4 @@
-# Makes the pictures of leaves, needles and grass (python3 tools/foliage.py, needs Pillow and numpy):
+# Recreates the reference pictures of leaves, needles and grass (needs Pillow and numpy). The game now generates its own:
 # vendor/textures/leaf_*.webp, put together from photographed twigs, leaves and grass of polyhaven.com (CC0) in the
 # layout that FOLIAGE in js/look.js draws by hand: `spruce` two branches side by side hanging from the top edge (one
 # half is one branch, and they join up sideways), `pine` a tuft of twigs, `birch` a cloud of small leaves and `grass`

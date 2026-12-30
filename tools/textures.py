@@ -1,9 +1,7 @@
-# Makes the photo textures (python3 tools/textures.py, needs Pillow and numpy): vendor/textures/<surface>.webp from
-# photographed materials of polyhaven.com (CC0), one file per surface of SURFACES in js/look.js. Each file is four grey
-# tiles of SIZE px on top of each other, which photoTile() in js/look.js puts in one texture's four channels: the slope
-# to the right, the slope down, how light (0.5: the material's own colour) and how warm or cool. The colour itself
-# stays the game's, so that grass follows the season. Large light and dark areas are taken out, or you would see the
-# tile repeat. Downloads are kept in the folder given as argument (default: a temporary one).
+# Recreates the reference photos in vendor/textures/ (needs Pillow and numpy). The game now generates its own tiles.
+# The CC0 Poly Haven files have four grey tiles stacked vertically: the slope to the right, the slope down, how light
+# (0.5: the material's own colour) and how warm or cool. Large light and dark areas are removed so the tile can repeat.
+# Downloads are kept in the folder given as argument (default: a temporary one).
 from PIL import Image
 import numpy as np, io, json, os, sys, tempfile, urllib.request
 OUT = os.path.join(os.path.dirname(__file__), "..", "vendor", "textures")

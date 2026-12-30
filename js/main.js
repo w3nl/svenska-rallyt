@@ -1554,9 +1554,14 @@ function render(alpha, real) {
   countFps(real);
   if (typeof stepCrowd === "function") stepCrowd();
   if (typeof stepTreePics === "function") stepTreePics();
+  if (typeof stepShadows === "function") stepShadows();
   if (typeof stepSight === "function") stepSight();
   if (typeof drawNames === "function") drawNames();
-  renderer.render(scene, camera);
+  if (typeof stepTyreSpray === "function") stepTyreSpray(dt);
+  if (typeof mistShadows === "function") mistShadows();
+  if (typeof stepMirror === "function") stepMirror();
+  if (typeof drawRoadLook === "function") drawRoadLook(real, lit);
+  else renderer.render(scene, camera);
 }
 
 // The route map: see-through, the road from above with north up (as you drive away from the camera at the start),
@@ -1803,7 +1808,7 @@ applyLang();
 const params = new URLSearchParams(location.search), invite = params.get("room") || params.get("kamer");
 const inviteV = +params.get("v") || 0, inviteLevel = params.get("level");
 // The start, in steps with the loading screen in between: first what the menu shows (your car, the track and the
-// photo textures it uses), and once you are in the menu the rest, in quiet moments: the spectators and animals, what
+// generated tiles it uses), and once you are in the menu the rest, in quiet moments: the spectators and animals, what
 // the race will show, the other seasons' textures, the pictures of the other tracks and the copy for offline play.
 async function startGame() {
   if (invite && !(inviteV && inviteV !== GAME_VERSION) && isLevel(inviteLevel)) level = inviteLevel;
@@ -1830,7 +1835,7 @@ async function startGame() {
   if (mode !== "intro" && !starting && !covered && !pickT) hideLoading(); // unless a click meanwhile has its own picture up
   if (typeof loadModels === "function") loadModels();
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
-  for (const k of PHOTOS) chore(() => surface(k));
+  for (const k of Object.keys(SURFACES)) chore(() => surface(k));
   for (const k in LEVELS) if (!LEVELS[k].own) chore(() => { new Image().src = scenePic(k); });
   if (typeof shotPic === "function") for (const s of INTRO_SHOTS) if (s.pic) chore(() => { new Image().src = shotPic(s); });
   if (updateReady) newVersionReady(); // a new release came in while this one was starting

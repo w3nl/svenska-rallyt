@@ -1,6 +1,6 @@
-• Byte av bil, bana och start sker direkt, utan hack
-• Flera bilar omritade i verkliga proportioner: hjulbas, vindruta, längd och hjul
-• Grannrallyt: Rune mot Ove, med en karta över resan före varje sträcka, båda bilarna och berättaren
-• Fler motståndare med svenska namn, från Åsa till Vidar
-• Kartläsaren och berättaren talar med egna röster, även offline. Välj din favorit i inställningarna
-• Varje bil krängar som den riktiga modellen. Nytt i garaget: sportchassi
+• Verklighetstrogna landskap: finare grus och asfalt, naturligare träd och berg, mjukare skuggor och lack som speglar himlen
+• Flera bilar omritade i verkliga proportioner
+• Din bil förblir skarp, med bucklor och allt, även när omgivningen ritas mindre fint
+• Byte av bil och bana sker direkt, utan hack
+• Grannrallyt: Rune mot Ove, med karta, båda bilarna och berättaren före varje sträcka
+• Kartläsaren har en egen röst, även offline

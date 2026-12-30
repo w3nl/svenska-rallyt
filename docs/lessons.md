@@ -286,6 +286,15 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   textures keep only relief, light and dark, and warm and cool (one channel each), so the level's colour stays in charge
   and it costs no extra texture read. Take the large light and dark areas out first, and soften lone dark spots, or the
   eye finds the tile again and again (footprints in the snow were the worst).
+- **Generate the scenery tiles before their first draw.** Procedural tiles keep the same packed colour and relief
+  inputs, work offline without separate downloads, and only need one tree-atlas bake. Use a seed of their own and
+  keep mountain detail outside the drivable terrain.
+- **A seamless tile can still repeat visibly.** Broad clouds baked into gravel and grass showed up in rows,
+  especially on a phone once the fine detail was filtered out. Check a straight from the chase camera on Gotland
+  and the causeway in Dalsland. Keep broad colour changes in the landscape, not in each tile.
+- **Measure the moment the game gets cheaper.** Removing a shadow light when the frame rate dropped made three.js
+  build 36 new shader programs in a race, with a pause of 7.7 seconds on an Intel Xe. Keep the light count stable,
+  skip updating the distant shadow map and switch its lookup with a uniform. Test both directions of the switch.
 - **Nothing may wait for a download.** Textures and models replace a simple version that is already there. A test blocks
   them all and still races, and another compares every obstacle with and without them.
 - **A crowd needs no skeleton.** One weight per point (how much it moves with an arm) and a pose per instance lift the
