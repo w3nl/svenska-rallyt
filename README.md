@@ -6,7 +6,7 @@
 
 **[▶ Play in the browser](https://w3nl.github.io/svenska-rallyt/)**: free, nothing to install, on a computer, tablet or phone. Or as an app: on [Google Play](https://play.google.com/store/apps/details?id=nl.w3nl.svenskarallyt) (Android) and in the [Snap Store](https://snapcraft.io/svenska-rallyt) (Linux).
 
-**[🎬 Watch the video](https://www.youtube.com/watch?v=fJFR1GlGtSc)**
+**[🎬 Watch the video](https://www.youtube.com/watch?v=q6yxE9onCv8)** (also in [Dutch](https://www.youtube.com/watch?v=ZONAvIwhRic) and [Swedish](https://www.youtube.com/watch?v=0dPqywV8bl4))
 
 | | |
 |---|---|

@@ -34,7 +34,7 @@ GitHub → *Actions → Update the store page → Run workflow*, branch `main` (
 
 ### English (en-GB)
 
-**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
+**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=q6yxE9onCv8`
 
 **App name** (at most 30 characters; the owner's own choice per language, the game itself is called Svenska Rallyt everywhere)
 
@@ -95,7 +95,7 @@ No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 
 ### Nederlands (nl-NL)
 
-**Promo video** (the English one, until this language has its own): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
+**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=ZONAvIwhRic`
 
 **Naam**
 
@@ -156,7 +156,7 @@ Geen advertenties, geen aankopen in de app, geen account. Gratis en open source 
 
 ### Svenska (sv-SE)
 
-**Promo video** (the English one, until this language has its own): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
+**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=0dPqywV8bl4`
 
 **Namn**
 
@@ -316,7 +316,7 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 | `thumbnail-duel-<lang>.jpg` | another one: Göteborg vs Trollhättan |
 | `icons/icon-512.png` | the channel's picture |
 
-**The texts for YouTube**, the same story as the intro and the store page (one video per language; `[link]` is the same video in the other languages). The chapters are the scenes' times in `SCENES` (`tools/promo-video.js`): work them out again when those change. The Short takes the promo's title with `#shorts` and the first two sentences.
+**The texts for YouTube**, the same story as the intro and the store page (one video per language). The chapters are the scenes' times in `SCENES` (`tools/promo-video.js`): work them out again when those change. The Short takes the promo's title with `#shorts` and the first two sentences.
 
 #### YouTube, English
 
@@ -355,8 +355,8 @@ Chapters
 1:01 Championship and racing together
 
 This video in other languages
-Nederlands: [link]
-Svenska: [link]
+Nederlands: https://youtu.be/ZONAvIwhRic
+Svenska: https://youtu.be/0dPqywV8bl4
 
 The game is open source: https://github.com/w3nl/svenska-rallyt
 Would you like to support it?
@@ -417,8 +417,8 @@ Hoofdstukken
 1:01 Kampioenschap en samen racen
 
 Deze video in andere talen
-English: [link]
-Svenska: [link]
+English: https://youtu.be/q6yxE9onCv8
+Svenska: https://youtu.be/0dPqywV8bl4
 
 Het spel is open source: https://github.com/w3nl/svenska-rallyt
 Wil je het steunen?
@@ -479,8 +479,8 @@ Kapitel
 1:01 Mästerskap och att köra tillsammans
 
 Videon på andra språk
-English: [link]
-Nederlands: [link]
+English: https://youtu.be/q6yxE9onCv8
+Nederlands: https://youtu.be/ZONAvIwhRic
 
 Spelet har öppen källkod: https://github.com/w3nl/svenska-rallyt
 Vill du stödja det?
