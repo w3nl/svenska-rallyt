@@ -280,3 +280,22 @@ test("moose and reindeer cross the road now and then, behind a warning sign, and
   expect(r.jamtland.deer).toBe(true); // reindeer in Jämtland
   expect(r.off).toBeGreaterThan(15);
 });
+
+test("an animal stands with all its feet on a slope: nose down where it goes down", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    setLevel("stekenjokk", true); ensureWorld();
+    const out = [], see = camera.position.clone();
+    for (let k = 0; k < 12; k++) for (const a of life.animals.filter((q) => !q.cross && !q.small)) {
+      stepAnimals(1000 + k * 7); camera.position.set(a.o.x, a.g.position.y + 5, a.o.z); stepAnimals(1000 + k * 7);
+      const g = a.g, sn = Math.sin(g.rotation.y), cs = Math.cos(g.rotation.y), y = (f) => groundY(g.position.x + sn * f, g.position.z + cs * f);
+      const fall = y(-0.7) - y(0.7); if (Math.abs(fall) < 0.15 || Math.abs(fall) > 0.7) continue;
+      if (Math.abs(y(-0.7) + y(0.7) - 2 * y(0)) > 0.1) continue; // a kink, such as a bank's edge: no straight body follows that
+      g.updateMatrixWorld(true); const foot = (f) => g.localToWorld(new THREE.Vector3(0, 0, f / g.scale.x)); const p = foot(0.7), q = foot(-0.7);
+      out.push(Math.max(Math.abs(p.y - groundY(p.x, p.z)), Math.abs(q.y - groundY(q.x, q.z))));
+    }
+    camera.position.copy(see); return out;
+  });
+  expect(r.length).toBeGreaterThan(5);
+  expect(Math.max(...r)).toBeLessThan(0.12);
+});
