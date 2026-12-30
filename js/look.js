@@ -257,7 +257,7 @@ varying vec3 vWP;
   varying vec3 vStrip; uniform sampler2D uGrassT; uniform vec3 uTrack; uniform vec3 uGroundC; uniform float uWet; uniform float uHalf; uniform float uLoose;
 #endif
 #ifdef LK_PAINT
-  uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec2 uLids; uniform float uLidX; uniform vec4 uShoulder;
+  uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec4 uDog; uniform float uDogY; uniform vec2 uLids; uniform float uLidX; uniform vec4 uShoulder;
 #endif
 #if defined( LK_GROUND ) || defined( LK_STRIP )
 // how the land varies from place to place: drier and greener patches, lighter and darker ones
@@ -389,7 +389,14 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
     float lkIn = step( uDoor.z, vLP.y ), lkIz = step( uDoor.y, vLP.z ) * step( vLP.z, uDoor.x );
     lkE = max( lkE, lkSide * lkIn * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.y ) ) ) );
     lkE = max( lkE, lkSide * lkIz * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
-    lkE = max( lkE, lkSide * lkIn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor2.y ) ) );
+    if ( uDog.x > 50.0 ) lkE = max( lkE, lkSide * lkIn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor2.y ) ) );
+    else { // a rear door whose edge comes down from the pillar and goes round the wheel arch
+      vec2 lkQ = vec2( ( vLP.z - uDog.y ) / uDog.z, ( vLP.y - uDogY ) / uDog.w ), lkG = 2.0 * vec2( lkQ.x / uDog.z, lkQ.y / uDog.w );
+      float lkD = abs( dot( lkQ, lkQ ) - 1.0 ) / max( length( lkG ), 1e-4 ), lkA = 0.0032 + 0.6 * max( fwidth( vLP.z ), fwidth( vLP.y ) );
+      float lkM = uDogY + uDog.w * sqrt( max( 0.0, 1.0 - pow( ( uDog.x - uDog.y ) / uDog.z, 2.0 ) ) );
+      lkE = max( lkE, lkSide * step( uDog.x, vLP.z ) * lkIn * step( vLP.y, lkM + 0.02 ) * smoothstep( lkA, lkA * 0.4, lkD ) );
+      lkE = max( lkE, lkSide * step( lkM, vLP.y ) * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDog.x ) ) );
+    }
     lkE = max( lkE, lkSide * step( uDoor2.y, vLP.z ) * step( vLP.z, uDoor2.x ) * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
     // a bonnet uLidX wide ends at its rear edge there and has its shut lines along the tops of the wings
     float lkX = 0.0032 + 0.6 * fwidth( vLP.x ), lkUp = step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ), lkOn = step( abs( vLP.x ), uLidX );

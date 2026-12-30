@@ -3917,8 +3917,10 @@ function makeCar(def, label, extraljus = false) {
   };
   // the paint, with the shut lines of the doors, bonnet and boot drawn in it (LK_PAINT in look.js)
   const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = P.door ? P.door[0] : Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = P.door ? P.door[1] : four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16), doorE = P.wr + R * 0.45;
+  // dogleg: where a rear door's edge comes down from the pillar, to go round the wheel arch 4.5 cm from it
+  const dog = four && P.dogleg ? (() => { const ar = R + (P.arch ?? 0.08) + 0.045, ah = Math.max(0.15, Math.min(ar - 0.045, profileTop(P.body, P.wr) - R - 0.1)) + 0.045; return { ar, ah, front: P.wr + ar * Math.sqrt(Math.max(0, 1 - ((0.36 - R) / ah) ** 2)) }; })() : null;
   const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
-    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) }, uLidX: { value: P.bonnet || 99 }, uShoulder: { value: P.shoulder ? new THREE.Vector4(P.shoulder[0], P.shoulder[1], half, 1) : new THREE.Vector4() } } });
+    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, dog ? dog.front : doorE) : new THREE.Vector2(99, 99) }, uDog: { value: dog ? new THREE.Vector4(P.dogleg, P.wr, dog.ar, dog.ah) : new THREE.Vector4(99, 0, 1, 1) }, uDogY: { value: R }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) }, uLidX: { value: P.bonnet || 99 }, uShoulder: { value: P.shoulder ? new THREE.Vector4(P.shoulder[0], P.shoulder[1], half, 1) : new THREE.Vector4() } } });
   const paint = lacquer(def.col, true), roofM = lacquer(def.roof);
 
   // the body: the profile, with the floor and the wheel arches added underneath
@@ -4012,6 +4014,12 @@ function makeCar(def, label, extraljus = false) {
     if (P.quarter) { // an estate's window behind the rear doors, in black: beyond a broad pillar in the car's colour, on to the glass of the tailgate
       const q = roundCorners(P.quarter, 0.08), c = q.reduce((a, v) => [a[0] + v[0] / q.length, a[1] + v[1] / q.length], [0, 0]), f = q.map(([z, y]) => [z + Math.sign(z - c[0]) * 0.02, y + (y > c[1] ? 0.016 : -0.016)]);
       lay([out], frames.concat([f]), roofM, 0.004); lay([f], [q], black, 0.008);
+      if (P.tint) { // the pillar behind it is black glass too, up to the tailgate's glass
+        const zb = Math.min(...f.map((v) => v[0])) + 0.14, back = f.filter((v) => v[0] < zb).sort((a, b) => b[1] - a[1]), lo = back[back.length - 1][1], hi = back[0][1];
+        const zc = (y) => { for (let i = 0; i < cab.length - 1; i++) { const [z1, y1] = cab[i], [z2, y2] = cab[i + 1]; if (z1 < -1 && (y - y1) * (y - y2) <= 0 && y1 !== y2) return z1 + (z2 - z1) * (y - y1) / (y2 - y1) + 0.012; } return back[0][0]; };
+        const edge = []; for (let k = 0; k <= 8; k++) { const y = lo + (hi - lo) * k / 8; edge.push([zc(y), y]); }
+        lay([back.concat(edge)], [], black, 0.008);
+      }
     } else lay([out], frames, roofM, 0.004);
     lay(frames, panes, lineM, 0.008);
     if (P.visor) lay([[[cab[0][0] - 0.05, cab[0][1] + 0.055], [cab[1][0] + 0.02, cab[1][1] - 0.012], P.win[1], P.win[0]]], [], black, 0.006); // black from the windscreen to the side window
