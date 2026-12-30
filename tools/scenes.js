@@ -179,6 +179,7 @@ const filmShots = () => {
           if (shot.wave) { const u = (shot.at + 0.012) * M, w = surfSpots.reduce((b, w) => (Math.abs(w.i - u) < Math.abs(b.i - u) ? w : b)); surfTime = () => shot.wave - w.ph; } // a wave ahead, so many seconds old
           if (shot.ship) chanTime = () => shot.ship; // the icebreaker beside the road
           if (shot.boat) canalTime = () => shot.boat; // the steamer up on the aqueduct
+          stepTreePics(); // the pictures of the trees in the distance are taken once: not while nothing is drawn, or they stay empty
           const draw = renderer.render; renderer.render = () => {};
           for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
           renderer.render = draw; finest(true); render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame
