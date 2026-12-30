@@ -131,7 +131,7 @@
   "vars": {
    "town": "Göteborg",
    "other": "Trollhättan",
-   "foe": "Arvid"
+   "foe": "Ove"
   }
  },
  "way-home": {
@@ -174,7 +174,7 @@
   "vars": {
    "town": "Göteborg",
    "other": "Trollhättan",
-   "foe": "Arvid"
+   "foe": "Ove"
   },
   "after": {
    "won": 0,
@@ -199,7 +199,7 @@
   "vars": {
    "town": "Trollhättan",
    "other": "Göteborg",
-   "foe": "Gustav"
+   "foe": "Rune"
   }
  },
  "flag-trollhattan": {
@@ -230,7 +230,7 @@
   "vars": {
    "town": "Trollhättan",
    "other": "Göteborg",
-   "foe": "Gustav"
+   "foe": "Rune"
   },
   "after": {
    "won": 1,

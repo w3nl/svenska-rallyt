@@ -8,7 +8,7 @@
 // between you and an opponent shares the momentum by both masses all the same (collideStep() in collide.js).
 // Everything happens in the fixed step (stepRivals()); drawRivals() only draws between two steps.
 
-const RIVAL_NAMES = ["Astrid", "Nils", "Elsa", "Gustav", "Maja", "Olle", "Saga", "Viggo", "Tuva", "Arvid", "Ebba", "Sixten"];
+const RIVAL_NAMES = ["Astrid", "Nils", "Elsa", "Rune", "Maja", "Olle", "Saga", "Viggo", "Tuva", "Ove", "Ebba", "Sixten"];
 // Every driver has a character of their own, the same in every race, so you get to know them. bend, pull and slip multiply
 // what the difficulty gives them (settings.js); room: metres more (or less) they leave behind whoever is in front; early: how
 // far ahead they move over for someone slower; wait: how quickly they react to Go; off: how much harder they pull away in
@@ -20,7 +20,7 @@ const CHARACTERS = {
   quick: { icon: "⚡", bend: 0.98, pull: 1, slip: 1, room: 0, early: 1, wait: 0.1, off: 1.25, guard: 0 },
   stubborn: { icon: "🐂", bend: 1, pull: 0.99, slip: 0.8, room: 0, early: 1, wait: 1, off: 1, guard: 1.7 }
 };
-const DRIVERS = { Astrid: "bold", Nils: "tidy", Elsa: "quick", Gustav: "stubborn", Maja: "tidy", Olle: "bold", Saga: "stubborn", Viggo: "quick", Tuva: "quick", Arvid: "stubborn", Ebba: "bold", Sixten: "tidy" };
+const DRIVERS = { Astrid: "bold", Nils: "tidy", Elsa: "quick", Rune: "stubborn", Maja: "tidy", Olle: "bold", Saga: "stubborn", Viggo: "quick", Tuva: "quick", Ove: "stubborn", Ebba: "bold", Sixten: "tidy" };
 const RIVAL_OFF = 8; // seconds that a quick starter pulls harder
 function driverChar(name) { return CHARACTERS[DRIVERS[name]] || CHARACTERS.tidy; }
 // a driver's character in words, for the lists: "🔥 bold"
