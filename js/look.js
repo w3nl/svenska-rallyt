@@ -845,6 +845,7 @@ function postCars(u) {
     if (b.x < b.z && b.y < b.w) count++;
   };
   add(me.group, C);
+  if (typeof rig !== "undefined" && rig) add(caravanBox(), { wid: rig.V.wid, len: rig.V.len + 1, shape: { cab: [[0, rig.V.top]] } });
   for (const r of RIVALS) add(r.mesh.group, r.def);
   for (const p of Object.values(NET.peers)) if (p.mesh) add(p.mesh.group, CARS[p.car]);
   u.uCars.value = count;
@@ -879,6 +880,7 @@ function drawDriver(driver) {
     }
   };
   if (driver) driver.traverseVisible(move);
+  if (driver === me.group && typeof rig !== "undefined" && rig) rig.root.traverseVisible(move); // your caravan as sharp as the car
   move(rain); move(snow); if (tyreSpray) move(tyreSpray.mesh);
   for (const d of dust) move(d.m);
   const mask = camera.layers.mask, auto = renderer.shadowMap.autoUpdate, visible = world.visible, update = scene.autoUpdate;

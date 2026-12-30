@@ -3481,8 +3481,12 @@ function tiltCar(g, idx, k) {
   g.rotation.order = "YXZ"; // first the slope, then the way it points
   g.rotation.x += (cap(Math.atan2(at(-1.3, 0) - at(1.3, 0), 2.6)) - g.rotation.x) * k;
   g.rotation.z += (cap(Math.atan2(at(0, 0.75) - at(0, -0.75), 1.5)) - g.rotation.z) * k;
-  const s = S[nearest(p.x, p.z, idx, 40)], side = Math.abs((p.x - s.x) * s.nx + (p.z - s.z) * s.nz);
-  p.y += (VERGE_UP + (ROAD_UP - VERGE_UP) * smooth01((W / 2 + 0.6 - side) / 0.6)) * smooth01((W / 2 + 3.9 - side) / 0.8);
+  p.y += roadLift(p.x, p.z, idx);
+}
+// how much higher the road's and the verge's surface is drawn than heightAt() says
+function roadLift(x, z, idx) {
+  const s = S[nearest(x, z, idx, 40)], side = Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz);
+  return (VERGE_UP + (ROAD_UP - VERGE_UP) * smooth01((W / 2 + 0.6 - side) / 0.6)) * smooth01((W / 2 + 3.9 - side) / 0.8);
 }
 
 // what every kit uses: `own` adds a mesh, `nose` and `tail` are ways round the car's ends from wheel arch to wheel arch and
@@ -4729,9 +4733,13 @@ function* carSteps(def, label, extraljus = false) {
     }
     plate(py, z + dir * 0.03, dir);
   }
-  if (def.extra.split(" ").includes("tow")) { // a tow bar (its exhaust ends out of sight under the bumper)
-    const z = rz(0.3), dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 }); beam(dk, 0, 0.235, z + 0.12, 0, 0.225, z - 0.05, 0.045); beam(dk, 0, 0.225, z - 0.05, 0, 0.3, z - 0.1, 0.04); beam(dk, 0, 0.3, z - 0.1, 0, 0.37, z - 0.1, 0.035);
-    add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, 0.405, z - 0.1);
+  const ownBar = def.extra.split(" ").includes("tow");
+  if (ownBar || def.tow) { // a tow bar: its own, or the one that every car gets with a caravan (js/caravan.js), its ball right in the coupling
+    const z = rz(0.3), b = def.tow ? -def.len / 2 - BALL_OUT : z - 0.1, up = def.tow ? BALL_Y : 0.405, dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 });
+    beam(dk, 0, 0.235, Math.max(z, b) + 0.12, 0, 0.225, b + 0.05, 0.045); beam(dk, 0, 0.225, b + 0.05, 0, 0.3, b, 0.04); beam(dk, 0, 0.3, b, 0, up - 0.035, b, 0.035);
+    add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, up, b);
+  }
+  if (ownBar) { // (its exhaust ends out of sight under the bumper)
   } else if (P.tail === "saloon") for (const k of [-1, 1]) for (const d of [-0.042, 0.042]) { // two round pipes side by side at each end
     const z = rz(0.36), ex = add(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 18), chrome, k * Wd * 0.32 + d, 0.232, z + 0.03), h = add(new THREE.CircleGeometry(0.031, 18), black, 0, 0, 0); ex.rotation.x = Math.PI / 2; h.position.copy(ex.position).z -= 0.112; h.rotation.y = Math.PI;
   } else if (!kit && !P.horns && P.tail !== "bar") for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 18), chrome, k * Wd * 0.25, P.tail === "c30" ? 0.29 : 0.27, (P.tail === "c30" && !P.clad ? rz(0.5) : rz(0.32)) + (P.tail === "c30" ? 0.075 : now ? 0.13 : 0.06)); if (now) { const h = add(new THREE.CircleGeometry(0.036, 18), black, 0, 0, 0); h.position.copy(ex.position).z -= 0.152; h.rotation.y = Math.PI; } ex.rotation.x = Math.PI / 2; }
