@@ -174,7 +174,7 @@ Needed: `name`, `desc`, `season`, `seed`, `route`, `wind`.
   - `cab` (4 to 14 points): the glasshouse, from the foot of the windscreen over the roof to the foot of the rear window. Its first and last y lie on the body; the roof at 1.2 to 1.5. Each point further to the rear.
   - `wf`, `wr`: the axles' z (wr below 0), `r` the wheels' radius (0.28 to 0.36), `ly` the lamps' height, below the bonnet's front edge. `len` 3 to 5.6, `wid` 1.4 to 2.1.
   - `lamps`: `round`, `rect`, `wide`. `grille`: `wide`, `slats`, `box`, `oval`, `slim`, `modern`, `chrome`. `tail`: `round`, `tall`, `fin`, `blocks`, `band`. `bumper`: `chrome`, `big`, `black`.
-  - May be left out: `doors` 2 or 4, `rim` (`cap`, `aero`, `slots`, `twist`, `star`, `deep`, `mesh`, `six`, `ball`, `seven`, `blade`, `turbine`, `pair`), `side` (`rub`, `sweep`), `sill` 1, `clad` 1 (black arches), `lift` 0 to 0.3 (stands higher), `round` 1 (softer corners).
+  - May be left out: `doors` 2 or 4, `rim` (`cap`, `aero`, `slots`, `twist`, `star`, `deep`, `mesh`, `six`, `ball`, `seven`, `blade`, `turbine`, `pair`), `side` (`rub`, `sweep`), `sill` 1, `clad` 1 (black arches), `lift` 0 to 0.3 (stands higher), `round` 1 (softer corners), `arch` 0.04 to 0.22 (metres of room round the tyre in the wheel arch; if left out 0.14 with `round` 1, whose rounded edge takes some 0.09 of it, else 0.08), `tyre` `low` (a low-profile tyre on a bigger rim).
 
 ## With the game's source code at hand
 

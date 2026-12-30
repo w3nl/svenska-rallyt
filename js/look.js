@@ -257,7 +257,7 @@ varying vec3 vWP;
   varying vec3 vStrip; uniform sampler2D uGrassT; uniform vec3 uTrack; uniform vec3 uGroundC; uniform float uWet; uniform float uHalf; uniform float uLoose;
 #endif
 #ifdef LK_PAINT
-  uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec2 uLids;
+  uniform vec4 uDoor; uniform vec2 uDoor2; uniform vec2 uLids; uniform vec4 uClam;
 #endif
 #if defined( LK_GROUND ) || defined( LK_STRIP )
 // how the land varies from place to place: drier and greener patches, lighter and darker ones
@@ -383,8 +383,8 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
 #ifdef LK_PAINT
   {
     // the shut lines of the doors, the bonnet and the boot
-    // (as thin as on a real car, some 5 mm: further away than a dot is wide they fade instead of growing)
-    vec3 lkO = abs( vLN ); float lkW = 0.0032 + 0.6 * fwidth( vLP.z ), lkY = 0.0032 + 0.6 * fwidth( vLP.y ), lkE = 0.0;
+    // (as thin and faint as on a real car, some 4 mm: further away than a dot is wide they fade instead of growing)
+    vec3 lkO = abs( vLN ); float lkW = 0.0026 + 0.6 * fwidth( vLP.z ), lkY = 0.0026 + 0.6 * fwidth( vLP.y ), lkE = 0.0;
     float lkSide = step( 0.6, lkO.x );
     float lkIn = step( uDoor.z, vLP.y ), lkIz = step( uDoor.y, vLP.z ) * step( vLP.z, uDoor.x );
     lkE = max( lkE, lkSide * lkIn * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.y ) ) ) );
@@ -392,8 +392,10 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
     lkE = max( lkE, lkSide * lkIn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor2.y ) ) );
     lkE = max( lkE, lkSide * step( uDoor2.y, vLP.z ) * step( vLP.z, uDoor2.x ) * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
     lkE = max( lkE, step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ) * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.y ) ) ) );
-    lkE *= min( 1.0, 0.011 / max( lkW, lkY ) );
-    diffuseColor.rgb *= 1.0 - 0.85 * lkE; lkR = 1.0 + lkE * 2.0;
+    // a clamshell bonnet: its shut line runs down the side, from the foot of the windscreen to over the headlights
+    lkE = max( lkE, step( 0.2, lkO.x ) * step( uClam.x, vLP.z ) * step( vLP.z, uClam.z ) * smoothstep( lkY, lkY * 0.4, abs( vLP.y - mix( uClam.y, uClam.w, ( vLP.z - uClam.x ) / max( uClam.z - uClam.x, 0.01 ) ) ) ) );
+    lkE *= min( 1.0, 0.009 / max( lkW, lkY ) );
+    diffuseColor.rgb *= 1.0 - 0.6 * lkE; lkR = 1.0 + lkE * 2.0;
   }
 #endif
 #ifdef LK_WATER

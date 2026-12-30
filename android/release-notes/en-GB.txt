@@ -1,7 +1,6 @@
 • Switching cars and tracks is instant and smooth
+• Several cars redrawn to the real proportions: wheelbase, windscreen, length and wheels
 • The Neighbours' Rally: Rune against Ove, with before every stage a map of the route, both cars and the narrator
 • More opponents with real Swedish names
 • The co-driver and the narrator talk with voices of their own, also offline. Pick one in the settings
-• The intro and the ending play as smooth films
-• Your own tracks and cars! Let an AI make one and share it
 • Every car leans like the real model. New in the garage: sports suspension
