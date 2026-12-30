@@ -846,11 +846,13 @@ function* worldSteps(key, side) {
     // the road's two ends: a row of straw bales across it just behind the start and at the end of the run-out
     for (const [i, dir] of [[0, -1], [M - 1, 1]]) {
       const s = S[i], h = Math.atan2(s.nx, s.nz), x = s.x + s.tx * dir * 4, z = s.z + s.tz * dir * 4, L = W + 7;
-      const g = add(new THREE.Group());
-      for (let k = 0; k < 2; k++) {
-        const b = new THREE.Mesh(roundBox(0.8, 0.6, L, 0.08), mat(T.winter ? 0xcdb98a : 0xd9bd6c, { tex: "straw", tn: 1.2 })); b.position.y = 0.3 + k * 0.6; b.castShadow = true; g.add(b);
+      const n = Math.round(L / 1.3), len = L / n, g = add(new THREE.InstancedMesh(baleGeo(0.8, 0.6, 1.3), baleMat(), n * 2 - 1)); let c = 0;
+      // two layers, the upper bales over the joints of the lower ones
+      for (let k = 0; k < 2; k++) for (let j = 0; j < n - k; j++) {
+        const f = (j + 0.5 + k / 2) * len - L / 2;
+        dummy.position.set(x + Math.sin(h) * f, s.y + 0.3 + k * 0.6, z + Math.cos(h) * f); dummy.rotation.set(0, h + (((j * 5 + k) % 3) - 1) * 0.03, 0); dummy.scale.set(1, 1, len / 1.3); dummy.updateMatrix(); g.setMatrixAt(c, dummy.matrix); baleTint(g, c++);
       }
-      g.position.set(x, s.y, z); g.rotation.y = h;
+      g.name = "endBales"; g.castShadow = g.receiveShadow = true;
       obstacles.push({ x, z, r: L / 2 + 0.6, kind: "straw", hx: 0.45, hz: L / 2, rot: h });
       keep.push({ x, z, r: W });
     }
@@ -1743,14 +1745,14 @@ function* worldSteps(key, side) {
     // the straw bales: small square ones, end to end along each piece, a little uneven
     {
       const n = bales.reduce((c, b) => c + Math.max(1, Math.round(b[3] / 1.05)), 0);
-      const bm = add(new THREE.InstancedMesh(beamBox(0.5, 0.42, 1, 0.06), mat(T.winter ? 0xcdb98a : 0xd9bd6c, { tex: "straw", tn: 1.2 }), n));
+      const bm = add(new THREE.InstancedMesh(baleGeo(0.5, 0.42, 1.05), baleMat(), n));
       let c = 0;
       bales.forEach(([x, z, h, L, y], q) => {
         const m = Math.max(1, Math.round(L / 1.05)), fx = Math.sin(h), fz = Math.cos(h);
         for (let j = 0; j < m; j++) {
           const f = (j + 0.5) / m - 0.5, bx = x + fx * f * L, bz = z + fz * f * L;
           dummy.position.set(bx, (hilly ? groundY(bx, bz) : y) + 0.21, bz); dummy.rotation.set(0, h + ((q + j) % 3 - 1) * 0.04, 0);
-          dummy.scale.set(1, 1, L / m / 1.05); dummy.updateMatrix(); bm.setMatrixAt(c++, dummy.matrix);
+          dummy.scale.set(1, 1, L / m / 1.05); dummy.updateMatrix(); bm.setMatrixAt(c, dummy.matrix); baleTint(bm, c++);
         }
       });
       bm.castShadow = bm.receiveShadow = true;
@@ -2518,6 +2520,18 @@ function iceMapFor(r) { const t = iceTex(); t.repeat.set(r / 25, r / 25); return
 // the many small beams of fences, posts and bales: plain boxes at low quality
 const beamBox = (w, h, d, r) => (SETTINGS.quality === "low" ? new THREE.BoxGeometry(w, h, d) : roundBox(w, h, d, r));
 const cc2 = new THREE.Color();
+// A square straw bale, l metres along z: its sides bulge a little between the two strings that hold it, with rime or
+// snow on top in winter. (one shape for all of them, drawn as instances; a plain box with strings at low quality)
+function baleGeo(w, h, l) {
+  const low = SETTINGS.quality === "low", b = low ? new THREE.BoxGeometry(w, h, l) : roundBox(w, h, l, 0.05), p = b.attributes.position, at = l * 0.24, list = [[b, 0xffffff]];
+  if (!low) for (let i = 0; i < p.count; i++) { const k = 1 + 0.03 * Math.cos(p.getZ(i) / l * Math.PI); p.setX(i, p.getX(i) * k); }
+  for (const z of [-at, at]) { const s = new THREE.BoxGeometry(w + (low ? 0.012 : 0.05), h + 0.012, 0.018); s.translate(0, 0, z); list.push([s, 0x8a5a34]); }
+  const g = mergeGeo(list), P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color;
+  if (T.winter) for (let i = 0; i < b.index.count; i++) if (N.getY(i) > 0.7 && P.getY(i) > 0) C.setXYZ(i, 1.12, 1.24, 1.62); // (against the straw's own yellow)
+  return g;
+}
+const baleMat = () => mat(T.winter ? 0xe0c078 : 0xdfc277, { tex: "straw", tn: 1.1, vertexColors: true });
+const baleTint = (im, i) => { const k = Math.sin(i * 12.9898) * 43758.5, f = k - Math.floor(k); im.setColorAt(i, cc2.setRGB(0.86 + f * 0.2, 0.86 + f * 0.18, 0.84 + f * 0.14)); }; // no two quite the same
 // an animal's groups, for the models that take the simple shapes' place as soon as they have loaded (models.js)
 function beast(g, kind, legs, head, tint) { g.userData.beast = { kind, legs, head, tint }; if (typeof dressAnimal === "function") dressAnimal(g); }
 function elk(x, z, r, y = 0) {

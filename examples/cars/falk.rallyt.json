@@ -6,9 +6,9 @@
  "car": {
   "name": "Falk 2",
   "desc": {
-   "nl": "Moderne driedeurs met een glazen achterklep, in felblauw en in rally-uitvoering: extra lampen, een grote dakspoiler die ver over de achterklep steekt en een 2,5-liter vijfcilinder turbo, door het fabrieksraceteam opgevoerd tot 250 pk en 370 Nm, met een zesbak. Een strak onderstel dat heerlijk in de bocht ligt: een van de snelste van allemaal.",
-   "en": "Modern three-door with a glass tailgate, in bright blue and rally trim: extra lamps, a big roof spoiler reaching far over the tailgate and a 2.5-litre five-cylinder turbo, tuned by the works racing team to 250 hp and 370 Nm, with a six-speed box. A taut chassis that sits beautifully in a bend: one of the fastest of them all.",
-   "sv": "Modern tredörrars med glasbaklucka, i klarblått och rallyutförande: extraljus, en stor takspoiler långt ut över bakluckan och en femcylindrig 2,5-liters turbo, trimmad av fabrikens racingteam till 250 hk och 370 Nm, med sexväxlad låda. Ett stramt chassi som ligger härligt i kurvorna: en av de snabbaste av alla."
+   "nl": "Felblauwe driedeurs in rally-uitvoering met een grote dakspoiler. Een van de snelste van allemaal.",
+   "en": "Bright blue three-door in rally trim with a big roof spoiler. One of the fastest of them all.",
+   "sv": "Klarblå tredörrars i rallyutförande med stor takspoiler. En av de snabbaste av alla."
   },
   "base": "Falk",
   "year": 2012,

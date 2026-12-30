@@ -61,13 +61,13 @@ Make a room, share the code or the link, and race your friends live on the same 
 
 **Earn points, build your car**
 
-A co-driver calls the bends ahead. Race your own ghost car, dare a friend with it, or drive the Neighbours' Rally right through Sweden, in a newer car on every stage. Every race you finish pays points to spend in the garage on tyres, engine tuning, a spoiler or paint. Every car is free, and points come only from racing, never from money.
+A co-driver calls the bends ahead. Race your own ghost car, dare a friend with it, or drive the Neighbours' Rally right through Sweden, in a newer car on every stage, with a map and a narrator to show where you are going. Every race you finish pays points to spend in the garage on tyres, engine tuning, a spoiler or paint. Or save up for a caravan: drive calmly, or it sways and turns over. Every car is free, and points come only from racing, never from money.
 
 **Play your way**
 
 Keyboard or a game controller with analogue gas and brake (connect it once with `snap connect svenska-rallyt:joystick`). Three cameras, a picture quality to suit your computer, Swedish folk music. In English, Dutch and Swedish.
 
-No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
+Plays offline too. No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 ```
 
 **Video** (a YouTube link)
@@ -80,7 +80,7 @@ https://www.youtube.com/watch?v=q6yxE9onCv8
 
 - **Category:** *Games* (primary). **Secondary:** none.
 - **License:** `GPL-3.0-or-later`.
-- **Website:** `https://w3nl.github.io/svenska-rallyt/`
+- **Website:** `https://rallyt.online/`
 - **Contact:** `mailto:w3n@w3news.org`
 - **Source code:** `https://github.com/w3nl/svenska-rallyt`
 - **Issues:** `https://github.com/w3nl/svenska-rallyt/issues`

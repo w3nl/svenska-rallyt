@@ -6,9 +6,9 @@
  "car": {
   "name": "Hare 2",
   "desc": {
-   "nl": "Hoekige driedeurs uit Nederland, als rallycrosser: zwart met een wit dak, gele lampen en dikke rubberen bumpers. Hij heeft geen versnellingen maar een riem, dus hij rijdt achteruit even hard als vooruit.",
-   "en": "Angular three-door built in the Netherlands, dressed for rallycross: black with a white roof, yellow lamps and fat rubber bumpers. It has a belt instead of gears, so it goes as fast backwards as forwards.",
-   "sv": "Kantig tredörrars från Nederländerna, klädd för rallycross: svart med vitt tak, gula lampor och tjocka gummistötfångare. Den har en rem i stället för växlar, så den går lika fort bakåt som framåt."
+   "nl": "Nederlandse rallycrosser met een riem in plaats van versnellingen: achteruit even hard als vooruit.",
+   "en": "Dutch rallycrosser with a belt instead of gears: as fast backwards as forwards.",
+   "sv": "Nederländsk rallycrossbil med rem i stället för växlar: lika fort bakåt som framåt."
   },
   "base": "Hare",
   "year": 1976,

@@ -27,6 +27,25 @@ test("◀ ▶ go through the cars by the year they were built, oldest first, and
   expect(years.back).toBe(true); // after the newest the oldest again
 });
 
+// ◀ ▶ stay under your thumb: no text moves them, and none is cut off, however long it is in one of the languages
+for (const [name, width, height] of [["a computer", 1280, 720], ["a phone held sideways", 667, 375]]) test(`the buttons stay in place through every track and car, with every text whole, on ${name}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const r = await page.evaluate(() => {
+    const at = {}, cut = [], put = (k, ids) => { (at[k] = at[k] || new Set()).add(ids.map((id) => Math.round($(id).getBoundingClientRect().top)).join()); };
+    const whole = (who, ids) => { for (const id of ids) { const e = $(id); if (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 1) cut.push(`${LANG} ${who} ${id}: ${e.textContent}`); } };
+    const car = carI, lv = level;
+    for (const l of Object.keys(LANGS)) {
+      setLang(l);
+      CARS.forEach((c, i) => { carI = i; carInfo(); put("car", ["prev", "next", "spec", "go"]); whole(c.name, ["cName", "cDesc", "spec"]); });
+      for (const k of Object.keys(LEVELS)) { level = k; levelInfo(); put("level", ["lPrev", "lNext", "carPick", "go"]); whole(k, ["lDesc", "lLen", "lWind"]); }
+    }
+    carI = car; level = lv; carInfo(); levelInfo();
+    return { car: [...at.car], level: [...at.level], cut };
+  });
+  expect(r.cut).toEqual([]);
+  expect(r.car).toHaveLength(1); expect(r.level).toHaveLength(1);
+});
+
 test("the order tells the neighbours' story: from home in Småland to the far north, the two towns' cars by turns and ever newer", async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem("rallyt-car")); await page.reload(); await inMenu(page);
   await expect(page.locator("#cName")).toHaveText("Igelkott"); // a new player starts where the story does
@@ -69,7 +88,7 @@ test("the two tall estates stand higher over their wheels, and the menu says the
 });
 
 for (const [lang, start, settings, spec] of [
-  ["nl", "Start", "⚙ Instellingen", "1967 · 145 km/u · 0-100 in 14,5 s · V4 · 4 versnellingen · Trollhättan"],
+  ["nl", "Start", "⚙ Instellingen", "1967 · 145 km/u · 0-100 in 14,5 s · V4 · 4-bak · Trollhättan"],
   ["en", "Start", "⚙ Settings", "1967 · 145 km/h · 0-100 in 14.5 s · V4 · 4-speed · Trollhättan"],
   ["sv", "Starta", "⚙ Inställningar", "1967 · 145 km/h · 0–100 på 14,5 s · V4 · 4-växlad · Trollhättan"]
 ]) {

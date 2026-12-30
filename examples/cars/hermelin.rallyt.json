@@ -6,9 +6,9 @@
  "car": {
   "name": "Hermelin 2",
   "desc": {
-   "nl": "Witte turbo-stationwagen op hoge poten, met zwarte wielkasten, stevige bumpers met een aluminium bodemplaat en dakrails. Een 2,0-liter viercilinder turbo die ook op bio-ethanol loopt, met ruim 200 pk, een handgeschakelde zesbak en vierwielaandrijving. Op zijn best als het glad wordt.",
-   "en": "White turbo estate standing tall, with black wheel arches, sturdy bumpers with an aluminium skid plate, and roof rails. A 2.0-litre four-cylinder turbo that also runs on bioethanol, with just over 200 hp, a six-speed manual box and four-wheel drive. At its best when it gets slippery.",
-   "sv": "Vit högbent turbokombi med svarta hjulhus, kraftiga stötfångare med hasplåt i aluminium och takreling. En fyrcylindrig 2,0-liters turbo som också går på bioetanol, med drygt 200 hk, sexväxlad manuell låda och fyrhjulsdrift. Som bäst när det blir halt."
+   "nl": "Witte turbo-stationwagen op hoge poten, met stevige bumpers. Op zijn best als het glad wordt.",
+   "en": "White turbo estate, standing tall on sturdy bumpers. At its best when it gets slippery.",
+   "sv": "Vit högbent turbokombi med kraftiga stötfångare. Som bäst när det blir halt."
   },
   "base": "Hermelin",
   "year": 2010,

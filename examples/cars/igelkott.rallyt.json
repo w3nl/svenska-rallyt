@@ -6,9 +6,9 @@
  "car": {
   "name": "Igelkott 2",
   "desc": {
-   "nl": "Bolle tweedeurs uit de jaren veertig en vijftig, glimmend zwart, met een hoge kromme rug, een voorruit in twee delen, een klein achterruitje en spatborden die los staan. Langzaam, maar oersterk: deuken krijg je er niet snel in. Al generaties lang de lieveling van jonge Zweden.",
-   "en": "Round two-door of the forties and fifties in shining black, with a high curved back, a windscreen in two halves, a small rear window and wings that stand free. Slow, but tough as old boots: it does not dent easily. Loved by young Swedes for generations.",
-   "sv": "Rund tvådörrars från fyrtio- och femtiotalet i blänkande svart, med hög krum rygg, delad vindruta, liten bakruta och fristående skärmar. Långsam men urstark: den får inte bucklor i första taget. Unga svenskars älskling i generationer."
+   "nl": "Bolle zwarte tweedeurs met een kromme rug. Langzaam, maar oersterk.",
+   "en": "Round black two-door with a curved back. Slow, but tough as old boots: it does not dent easily.",
+   "sv": "Rund svart tvådörrars med krum rygg. Långsam men urstark: den får inte bucklor i första taget."
   },
   "base": "Igelkott",
   "year": 1947,

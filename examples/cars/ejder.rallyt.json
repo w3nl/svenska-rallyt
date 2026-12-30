@@ -6,9 +6,9 @@
  "car": {
   "name": "Ejder 2",
   "desc": {
-   "nl": "Diepblauwe sportieve stationwagen, zus van Vessla: dezelfde neus, een dak dat naar achteren zakt en rode lampen die langs de achterruit omhoogklimmen. Meer flair dan laadruimte, zoals een eider in vol ornaat. Een 2,0-liter viercilinder turbo met 240 pk en een zesbak.",
-   "en": "A deep blue sports estate, sister of Vessla: the same nose, a roof that falls to the rear and red lamps that climb beside the rear window. More flair than luggage room, like an eider in full plumage. A 2.0-litre four-cylinder turbo with 240 hp and a six-speed box.",
-   "sv": "En djupblå sportkombi, syster till Vessla: samma nos, ett tak som sluttar bakåt och röda lampor som klättrar längs bakrutan. Mer flärd än lastutrymme, som en ejder i full prakt. En fyrcylindrig 2,0-liters turbo med 240 hk och sex växlar."
+   "nl": "Diepblauwe sportieve stationwagen, zus van Vessla. Meer flair dan laadruimte.",
+   "en": "Deep blue sports estate, sister of Vessla. More flair than luggage room.",
+   "sv": "Djupblå sportkombi, syster till Vessla. Mer flärd än lastutrymme."
   },
   "base": "Ejder",
   "year": 2011,
