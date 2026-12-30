@@ -119,6 +119,16 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   picture, a bar), never a few seconds of nothing; a stutter is prevented, and where it cannot be, hidden (under the
   loading picture, before the race starts). What is not too large stays loaded; look at what really has to be thrown
   away and made again before keeping or dropping it.
+- **Faster by building smarter, never by looking worse.** The owner wants the game to stay graphically beautiful: the
+  gain comes from building at the right moment, preparing ahead, keeping what is used again and looking things up
+  faster, not from less detail, lower quality or a shorter view. After a speed-up, check that the world is the same
+  (a dump of every obstacle on every level, old against new).
+- **A longer load is better than a stutter afterwards.** If work has to happen somewhere, do it under the loading
+  picture, before the race shows, even when that makes the load a little longer: once the game moves, it must move
+  smoothly.
+- **Work ahead must not steal from the race.** Chores (`chore()`) never run in a race, while watching, in a film or
+  while a track is half built; what is built ahead for the next race is built in the menu, one piece per quiet
+  moment, and dropped when it no longer fits (another car, another count) or memory gets tight (`freeMemory()`).
 - **Measure before making anything faster, and count rather than time.** Software WebGL draws a frame in some 120 ms,
   so its times say little about a phone, but counts hold everywhere: wrap `linkProgram`, `texImage2D` and
   `bufferData` on the context and count what a car or a track sends a second time (December 2026). In a profile,
@@ -141,6 +151,17 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   low quality, none under 4 GB. Where the browser says how full the page's memory is (`performance.memory`, Chrome),
   `memTight()` past `MEM_FULL` stops keeping anything and `freeMemory()` lets go of the spares and kept cars. The
   shaders are small and capped (`KEEP_MAX`); the shared pictures wait only until the next world stands.
+- **Look for one long piece, not the total.** A track is built in pieces of `LAY_MS`, but a piece lasts as long as the
+  work between two `yield`s: placing the trees checked each tree against every place kept free and every wall of a
+  town, some 0.35 s in one go. `cellsOf()` and `keepGrid()` in `world.js` look only in the cells round a point (the
+  longest piece is now some 0.13 s), and a dump of every obstacle on every level, old against new, showed the same
+  world. Moving animals and people differ from run to run anyway: leave them out of such a comparison.
+- **Start built the opponents' cars**, some 0.3 s each, after the click. They are picked and built ahead in the menu
+  (`buildRivalsAhead()` in `rivals.js`) and dropped when you change car or how many you race. A test that seeds
+  `Math.random()` for its races drops them first (`dropRivalsAhead()`), or it would race other opponents.
+- **Two top-level functions with the same name do not clash**: the later one silently takes the earlier one's place, and
+  the game broke elsewhere (`rivalsAhead()` already counted who is ahead of you). `npm run check` now refuses a
+  top-level name that is declared twice.
 - **A second link of the same shader comes from the browser's cache** (0.6 instead of 8 ms in software), and
   software WebGL has no `KHR_parallel_shader_compile`. Three.js r128 asks for a program's uniforms right after
   linking it, so it waits for each in turn; linking ahead side by side would need a second renderer (`docs/ideas.md`).
@@ -170,6 +191,11 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Never expect text that the game redraws on a clock.** The room's search note counts seconds and is redrawn every
   second; a test that expected "(7 s)" passed here and failed on slow CI, where it already said "(8 s)". Read such a
   text at once in `page.evaluate()` (`searchNote()`), not with a waiting `toHaveText()`.
+- **A test that hangs on a time limit of the game fails on a slow CI machine.** In `fill`, the player who drives the
+  room's opponents must not fall silent for `BOT_STALE` (1.5 s), or the next one takes them over. Locally the longest
+  silence was some 0.4 s, but on CI the test once took 44 instead of 30 seconds and failed twice in a row, and passed
+  when run again, with the same code on `main` and the branch. Before calling a change guilty, measure the same thing on
+  both (the longest gap between timers in the page), and keep such a test well within its limit.
 - **Generous waits are a last resort.** Where real time is the point (a notice that hides after 4 s, a paused car over
   real frames), wait with a wide margin; everywhere else, step the game instead of waiting.
   Check fleeting state, such as a countdown just starting, in the same browser evaluation that triggers it.

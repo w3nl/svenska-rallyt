@@ -86,16 +86,33 @@ function pickRivals(n, like0 = carI) {
   names.sort((a, b) => turn[a] - turn[b]); // first one of each character, then the seconds
   return cars.map((def, k) => ({ name: names[k], def, edge: 1.04 - 0.08 * Math.random() })); // no two drive quite as well
 }
+// Building their cars took a moment at Start, so on your own the next race's opponents are picked ahead in the menu
+// and their cars built one by one in quiet moments (buildRivalsAhead(), a chore), as many as the memory allows
+// (CARS_KEPT() in main.js); placeRivals() takes them when they still fit the car you drive and how many you race.
+let rivalNext = null; // { like, n, cars, foes: [{ name, def, edge, mesh }] }
+function buildRivalsAhead() {
+  if (mode !== "menu" || netOn() || !worldOk || typeof CARS_KEPT !== "function" || !CARS_KEPT()) return;
+  const n = SETTINGS.rivalCount;
+  if (!rivalNext || rivalNext.like !== carI || rivalNext.n !== n || rivalNext.cars !== CARS.length) { dropRivalsAhead(); rivalNext = { like: carI, n, cars: CARS.length, foes: pickRivals(n) }; }
+  const f = rivalNext.foes.find((x) => !x.mesh);
+  if (f) { f.mesh = raceCar(f.def, f.name); chore(buildRivalsAhead, true); } // one car per quiet moment
+}
+function dropRivalsAhead() {
+  if (rivalNext) for (const f of rivalNext.foes) if (f.mesh) disposeTree(f.mesh.group);
+  rivalNext = null;
+}
 function placeRivals() {
   clearRivals();
-  const n = rivalTotal(); if (!n) return;
-  const B = netOn() ? NET.bots : null;
-  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge })) : pickRivals(n); // the same ones all championship long
+  const n = rivalTotal(), B = netOn() ? NET.bots : null;
+  const ahead = !B && !st.cup && rivalNext && rivalNext.like === carI && rivalNext.n === n && rivalNext.cars === CARS.length ? rivalNext.foes : null;
+  if (ahead) rivalNext = null; else dropRivalsAhead();
+  if (!n) return;
+  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge })) : ahead || pickRivals(n); // the same ones all championship long
   const R = rivalRoad();
   for (let k = 0; k < foes.length; k++) {
     const slot = gridSlot(k, B ? NET.order.length : n + 1), { name, def, edge } = foes[k];
     const r = {
-      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: raceCar(def, name),
+      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: foes[k].mesh || raceCar(def, name),
       edge, char: driverChar(name), like: B ? B.like : carI, off: RIVAL_OFF, dmg: newDamage(), dents: [],
       s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
       lap: 1, back: 0, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35 * driverChar(name).wait, skid: 0, skidTo: 0, vy: 0, y: null

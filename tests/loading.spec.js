@@ -119,6 +119,29 @@ test("a car or track seen before builds no shader again and sends no shared pict
   noErrors(page);
 });
 
+test("Start does not build the opponents' cars: they are picked and built ahead in the menu, and dropped when they no longer fit", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { settings: { rivalCount: 3 } });
+  const r = await page.evaluate(() => {
+    const ahead = () => { buildRivalsAhead(); while (CHORES.includes(buildRivalsAhead)) { CHORES.splice(CHORES.indexOf(buildRivalsAhead), 1); buildRivalsAhead(); } };
+    ahead(); const built = rivalNext.foes.map((f) => f.mesh);
+    // another car: others that fit it
+    setCar(nextCar(1)); ahead(); const other = rivalNext.foes.every((f, k) => f.mesh && f.mesh !== built[k]) && built.every((m) => !m.group.parent);
+    const meshes = rivalNext.foes.map((f) => f.mesh), names = rivalNext.foes.map((f) => f.name);
+    let made = 0; const make = raceCar; raceCar = (...a) => { made++; return make(...a); };
+    startRace(true); raceCar = make;
+    const used = RIVALS.length === 3 && RIVALS.every((q, k) => q.mesh === meshes[k] && q.name === names[k]) && rivalNext === null;
+    toMenu(); ahead(); const again = !!rivalNext && rivalNext.foes.every((f) => f.mesh);
+    // a full memory keeps none
+    Object.defineProperty(performance, "memory", { configurable: true, get: () => ({ jsHeapSizeLimit: 100, usedJSHeapSize: 90 }) });
+    freeMemory(); const freed = rivalNext; dropRivalsAhead(); buildRivalsAhead(); const none = rivalNext;
+    delete performance.memory;
+    return { other, made, used, again, freed, none };
+  });
+  expect(r).toEqual({ other: true, made: 0, used: true, again: true, freed: null, none: null });
+  noErrors(page);
+});
+
 test("every level has its picture, small enough to be there at once", async ({ page, request }) => {
   await seed(page);
   for (const k of await page.evaluate(() => Object.keys(LEVELS))) {

@@ -76,6 +76,31 @@ function stepFlags(t, wx, wz, ms) {
   }
 }
 
+// Looking things up by place while a level is built: whatever has a place and a reach goes into cells of CELL metres
+// (the very large and the odd ones into a list that is always looked at). cellsOf(list, reach) gives (x, z, pad) =>
+// everything whose reach comes within pad of the point, in no particular order; things pushed onto the list later are
+// taken in at the next look. keepGrid(keep) is keep.every(…) of the places kept free, without going through all of them.
+const CELL = 32;
+function cellsOf(list, reach) {
+  const cells = new Map(), always = []; let done = 0;
+  const key = (i, j) => i * 65536 + j;
+  return (x, z, pad) => {
+    for (; done < list.length; done++) {
+      const k = list[done], r = reach(k);
+      if (!(r <= CELL * 2) || !isFinite(k.x) || !isFinite(k.z)) { always.push(k); continue; }
+      for (let i = Math.floor((k.x - r) / CELL); i <= Math.floor((k.x + r) / CELL); i++)
+        for (let j = Math.floor((k.z - r) / CELL); j <= Math.floor((k.z + r) / CELL); j++) { const c = cells.get(key(i, j)); if (c) c.push(k); else cells.set(key(i, j), [k]); }
+    }
+    const out = new Set(always); pad = Math.max(0, pad);
+    for (let i = Math.floor((x - pad) / CELL); i <= Math.floor((x + pad) / CELL); i++)
+      for (let j = Math.floor((z - pad) / CELL); j <= Math.floor((z + pad) / CELL); j++) for (const k of cells.get(key(i, j)) || []) out.add(k);
+    return out;
+  };
+}
+function keepGrid(keep) {
+  const near = cellsOf(keep, (k) => k.r);
+  return (x, z, pad) => { for (const k of near(x, z, pad)) if (!((k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2)) return false; return true; };
+}
 function disposeTree(o) {
   o.traverse((n) => {
     if (n.geometry) n.geometry.dispose();
@@ -219,6 +244,7 @@ const MEM_FULL = 0.6;
 function freeMemory() {
   spareDrop();
   if (typeof dropCars === "function") dropCars();
+  if (typeof dropRivalsAhead === "function") dropRivalsAhead();
 }
 const spareOf = (key) => SPARES.find((sp) => sp.key === key && sp.q === SETTINGS.quality);
 // put a spare away for good (all of them without one)
@@ -596,7 +622,8 @@ function* worldSteps(key, side) {
   }
   if (T.pit) keep.push({ x: T.pit.x, z: T.pit.z, r: T.pit.r + 16 }, { x: T.pit.yard.x, z: T.pit.yard.z, r: T.pit.yard.r + 60 });
   let crop = null; // the fields (country, js/country.js), once what stands in the open land has its place
-  const clear = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
+  const keepOut = keepGrid(keep); // (every place kept free, looked up by cells: a town has thousands)
+  const clear = (x, z, pad) => keepOut(x, z, pad) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
     (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02) && !railNear(x, z, 9 + pad) && !canalNear(x, z, CANAL_W + 9 + pad);
   const free = (x, z, pad) => clear(x, z, pad) && !(crop && crop.at(x, z));
   if (T.rail) railLay(trackDist); // the railway (js/rail.js)
@@ -1269,10 +1296,12 @@ function* worldSteps(key, side) {
   const trees = [];
   // the long buildings of a town reach past the circle that free() keeps clear: no tree in their corners
   const walls = obstacles.filter((o) => o.kind === "house" && o.hx);
-  const indoors = (x, z) => walls.find((h) => {
+  const inWall = (x, z, h) => {
     const dx = x - h.x, dz = z - h.z, c = Math.cos(h.rot || 0), n = Math.sin(h.rot || 0);
     return Math.abs(dx * c - dz * n) < h.hx + 0.5 && Math.abs(dx * n + dz * c) < h.hz + 0.5;
-  });
+  };
+  const wallCells = cellsOf(walls, (h) => Math.hypot(h.hx, h.hz) + 0.5);
+  const indoors = (x, z) => { const c = wallCells(x, z, 0); let first = null; for (const h of c) if ((!first || walls.indexOf(h) < walls.indexOf(first)) && inWall(x, z, h)) first = h; return first; };
   const treeAt = (x, z, big) => {
     // above the tree line (treeline, metres) the fell is bare; just below it only low mountain birches grow
     const ty = groundY(x, z), up = T.treeline ? (ty - T.treeline) / 12 + 0.5 * Math.sin(x * 0.07 + z * 0.05) : -9;
