@@ -3966,7 +3966,7 @@ const doorAt = (P, four) => {
   return null;
 };
 const ARCH_UP = 0.045; // metres of room between the top of a tyre and its wheel arch
-const archRoom = (P) => P.arch ?? (P.round && !P.old && P.kit !== "mid" ? 0.14 : 0.08);
+const archRoom = (P) => P.arch ?? 0.08;
 function makeCar(def, label, extraljus = false) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
   group.add(body); body.position.y = def.shape.lift || 0; // a tall car: its body stands higher over the wheels
@@ -4010,7 +4010,7 @@ function makeCar(def, label, extraljus = false) {
     floor.push([wz + ar, R], [wz + ar, yb]);
   }
   const bodyPts = out.concat(floor);
-  const darkAt = (y, z) => y <= yb + (P.clad === 2 ? 0.03 : 0.002) || [P.wf, P.wr].some((wz) => { const ar = R + archRoom(P) + 0.004, ah = P.spats || Math.max(0.15, Math.min(R + ARCH_UP + 0.004, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
+  const darkAt = (y, z) => y <= yb + 0.03 || [P.wf, P.wr].some((wz) => { const ar = R + archRoom(P) + 0.004, ah = P.spats || Math.max(0.15, Math.min(R + ARCH_UP + 0.004, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
   const bodyTop = Math.max(...P.body.map((q) => q[1]));
   const bodyPinch = (y) => (round ? 0.1 : 0.045) * smooth((y - 0.6) / (bodyTop - 0.6)) ** 2 + (round ? 0.07 : 0.05) * smooth((0.56 - y) / 0.3) ** 1.6;
   const bev = round ? 0.09 : 0.05; // the rounded edge stands this far outside the profile
@@ -4030,9 +4030,9 @@ function makeCar(def, label, extraljus = false) {
     if (P.fins) y += P.fins * Math.exp(-(((Math.abs(x) / Wd - 0.43) / 0.1) ** 2)) * smooth((y - 0.72) / 0.12) * smooth((-0.9 - z) / 1.1); // tail fins: the rear wings rise towards their end
     return [x * (1 - bodyPinch(y)) * (1 - (round ? 0.09 : z < 0 ? 0.015 : 0.045) * end ** 2), y + (y > 0.6 ? 0.025 * (1 - u * u) * smooth((y - 0.6) / 0.2) : 0), z + bend(x, z) * (now ? 1 : smooth((y - 0.2) / 0.15))];
   };
-  const dim = [], bodyM = lacquer(def.col, true), bodyG = panelGeo(bodyPts, Wd, bev, round ? 5 : 3, (x, y, z) => { dim.push(darkAt(y, z)); return shape(x, y, z); }, P.fins ? 0.21 : undefined, P.prow ? 0.075 : 0);
-  { // the wheel arches' insides and the floor dark, as on every real car (three points at a time: a triangle)
-    const c = new Float32Array(dim.length * 3); for (let i = 0; i < dim.length; i++) { const t0 = i - i % 3, v = dim[t0] && dim[t0 + 1] && dim[t0 + 2] ? 0.1 : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; }
+  const foot2 = P.clad === 2, dim = [], bodyM = foot2 ? lacquer(def.col, true) : paint, bodyG = panelGeo(bodyPts, Wd, bev, round ? 5 : 3, (x, y, z) => { if (foot2) dim.push(darkAt(y, z)); return shape(x, y, z); }, P.fins ? 0.21 : undefined, P.prow ? 0.075 : 0);
+  if (foot2) { // its wheel arches' insides and its floor in the bumpers' dark plastic (three points at a time: a triangle)
+    const c = new Float32Array(dim.length * 3); for (let i = 0; i < dim.length; i++) { const t0 = i - i % 3, v = dim[t0] && dim[t0 + 1] && dim[t0 + 2] ? 0.022 : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; }
     bodyG.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); bodyM.vertexColors = true;
   }
   const shell = [add(bodyG, bodyM, 0, 0, 0)]; // dented by dentCar()
@@ -4710,7 +4710,7 @@ function makeCar(def, label, extraljus = false) {
   // wheels: tyre and rim (look.js); they turn in their arches, dark inside
   const slim = P.slim || P.tyre === "low" || (!!kit && kit !== "cross" && !P.old), tyreG = tyreGeo(R, 0.24, slim), tyreM = mat(0x1b1b1e, { roughness: 0.85 }), rimG = rimGeo(R, 0.24, !!def.spokes, def.spokes || def.hub || 0xc9ccd0, def.spokes || P.rim === "aero" || P.rim === "slots" || P.rim === "mesh" ? 0x1a1b1d : P.rim === "cap" ? def.col : 0x3a3c40, P.rim, slim ? 0.75 : 0.66);
   const rimM = mat(0xffffff, { vertexColors: true, roughness: 0.3, metalness: 0.65, shine: true, side: THREE.DoubleSide }), well = mat(0x0c0c0e);
-  for (const z of [P.wf, P.wr]) { const wr = Math.min(R + 0.03, profileTop(P.body, z) - R - 0.06), o = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, Wd - 0.5, 20), well); o.rotation.z = Math.PI / 2; o.position.set(0, R + 0.02, z); body.add(o); }
+  for (const z of [P.wf, P.wr]) { const wr = Math.min(R + archRoom(P), profileTop(P.body, z) - R - 0.06), o = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, Wd - 0.5, 20), well); o.rotation.z = Math.PI / 2; o.position.set(0, R + 0.02, z); body.add(o); }
   // the soft shadow right under the car, so that it stands on the road at any picture quality
   { const c = new THREE.Mesh(new THREE.PlaneGeometry(Wd * 1.5, half * 2.5), new THREE.MeshBasicMaterial({ map: underTex(), color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); c.rotation.x = -Math.PI / 2; c.position.y = 0.125; c.name = "under"; group.add(c); }
   [[-1, P.wf], [1, P.wf], [-1, P.wr], [1, P.wr]].forEach(([k, z]) => {
