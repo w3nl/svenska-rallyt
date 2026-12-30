@@ -126,6 +126,8 @@ Matched comparisons: Dalsland on desktop ([before](screenshots/graphics-dalsland
 
 #### What it cost in a race
 
+Release 141 also reduced the offline files from 17,106,411 to 15,413,761 bytes (−9.9%). Count each file in the service worker's `CORE` once: `./` and `index.html` are the same file. This measures file sizes, not compressed network traffic.
+
 Compared the scripts from `eae020c` with release 141 in headless Chromium on an Intel Iris Xe (Mesa, WebGL 2). For each profile we drove Småland, Dalsland and wet Dalarna in the order **old, new, new, old**: 48 runs of 12 seconds after warming up. Lodjur started at 24 m/s with three opponents in the race, using the promo video's driver at 0.86 pace. We measured intervals between game frames, not simulation steps. Each row pools six runs per version; FPS is frames divided by elapsed time. Lower frame times are better.
 
 | Profile (before → after) | FPS | 95th percentile (ms) | Longest interval (ms) | Intervals over 50 ms |
@@ -138,6 +140,23 @@ Compared the scripts from `eae020c` with release 141 in headless Chromium on an 
 Desktop was 1280×720. Touch was an emulated 800×360 landscape viewport on the **same GPU**, drawing at 1200×540 on medium and 800×360 on low. The adaptive runs briefly tried 85% resolution before returning to 100%. Frame delivery clustered around 30 FPS in both versions, so this does not establish 60 FPS performance or the cost on a real phone. Test those separately.
 
 Watch the causeway in Dalsland: at fixed high, its 95th percentile rose from 33.7 to 39.5 ms despite similar average FPS. Keep the reflection budget bounded and check frame times when crossing water and when adaptive quality changes, not just the average on a dry straight.
+
+#### Repeating the comparison
+
+Every pull request has a **Race benchmark** check. Open its GitHub Actions **Summary** for the base → proposed merge comparison. It always reports the offline size. When the game or benchmark inputs change it also drives 12 short races on the same runner, alternating versions as above: high on Dalsland (480×270), adaptive medium on Småland and low on wet Dalarna (both touch, 400×180 CSS pixels at DPR 2). Each lasts at least six seconds and 12 frame intervals after warm-up. The **race-benchmark** artifact keeps the raw measurements for 14 days.
+
+These are **software WebGL** measurements, not device FPS. Compare like with like within a run. On a slow runner a small sample can put the 95th and 99th percentiles at the longest frame. Look at the frame count, the worst pause and how often a frame took over 50 ms. A slower result calls for investigation, not a failed check. A broken race, WebGL error or missing measurement fails the check.
+
+After `npm ci` and `npx playwright install chromium`, run from the repository root:
+
+```sh
+npm run benchmark -- --quick origin/main HEAD
+GL=mesa npm run benchmark -- eae020c ca3b58c
+```
+
+Without `--quick` this runs the full 48-race protocol above. The second command uses the two historical revisions on Linux with Mesa. Without revisions the defaults are `origin/main` and `HEAD`. Both must be present locally; **uncommitted edits are not measured**. The current driver runs against the files of each revision, not just its scripts. The default renderer is SwiftShader; check the reported renderer even with Mesa, which can use software too.
+
+Each completed comparison replaces `benchmark-results/races.json` locally. It records both commit IDs, offline bytes, Chromium version and individual races (`side` 0 = base, 1 = candidate), including the frame intervals in milliseconds, effective quality, scenery scale, detail and shader changes. Compare those changes before attributing similar FPS to similar cost. The table pools intervals by profile and revision, not averages of run averages.
 
 ### Driving
 

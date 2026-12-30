@@ -2,7 +2,8 @@
 const http = require("http"), fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, ".."), PORT = +process.argv[2] || +process.env.PORT || 4191;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg", ".webm": "video/webm", ".mp4": "video/mp4", "": "text/plain; charset=utf-8" };
-http.createServer((req, res) => {
+module.exports = { TYPES };
+if (require.main === module) http.createServer((req, res) => {
   let url;
   try { url = decodeURIComponent(req.url.split("?")[0]); } catch (_) { res.writeHead(400); return res.end("Bad request"); }
   const file = path.resolve(ROOT, "." + (url.endsWith("/") ? url + "index.html" : url));

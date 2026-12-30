@@ -295,6 +295,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Measure the moment the game gets cheaper.** Removing a shadow light when the frame rate dropped made three.js
   build 36 new shader programs in a race, with a pause of 7.7 seconds on an Intel Xe. Keep the light count stable,
   skip updating the distant shadow map and switch its lookup with a uniform. Test both directions of the switch.
+- **Similar FPS can hide a worse drive.** On Dalsland the slowest frames got longer even though the average stayed
+  near 30 FPS. Compare moving races on the same machine in both orders, pool the actual frame intervals and check
+  whether the game bought speed with fewer pixels or less scenery. Keep the [raw measurements](ideas.md#repeating-the-comparison)
+  with the comparison; neither an emulated touch screen nor a software renderer tells us how a real phone performs.
 - **Nothing may wait for a download.** Textures and models replace a simple version that is already there. A test blocks
   them all and still races, and another compares every obstacle with and without them.
 - **A crowd needs no skeleton.** One weight per point (how much it moves with an arm) and a pose per instance lift the
