@@ -69,6 +69,26 @@ In the order we would build them:
 
 What makes its cars look good, for when we draw ours again (the lamp glass, the glow and the shut lines are built, version 117): clear lamp glass with the reflectors deep behind it and a soft glow round a lit lamp, grey rubbing strips and sills with a shade of their own, thin shut lines, tyres with a visible side wall, and drivers with a face. For the levels: real street plans from open map data (OpenStreetMap; that needs its credit in the game), and near the road guard rails, tyre stacks, cones and warning signs that make a road into a course: that fits *Rally day* in `docs/roadmap.md`.
 
+More seen in other driving games, in December 2026: in the garage each car's own paints with a name and a line of history, a row of colours typical of the time, the kind of paint (pearl, metallic, gloss, satin), *Surprise me*, and undo and redo; on the roads cracked and patched tarmac, concrete edges and kerbs, and mown grass banks; a button that leaves only the speedometer lit, once there is a driver's seat to sit in.
+
+### Roads and ways to play
+
+- **Real roads with real heights.** A road's line and height taken from map data, with what stands beside it made up: for us a road from OpenStreetMap (with its credit in the game) and the height from Lantmäteriet's open elevation data, turned into a level's `route` and `rise(u)`.
+- **Chevron signs in sharp bends**, yellow arrows on the outside, with guard rails: a bend reads at a glance. The co-driver already knows how sharp each bend is (`CO_GRADE` in `js/codriver.js`), so they can be placed by themselves.
+- **Postcards**: fixed views along a road, each with its distance (the waterfall, the lighthouse, the balloons, the drawbridge), where you stop and keep a picture. Goes with the photo mode above.
+- **A daily trial**: one short stretch a day, the same for everyone, in an ordinary car, with a time to share that friends can beat for a week. The dare links (`js/dare.js`) already carry a whole race.
+- **A wet road that mirrors the low sun**: see *Puddles* under *Tracks* and step 7 of `docs/roadmap.md`.
+- **Points for new kilometres**: points for every new 100 m of road and none for driving the same stretch again, which rewards exploring a long stage.
+
+### Loading more smoothly
+
+- **Compiling shaders without waiting for them.** `warmUp()` now makes each program at once, and three.js r128 asks the driver straight after linking whether it worked, so the page waits for every one. With `renderer.debug.checkShaderErrors = false` (it is in r128) and the `KHR_parallel_shader_compile` extension, a batch of materials can be handed to the driver, and `COMPLETION_STATUS_KHR` asked in later frames until they are ready, while the menu keeps moving; only then draw with them. Later three.js has this as `renderer.compileAsync()`. Hand over batches that share no material, and keep the checks on in the tests.
+- **Uploading textures one at a time**, `renderer.initTexture()` (also in r128), a few per frame and on a phone one, instead of all of them in the first picture that shows them.
+- **Making textures in a worker.** The `SURFACES` worked out in code (`surface()` in `js/look.js`) could be made in a Web Worker as typed arrays, so the main thread only uploads them.
+- **Fetching ahead by the line.** `<link rel="prefetch">` for what the next track or car needs, more of it on a fast line (`navigator.connection.downlink`) and nothing with `saveData`, as `bigPics()` already does for the pictures.
+- **Light textures for a light device**: a smaller set of photographed tiles at low quality, as the loading pictures have `big/` beside them.
+- **A start that failed**: remember a lost or refused WebGL start and offer low quality the next time at once.
+
 ## Being worked on
 
 - **More for the garage**: longer or shorter gears, softer or harder springs, a horn, a colour for the wheels of your choice, stickers and number roundels.
