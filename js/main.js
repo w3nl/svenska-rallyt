@@ -245,6 +245,24 @@ function stepLevel(d) {
 // is built a few milliseconds per picture (layWorld(), from tick()), so the buttons keep working, and another pick just
 // drops it. Only when the track is there and its materials are warmed up does the photo fade into the moving picture.
 let pickT = 0, covered = 0; // covered: since when the photo is over the menu's track
+// The page hands its drawing to the graphics card and goes on: what the card still has to do (a new track's shaders and
+// pictures, warmed up under the photo) came after the photo had gone, as a picture that stood still for a second or
+// more. So the photo stays until the card says it is done (a fence of WebGL 2; without one there is nothing to wait
+// for), asked without waiting, at most GPU_WAIT ms more: the page keeps answering clicks meanwhile.
+let gpuFence = null; // { at: the covered it belongs to, f: the fence, drawn: the first whole picture is in it }
+const GPU_WAIT = 2500;
+function gpuMark() {
+  const gl = renderer.getContext();
+  if (!renderer.capabilities.isWebGL2 || !gl.fenceSync) return null;
+  const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return f;
+}
+function gpuBusy(g) { const gl = renderer.getContext(); return !!(g && g.f) && gl.getSyncParameter(g.f, gl.SYNC_STATUS) !== gl.SIGNALED; }
+function gpuDrop(g) { if (g && g.f) renderer.getContext().deleteSync(g.f); return null; }
+async function gpuSettled(ms = GPU_WAIT) { // the same while a loading screen waits: asked once a picture
+  const g = { f: gpuMark() }, end = performance.now() + ms;
+  while (gpuBusy(g) && performance.now() < end) await painted();
+  gpuDrop(g);
+}
 const LAY_MS = 22, COVER_MAX = 2500; // ms of building per picture; ms of warming up at most, a slow device does the rest later
 function pickLevel(k) {
   level = k; store.set("level", k); levelInfo();
@@ -276,7 +294,11 @@ function layWorld() {
   if (!worldOk) return true;
   if (covered && !pickT) {
     if (mode === "menu" && warmLeft() && performance.now() - covered < COVER_MAX) { warmSome(); return true; }
-    covered = 0; if (mode === "menu") render(1, 0); // the first whole picture takes longest: under the photo still
+    // first the card finishes warming up, then the first whole picture (it takes longest) under the photo still, and that too
+    if (!gpuFence || gpuFence.at !== covered) { gpuDrop(gpuFence); gpuFence = { at: covered, f: gpuMark(), drawn: mode !== "menu" }; }
+    if (gpuBusy(gpuFence) && performance.now() - covered < COVER_MAX + GPU_WAIT) return true;
+    if (!gpuFence.drawn) { gpuDrop(gpuFence); render(1, 0); gpuFence = { at: covered, f: gpuMark(), drawn: true }; return true; }
+    covered = 0; gpuFence = gpuDrop(gpuFence);
     hideLoading(); return true;
   }
   return false;
@@ -370,6 +392,7 @@ async function goRace() {
       while (warmLeft() && performance.now() - from < 4500) { // a slow device does the rest on the way
         warmUp(WARM_N); loadBar(0.4 + 0.6 * (1 - warmLeft() / all)); await painted();
       }
+      await gpuSettled(); // what was warmed up is done before the race shows
       if (performance.now() - from < 700) await new Promise((r) => setTimeout(r, 700 - (performance.now() - from))); // no flash
     } finally { starting = false; hideLoading(); }
     if (mode !== "menu") return; // someone else's start came in meanwhile
@@ -1777,7 +1800,8 @@ async function startGame() {
     $("code").value = invite; togetherOpen = true; showView();
     if (inviteV && inviteV !== GAME_VERSION) versionMismatch(inviteV); else netJoin(invite);
   }
-  last = performance.now(); render(0, 0); loadBar(1); hideLoading();
+  await gpuSettled(); render(0, 0); loadBar(1); await gpuSettled(); // the menu's first picture is done before it shows
+  last = performance.now(); hideLoading();
   requestAnimationFrame(tick);
   if (typeof loadModels === "function") loadModels();
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)

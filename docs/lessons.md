@@ -162,6 +162,15 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Two top-level functions with the same name do not clash**: the later one silently takes the earlier one's place, and
   the game broke elsewhere (`rivalsAhead()` already counted who is ahead of you). `npm run check` now refuses a
   top-level name that is declared twice.
+- **The page is done long before the graphics card is.** WebGL only hands its drawing over: warming up a new track
+  under the photo took 0.4 s in the page but 1.2 s on the card, and the photo went away in between, so the track
+  stood still for 1.3 to 2 s right after it showed. A trace showed no long JavaScript at all, only the page waiting
+  for the card (`ReadPixels` while compositing, `finish` on the card's side). Now the photo stays until a fence of
+  WebGL 2 says the card is done (`gpuMark()`, `gpuBusy()` in `main.js`), asked once a picture, so the page keeps
+  answering; first the warm-up, then the first whole picture, each waited for on its own, because drawing into the
+  page's canvas makes the next picture wait for everything the card still has to do. The loading screens at the start
+  and before a race wait the same way (`gpuSettled()`). Loading lasts as long, the worst picture went from some 1.5 s
+  to 0.3 s. A test that loops `layWorld()` in one go never sees the fence change: the card answers between tasks.
 - **A second link of the same shader comes from the browser's cache** (0.6 instead of 8 ms in software), and
   software WebGL has no `KHR_parallel_shader_compile`. Three.js r128 asks for a program's uniforms right after
   linking it, so it waits for each in turn; linking ahead side by side would need a second renderer (`docs/ideas.md`).

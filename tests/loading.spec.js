@@ -53,13 +53,34 @@ test("the buttons keep working while a track is built: another pick drops it, an
     stepLevel(1); const dropped = !BUILD && !worldOk; clearTimeout(pickT); pickT = 0;
     let n = 0; while (!worldReady(level) && n++ < 5000) layWorld();
     const shown = !$("loading").classList.contains("away"); // the photo is still there
-    while (layWorld() && n++ < 9000);
+    while (layWorld() && n++ < 9000) await new Promise((done) => setTimeout(done, 5)); // the graphics card answers between tasks
     return { pieces, same, half, dropped, picked: level === next, built: T.key === next, shown, away: $("loading").classList.contains("away"), off: roadDist(st.x, st.z) < W };
   });
   expect(r.pieces).toBeGreaterThan(20);
   expect(r).toMatchObject({ same: true, half: false, dropped: true, picked: true, built: true, shown: true, away: true, off: true });
   // whatever reads the track half way gets a whole one first
   expect(await page.evaluate(() => { beginWorld("smaland"); level = "smaland"; workWorld(1); run(1); render(1, 1 / 60); return worldReady("smaland"); })).toBe(true);
+  noErrors(page);
+});
+
+test("a picked track's photo stays until the graphics card has done its work, and the page keeps answering meanwhile", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  const r = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const until = async (f, ms = 60_000) => { const end = performance.now() + ms; while (!f() && performance.now() < end) await wait(50); return f(); };
+    const f = gpuMark(), fence = !renderer.capabilities.isWebGL2 || !!f; gpuDrop({ f }); // WebGL 2 makes a real fence
+    let busy = true; const real = gpuBusy; gpuBusy = (g) => busy || real(g); // the card is still at work
+    stepLevel(1);
+    await until(() => worldReady(level) && !!gpuFence); // warmed up: waiting for the card
+    await wait(300);
+    const held = !$("loading").classList.contains("away") && !!gpuFence, answers = mode === "menu", since = Math.round(performance.now() - covered);
+    busy = false;
+    const gone = await until(() => $("loading").classList.contains("away"));
+    gpuBusy = real;
+    return { fence, held, answers, gone, left: gpuFence, since };
+  });
+  expect(r).toMatchObject({ fence: true, held: true, answers: true, gone: true, left: null });
   noErrors(page);
 });
 
