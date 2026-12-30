@@ -383,8 +383,8 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
 #ifdef LK_PAINT
   {
     // the shut lines of the doors, the bonnet and the boot
-    // (as thin as on a real car, some 5 mm: further away than a dot is wide they fade instead of growing)
-    vec3 lkO = abs( vLN ); float lkW = 0.0032 + 0.6 * fwidth( vLP.z ), lkY = 0.0032 + 0.6 * fwidth( vLP.y ), lkE = 0.0;
+    // (as thin and faint as on a real car, some 4 mm: further away than a dot is wide they fade instead of growing)
+    vec3 lkO = abs( vLN ); float lkW = 0.0026 + 0.6 * fwidth( vLP.z ), lkY = 0.0026 + 0.6 * fwidth( vLP.y ), lkE = 0.0;
     float lkSide = step( 0.6, lkO.x );
     float lkIn = step( uDoor.z, vLP.y ), lkIz = step( uDoor.y, vLP.z ) * step( vLP.z, uDoor.x );
     lkE = max( lkE, lkSide * lkIn * max( smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor.y ) ) ) );
@@ -392,23 +392,23 @@ vec2 lkN = vec2( 0.0 ); vec3 lkA = vec3( 1.0, 0.0, 0.0 ), lkB = vec3( 0.0, 1.0, 
     if ( uDog.x > 50.0 ) lkE = max( lkE, lkSide * lkIn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDoor2.y ) ) );
     else { // a rear door whose edge comes down from the pillar and goes round the wheel arch
       vec2 lkQ = vec2( ( vLP.z - uDog.y ) / uDog.z, ( vLP.y - uDogY ) / uDog.w ), lkG = 2.0 * vec2( lkQ.x / uDog.z, lkQ.y / uDog.w );
-      float lkD = abs( dot( lkQ, lkQ ) - 1.0 ) / max( length( lkG ), 1e-4 ), lkA = 0.0032 + 0.6 * max( fwidth( vLP.z ), fwidth( vLP.y ) );
+      float lkD = abs( dot( lkQ, lkQ ) - 1.0 ) / max( length( lkG ), 1e-4 ), lkA = 0.0026 + 0.6 * max( fwidth( vLP.z ), fwidth( vLP.y ) );
       float lkM = uDogY + uDog.w * sqrt( max( 0.0, 1.0 - pow( ( uDog.x - uDog.y ) / uDog.z, 2.0 ) ) );
       lkE = max( lkE, lkSide * step( uDog.x, vLP.z ) * lkIn * step( vLP.y, lkM + 0.02 ) * smoothstep( lkA, lkA * 0.4, lkD ) );
       lkE = max( lkE, lkSide * step( lkM, vLP.y ) * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uDog.x ) ) );
     }
     lkE = max( lkE, lkSide * step( uDoor2.y, vLP.z ) * step( vLP.z, uDoor2.x ) * smoothstep( lkY, lkY * 0.4, abs( vLP.y - uDoor.z ) ) );
     // a bonnet uLidX wide ends at its rear edge there and has its shut lines along the tops of the wings
-    float lkX = 0.0032 + 0.6 * fwidth( vLP.x ), lkUp = step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ), lkOn = step( abs( vLP.x ), uLidX );
+    float lkX = 0.0026 + 0.6 * fwidth( vLP.x ), lkUp = step( 0.6, lkO.y ) * step( uDoor.w, vLP.y ), lkOn = step( abs( vLP.x ), uLidX );
     lkE = max( lkE, lkUp * max( lkOn * smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.x ) ), smoothstep( lkW, lkW * 0.4, abs( vLP.z - uLids.y ) ) ) );
     lkE = max( lkE, step( 0.35, lkO.y ) * step( uDoor.w, vLP.y ) * step( uLids.x, vLP.z ) * smoothstep( lkX, lkX * 0.4, abs( abs( vLP.x ) - uLidX ) ) );
-    lkE *= min( 1.0, 0.011 / max( lkW, lkY ) );
+    lkE *= min( 1.0, 0.009 / max( lkW, lkY ) );
     if ( uShoulder.w > 0.0 ) { // a crisp shoulder line: a bright edge on top, a shadow just under it, faded at the nose and tail
       float lkSy = mix( uShoulder.y, uShoulder.x, clamp( vLP.z / ( 2.0 * uShoulder.z ) + 0.5, 0.0, 1.0 ) ), lkSd = vLP.y - lkSy;
       float lkSf = lkSide * ( 1.0 - smoothstep( uShoulder.z - 0.45, uShoulder.z - 0.12, abs( vLP.z ) ) ) * min( 1.0, 0.011 / lkY );
       diffuseColor.rgb *= 1.0 + lkSf * ( 0.22 * smoothstep( 0.0, 0.004, lkSd ) * smoothstep( 0.03, 0.006, lkSd ) - 0.3 * smoothstep( 0.0, -0.004, lkSd ) * smoothstep( -0.04, -0.008, lkSd ) );
     }
-    diffuseColor.rgb *= 1.0 - 0.85 * lkE; lkR = 1.0 + lkE * 2.0;
+    diffuseColor.rgb *= 1.0 - 0.6 * lkE; lkR = 1.0 + lkE * 2.0;
   }
 #endif
 #ifdef LK_WATER
