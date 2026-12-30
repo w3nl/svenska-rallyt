@@ -84,6 +84,7 @@ function repairCar() {
   st.dmg = newDamage(); st.dents = []; st.wrongT = 0; st.hpSeen = 1; st.hpAt = 0;
   st.dirt = 0; // and clean: no mud or snow (grimeCar())
   if (typeof dentCar === "function") dentCar(me, [], null, true);
+  if (typeof freshCaravan === "function") freshCaravan(); // and its caravan whole behind it again
 }
 // how whole the car still is, 1 to 0 (the HUD's damage bar): the front counts most, it holds the engine
 // mud and snow (grimeMat() in world.js): how fast st.dirt (0 clean … 1 caked) grows per second at 25 m/s, on dry
@@ -135,6 +136,7 @@ function carHealth() {
 }
 function carInfo() {
   C = myTunedCar(); // with what you bought for it in the garage (garage.js), unless you are in a room
+  if (typeof caravanLost === "function") C = caravanLost(C); // (its caravan lost on the way in this race)
   $("cName").textContent = C.name; $("cDesc").textContent = ownMark(C) + tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
   $("spec").textContent = (C.year ? C.year + " · " : "") + t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "") + (townOf(C.name) ? " · " + FEUD_TOWNS[townOf(C.name)] : "");
@@ -171,6 +173,7 @@ function place(i, side = 0) {
   st.vx = st.vz = st.steer = st.vf = st.w = 0; st.gear = 1; st.shiftT = 0; st.y = heightAt(st.x, st.z, i); st.vy = 0; st.gy = st.y; st.idx = i; st.air = false; st.landT = 0;
   st.sunk = 0; st.wt = 0; $("splash").hidden = true;
   st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h;
+  if (typeof straightCaravan === "function") straightCaravan();
 }
 // The starting grid: two cars wide and staggered. Number 1 stands front left, 2 on the right half a car gap behind,
 // 3 behind 1, 4 behind 2, and so on: every car GRID_GAP behind the one before, so each column has a car every two
@@ -183,8 +186,8 @@ function gridBack(from, metres) {
 }
 function gridSlot(n, total) {
   if (total < 2) return { i: 10, side: 0 };
-  let front = 10;
-  while (gridBack(front, (total - 1) * GRID_GAP) <= 1 && front < M / 4) front++;
+  let front = 10; const tail = C.tow && !netOn() ? TOW_LONG : 0; // (room for your caravan behind you)
+  while (gridBack(front, (total - 1) * GRID_GAP + tail) <= 1 && front < M / 4) front++;
   return { i: gridBack(front, n * GRID_GAP), side: n % 2 ? -GRID_SIDE : GRID_SIDE };
 }
 const SUNK_TIME = 2.5; // seconds in the water before you are put back on the road
@@ -743,6 +746,7 @@ function toMenu() {
 function finish() {
   st.running = false; st.finished = true;
   const total = st.laps.reduce((a, b) => a + b, 0), best = Math.min(...st.laps);
+  st.towed = typeof rig !== "undefined" && rig ? (rig.off ? "lost" : "home") : "";
   netSend("done", { total, best, r: NET.race });
   sfx("finish"); statRace();
   st.endDirt = st.dirt; // the others go on seeing the car as it came in, also when winLamps() builds yours again, clean
@@ -798,7 +802,7 @@ function showResult() {
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
-    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") +
+    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") + (typeof caravanLine === "function" ? caravanLine() : "") +
       (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
   opt("resultWatch", (b) => (b.hidden = !(netOn() && roomRace()))); // others still drive: watch them, as a spectator does
   if (typeof dareButton === "function") dareButton();
@@ -1003,6 +1007,7 @@ function stepCar(dt) {
 
   const target = ctl ? Math.max(-1, Math.min(1, input.steer + pull * Math.min(1, Math.abs(vf) / 10))) : 0;
   st.steer += (target - st.steer) * Math.min(1, dt * (Math.abs(target) > 0.05 ? 6 : 9));
+  if (C.tow && !air) eng.a = towPull(eng.a * pullK, (heightAt(st.x + fx * 2, st.z + fz * 2, st.idx) - heightAt(st.x, st.z, st.idx)) / 2, vf, surf) / pullK;
   const gas = ctl ? input.gas : 0, brk = ctl ? input.brake : 0, hand = ctl && input.hand;
   if (gas && !air) vf += vf < -0.5 ? 38 * gas * dt : eng.a * pullK * gas * dt; // gas while rolling backwards brakes first
   if (brk && !air) vf -= vf > 1 ? 38 * (C.brake || 1) * brk * dt : C.cvt ? eng.a * pullK * brk * dt : 12 * brk * dt * (vf > -10 ? 1 : 0); // (a belt drive just turns round: it pulls backwards as it does forwards)
@@ -1066,6 +1071,7 @@ function stepCar(dt) {
   const hit = collideStep(dt);
   if (hit) hitEffects(hit, carBody(C).m);
   if (st.dents && st.dents.length) { dentCar(me, st.dents, st.dmg); if (st.cup) st.cupDents.push(...st.dents); shareWear(st.dents, st.dmg); st.dents = []; }
+  if (typeof stepCaravan === "function") stepCaravan(dt); // it tugs at the car (caravan.js)
   vl = st.vx * rx2 + st.vz * rz2; vf = st.vx * fx2 + st.vz * fz2;
 
   // laps: half way round, then over the line; a stage (T.stage): half way along, then over its finish line (T.fin)
@@ -1350,7 +1356,7 @@ function step() {
   if (mode === "intro") { // the intro film (intro.js): its cars are planned ahead, the dust and snow drift as in a race
     const f = typeof stepIntro === "function" ? stepIntro(STEP) : null, wn = windNow(-1);
     stepDust(STEP, wn.x, wn.z);
-    stepSnow(STEP, now, camera.position.x, camera.position.z, wn.x, wn.z);
+    stepSnow(STEP, wn.x, wn.z);
     if (!f && mode === "intro") mode = "menu";
     return;
   }
@@ -1362,7 +1368,7 @@ function step() {
   driveTrain(STEP);
   const wn = windNow(-1);
   stepDust(STEP, wn.x, wn.z);
-  stepSnow(STEP, now, st.x, st.z, wn.x, wn.z);
+  stepSnow(STEP, wn.x, wn.z);
   // send our position to the others
   if (netOn() && NET.race && mode !== "menu") { // (a spectator has no NET.race; who watches after finishing does)
     sendTimer -= STEP;
@@ -1393,6 +1399,8 @@ function render(alpha, real) {
   me.group.visible = !film && !(mode === "watch" ? !NET.race : mode === "menu" && spectator()); // a spectator has no car on the track; who finished and watches has
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
+  if (typeof drawCaravan === "function") drawCaravan(alpha, dt);
+  const back = typeof caravanCam === "function" ? caravanCam(dt) : 0; // the camera stands further off to see over it
   stepGhosts(dt); drawRivals(alpha, dt); if (typeof drawGhost === "function") drawGhost(alpha, dt);
   if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, film ? film.x : cx, film ? film.z : cz); // flags, spectators, animals, birds, clouds, rain
 
@@ -1427,7 +1435,7 @@ function render(alpha, real) {
     } else if ((watchLost += dt) > 4 && !roomRace()) endWatch(); // the race is over
   } else if (mode === "menu" || (mode !== "race" && !st.running && countdown <= 0)) {
     // in a room's menu the camera circles the whole grid, so everyone who joined is in view at once
-    const f = menuFrame(cx, cy, cz, dt), a = performance.now() / 4000, D = (port ? 11 : 9) + f.r * 1.4, H = (port ? 5.5 : 4) + f.r * 0.6;
+    const f = menuFrame(cx, cy, cz, dt), a = performance.now() / 4000, D = (port ? 11 : 9) + f.r * 1.4, H = (port ? 5.5 : 4) + f.r * 0.6 + back * 0.6;
     camera.position.set(f.x + Math.sin(a) * D, f.y + H, f.z + Math.cos(a) * D);
     camera.lookAt(port ? f.x : f.x - Math.cos(a) * 2.2, f.y + (port ? 1.8 : 1.2), port ? f.z : f.z + Math.sin(a) * 2.2);
   } else {
@@ -1436,7 +1444,7 @@ function render(alpha, real) {
     tunCam += ((mode === "race" || mode === "pause") && tunnelNear(st.idx) ? 1 : -1) * dt / 1.2; tunCam = Math.max(0, Math.min(1, tunCam));
     const cv0 = CAMS[SETTINGS.camera], lo = CAMS.low, k = cv0.H > lo.H ? smooth01(tunCam) : 0, mix = (a, b) => a + (b - a) * k;
     const cv = { ahead: mix(cv0.ahead, lo.ahead), up: mix(cv0.up, lo.up) };
-    const D = mix(port ? cv0.port[0] : cv0.D, port ? lo.port[0] : lo.D), H = mix(port ? cv0.port[1] : cv0.H, port ? lo.port[1] : lo.H);
+    const D = mix(port ? cv0.port[0] : cv0.D, port ? lo.port[0] : lo.D) + 7.5 * back, H = mix(port ? cv0.port[1] : cv0.H, port ? lo.port[1] : lo.H) + mix(2.7, 1.6) * back;
     const want = new V3(cx - Math.sin(camH) * D, cy + H, cz - Math.cos(camH) * D);
     want.y = Math.max(want.y, groundY(want.x, want.z) + 1.2); // a low camera never dips into a hill behind the car
     // in a tunnel (the car's or the camera's sample) the camera stays under the roof and between the walls
@@ -1674,6 +1682,7 @@ function menuFrame(cx, cy, cz, dt) {
   const pts = spectator() ? [] : [[cx, cy, cz]];
   if (netOn() && mode === "menu") for (const p of Object.values(NET.peers)) if (p.mesh && p.mesh.group.visible) { const g = p.mesh.group.position; pts.push([g.x, g.y, g.z]); }
   if (!pts.length) pts.push([cx, cy, cz]);
+  if (typeof towing === "function" && towing()) pts.push([cx - Math.sin(st.h) * rig.L * 1.5, cy, cz - Math.cos(st.h) * rig.L * 1.5]); // and your caravan
   const n = pts.length, x = pts.reduce((a, p) => a + p[0], 0) / n, y = pts.reduce((a, p) => a + p[1], 0) / n, z = pts.reduce((a, p) => a + p[2], 0) / n;
   const r = Math.max(...pts.map((p) => Math.hypot(p[0] - x, p[2] - z)));
   const k = menuView.set ? Math.min(1, dt * 3) : 1;

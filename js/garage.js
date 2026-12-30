@@ -14,7 +14,7 @@ const POINTS_TOP = 300;    // km/h: an average above this is no driving
 
 // What there is to buy. price: per step; fast: it changes how the car drives (not in a room, where everyone's car is
 // as it comes, so the best driver wins and not the fullest wallet); look: you see it on the car, and can take it off;
-// place: only one part at a time goes there (a roof rack or a roof box); fits: not on every car; tune(c, n) changes the car's own copy of its entry in CARS
+// solo: only on your own, although you see it; place: only one part at a time goes there (a roof rack or a roof box); fits: not on every car; tune(c, n) changes the car's own copy of its entry in CARS
 const hasExtra = (c, word) => c.extra.split(" ").includes(word);
 const addExtra = (c, word) => { if (!hasExtra(c, word)) c.extra = (c.extra + " " + word).trim(); };
 const UPGRADES = {
@@ -29,7 +29,8 @@ const UPGRADES = {
   rack: { price: [400], look: true, place: "roof", fits: (c) => !c.shape.open && !hasExtra(c, "rack") && !["brick", "van"].includes(c.shape.kit), tune: (c) => addExtra(c, "rack") },
   roofbox: { price: [600], look: true, place: "roof", fits: (c) => UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "roofbox") },
   tree: { price: [500], look: true, place: "roof", fits: (c) => c.shape.open || UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "tree") },
-  flaps: { price: [200], look: true, fits: (c) => !hasExtra(c, "flaps"), tune: (c) => addExtra(c, "flaps") }
+  flaps: { price: [200], look: true, fits: (c) => !hasExtra(c, "flaps"), tune: (c) => addExtra(c, "flaps") },
+  caravan: { price: [7500], look: true, solo: true, tune: (c) => hitchUp(c) } // the last, because it goes by the engine as tuned (caravan.js)
 };
 const GOLD = 0xc79a35;
 const WING_GRIP = 0.08; // a spoiler: this much more grip at some 160 km/h, less when slower
@@ -99,7 +100,7 @@ function tunedCar(def, p, fast, winter) {
   const c = Object.assign({}, def);
   for (const id in UPGRADES) {
     const U = UPGRADES[id], n = p[id] || 0;
-    if (n && (U.look ? !p.off.includes(id) : fast)) U.tune(c, n, winter);
+    if (n && (U.look ? !p.off.includes(id) : fast) && (fast || !U.solo)) U.tune(c, n, winter);
   }
   if (fast && p.spoiler && !p.off.includes("spoiler")) c.wing = WING_GRIP;
   if (p.paint) c.col = c.roof = PAINTS[p.paint];
@@ -116,7 +117,7 @@ function setPlate(v) {
 // what the others in a room see of it (hello's `up`)
 function myLooks() {
   const p = partsOf(CARS[carI]), up = {};
-  for (const id in UPGRADES) if (UPGRADES[id].look && p[id] && !p.off.includes(id)) up[id] = 1;
+  for (const id in UPGRADES) if (UPGRADES[id].look && !UPGRADES[id].solo && p[id] && !p.off.includes(id)) up[id] = 1;
   if (p.paint) { up.paint = p.paint; up.paints = [p.paint]; }
   return up;
 }

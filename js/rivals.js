@@ -163,6 +163,7 @@ function roadUsers() {
     const side = Math.abs(Math.sin(dh)) * C.len / 2 + Math.abs(Math.cos(dh)) * C.wid / 2;
     list.push({ s: R.len[st.idx] + (st.x - m.x) * m.tx + (st.z - m.z) * m.tz, d: off, v: st.vx * m.tx + st.vz * m.tz, side: side + 1.25 });
   }
+  if (typeof caravanOnRoad === "function") { const c = caravanOnRoad(R); if (c) list.push(c); } // your caravan, behind you or lying there
   if (netOn()) for (const u of Object.values(NET.peers)) {
     const g = u.mesh && u.mesh.group; if (!g || !g.visible || !u.cur || u.cur.r !== NET.race) continue;
     const i = u.roadI = nearest(g.position.x, g.position.z, u.cur.i, 40), k = S[i], x = g.position.x - k.x, z = g.position.z - k.z, d = x * k.nx + z * k.nz, dh = g.rotation.y - R.ang[i], c = CARS[u.car];

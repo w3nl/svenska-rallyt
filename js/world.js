@@ -3481,8 +3481,12 @@ function tiltCar(g, idx, k) {
   g.rotation.order = "YXZ"; // first the slope, then the way it points
   g.rotation.x += (cap(Math.atan2(at(-1.3, 0) - at(1.3, 0), 2.6)) - g.rotation.x) * k;
   g.rotation.z += (cap(Math.atan2(at(0, 0.75) - at(0, -0.75), 1.5)) - g.rotation.z) * k;
-  const s = S[nearest(p.x, p.z, idx, 40)], side = Math.abs((p.x - s.x) * s.nx + (p.z - s.z) * s.nz);
-  p.y += (VERGE_UP + (ROAD_UP - VERGE_UP) * smooth01((W / 2 + 0.6 - side) / 0.6)) * smooth01((W / 2 + 3.9 - side) / 0.8);
+  p.y += roadLift(p.x, p.z, idx);
+}
+// how much higher the road's and the verge's surface is drawn than heightAt() says
+function roadLift(x, z, idx) {
+  const s = S[nearest(x, z, idx, 40)], side = Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz);
+  return (VERGE_UP + (ROAD_UP - VERGE_UP) * smooth01((W / 2 + 0.6 - side) / 0.6)) * smooth01((W / 2 + 3.9 - side) / 0.8);
 }
 
 // what every kit uses: `own` adds a mesh, `nose` and `tail` are ways round the car's ends from wheel arch to wheel arch and
@@ -4730,9 +4734,13 @@ function* carSteps(def, label, extraljus = false) {
     }
     plate(py, z + dir * 0.03, dir);
   }
-  if (def.extra.split(" ").includes("tow")) { // a tow bar (its exhaust ends out of sight under the bumper)
-    const z = rz(0.3), dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 }); beam(dk, 0, 0.235, z + 0.12, 0, 0.225, z - 0.05, 0.045); beam(dk, 0, 0.225, z - 0.05, 0, 0.3, z - 0.1, 0.04); beam(dk, 0, 0.3, z - 0.1, 0, 0.37, z - 0.1, 0.035);
-    add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, 0.405, z - 0.1);
+  const ownBar = def.extra.split(" ").includes("tow");
+  if (ownBar || def.tow) { // a tow bar: its own, or the one that every car gets with a caravan (js/caravan.js), its ball right in the coupling
+    const z = rz(0.3), b = def.tow ? -def.len / 2 - BALL_OUT : z - 0.1, up = def.tow ? BALL_Y : 0.405, dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 });
+    beam(dk, 0, 0.235, Math.max(z, b) + 0.12, 0, 0.225, b + 0.05, 0.045); beam(dk, 0, 0.225, b + 0.05, 0, 0.3, b, 0.04); beam(dk, 0, 0.3, b, 0, up - 0.035, b, 0.035);
+    add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, up, b);
+  }
+  if (ownBar) { // (its exhaust ends out of sight under the bumper)
   } else if (P.tail === "saloon") for (const k of [-1, 1]) for (const d of [-0.042, 0.042]) { // two round pipes side by side at each end
     const z = rz(0.36), ex = add(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 18), chrome, k * Wd * 0.32 + d, 0.232, z + 0.03), h = add(new THREE.CircleGeometry(0.031, 18), black, 0, 0, 0); ex.rotation.x = Math.PI / 2; h.position.copy(ex.position).z -= 0.112; h.rotation.y = Math.PI;
   } else if (!kit && !P.horns && P.tail !== "bar") for (const k of def.extra.split(" ").includes("twin") ? [-1, 1] : [1]) { const ex = add(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 18), chrome, k * Wd * 0.25, P.tail === "c30" ? 0.29 : 0.27, (P.tail === "c30" && !P.clad ? rz(0.5) : rz(0.32)) + (P.tail === "c30" ? 0.075 : now ? 0.13 : 0.06)); if (now) { const h = add(new THREE.CircleGeometry(0.036, 18), black, 0, 0, 0); h.position.copy(ex.position).z -= 0.152; h.rotation.y = Math.PI; } ex.rotation.x = Math.PI / 2; }
@@ -5445,23 +5453,97 @@ function stepTyreSpray(dt) {
   pos.needsUpdate = fade.needsUpdate = true;
 }
 
-const SN = 1400, snowPos = new Float32Array(SN * 3);
-for (let i = 0; i < SN; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 140; snowPos[i * 3 + 1] = Math.random() * 45; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 140; }
+// Falling snow: soft, uneven flakes in two boxes round the camera (small ones close by, and a wider one for the depth),
+// each with its own size, speed and flutter. The graphics card works out where every flake is, so they cost the
+// computer nothing; a box that slides along with the camera wraps round, so a flake stays where it is in the world.
+// Seen from a moving car a flake is drawn out into a short streak, as an eye or camera sees it (not with SETTINGS.calm).
+const SN = 8000, SNOW_SHUTTER = 0.011; // seconds of movement in one picture
 const snowG = new THREE.BufferGeometry();
-snowG.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
-const snow = new THREE.Points(snowG, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.9, depthWrite: false }));
-snow.frustumCulled = false; scene.add(snow);
-// the snow falls slanting with the wind (wx, wz)
-function stepSnow(dt, t, cx, cz, wx = 0, wz = 0) {
-  if (!snow.visible) return;
-  const p = snowPos;
+{
+  const at = new Float32Array(SN * 3), kind = new Float32Array(SN * 4);
   for (let i = 0; i < SN; i++) {
-    let y = p[i * 3 + 1] - 7 * dt; if (y < 0) y += 45; p[i * 3 + 1] = y;
-    p[i * 3] += (Math.sin(t + i) * 0.8 + wx * 0.8) * dt; p[i * 3 + 2] += wz * 0.8 * dt;
-    if (p[i * 3] - cx > 70) p[i * 3] -= 140; else if (cx - p[i * 3] > 70) p[i * 3] += 140;
-    if (p[i * 3 + 2] - cz > 70) p[i * 3 + 2] -= 140; else if (cz - p[i * 3 + 2] > 70) p[i * 3 + 2] += 140;
+    for (let k = 0; k < 3; k++) at[i * 3 + k] = Math.random();
+    const far = i % 5 > 2, big = Math.random() ** 2; // most flakes are small
+    kind.set([far ? 1 : 0, (far ? 0.045 : 0.02) + big * (far ? 0.04 : 0.032), 1.5 + big * 1.3 + Math.random() * 0.8, Math.random() * 6.283], i * 4); // which box, radius in m, m/s down, phase
   }
-  snowG.attributes.position.needsUpdate = true;
+  snowG.setAttribute("position", new THREE.BufferAttribute(at, 3)).setAttribute("kind", new THREE.BufferAttribute(kind, 4));
+}
+const snowU = {
+  uEye: { value: new THREE.Vector3() }, uEyeV: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() },
+  uSec: { value: 0 }, uShut: { value: SNOW_SHUTTER }, uView: { value: new THREE.Vector4() }, uAir: { value: 1 },
+  uTint: { value: new THREE.Color() }, uFogCol: { value: new THREE.Color() }, uFog: { value: new THREE.Vector2() },
+  uLamp: { value: 0 }, uLampAt: { value: new THREE.Vector3() }, uLampTo: { value: new THREE.Vector3() }
+};
+const snow = new THREE.Points(snowG, new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: snowU,
+  vertexShader: `attribute vec4 kind;
+uniform vec3 uEye, uEyeV, uDrift, uWind, uTint, uLampAt, uLampTo, uFogCol;
+uniform vec4 uView; uniform vec2 uFog; uniform float uSec, uShut, uLamp, uAir;
+varying vec4 vCol; varying vec4 vLine; varying vec2 vShape;
+void main() {
+  vec3 box = kind.x > 0.5 ? vec3( 100.0, 46.0, 100.0 ) : vec3( 38.0, 20.0, 38.0 );
+  float w = 0.9 + 0.35 * sin( kind.w * 7.0 ), a = uSec * w + kind.w;
+  vec3 p = position * box + uDrift * ( 0.85 + 0.15 * sin( kind.w * 3.0 ) ) - vec3( 0.0, uSec * kind.z, 0.0 );
+  p += vec3( sin( a ), 0.25 * sin( a * 2.0 ), cos( a * 0.8 ) ) * 0.45;
+  vec3 d = mod( p - uEye + box * 0.5, box ) - box * 0.5;
+  vec3 v = uWind - vec3( 0.0, kind.z, 0.0 ) - uEyeV;
+  vec4 mv = viewMatrix * vec4( uEye + d, 1.0 );
+  vec3 half_ = ( viewMatrix * vec4( v, 0.0 ) ).xyz * uShut * 0.5;
+  float z = -mv.z;
+  if ( z < 0.7 || uAir < 0.01 ) { gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = 0.0; return; }
+  // the streak from where the flake comes from to where it goes, in pixels
+  vec4 c0 = projectionMatrix * vec4( mv.xy - half_.xy, min( mv.z - half_.z, -0.4 ), 1.0 );
+  vec4 c1 = projectionMatrix * vec4( mv.xy + half_.xy, min( mv.z + half_.z, -0.4 ), 1.0 );
+  vec2 line = ( c1.xy / c1.w - c0.xy / c0.w ) * uView.zw * 0.5;
+  float len = length( line ), most = uView.w * 0.07;
+  if ( len > most ) { line *= most / len; len = most; }
+  float px = projectionMatrix[1][1] * uView.w * 0.5 / z, r = kind.y * px, r1 = max( r, 0.85 );
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = 2.0 * r1 * 1.25 + len + 1.0;
+  vLine = vec4( len > 0.01 ? line / len : vec2( 1.0, 0.0 ), len * 0.5, r1 );
+  vShape = vec2( kind.w, gl_PointSize );
+  vec3 e = abs( d ) / ( box * 0.5 );
+  float alpha = 0.95 * min( 1.0, r / r1 ) * ( 1.0 - smoothstep( 0.75, 1.0, max( e.x, max( e.y, e.z ) ) ) );
+  alpha *= smoothstep( 0.7, 2.4, z ) / ( 1.0 + 0.16 * len / r1 ); // the longer the streak, the thinner
+  vec3 l = uEye + d - uLampAt; float far = length( l );
+  float beam = uLamp * smoothstep( 0.8, 0.95, dot( l / max( far, 0.01 ), uLampTo ) ) / ( 1.0 + far * far * 0.004 );
+  float fog = smoothstep( uFog.x, uFog.y, z );
+  vCol = vec4( mix( min( uTint + vec3( 1.0, 0.95, 0.85 ) * beam, vec3( 1.0 ) ), uFogCol, fog ), alpha * uAir * ( 1.0 - fog ) );
+}`,
+  fragmentShader: `varying vec4 vCol; varying vec4 vLine; varying vec2 vShape;
+void main() {
+  vec2 q = vec2( gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y ) * vShape.y;
+  q -= vLine.xy * clamp( dot( q, vLine.xy ), -vLine.z, vLine.z );
+  float t = atan( q.y, q.x ), r = length( q ) / vLine.w;
+  r *= 1.0 + 0.16 * sin( 3.0 * t + vShape.x ) + 0.1 * sin( 5.0 * t - vShape.x * 2.0 ); // a clump of crystals, never quite round
+  float a = vCol.a * ( 1.0 - smoothstep( 0.25, 1.1, r ) );
+  if ( a < 0.004 ) discard;
+  gl_FragColor = vec4( vCol.rgb, a );
+}`
+}));
+snow.frustumCulled = false; scene.add(snow);
+const snowWas = new THREE.Vector3(), snowGo = new THREE.Vector3(), snowWhite = new THREE.Color(0xfbfdff);
+// for every picture: where it is seen from, the light it falls in, and the headlights that catch it
+snow.onBeforeRender = (r, s, cam) => {
+  const u = snowU;
+  u.uEye.value.setFromMatrixPosition(cam.matrixWorld); r.getCurrentViewport(u.uView.value);
+  u.uFogCol.value.copy(scene.fog.color); u.uFog.value.set(scene.fog.near, scene.fog.far);
+  u.uTint.value.copy(scene.fog.color).lerp(snowWhite, T.stars ? 0.74 : T.lamps ? 0.82 : 0.95);
+  u.uAir.value = 1 - tunDark; // none falls in a tunnel
+  u.uShut.value = SETTINGS.calm ? 0 : SNOW_SHUTTER;
+  u.uLamp.value = Math.min(1, headLight.intensity * 0.6);
+  u.uLampAt.value.copy(headLight.position); u.uLampTo.value.copy(headLight.target.position).sub(headLight.position).normalize();
+  snow.material.uniformsNeedUpdate = true;
+};
+// the snow falls slanting with the wind (wx, wz)
+function stepSnow(dt, wx = 0, wz = 0) {
+  if (!snow.visible) return;
+  const u = snowU;
+  u.uSec.value += dt; u.uWind.value.set(wx * 0.8, 0, wz * 0.8); u.uDrift.value.addScaledVector(u.uWind.value, dt);
+  // how fast the camera goes, evened out over some pictures; a jump to another place is no speed
+  snowGo.copy(camera.position).sub(snowWas); snowWas.copy(camera.position);
+  if (snowGo.lengthSq() < 9) u.uEyeV.value.lerp(snowGo.divideScalar(dt), 0.12); else u.uEyeV.value.set(0, 0, 0);
+  snowG.setDrawRange(0, SETTINGS.quality === "low" || thrift ? SN / 2 : SN);
 }
 
 function nearest(x, z, hint, range) {
