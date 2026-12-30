@@ -88,6 +88,26 @@ test.describe("the spare world", () => {
     expect(await page.evaluate(() => { spareStep(0.01); spareAt = 0; spareStep(0.01); return SPARES.length; })).toBe(0);
   });
 
+  test("the trees in the distance are still there when you come back to a track", async ({ page }) => {
+    test.setTimeout(240_000);
+    await seed(page, { settings: { quality: "mid", autoQuality: false } });
+    await trackBuilt(page);
+    const got = await page.evaluate(() => {
+      const first = T.key; const other = Object.keys(LEVELS).find((k) => k !== first); spareDrop();
+      // how much of each kind's pictures is tree
+      const trees = () => TREE_PICS.map((p) => { const w = p.w * PIC_VIEWS, a = new Uint8Array(4 * w); let n = 0;
+        for (let k = 1; k < 10; k++) { renderer.readRenderTargetPixels(p.rt, 0, Math.floor(p.h * k / 10), w, 1, a); for (let i = 3; i < a.length; i += 4) n += a[i] > 100; } return n; });
+      stepTreePics(); const before = trees();
+      buildWorld(other); const aside = SPARES.map((sp) => sp.key); // built at once: the first is put aside
+      stepTreePics(); buildWorld(first); stepTreePics();
+      return { first, aside, before, after: trees() };
+    });
+    expect(got.aside).toEqual([got.first]);
+    expect(got.before.length).toBeGreaterThan(2);
+    for (const n of got.before) expect(n).toBeGreaterThan(50);
+    expect(got.after).toEqual(got.before);
+  });
+
   test("a film builds the next shot's level while a shot plays, and a championship its next stage", async ({ page }) => {
     test.setTimeout(240_000);
     await seed(page, { settings: { quality: "mid", autoQuality: false } });

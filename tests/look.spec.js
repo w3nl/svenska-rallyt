@@ -58,7 +58,7 @@ test("road and ground tiles keep their grain without repeating broad stains", as
 test("the picture quality changes how it looks, never where anything stands", async ({ page }) => {
   await open(page, "low");
   const r = await page.evaluate(() => {
-    const out = {};
+    const out = {}, now = Date.now(); Date.now = () => now; // the animals walk by the clock: the same moment for every build
     for (const key of ["smaland", "gotland"]) for (const q of ["low", "high"]) {
       SETTINGS.quality = q; buildWorld(key);
       out[key + q] = JSON.stringify(obstacles.map((o) => [o.kind, o.x, o.z, o.r, o.hx, o.hz, o.rot]));

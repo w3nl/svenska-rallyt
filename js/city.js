@@ -63,11 +63,11 @@ function crowdOf(add, geo, m, list, shadow = true) {
 
 // The town along the road (city [[from, to, side], …]: lap fractions, side 1 right, −1 left, 0 both) and the harbour.
 // env: what buildWorld() knows: river, riverAt(), free(), keep, sm(), wet, cityK, corr
-function placeCity(env, add) {
+function* placeCity(env, add) {
   const { river, riverAt, free, keep, sm, wet, cityK } = env, houses = [[], []], blocks = [[], []], roofs = [], done = [], lampsAt = [];
   const onLand = (x, z, pad) => !river || riverAt(x, z) > river.w + env.bankW + pad;
   // whether a building hx × hz (half sizes) fits: clear of the road, the river, the others and what must stay free
-  const fits = (x, z, rot, hx, hz, road) => {
+  yield; const fits = (x, z, rot, hx, hz, road) => {
     const c = Math.cos(rot), s = Math.sin(rot), r = Math.min(hx, hz), k = Math.max(0, hx - r), two = [[x + c * k, z - s * k], [x - c * k, z + s * k]];
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) {
       const px = x + a * hx * c + b * hz * s, pz = z - a * hx * s + b * hz * c;
@@ -76,12 +76,12 @@ function placeCity(env, add) {
     if (!two.every(([a, b]) => free(a, b, r * 0.8) && done.every(([p, q, R]) => Math.hypot(p - a, q - b) > R + r * 0.86))) return null;
     return two.map(([a, b]) => [a, b, r * 0.86]);
   };
-  const low = (x, z, rot, hx, hz) => { let y = 1e9; const c = Math.cos(rot), s = Math.sin(rot); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.min(y, groundY(x + a * hx * c + b * hz * s, z - a * hx * s + b * hz * c)); return y; };
+  yield; const low = (x, z, rot, hx, hz) => { let y = 1e9; const c = Math.cos(rot), s = Math.sin(rot); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.min(y, groundY(x + a * hx * c + b * hz * s, z - a * hx * s + b * hz * c)); return y; };
   const wall = [0xe9cf8a, 0xd9b26a, 0xbfd0b4, 0xe8dcc0, 0xc98f6a, 0xa8bcc6, 0xe3c0a4, 0xf0e8d4], brick = [0xb5654a, 0xc9a878, 0x9a5a48, 0xd8c8a8, 0xb8b4ac, 0xc4825c], tile = [0x9a4a34, 0x7a3a2c, 0x55504e, 0x8a4030];
-  if (env.yard) placeFactory(env.yard, add);
+  if (env.yard) yield* placeFactory(env.yard, add);
   if (T.market) placeYule(env, add);
   // rows of wooden houses along the streets
-  for (const [a, b, only] of T.city) for (let i = Math.round(a * M); i <= Math.round(b * M); i += sm(19)) for (const k of [-1, 1]) {
+  yield; for (const [a, b, only] of T.city) for (let i = Math.round(a * M); i <= Math.round(b * M); i += sm(19)) for (const k of [-1, 1]) {
     if (only && k !== only) continue;
     const s = S[(i + M) % M], o = (W / 2 + 18.5) * k, x = s.x + s.nx * o, z = s.z + s.nz * o, rot = Math.atan2(s.tx, s.tz) + Math.PI / 2;
     if (wet[(i + M) % M] || i % sm(19 * 7) === 0) continue; // now and then an open yard
@@ -95,7 +95,7 @@ function placeCity(env, add) {
   }
   // taller blocks of brick behind them
   const rowsN = roofs.length;
-  for (let n = 0, c = 0; n < 6000 && c < Math.min(80, 14 + T.city.reduce((t, [a, b]) => t + (b - a) * T.len / 28, 0)); n++) {
+  yield; for (let n = 0, c = 0; n < 6000 && c < Math.min(80, 14 + T.city.reduce((t, [a, b]) => t + (b - a) * T.len / 28, 0)); n++) {
     const s = S[Math.floor(rnd() * M)], o = (44 + rnd() * 92) * (rnd() < 0.5 ? -1 : 1), x = s.x + s.nx * o, z = s.z + s.nz * o, d = roadDist(x, z);
     const near = nearest(x, z, 0, M / 2); // by the town's stretches of road only
     if (d < 34 || !cityK[near] || edgeAt(x, z) > -14) continue;
@@ -105,23 +105,23 @@ function placeCity(env, add) {
     blocks[Math.floor(rnd() * 2)].push([x, low(x, z, rot, 9, 7), z, rot, brick[Math.floor(rnd() * brick.length)], 0.62 + rnd() * 0.75]);
     obstacles.push({ x, z, r: 11.6, kind: "house", hx: 9.1, hz: 7.1, rot });
   }
-  for (const [x, z, r] of done) keep.push({ x, z, r: r + 1 });
+  yield; for (const [x, z, r] of done) keep.push({ x, z, r: r + 1 });
   const foot = mat(0x8d877e, { tex: "rock", tm: 2.4, round: true });
-  houses.forEach((l, v) => { const [g, b] = facadeBox(16, 9.6, 11, 4); if (l.length) { crowdOf(add, g, facadeMat("house", v), l).name = "townHouses"; crowdOf(add, b, foot, l.map((p) => [p[0], p[1], p[2], p[3]])); } });
-  blocks.forEach((l, v) => { const [g, b] = facadeBox(18, 24, 14, 8); if (l.length) { crowdOf(add, g, facadeMat("block", v), l).name = "townBlocks"; crowdOf(add, b, foot, l.map((p) => [p[0], p[1], p[2], p[3]])); } });
+  yield; houses.forEach((l, v) => { const [g, b] = facadeBox(16, 9.6, 11, 4); if (l.length) { crowdOf(add, g, facadeMat("house", v), l).name = "townHouses"; crowdOf(add, b, foot, l.map((p) => [p[0], p[1], p[2], p[3]])); } });
+  yield; blocks.forEach((l, v) => { const [g, b] = facadeBox(18, 24, 14, 8); if (l.length) { crowdOf(add, g, facadeMat("block", v), l).name = "townBlocks"; crowdOf(add, b, foot, l.map((p) => [p[0], p[1], p[2], p[3]])); } });
   // the houses' roofs: two slopes of tiles over the gables, with chimneys
-  {
+  yield; {
     const sh = new THREE.Shape(); sh.moveTo(-6.2, 0); sh.lineTo(6.2, 0); sh.lineTo(2.6, 3.2); sh.lineTo(-2.6, 3.2); sh.lineTo(-6.2, 0);
     const g = new THREE.ExtrudeGeometry(sh, { depth: 16.6, bevelEnabled: false }); g.translate(0, 0, -8.3); g.rotateY(Math.PI / 2);
-    crowdOf(add, g, mat(0xffffff, { tex: T.winter ? "snow" : "tiles", tm: T.winter ? 4 : undefined, round: true }), T.winter ? roofs.map((q) => [...q.slice(0, 4), 0xf1f5fb]) : roofs);
-    const ch = []; roofs.slice(0, rowsN).forEach(([x, y, z, rot], i) => { for (const k of [-5, 4]) ch.push([x + Math.cos(rot) * (k + i % 3), y + 3.4, z - Math.sin(rot) * (k + i % 3), rot]); });
+    yield; crowdOf(add, g, mat(0xffffff, { tex: T.winter ? "snow" : "tiles", tm: T.winter ? 4 : undefined, round: true }), T.winter ? roofs.map((q) => [...q.slice(0, 4), 0xf1f5fb]) : roofs);
+    const ch = []; yield; roofs.slice(0, rowsN).forEach(([x, y, z, rot], i) => { for (const k of [-5, 4]) ch.push([x + Math.cos(rot) * (k + i % 3), y + 3.4, z - Math.sin(rot) * (k + i % 3), rot]); });
     crowdOf(add, new THREE.BoxGeometry(0.9, 2, 0.9), mat(0x8c5a48, { tex: "rock", tm: 1.6 }), ch);
   }
-  if (T.harbour) placeHarbour(env, add, done, fits);
+  if (T.harbour) yield* placeHarbour(env, add, done, fits);
   // street lamps along the town's streets, by turns on either side: an arm over the verge with a warm light, and the
   // light it throws on the road
   let side = 1;
-  for (let i = 0; i < M; i += sm(27)) {
+  yield; for (let i = 0; i < M; i += sm(27)) {
     if (!cityK[i] || wet[i]) continue;
     side = -side;
     const s = S[i], o = (W / 2 + 4) * side, x = s.x + s.nx * o, z = s.z + s.nz * o;
@@ -287,9 +287,9 @@ function streetLamps(add, list, pools = true) { // pools: a flat pool of light u
 
 // The harbour (harbour in LEVELS): each thing by where it stands along the river ([t, side]: metres along the river's
 // line, side 1 or −1 its bank).
-function placeHarbour(env, add, done, fits) {
+function* placeHarbour(env, add, done, fits) {
   const { river, riverAt, keep, sm, cityK } = env, H = T.harbour, P = river.pts, w = river.w, Y = P[0].y, top = Y + QUAY_UP;
-  const at = (t, side, off) => {
+  yield; const at = (t, side, off) => {
     let j = 1; while (j < P.length - 2 && P[j].t < t) j++;
     const a = P[j - 1], b = P[j + 1], l = Math.hypot(b.x - a.x, b.z - a.z), rx = (b.x - a.x) / l, rz = (b.z - a.z) / l, q = P[j], f = t - q.t;
     return { x: q.x + rx * f - rz * side * off, z: q.z + rz * f + rx * side * off, rx, rz, rot: Math.atan2(rx, rz) }; // rot: +z along the river
@@ -301,35 +301,35 @@ function placeHarbour(env, add, done, fits) {
   const lit = (c, k = 1) => mat(c, { emissive: c, emissiveIntensity: T.lamps ? k : 0 }), red = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
 
   // the old shipyard's gantry crane: a huge orange portal over its dock, a red light on each end
-  if (H.crane) {
+  yield; if (H.crane) {
     const p = at(H.crane[0], H.crane[1], w + 11), g = group(p.x, top, p.z, p.rot, "gantryCrane"), o = mat(0xe07a30, { roughness: 0.6 }), dark = mat(0x9a4a20, { roughness: 0.7 });
-    for (const k of [-1, 1]) {
-      for (const q of [-1, 1]) { bar(g, [q * 7, 0, k * 27], [q * 1.8, 42, k * 27], 1.7, o); box(g, 2.4, 1.6, 6, q * 7, 0.8, k * 27, dark); solid(p.x + p.rx * k * 27 - p.rz * q * 7 * -1, p.z + p.rz * k * 27 - p.rx * q * 7, 1.5, 3, p.rot); }
+    yield; for (const k of [-1, 1]) {
+      yield; for (const q of [-1, 1]) { bar(g, [q * 7, 0, k * 27], [q * 1.8, 42, k * 27], 1.7, o); box(g, 2.4, 1.6, 6, q * 7, 0.8, k * 27, dark); solid(p.x + p.rx * k * 27 - p.rz * q * 7 * -1, p.z + p.rz * k * 27 - p.rx * q * 7, 1.5, 3, p.rot); }
       box(g, 11, 1.2, 1.2, 0, 14, k * 27, o); box(g, 7, 1.2, 1.2, 0, 28, k * 27, o);
       box(g, 0.7, 0.7, 0.7, 0, 49.6, k * 37, red);
     }
     box(g, 4.6, 5.4, 76, 0, 44.5, 0, o); box(g, 5, 0.5, 76.6, 0, 47.4, 0, dark);
     box(g, 6, 3.6, 7, 0, 49, 9, dark); box(g, 3, 2.6, 3.4, 0, 40.4, -8, lit(0xffd9a0, 0.8));
-    for (const q of [-0.8, 0.8]) box(g, 0.09, 22, 0.09, q, 30, -14, dark); box(g, 2.4, 1.6, 1.6, 0, 18.6, -14, dark);
+    yield; for (const q of [-0.8, 0.8]) box(g, 0.09, 22, 0.09, q, 30, -14, dark); box(g, 2.4, 1.6, 1.6, 0, 18.6, -14, dark);
     fuse(g);
   }
   // harbour cranes on their portals, the jib over the water
-  for (const [t, side] of H.cranes || []) {
+  yield; for (const [t, side] of H.cranes || []) {
     const p = at(t, side, w + 6), g = group(p.x, top, p.z, p.rot + (side > 0 ? 0 : Math.PI), "harbourCrane"), c = mat(0x3f6f8a, { roughness: 0.6 }), dark = mat(0x2c3438);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) bar(g, [a * 3, 0, b * 3], [a * 1.6, 9, b * 1.6], 0.6, c);
+    yield; for (const a of [-1, 1]) for (const b of [-1, 1]) bar(g, [a * 3, 0, b * 3], [a * 1.6, 9, b * 1.6], 0.6, c);
     box(g, 4.4, 0.9, 4.4, 0, 9.2, 0, c); box(g, 4, 4.2, 6, 0, 11.8, -0.6, c); box(g, 1.8, 1.7, 1.6, 1.6, 13.4, 2.8, lit(0xffe0ac, 0.8)); box(g, 2.6, 2, 2, 0, 12, -4.2, dark);
-    const tip = [22, 33, 3]; for (const q of [-0.9, 0.9]) { bar(g, [0, 13, 2 + q], [tip[0], tip[1], tip[2] + q * 0.4], 0.36, c); for (let k = 1; k < 6; k++) bar(g, [k * 3.7, 13 + k * 3.3, 2 - q], [k * 3.7 + 1.8, 13 + k * 3.3 + 1.6, 2 + q], 0.16, c); }
+    const tip = [22, 33, 3]; yield; for (const q of [-0.9, 0.9]) { bar(g, [0, 13, 2 + q], [tip[0], tip[1], tip[2] + q * 0.4], 0.36, c); yield; for (let k = 1; k < 6; k++) bar(g, [k * 3.7, 13 + k * 3.3, 2 - q], [k * 3.7 + 1.8, 13 + k * 3.3 + 1.6, 2 + q], 0.16, c); }
     bar(g, [0, 14, 1], [0, 23, -1], 0.4, c); bar(g, [0, 23, -1], [16, 27.5, 2.6], 0.12, dark); bar(g, [tip[0], tip[1], tip[2]], [tip[0], 12, tip[2]], 0.08, dark); box(g, 0.5, 0.5, 0.5, tip[0], tip[1] + 0.5, tip[2], red);
     fuse(g);
     solid(p.x, p.z, 3.4, 3.4, p.rot);
   }
   // stacks of containers on the quays, in the colours they come in, their long side along the water
-  {
+  yield; {
     const cols = [0xb23a2c, 0x2f5f8c, 0xd08a2c, 0x3f7a5a, 0x8f9498, 0x6a3a52, 0xe0d8c8], list = [];
-    for (const [t0, t1, side] of H.containers || []) for (let t = t0; t < t1; t += 13.4) for (const off of [w + 14, w + 17]) {
+    yield; for (const [t0, t1, side] of H.containers || []) for (let t = t0; t < t1; t += 13.4) for (const off of [w + 14, w + 17]) {
       const n = Math.floor(rnd() * 4), p = at(t, side, off);
       if (!n || roadDist(p.x, p.z) < W / 2 + 16 || done.some(([a, b, r]) => Math.hypot(a - p.x, b - p.z) < r + 5)) continue;
-      for (let k = 0; k < n; k++) list.push([p.x, top + 1.3 + k * 2.6, p.z, p.rot + (rnd() - 0.5) * 0.03, cols[Math.floor(rnd() * cols.length)]]);
+      yield; for (let k = 0; k < n; k++) list.push([p.x, top + 1.3 + k * 2.6, p.z, p.rot + (rnd() - 0.5) * 0.03, cols[Math.floor(rnd() * cols.length)]]);
       obstacles.push({ x: p.x, z: p.z, r: 6.4, kind: "house", hx: 1.25, hz: 6.1, rot: p.rot });
     }
     if (list.length) crowdOf(add, new THREE.BoxGeometry(2.44, 2.56, 12.2), mat(0xffffff, { tex: "boards", roughness: 0.7 }), list).name = "containers";
@@ -344,36 +344,36 @@ function placeHarbour(env, add, done, fits) {
   }
   // the brick town hall by the water: wings round a courtyard, an arcade to the quay, and the tall tower at the corner
   // under an open lantern of green copper with three golden crowns
-  if (H.hall) {
+  yield; if (H.hall) {
     const p = at(H.hall[0], H.hall[1], w + 26), g = group(p.x, top, p.z, p.rot, "townHall"), brick = mat(0x9a4c3c, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), copper = mat(0x6fa58c, { roughness: 0.7 }), pale = mat(0xd9cdb8), gold = mat(0xf2c14a, { roughness: 0.25, shine: true, emissive: 0xc07a18, emissiveIntensity: T.lamps ? 0.55 : 0 }), pane = lit(0xffc877, 0.95);
     const roof = (bw, bl, h, x, y, z) => { const q = taperBox(bw, h, bl, 0, 0, 0.12); q.computeBoundingBox(); q.translate(0, -q.boundingBox.min.y, 0); const o = new THREE.Mesh(q, T.winter ? mat(0xf1f5fb, { tex: "snow", tm: 4 }) : copper); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
     // the four wings (x across the quay, z along it) with rows of tall lit windows on both long sides
-    for (const [bw, bl, x, z] of [[9, 62, 11, 0], [9, 62, -11, 0], [13, 9, 0, 26.5], [13, 9, 0, -26.5]]) { box(g, bw, 17, bl, x, 7.5, z, brick); box(g, bw + 0.5, 0.6, bl + 0.5, x, 16.1, z, pale); roof(bw + 0.8, bl + 0.8, 4.4, x, 16.4, z); }
-    for (let z = -28.5; z <= 29; z += 3.8) for (const k of [-1, 1]) { box(g, 0.14, 3.6, 1.3, k * 15.54, 11.4, z, pane); box(g, 0.14, 2.2, 1.1, k * 15.54, 6.8, z, pane); box(g, 0.2, 0.1, 1.4, k * 15.56, 11.6, z, pale); }
-    for (let z = -26.6; z <= 27; z += 3.8) for (const k of [-1, 1]) box(g, 0.3, 3.2, 2.4, k * 15.42, 2.1, z, mat(0x2a1c1a)); // the arcade's arches
-    for (const k of [-1, 1]) for (let x = -12; x <= 12; x += 3.4) box(g, 1.2, 3.4, 0.14, x, 11.2, k * 31.04, pane);
+    yield; for (const [bw, bl, x, z] of [[9, 62, 11, 0], [9, 62, -11, 0], [13, 9, 0, 26.5], [13, 9, 0, -26.5]]) { box(g, bw, 17, bl, x, 7.5, z, brick); box(g, bw + 0.5, 0.6, bl + 0.5, x, 16.1, z, pale); roof(bw + 0.8, bl + 0.8, 4.4, x, 16.4, z); }
+    yield; for (let z = -28.5; z <= 29; z += 3.8) for (const k of [-1, 1]) { box(g, 0.14, 3.6, 1.3, k * 15.54, 11.4, z, pane); box(g, 0.14, 2.2, 1.1, k * 15.54, 6.8, z, pane); box(g, 0.2, 0.1, 1.4, k * 15.56, 11.6, z, pale); }
+    yield; for (let z = -26.6; z <= 27; z += 3.8) for (const k of [-1, 1]) box(g, 0.3, 3.2, 2.4, k * 15.42, 2.1, z, mat(0x2a1c1a)); // the arcade's arches
+    yield; for (const k of [-1, 1]) for (let x = -12; x <= 12; x += 3.4) box(g, 1.2, 3.4, 0.14, x, 11.2, k * 31.04, pane);
     // the tower
     const tz = 35; box(g, 13, 62, 13, 9, 30, tz, brick); box(g, 13.8, 0.8, 13.8, 9, 60.6, tz, pale);
-    for (let y = 12; y < 56; y += 7) for (const k of [-1, 1]) { box(g, 0.14, 2.6, 0.8, 9 + k * 6.54, y, tz, pane); box(g, 0.8, 2.6, 0.14, 9, y, tz + k * 6.54, pane); }
-    for (const a of [-1, 1]) for (const b of [-1, 1]) { box(g, 1, 10, 1, 9 + a * 4, 66, tz + b * 4, copper); box(g, 1, 3.4, 1, 9 + a * 6.1, 62.6, tz + b * 6.1, copper); }
+    yield; for (let y = 12; y < 56; y += 7) for (const k of [-1, 1]) { box(g, 0.14, 2.6, 0.8, 9 + k * 6.54, y, tz, pane); box(g, 0.8, 2.6, 0.14, 9, y, tz + k * 6.54, pane); }
+    yield; for (const a of [-1, 1]) for (const b of [-1, 1]) { box(g, 1, 10, 1, 9 + a * 4, 66, tz + b * 4, copper); box(g, 1, 3.4, 1, 9 + a * 6.1, 62.6, tz + b * 6.1, copper); }
     box(g, 4.6, 8.6, 4.6, 9, 65.4, tz, lit(0xffb860, 0.55)); box(g, 10, 1, 10, 9, 71.4, tz, copper); roof(9, 9, 4, 9, 71.8, tz); box(g, 2.6, 5, 2.6, 9, 77, tz, copper); bar(g, [9, 79, tz], [9, 90, tz], 0.34, gold);
-    for (const [y, dx] of [[86, -1.6], [86, 1.6], [89.4, 0]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.8, 1, 8, 1, true), gold); c.material.side = THREE.DoubleSide; c.position.set(9, y, tz + dx); g.add(c); for (let k = 0; k < 6; k++) box(g, 0.2, 0.7, 0.2, 9 + Math.cos(k * 1.047) * 1.1, y + 0.75, tz + dx + Math.sin(k * 1.047) * 1.1, gold); }
+    yield; for (const [y, dx] of [[86, -1.6], [86, 1.6], [89.4, 0]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.8, 1, 8, 1, true), gold); c.material.side = THREE.DoubleSide; c.position.set(9, y, tz + dx); g.add(c); yield; for (let k = 0; k < 6; k++) box(g, 0.2, 0.7, 0.2, 9 + Math.cos(k * 1.047) * 1.1, y + 0.75, tz + dx + Math.sin(k * 1.047) * 1.1, gold); }
     fuse(g);
     solid(p.x, p.z, 15.6, 31.2, p.rot);
     { const c = Math.cos(p.rot), s = Math.sin(p.rot); solid(p.x + c * 9 + s * tz, p.z - s * 9 + c * tz, 6.6, 6.6, p.rot); }
   }
   // the four-masted barque at the quay: a white hull with portholes, yards on three masts, strings of lights in her rigging
-  if (H.ship) {
+  yield; if (H.ship) {
     const p = at(H.ship[0], H.ship[1], w - 7), g = group(p.x, Y, p.z, p.rot, "barque"), white = mat(0xf1efe8, { roughness: 0.45, side: THREE.DoubleSide }), spar = mat(0xc79a5c, { roughness: 0.6 }), deck = mat(0x9a7a56, { tex: "wood", along: true });
     const hull = new THREE.Mesh(hullGeo(10.5, 8, 78), white); hull.position.y = 1.6; hull.castShadow = true; g.add(hull);
     const band = new THREE.Mesh(hullGeo(10.64, 1.1, 78.3), mat(0x24435c, { roughness: 0.5, side: THREE.DoubleSide })); band.position.y = 3.6; g.add(band);
     box(g, 8.6, 0.2, 52, 0, 4.9, -5, deck); box(g, 6, 2.6, 13, 0, 6.2, -23, white); box(g, 5, 2.4, 9, 0, 6.1, 2, white); box(g, 4, 2.2, 6, 0, 6, 19, white);
     const glow = lit(0xffc97a, 1);
-    for (let z = -28; z < 26; z += 3.2) for (const k of [-1, 1]) box(g, 0.12, 0.55, 0.55, k * 5.16, 2.4, z, glow);
-    for (let z = -28; z < -17; z += 2.6) for (const k of [-1, 1]) box(g, 0.1, 0.9, 1.3, k * 3.02, 6.4, z, glow);
+    yield; for (let z = -28; z < 26; z += 3.2) for (const k of [-1, 1]) box(g, 0.12, 0.55, 0.55, k * 5.16, 2.4, z, glow);
+    yield; for (let z = -28; z < -17; z += 2.6) for (const k of [-1, 1]) box(g, 0.1, 0.9, 1.3, k * 3.02, 6.4, z, glow);
     const masts = [[22, 41, 1], [7, 44, 1], [-9, 43, 1], [-24, 35, 0]], bulbs = [], line = mat(0x4a4038);
-    const string = (a, b) => { bar(g, a, b, 0.05, line); const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1.7); for (let i = 0; i <= n; i++) { const u = i / n; bulbs.push([0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * u)); } };
-    masts.forEach(([z, h, square], i) => {
+    yield; const string = (a, b) => { bar(g, a, b, 0.05, line); const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1.7); for (let i = 0; i <= n; i++) { const u = i / n; bulbs.push([0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * u)); } };
+    yield; masts.forEach(([z, h, square], i) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.42, h, 10), spar); m.position.set(0, 4 + h / 2, z); m.castShadow = true; g.add(m);
       if (square) for (let k = 0; k < 5; k++) { const l = 22 - k * 3.2, y = 13 + k * 6.3; box(g, l, 0.34, 0.34, 0, y, z + 0.5, spar); box(g, l * 0.86, 0.62, 0.7, 0, y + 0.42, z + 0.5, white); } // the sails furled on the yards
       else { bar(g, [0, 9, z], [0, 10, z - 11], 0.3, spar); bar(g, [0, 24, z], [0, 30, z - 8], 0.24, spar); }
@@ -382,21 +382,21 @@ function placeHarbour(env, add, done, fits) {
     });
     bar(g, [0, 6, 36], [0, 12, 54], 0.5, spar); string([0, 44.6, 22], [0, 12, 54]); string([0, 38.6, -24], [0, 6.4, -34]);
     const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0xffe2a4 }), bulbs.length);
-    bulbs.forEach((b, i) => { dummy.position.set(...b); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+    yield; bulbs.forEach((b, i) => { dummy.position.set(...b); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); // (moves with its ship: sight.js leaves it alone)
     fuse(g);
   }
   // a container ship on the other side: a long dark hull full of boxes, the white bridge at her stern
-  if (H.freighter) {
+  yield; if (H.freighter) {
     const p = at(H.freighter[0], H.freighter[1], w - 9.4), g = group(p.x, Y, p.z, p.rot + (H.freighter[2] ? Math.PI : 0), "freighter"), white = mat(0xf2f0ea, { roughness: 0.6 }), pane = lit(0xffd9a0, 0.95);
     const hull = new THREE.Mesh(hullGeo(16, 10, 104), mat(0x20394f, { roughness: 0.6, side: THREE.DoubleSide })); hull.position.y = 1.6; hull.castShadow = true; g.add(hull);
     const boot = new THREE.Mesh(hullGeo(16.2, 1.4, 104.4), mat(0x9a2f24, { roughness: 0.7, side: THREE.DoubleSide })); boot.position.y = 0.4; g.add(boot);
     box(g, 14, 0.3, 80, 0, 6, -4, mat(0x7a3a2c)); box(g, 13, 11, 8, 0, 11.6, -38, white); box(g, 15.4, 2.6, 5, 0, 18.4, -37, white); box(g, 15.5, 1.1, 5.1, 0, 18.7, -37, pane);
-    for (let y = 8; y < 17; y += 2.4) for (let x = -5; x <= 5; x += 2) box(g, 0.8, 0.8, 0.1, x, y, -33.95, pane);
+    yield; for (let y = 8; y < 17; y += 2.4) for (let x = -5; x <= 5; x += 2) box(g, 0.8, 0.8, 0.1, x, y, -33.95, pane);
     box(g, 3.4, 5, 3, 0, 20, -42.4, mat(0x20394f)); box(g, 0.3, 9, 0.3, 0, 24, -36, white); box(g, 0.5, 0.5, 0.5, 0, 28.7, -36, red); box(g, 0.4, 7, 0.4, 0, 10, 45, white);
     fuse(g);
     const cols = [0xb23a2c, 0x2f5f8c, 0xd08a2c, 0x3f7a5a, 0x8f9498, 0xe0d8c8], list = [], s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y);
-    for (let z = -26; z <= 28; z += 13) for (let x = -2; x <= 2; x++) for (let k = 0, n = 1 + Math.floor(rnd() * 4); k < n; k++) list.push([p.x + c * x * 2.6 + s * z, Y + 7.45 + k * 2.6, p.z - s * x * 2.6 + c * z, g.rotation.y, cols[Math.floor(rnd() * cols.length)]]);
+    yield; for (let z = -26; z <= 28; z += 13) for (let x = -2; x <= 2; x++) for (let k = 0, n = 1 + Math.floor(rnd() * 4); k < n; k++) list.push([p.x + c * x * 2.6 + s * z, Y + 7.45 + k * 2.6, p.z - s * x * 2.6 + c * z, g.rotation.y, cols[Math.floor(rnd() * cols.length)]]);
     crowdOf(add, new THREE.BoxGeometry(2.44, 2.56, 12.2), mat(0xffffff, { tex: "boards", roughness: 0.7 }), list);
   }
   if (H.tram) placeTram(H.tram, add);
@@ -415,44 +415,44 @@ function factoryYard([u, side], sm) {
 // Its long brick hall under a saw-tooth roof with lit glass, the office at one end, a tall chimney, a plain sign, and
 // two rows of new cars waiting in the yard: our own (FACTORY_CARS), those built in that town, in all colours. It carries no brand.
 const FACTORY_CARS = { trollhattan: ["Järv", "Björn", "Säl"], goteborg: ["Falk", "Svan", "Grönfink"] };
-function placeFactory(Y, add) {
+function* placeFactory(Y, add) {
   const g = add(new THREE.Group()); g.name = "carFactory"; g.position.set(Y.x, Y.y, Y.z); g.rotation.y = Y.turn;
   const brick = mat(0x9c5a44, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), pale = mat(0xd9d2c2, { roughness: 0.9 }), roof = mat(0x5a5c5e, { roughness: 0.9, side: THREE.DoubleSide }), pane = mat(0xffd08a, { emissive: 0xffc070, emissiveIntensity: T.lamps ? 0.9 : 0, roughness: 0.3 });
   const box = (w, h, l, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   box(84, 10.5, 40, 4, 4.25, 0, brick); box(84.4, 0.7, 40.4, 4, 9.6, 0, pale); box(84.4, 0.9, 40.4, 4, 0.2, 0, pale);
   // the saw teeth, their upright side of glass
   const N = 7, T1 = 12, sh = new THREE.Shape(); sh.moveTo(-38, 0);
-  for (let k = 0; k < N; k++) { sh.lineTo(-38 + k * T1, 4.2); sh.lineTo(-38 + (k + 1) * T1, 0); } sh.lineTo(-38, 0);
+  yield; for (let k = 0; k < N; k++) { sh.lineTo(-38 + k * T1, 4.2); sh.lineTo(-38 + (k + 1) * T1, 0); } sh.lineTo(-38, 0);
   const rg = new THREE.ExtrudeGeometry(sh, { depth: 40, bevelEnabled: false }); rg.translate(0, 9.9, -20);
   const rf = new THREE.Mesh(rg, roof); rf.castShadow = rf.receiveShadow = true; g.add(rf);
-  for (let k = 0; k < N; k++) { box(0.12, 3, 38, -38.08 + k * T1, 12, 0, pane); }
+  yield; for (let k = 0; k < N; k++) { box(0.12, 3, 38, -38.08 + k * T1, 12, 0, pane); }
   // tall windows between the piers along the front and the back, two gates with cars' height
-  for (let k = 0; k < 14; k++) for (const f of [-1, 1]) {
+  yield; for (let k = 0; k < 14; k++) for (const f of [-1, 1]) {
     const x = -35 + k * 6; box(0.7, 9.6, 0.5, x - 3, 4.7, f * 20.2, brick);
     if (f > 0 && (k === 4 || k === 9)) { box(4.4, 4.6, 0.2, x, 2.6, 20.1, mat(0x3f5a66, { tex: "boards" })); box(4.2, 1.6, 0.16, x, 7, 20.1, pane); continue; }
-    box(4.2, 5.4, 0.16, x, 5.2, f * 20.1, pane); for (const q of [-1, 0, 1]) box(0.1, 5.4, 0.2, x + q * 1.05, 5.2, f * 20.12, pale); for (const q of [-1, 1]) box(4.2, 0.1, 0.2, x, 5.2 + q * 0.9, f * 20.12, pale);
+    box(4.2, 5.4, 0.16, x, 5.2, f * 20.1, pane); yield; for (const q of [-1, 0, 1]) box(0.1, 5.4, 0.2, x + q * 1.05, 5.2, f * 20.12, pale); yield; for (const q of [-1, 1]) box(4.2, 0.1, 0.2, x, 5.2 + q * 0.9, f * 20.12, pale);
   }
   // the office block, the chimney with its rings and red lights
   const of = new THREE.Mesh(facadeBox(14, 15, 30, 2)[0], facadeMat("block", 1)); of.material.color.setHex(0xe8dcc0); of.position.set(-45, 0, 6); of.castShadow = of.receiveShadow = true; g.add(of); box(14.6, 0.6, 30.6, -45, 15.2, 6, pale);
   const ch = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.4, 40, 20), brick); ch.position.set(30, 20, -24); ch.castShadow = true; g.add(ch);
-  for (const y of [33, 36]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(1.76, 1.82, 1.2, 20), pale); q.position.set(30, y, -24); g.add(q); }
-  for (const k of [-1, 1]) box(0.4, 0.4, 0.4, 30 + k * 1.6, 39.6, -24, new THREE.MeshBasicMaterial({ color: 0xff3a2a }));
+  yield; for (const y of [33, 36]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(1.76, 1.82, 1.2, 20), pale); q.position.set(30, y, -24); g.add(q); }
+  yield; for (const k of [-1, 1]) box(0.4, 0.4, 0.4, 30 + k * 1.6, 39.6, -24, new THREE.MeshBasicMaterial({ color: 0xff3a2a }));
   // the sign on the front: only what it is
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 64;
   const c = cv.getContext("2d"); c.fillStyle = "#24435c"; c.fillRect(0, 0, 512, 64); c.fillStyle = "#fff2d0"; c.font = "800 46px Rubik, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("BILFABRIKEN", 256, 35);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); sign.position.set(4, 11.4, 20.5); g.add(sign); box(20.4, 2.9, 0.3, 4, 11.4, 20.3, pale);
   fuse(g);
   // the new cars in two rows, nose to the road
-  const own = Object.keys(LEVELS).find((k) => LEVELS[k].seed === T.seed), made = (FACTORY_CARS[own] || CARS.map((d) => d.name).slice(0, 3)).map((n) => CARS.find((d) => d.name === n)), rows = made.map(() => []);
+  yield; const own = Object.keys(LEVELS).find((k) => LEVELS[k].seed === T.seed), made = (FACTORY_CARS[own] || CARS.map((d) => d.name).slice(0, 3)).map((n) => CARS.find((d) => d.name === n)), rows = made.map(() => []);
   const cols = [0xa8231c, 0xe8e6de, 0x2f5f8c, 0x3f6a4a, 0xd9b23a, 0x9aa0a6, 0x1f2a38], at = (x, z) => [Y.x + Y.cos * x + Y.sin * z, Y.z - Y.sin * x + Y.cos * z]; let nr = 0;
-  for (const z of [30, 37]) {
-    for (let x = -46; x <= 46; x += 3.1) { if (Math.abs(x) < 6) continue; const [px, pz] = at(x, z); rows[nr++ % rows.length].push([px, Y.y + 0.04, pz, Y.turn, cols[Math.floor(rnd() * cols.length)]]); }
-    for (const k of [-1, 1]) { const [px, pz] = at(k * 27, z); obstacles.push({ x: px, z: pz, r: 21, kind: "house", hx: 20.6, hz: 2.2, rot: Y.turn }); }
+  yield; for (const z of [30, 37]) {
+    yield; for (let x = -46; x <= 46; x += 3.1) { if (Math.abs(x) < 6) continue; const [px, pz] = at(x, z); rows[nr++ % rows.length].push([px, Y.y + 0.04, pz, Y.turn, cols[Math.floor(rnd() * cols.length)]]); }
+    yield; for (const k of [-1, 1]) { const [px, pz] = at(k * 27, z); obstacles.push({ x: px, z: pz, r: 21, kind: "house", hx: 20.6, hz: 2.2, rot: Y.turn }); }
   }
   const lacquer = mat(0xffffff, { roughness: 0.35, shine: true, side: THREE.DoubleSide }), parts = mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true });
-  made.forEach((d, i) => { const [paint, rest] = lightCar(d); crowdOf(add, paint, lacquer, rows[i]).name = "newCars"; crowdOf(add, rest, parts, rows[i].map((q) => q.slice(0, 4))).name = "newCarParts"; }); // (js/homes.js)
+  yield; made.forEach((d, i) => { const [paint, rest] = lightCar(d); crowdOf(add, paint, lacquer, rows[i]).name = "newCars"; crowdOf(add, rest, parts, rows[i].map((q) => q.slice(0, 4))).name = "newCarParts"; }); // (js/homes.js)
   // what the car bumps into: the hall, the office and the chimney
-  for (const [x, z, hx, hz] of [[4, 0, 42.2, 20.3], [-45, 6, 7.2, 15.2], [30, -24, 2.4, 2.4]]) { const [px, pz] = at(x, z); obstacles.push({ x: px, z: pz, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot: Y.turn }); }
+  yield; for (const [x, z, hx, hz] of [[4, 0, 42.2, 20.3], [-45, 6, 7.2, 15.2], [30, -24, 2.4, 2.4]]) { const [px, pz] = at(x, z); obstacles.push({ x: px, z: pz, r: Math.hypot(hx, hz), kind: "house", hx, hz, rot: Y.turn }); }
 }
 const glowLamp = () => new THREE.MeshBasicMaterial({ color: 0xfff0cc });
 // the ferry: a blue hull with two white decks, its bow to +z

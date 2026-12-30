@@ -26,20 +26,21 @@ const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons",
 
 // the scenes: a level (a key of LEVELS), a car (by name), the camera (a key of CAMS, high by default), how many seconds to drive (0: stay in the menu)
 // from the grid or, with `at`, from a flying start there on the lap, how many opponents, where the menu's camera stands (`turn`, round the car, 0 is
-// before its nose), the Göta canal's clock (`boat`), and what to show (the garage, the result). Google Play takes at most eight screenshots.
+// before its nose), the Göta canal's clock (`boat`), and what to show (the garage, or the
+// journey card of the neighbours' rally after so many stages: `journey`). Google Play takes at most eight screenshots.
 const SCENES = [
   { name: "menu", level: "granna", car: "Räv", drive: 0, turn: 0.75 },
   { name: "neighbours", level: "smaland", car: "Varg", drive: 0.6, at: 0.3895, camera: "chase", map: false },
   { name: "opponents", level: "smaland", car: "Varg", drive: 7, camera: "chase", rivals: 5 },
-  { name: "garage", level: "varmland", car: "Lodjur", drive: 0, garage: true, turn: 0.75 },
+  { name: "journey", level: "hogakusten", car: "Älg", drive: 0, journey: 8 },
   { name: "gotakanal", level: "gotakanal", car: "Grävling", drive: 1, at: 0.543, camera: "chase", boat: 57 },
   { name: "abisko", level: "abisko", car: "Järv", drive: 14, camera: "chase" },
   { name: "riksgransen", level: "riksgransen", car: "Falk", drive: 2, at: 0.514, camera: "chase" },
-  { name: "result", level: "smaland", car: "Örn", drive: 4, result: true, rivals: 3, turn: 2.8 }
+  { name: "garage", level: "varmland", car: "Lodjur", drive: 0, garage: true, turn: 0.75 }
 ];
 
 // In the page: start a race, play the countdown, drive `secs` seconds along the road, then let the camera settle.
-function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "high", at, turn, boat, map = true }) {
+function play({ level, car, drive, garage: shop, journey, rivals = 0, camera = "high", at, turn, boat, map = true }) {
   SETTINGS.rivalCount = drive ? rivals : 3; difficultyInfo();
   SETTINGS.camera = camera; SETTINGS.map = map;
   setLevel(level, true); setCar(Math.max(0, CARS.findIndex((c) => c.name === car)));
@@ -48,6 +49,12 @@ function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "h
     const ratio = renderer.getPixelRatio(); renderer.setPixelRatio(0.1); for (let i = 0; i < 40; i++) render(1, 0.05); renderer.setPixelRatio(ratio); render(1, 0.05);
     delete performance.now; };
   if (shop) openGarage();
+  if (journey) { // you won some stages and your neighbour the others; the map with the leg already drawn
+    document.body.classList.add("calm"); SETTINGS.calm = true; SETTINGS.narrator = false;
+    cupBegin("duel", "goteborg"); const run = cupRead().run, all = ["me", ...run.foes.map((_, k) => "rival" + k)];
+    cupChange(run.id, (r) => { r.done = Array.from({ length: journey }, (_, k) => (k % 2 ? ["rival0", "me", ...all.slice(2)] : all)); });
+    openCup(); openTrip();
+  }
   if (!drive) { settle(); return; }
   window.canalClock = window.canalClock || canalTime; canalTime = boat ? () => boat : window.canalClock;
   startRace(true); run(4 * 60);
@@ -58,7 +65,6 @@ function play({ level, car, drive, result, garage: shop, rivals = 0, camera = "h
     let d = Math.atan2(s.x - st.x, s.z - st.z) - st.h; d = Math.atan2(Math.sin(d), Math.cos(d));
     input.steer = Math.max(-1, Math.min(1, d * 2.5)); input.gas = st.vf > 22 ? 0.4 : 1; input.brake = 0; input.hand = false;
   });
-  if (result) { st.laps = [61.84, 59.27, 58.93]; st.best = 58.93; finish(); $("names").hidden = true; } // a name close to this camera fills the picture
   settle();
 }
 
@@ -115,7 +121,7 @@ async function main() {
       await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (fn) => (fn === tick ? 0 : raf(fn)); }); // the game stands still between the scenes
       for (const [n, scene] of SCENES.entries()) {
         if (ONLY && !ONLY.includes(scene.name)) continue;
-        await page.evaluate(() => { if (mode !== "menu") toMenu(); });
+        await page.evaluate(() => { if (mode === "cup") { document.body.classList.remove("calm"); SETTINGS.calm = false; closeCup(); changeGarage((g) => { g.cup.run = null; }); } else if (mode !== "menu") toMenu(); });
         await page.evaluate(play, scene);
         await page.screenshot({ path: path.join(dir, `screenshot-${n + 1}-${scene.name}.jpg`), type: "jpeg", quality: 88 });
       }

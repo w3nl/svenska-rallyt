@@ -95,13 +95,19 @@ function netMesh(geo, m, near, far) {
 }
 
 // A car for the road: makeCar()'s, drawn as a few meshes (car.whole)
-function raceCar(def, label, extraljus) {
-  const car = makeCar(def, label, extraljus), { body, group } = car, free = new Set(), list = [], loose = [], none = THREE.Object3D.prototype.onBeforeRender;
+function raceCar(def, label, extraljus) { return allSteps(raceSteps(def, label, extraljus)); }
+// the same a piece at a time (carSteps() in world.js): the menu builds the next car over several pictures
+function* raceSteps(def, label, extraljus) {
+  const car = yield* carSteps(def, label, extraljus), { body, group } = car, free = new Set(), list = [], loose = [], none = THREE.Object3D.prototype.onBeforeRender;
   body.traverse((o) => {
     if (!o.isMesh || car.grime.includes(o)) return;
     if ((!o.visible || o.onBeforeRender !== none) && o !== car.shell[0] || !o.geometry.attributes.normal) loose.push(o); else list.push(o);
   });
-  const { geo, parts, sets } = gatherParts(list, body, [car.lampM, car.tailM, car.stopM, car.backM, car.rallyM, car.glassM]), whole = new THREE.Group(), nets = [], to = coarsePoints(geo, parts);
+  yield;
+  const { geo, parts, sets } = gatherParts(list, body, [car.lampM, car.tailM, car.stopM, car.backM, car.rallyM, car.glassM]), whole = new THREE.Group(), nets = [];
+  yield;
+  const to = coarsePoints(geo, parts);
+  yield;
   const put = (m, index, at) => { const o = netMesh(geo, m, index, coarseNet(index, to)); o.name = at; whole.add(o); nets.push(o); return o; };
   for (const s of sets.values()) { const o = put(s.m, s.index, "carWhole"); o.renderOrder = s.order; if (s.m === car.shell[0].material) o.onBeforeRender = car.shell[0].onBeforeRender; }
   // the dirt lies over the body; the big parts' shadow is drawn once for all of them, and is not there in the picture itself
