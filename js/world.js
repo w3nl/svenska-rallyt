@@ -4248,10 +4248,11 @@ function makeCar(def, label, extraljus = false) {
     // three openings that fill the nose from lamp to lamp under the bonnet's edge, each in a bright frame: a wide one in
     // the middle, narrower at its foot, with a thin bright wing across it, and one leaning against it on each side
     const fr = def.trim != null ? trimM : mat(0xd0d4d8, { roughness: 0.2, metalness: 0.8, shine: true }), slats = mat(0xffffff, { map: lampPicture("louvre"), roughness: 0.4 });
+    const dr = P.drop || 0, Ng = (A) => Nl(A.map(([x, y]) => (y < 0.7 ? [x - dr * 1.4, y - dr] : [x, y]))); // drop: the openings reach that much lower, leaning in along their slant
     const M = [[0.25, 0.8], [0.292, 0.786], [0.216, 0.638], [0.175, 0.626]], O = [[0.35, 0.79], [0.468, 0.795], [0.388, 0.668], [0.287, 0.664]];
-    part("mid0", 0, mirrored(Nl([[0.25, 0.815], [0.32, 0.806], [0.234, 0.618], [0.178, 0.604]])), fr, { neat: 1, lift: 0.014, round: 0.1 }); part("mid", 0, mirrored(Nl(M)), slats, { neat: 1, lift: 0.02, round: 0.1 });
+    part("mid0", 0, mirrored(Ng([[0.25, 0.815], [0.32, 0.806], [0.234, 0.618], [0.178, 0.604]])), fr, { neat: 1, lift: 0.014, round: 0.1 }); part("mid", 0, mirrored(Ng(M)), slats, { neat: 1, lift: 0.02, round: 0.1 });
     part("wing", 0, mirrored(Nl([[0.06, 0.728], [0.205, 0.717], [0.06, 0.712]])), fr, { neat: 1, lift: 0.027, round: 0.05 });
-    part("side0", 0, Nl([[0.336, 0.804], [0.487, 0.809], [0.396, 0.653], [0.266, 0.649]]), fr, { both: true, neat: 1, lift: 0.012, round: 0.07 }); part("side", 0, Nl(O), slats, { both: true, neat: 1, lift: 0.018, round: 0.07 });
+    part("side0", 0, Ng([[0.336, 0.804], [0.487, 0.809], [0.396, 0.653], [0.266, 0.649]]), fr, { both: true, neat: 1, lift: 0.012, round: 0.07 }); part("side", 0, Ng(O), slats, { both: true, neat: 1, lift: 0.018, round: 0.07 });
     if (P.clad !== 2 && !kit) { // (else the sturdy bumper below has its own) a wide low intake, and a fog lamp in a bright bracket at each corner
       part("intake", 0, mirrored(N([[0.4, 0.45], [0.47, 0.43], [0.4, 0.31], [0.36, 0.3]])), slats, { neat: 1, lift: 0.008, round: 0.1 });
       const F = N([[0.53, 0.345], [0.58, 0.42], [0.8, 0.45], [0.82, 0.4], [0.76, 0.33]]);
