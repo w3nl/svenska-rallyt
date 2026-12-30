@@ -125,6 +125,11 @@ function cupBegin(key, town) {
   changeGarage((g) => { g.cup.run = cupRun(cupCopy(run)); });
 }
 // The next stage: beginRace() (main.js) takes cupNext, so that the loading screen, or the intro the very first time, can come before it
+// the stage that comes next in the run, to build beside the world in use (spareStep() in main.js)
+function cupSpare() {
+  const run = cupRead().run;
+  return run && !cupOver(run) ? run.stages[run.done.length] : null;
+}
 function cupDrive() {
   const run = cupRead().run; if (!run || cupOver(run) || starting || netOn()) return;
   const car = CARS.findIndex((c) => c.name === run.car), key = run.stages[run.done.length];
@@ -208,10 +213,14 @@ function cupRepair(what) {
 // ---------- the screen ----------
 let cupQuitting = false; // "stop" was pressed once and asks whether you mean it
 // The story of the neighbours' rally: what comes before the next stage, or how it ended, with a picture of the place
+// the story's text now: before the next stage, or how it ended
+function duelText(run) {
+  const foe = run.foes[0].name, says = { foe, car: cupCar(run), his: cupFoes(run)[0].car, town: FEUD_TOWNS[run.town], other: FEUD_TOWNS[duelOther(run.town)] };
+  return t(cupOver(run) ? (duelAhead(cupTable(run).map((r) => r.id)) ? "duelWon" : "duelLost") : "duel" + duelK(run), says);
+}
 function duelStory(run) {
   const k = run.done.length, over = cupOver(run), foe = run.foes[0].name, won = run.done.filter(duelAhead).length;
-  const table = cupTable(run), right = duelAhead(table.map((r) => r.id)), says = { foe, car: cupCar(run), his: cupFoes(run)[0].car, town: FEUD_TOWNS[run.town], other: FEUD_TOWNS[duelOther(run.town)] };
-  const text = t(over ? (right ? "duelWon" : "duelLost") : "duel" + duelK(run), says);
+  const right = duelAhead(cupTable(run).map((r) => r.id)), text = duelText(run);
   return `<div id="cupTale"><img src="${scenePic(over || !k ? "feud" : run.stages[k])}" alt=""><div>` +
     (over ? `<b>${t(right ? "duelWonHead" : "duelLostHead")}</b>` : "") + `<p>${esc(text)}</p>` + (k ? `<small>${esc(t("duelScore", { foe, n: won, m: k - won }))}</small>` : "") + "</div></div>";
 }
@@ -219,6 +228,14 @@ const cupMedal = (n) => ["🥇", "🥈", "🥉"][n - 1] || "🏁";
 function buildCup() {
   const { run, best } = cupRead(), body = $("cupBody");
   $("cupTitle").textContent = run ? `${CUPS[run.key].icon} ${t("cup_" + run.key)}` : t("cupTitle");
+  const trip = !!run && !!run.town && !cupOver(run) && typeof cupTrip !== "undefined" && cupTrip;
+  $("cupPanel").classList.toggle("trip", trip);
+  if (trip) { // where the next stage goes (trip.js)
+    body.innerHTML = tripCard(run);
+    $("tripGo").onclick = () => { cupTrip = false; if (typeof coHush === "function") coHush(); cupDrive(); };
+    return;
+  }
+  if (typeof cupTrip !== "undefined") cupTrip = false;
   if (!run) {
     const medal = (k) => (best[k] ? " " + cupMedal(best[k]) : ""), was = (k) => (best[k] ? `<small>${t("cupBest", { n: best[k] })}</small>` : "");
     const row = (k, says, buttons) => `<div class="part"><div><b>${CUPS[k].icon} ${t("cup_" + k)}${medal(k)}</b><small>${says}</small>${was(k)}</div>${buttons}</div>`;
@@ -249,7 +266,7 @@ function buildCup() {
   body.querySelectorAll("[data-cup]").forEach((b) => (b.onclick = () => { cupBegin(b.dataset.cup, b.dataset.town); refreshCup("cupGo"); }));
   body.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => { cupRepair(b.dataset.fix); refreshCup("cupGo"); }));
   const end = () => { cupChange(run.id, (_, g) => { g.cup.run = null; }); refreshCup(); };
-  on("cupGo", cupDrive); on("cupNew", end); on("cupFilm", () => duelFilm(run));
+  on("cupGo", () => (run.town && typeof openTrip === "function" ? openTrip() : cupDrive())); on("cupNew", end); on("cupFilm", () => duelFilm(run));
   on("cupStop", () => { if (cupQuitting) end(); else { cupQuitting = true; refreshCup("cupStop"); } });
 }
 // draw it again; the focus goes to this button, else to the first one there is
@@ -279,5 +296,5 @@ function openCup() {
   const run = cupRead().run;
   if (run && run.town && cupOver(run) && !run.film && typeof outroShots === "function" && !netOn()) { cupChange(run.id, (r) => { r.film = true; }); duelFilm(run); return; }
   levelInfo(); mode = "cup"; showPanel("cupPanel"); refreshCup(); }
-function closeCup() { duelBack(); repairCar(); mode = "menu"; showPanel("choose"); onNetChange(); $("cupBtn").focus({ preventScroll: true }); }
+function closeCup() { if (typeof cupTrip !== "undefined" && cupTrip) { cupTrip = false; coHush(); } duelBack(); repairCar(); mode = "menu"; showPanel("choose"); onNetChange(); $("cupBtn").focus({ preventScroll: true }); }
 // @license-end

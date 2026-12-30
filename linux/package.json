@@ -15,7 +15,7 @@
   "main": "main.js",
   "desktopName": "svenska-rallyt.desktop",
   "scripts": {
-    "game": "cd .. && node tools/build-site.js && rm -rf linux/game && cp -r _site linux/game",
+    "game": "cd .. && node tools/build-site.js --app && rm -rf linux/game && cp -r _site linux/game",
     "start": "electron .",
     "test": "node app-test.js"
   },

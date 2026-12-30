@@ -306,6 +306,12 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Speech is a guest.** `speechSynthesis` is missing in Android's WebView (the app lends the game Android's own), may have no voice for the language, talks only after a tap in some
   browsers and now and then never says it is done. So the arrow alone must be enough, a sentence that hangs is dropped, and nothing
   waits in a queue: what to say is worked out once the voice is free, so what is behind you by then is not said any more.
+- **A voice of your own beats borrowing one.** The device's speech was silent exactly where players were: Firefox on Linux without Speech Dispatcher, the Linux app in a
+  snap or Flatpak, Android phones without a Dutch or Swedish voice. The lines are few and known in advance, so they are recorded once with Piper (`npm run voice`), in every free voice a language has, so the player can pick one,
+  and played through Web Audio; a hash of each text names its recording, so a changed text falls back to the device instead of saying old words.
+- **A film need not be made while you watch it.** The intro built a level between its shots under a photo, and a slow device still waited or jumped. Recorded once
+  (`npm run film`), it plays as a video, while the captions, the narrator and the music stay live, so they follow the language and the settings; the live film is
+  what plays when the video cannot.
 - **A comment at the end of a line swallows what is joined to that line later.** The birds glided with stiff wings because the
   statement that moved them had ended up behind a `//`. Nothing failed, so test that what should move does move
   (`tests/animals.spec.js`, *what lives keeps moving*).
@@ -362,3 +368,19 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A test never waits for the game's own frame.** On CI a frame drawn in software can take longer than any short wait, so a
   test that sets something and waits 200 ms for `tick()` to act on it fails now and then (the music test did). Call the step
   itself (`musicStep(mode)`, `render()`, `run(n)`) and check right after; wait only for what runs on its own clock.
+- **A home's shapes are turned half round on the road's other side.** `put()` in `homes.js` mirrors `p` (towards the road) by
+  `r` but not `a` (along it), and turns the shape itself by 180°, so a shape tipped along the road (`rotateX`) tipped the
+  wrong way there: the playhouse had a V for a roof and the swing's legs crossed. Tip such a shape by `back` times its angle.
+- **A loading picture is a still: it must make sense without the moment before it.** Arjeplog's, from beside the road over a
+  jump with the kicker out of sight, showed a car floating in the air; a shot along the road reads at once.
+
+## A second world needs every global that a world sets
+
+Building the next level while another is in use was cheap to add, because the world is already built in pieces
+(`worldSteps()`), but a level is not one object: it is some forty globals in `world.js` and the files after it, a few
+objects whose contents are changed, and the scene's shared fog, light and sky. One that is not swapped mixes the two
+worlds without an error: the tree pictures of the one in use were disposed by the other's `plantTrees()`, the trees'
+reach was read from the scene's fog, and `sampleArrays()` kept the old arrays when the length was the same. What found
+them was a test that builds a level beside another and compares it, number by number, with the same level built at
+once, and checks that the one in use did not change meanwhile (`tests/preload.spec.js`). Leave out what moves by the
+clock (freeze `Date.now`) and what is drawn with `Math.random()` (birds, clouds): they differ every time anyway.

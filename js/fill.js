@@ -46,7 +46,7 @@ function botRank(id) { const i = NET.order.indexOf(id); return id === NET.bots.b
 // do you drive them? Takes them over when it is your turn.
 function botsMine() {
   const B = NET.bots, at = performance.now();
-  if (!B || mode === "watch") return false;
+  if (!B || (mode === "watch" && !NET.race)) return false; // (who finished and watches the rest drives them on)
   if (B.mine) return true;
   if (!NET.race || at - B.at < BOT_STALE) return false;
   const here = (id) => id === NET.selfId || (NET.peers[id] && NET.peers[id].cur && NET.peers[id].cur.r === NET.race && at - NET.peers[id].cur.t < BOT_STALE);

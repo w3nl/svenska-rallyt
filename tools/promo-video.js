@@ -38,7 +38,7 @@ const STEPS_PER_FRAME = 60 / FPS;
 const FADE = Math.round(FPS / 5); // frames of fading in and out of a scene
 const SIZE = SHORT ? { w: 540, h: 960 } : { w: 1280, h: 720 };
 const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
-const URL_TEXT = "w3nl.github.io/svenska-rallyt";
+const URL_TEXT = "rallyt.online"; // the page that introduces the game (w3nl/svenska-rallyt-promo), with a button to play
 
 // The video's own lines, in the game's three languages (no numbers of tracks or cars: there keep being more)
 const TEXT = {
@@ -114,7 +114,8 @@ function pageSetup() {
     st.textContent = `
       #promo{position:fixed;inset:0;pointer-events:none;z-index:99;font-family:Rubik,system-ui,sans-serif}
       #promoCap{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);padding:14px 30px;border-radius:16px;
-        background:#0b1d33e0;border-left:8px solid #fecc02;color:#fff;font-size:34px;font-weight:800;white-space:nowrap;
+        background:#0b1d33e0;border-left:8px solid #fecc02;color:#fff;font-size:34px;font-weight:800;
+        width:max-content;max-width:1200px;box-sizing:border-box;white-space:pre-line;text-align:center;line-height:1.2; /* each sentence a line, and never wider than the picture */
         box-shadow:0 8px 30px #0006}
       #promoCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
         gap:18px;background:radial-gradient(ellipse at center,#0b1d3380,#0b1d33e8);color:#fff;text-align:center}
@@ -354,7 +355,7 @@ async function recordScene(browser, job) {
   const done = new Promise((ok, fail) => { ff.on("error", fail); ff.on("close", (c) => (c === 0 ? ok() : fail(new Error("ffmpeg stopped with " + c)))); });
   const put = (png) => (ff.stdin.write(png) ? null : new Promise((ok) => ff.stdin.once("drain", ok)));
   try {
-    const cap = !sc.cap ? "" : sc.str ? await page.evaluate((k) => t(k), sc.cap) : say(sc.cap, lang);
+    const cap = (!sc.cap ? "" : sc.str ? await page.evaluate((k) => t(k), sc.cap) : say(sc.cap, lang)).replace(/\. /g, ".\n");
     const card = sc.card === "title" ? await titleCard(page) : sc.card === "end" ? endCard(lang) : "";
     await page.evaluate(([tm]) => window.videoTime(tm), [from / FPS]);
     await page.evaluate(`(${startScene})(${JSON.stringify([sc, card, cap, 0, secs])})`);
@@ -548,4 +549,6 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(e); process.exitCode = 1; });
+// tools/film.js records the intro and the outro with the same pages and clocks
+module.exports = { openGame, recordScene, FPS, SCALE, SIZE, QUAL, GL, RATE, BASE, PORT };
+if (require.main === module) main().catch((e) => { console.error(e); process.exitCode = 1; });

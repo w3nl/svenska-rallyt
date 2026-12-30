@@ -106,3 +106,20 @@ test("the parked and the new cars are the game's own: other ones per level, most
   for (const k in r.kinds) expect(r.kinds[k].length, k).toBeGreaterThan(1);
   expect(r.kinds.smaland).not.toEqual(r.kinds.stockholm);
 });
+
+test("in winter a car on the drive is snowed over, but not one under a carport, nor any in summer", async ({ page }) => {
+  test.setTimeout(120000);
+  const r = await page.evaluate(() => {
+    const snowy = (o) => !!o && o.material.customProgramCacheKey().startsWith("snowyCar"), out = {};
+    for (const k of ["varmland", "smaland"]) {
+      setLevel(k, true);
+      const cars = life.homes.filter((h) => h.car), feud = (life.feud && life.feud.far) || [];
+      out[k] = { open: cars.filter((h) => h.plan.shed !== "carport").map((h) => snowy(h.far)), roofed: cars.filter((h) => h.plan.shed === "carport").map((h) => snowy(h.far)), feud: feud.map(snowy), winter: !!T.winter };
+    }
+    return out;
+  });
+  expect(r.varmland.winter).toBe(true); expect(r.smaland.winter).toBe(false);
+  expect(r.varmland.open.length).toBeGreaterThan(0); expect(r.varmland.open.every(Boolean)).toBe(true);
+  expect(r.varmland.roofed.some(Boolean)).toBe(false);
+  expect([...r.smaland.open, ...r.smaland.roofed, ...r.smaland.feud].some(Boolean)).toBe(false);
+});

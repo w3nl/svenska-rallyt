@@ -20,6 +20,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; justify-content: space-between; gap: 12px; text-shadow: 0 1px 3px #0008; }
 .top b { font-weight: 800; font-size: 22px; display: block; }
 .top small { opacity: .9; font-size: 13px; }
+#lapKm { display: block; font-size: 13px; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; } #lapKm[hidden] { display: none; }
 .top .mid { text-align: center; } .top .end { text-align: right; }
 #pos { color: var(--yellow); }
 #gap { display: table; margin: 2px auto 0; padding: 2px 8px; border-radius: 10px; background: #0008; font-size: 14px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } #gap[hidden] { display: none; }
@@ -264,6 +265,7 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 /* the garage (js/garage.js) */
 #garageBtn { font-weight: 700; }
 #garagePanel .pick small { min-height: 0; }
+#voicePick { margin: 4px 0 2px; text-align: center; } #voicePick small { min-height: 0; } /* the game's voice, ◀ ▶ (voiceRow() in settings.js) */
 /* the championship (js/cup.js) */
 #cupStages { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; }
 #cupStages li { padding: 4px 10px; border-radius: 14px; background: #ffffff14; }
@@ -278,6 +280,53 @@ body[data-dev="touch"].freecam #watchBar { bottom: auto; top: max(12px, env(safe
 #cupTale p { margin: 0; font-size: 14px; line-height: 1.35; }
 #cupTale small { display: block; margin-top: 6px; opacity: .85; }
 .part .two { flex: none; display: flex; flex-direction: column; gap: 6px; }
+/* the journey before a stage of the neighbours' rally (trip.js): a map of Sweden beside the place and the two cars */
+#cupPanel.trip { width: min(780px, 96vw); }
+#tripCard { display: flex; gap: 14px; margin-top: 10px; padding: 12px; border-radius: 14px; background: #ffffff10; }
+#tripMap { flex: none; width: min(190px, 26vw); height: auto; align-self: center; overflow: visible; }
+#tripMap .land { fill: #26507e; stroke: #ffffff55; stroke-width: .5; }
+#tripMap .route { fill: none; stroke: #ffffff59; stroke-width: .9; stroke-dasharray: 2 2; }
+#tripMap .been { fill: none; stroke: var(--yellow); stroke-width: 1.4; stroke-linejoin: round; opacity: .7; }
+#tripMap .leg { fill: none; stroke: var(--yellow); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: tripDraw 2.2s ease-in-out forwards; }
+#tripMap .stop { fill: #fff; } #tripMap .past { fill: var(--yellow); }
+#tripMap .next { fill: var(--yellow); stroke: #0b1d33; stroke-width: 1.4; animation: tripPulse 1.2s ease-in-out 2.2s infinite alternate; transform-box: fill-box; transform-origin: center; }
+#tripMap .car { fill: #fff; stroke: #0b1d33; stroke-width: 1; }
+#tripMap text { font: 800 8.5px Rubik, sans-serif; fill: #fff; paint-order: stroke; stroke: #0b1d33; stroke-width: 2.4px; }
+#tripMap text.to { fill: var(--yellow); font-size: 10px; }
+@keyframes tripDraw { to { stroke-dashoffset: 0; } }
+@keyframes tripPulse { to { transform: scale(1.35); } }
+body.calm #tripMap :is(.leg, .next) { animation: none; stroke-dashoffset: 0; }
+.tripText { flex: 1; min-width: 0; }
+.tripText h2 { margin: 0; font-size: 28px; color: var(--yellow); line-height: 1.1; }
+.tripStage { text-transform: uppercase; letter-spacing: 1px; font-weight: 800; opacity: .85; }
+.tripText p { margin: 6px 0 0; font-size: 14px; line-height: 1.35; }
+.tripWhere { font-weight: 700; }
+.tripTale { font-style: italic; opacity: .9; }
+.tripCars { position: relative; margin: 8px 0 0; border-radius: 10px; overflow: hidden; background: #ffffff14; }
+.tripCars img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+.tripCars figcaption { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; }
+.tripCars img:not([hidden]) + figcaption { position: absolute; inset: auto 0 0; padding-top: 24px; background: linear-gradient(#0b1d3300, #0b1d33d9 55%); }
+.tripCar { min-width: 0; line-height: 1.25; }
+.tripCar + .tripCar { text-align: right; }
+.tripCar > span { display: block; font-size: 12px; opacity: .9; }
+.tripCar b { font-size: 19px; text-transform: uppercase; letter-spacing: .5px; }
+.tripCar.me b { color: var(--yellow); }
+.tripCar i { font-style: normal; font-weight: 700; opacity: .9; }
+.tripCar small { display: block; font-size: 12px; opacity: .85; }
+.tripCar em { display: block; font-style: normal; font-size: 12px; opacity: .85; }
+#tripGo { margin-top: 12px; }
+@media (max-height: 500px), (max-width: 560px) { /* a phone: smaller, the story left out (it was on the screen before) */
+  #tripCard { gap: 10px; padding: 8px; }
+  #tripMap { width: min(108px, 22vw); }
+  .tripText h2 { font-size: 22px; }
+  .tripTale { display: none; }
+  .tripCar em, .tripCar small { display: none; } .tripCar b { font-size: 16px; }
+  #cupPanel.trip #cupTitle { display: none; }
+  #tripCard { margin-top: 0; }
+  .tripCars img { aspect-ratio: auto; height: max(110px, 34dvh); object-position: 50% 85%; }
+  .tripText h2 + p { margin-top: 2px; }
+  .tripText p { font-size: 13px; }
+}
 #cupPanel h3 { font-size: 15px; margin: 14px 0 0; }
 #cupPanel .prize { color: var(--yellow); font-weight: 700; }
 #cupPanel .cupEnd { font-size: 22px; font-weight: 800; margin: 12px 0 0; }
@@ -306,6 +355,7 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #introTitle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; text-shadow: 0 4px 24px #000a; }
 #introTitle h1 { margin: 0; font-size: clamp(44px, 9vw, 120px); font-weight: 800; color: #fff; letter-spacing: 1px; border-bottom: 8px solid var(--yellow); line-height: 1.05; }
 #introTitle p { margin: 0; font-size: clamp(16px, 2.4vw, 30px); font-weight: 500; color: var(--yellow); max-width: 80vw; }
+#introVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; } /* the recorded film (filmVideo() in intro.js) */
 #introPic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; } /* stands still: it is the first picture of the film under it */
 #introFade { position: absolute; inset: 0; background: #000; opacity: 1; }
 #introSkip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); pointer-events: auto; border: 0; border-radius: 20px; background: #0008; color: #fff; font: 700 14px Rubik, sans-serif; padding: 9px 16px; z-index: 1; }

@@ -44,6 +44,7 @@ function feudFence(box, a, B, P) { for (let p = B; p <= P + 0.01; p += 0.205) bo
 // one of their cars, in full near you and simple further away
 function feudCar(g, name, a, y, p, turn) {
   const def = CARS.find((d) => d.name === name), paint = mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true, side: THREE.DoubleSide });
+  if (T.winter) snowOn(paint); // (it stands outside: js/homes.js)
   const stand = (geo, to, n) => { const o = new THREE.Mesh(geo, paint); o.position.set(a, y, p); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; o.name = n; g.add(o); to.push(o); return o; };
   const [m, b] = lightCar(def); if (SETTINGS.quality !== "low") stand(parkedCar(name), life.feud.near, "feudCar"); return stand(mergeTinted(m, def.col, b), life.feud.far, "feudCarFar");
 }

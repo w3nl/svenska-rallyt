@@ -8,7 +8,7 @@ The Android app (phone, tablet and Chromebooks that run Android apps) is a small
 - **Steering by moving the phone:** the WebView passes the motion sensor on as `deviceorientation` without asking (no permission in the manifest), so the game's tilt steering works in the app as in a browser. With the screen locked to landscape either way round, `tiltAngles()` takes the screen's angle (90 or 270) into account.
 - **Controller:** the WebView does not pass on the Gamepad API on every device, so the app passes the controller on itself as `window.__nativePad` (standard layout; buttons as values 0…1, so RT and LT are analogue gas and brake; a controller whose triggers are axes (`getMotionRange()`) has its trigger keys ignored, so the axis's value counts; a controller with key-only triggers still drives with them; at most once per frame; with a press counter per button so a quick tap always counts). `nativePad()` in `js/input.js` reads it before the Gamepad API. Rumble does not reach a controller through the app.
 - **Renderer gone:** when Android stops the WebView's renderer (it needed the memory, or the renderer crashed), the app does not close with it: `onRenderProcessGone()` puts a new WebView in its place and the game starts again in the menu.
-- **The co-driver's voice and sharing:** a WebView has no speech and no share sheet, so the app lends the game Android's own as `window.RallytApp` (the class `Bridge`): `js/codriver.js` talks through the device's speech engine (only with a voice in the game's language; add one in Android's settings under *Text-to-speech*), and `js/dare.js` opens the share sheet with a challenge. A challenge's link points to the website, so whoever gets it can open it in a browser. The `queries` entry in the manifest lets the app find the speech engine; it is no permission.
+- **The co-driver's voice and sharing:** a WebView has no speech and no share sheet, so the app lends the game Android's own as `window.RallytApp` (the class `Bridge`): `js/codriver.js` talks with one of the game's own recorded voices (the player picks which in the settings), and through the device's speech engine only for what is not recorded or when the player picks *This device's* voice (only with a voice in the game's language; add one in Android's settings under *Text-to-speech*), and `js/dare.js` opens the share sheet with a challenge. A challenge's link points to the website, so whoever gets it can open it in a browser. The `queries` entry in the manifest lets the app find the speech engine; it is no permission.
 - **Your own tracks and cars** (`js/own.js`): *Open a file* opens Android's own file picker (`onShowFileChooser()`; no permission, the game gets only the files you choose), and *Share* gives the file's text to the share sheet, which whoever gets it pastes in the game.
 - **Back button / gesture:** calls `window.appBack()` (`js/main.js`): one step back, like B (a race pauses, a screen closes, watching stops). In the main menu the app closes.
 - **Links** (source code, licence, privacy policy) open in the browser. Another app in front: a race on your own pauses and the sound stops.
@@ -60,7 +60,7 @@ You need the GitHub CLI (`gh`, signed in with permission to run workflows), 7-Zi
 With the Android SDK, Java 17 or newer and Gradle on your computer:
 
 ```bash
-node tools/build-site.js && rm -rf android/app/src/main/assets && mkdir -p android/app/src/main/assets && cp -r _site android/app/src/main/assets/game
+node tools/build-site.js --app && rm -rf android/app/src/main/assets && mkdir -p android/app/src/main/assets && cp -r _site android/app/src/main/assets/game
 ```
 
 ```bash
@@ -74,6 +74,33 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The launcher icons in `android/app/src/main/res/` come from `npm run icons` (`tools/icons.py`, Pillow): a square icon for Android 7, an adaptive icon (foreground on the Swedish blue) and a monochrome car for themed icons.
+
+## Size
+
+We keep the app **under 100 MB**. Every build checks it (*Check the app's size* in `android.yml`):
+
+- **Warning:** from 80 MB a build shows a warning.
+- **Failure:** over 100 MB it fails, so a pull request that makes the app too large cannot reach `main`.
+- **Size table:** each run's summary lists the size of the `.apk` and the bundle, with the largest parts of the game inside the app.
+
+The app holds the whole game, so nothing needs downloading after installing. For comparison, the APK on the GitHub releases:
+
+| Game | APK |
+|---|---|
+| v25 (17 Dec 2026) | 1.4 MB |
+| v109 | 7.4 MB |
+| v120 (sharp loading pictures) | 22 MB |
+| v127 (recorded films and voices) | 43 MB |
+| v134 (the neighbours' journey) | 48 MB |
+
+That is still small for a 3D racing game, because the land, the cars, the sound and the music are made in code.
+
+**Before raising the limit**, see what can go. Two big parts are not needed on a phone:
+
+- **Sharp pictures (about 15 MB):** the sharp pictures for big screens (`icons/scenes/big/`, `icons/film/big/`).
+- **Recorded films (about 16 MB):** without them the game makes the film live, as it already does offline in a browser.
+
+`tools/build-site.js --app` already leaves the films' MP4 out.
 
 ## Installing the .apk without Google Play
 

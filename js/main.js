@@ -184,21 +184,26 @@ function pickLevels() { return Object.keys(LEVELS).filter((k) => menuMode() === 
 const ownMark = (o) => (o.own ? "📦 " + (o.by ? t("ownBy", { name: o.by }) + " · " : "") : "");
 // how far the race is: a stage's distance from start to finish, or the laps times a lap's length
 const ROAD_LEN = {}; // per level, the T.len buildWorld() found
-function lenLine(L) {
-  if (T && T.key === level) ROAD_LEN[level] = T.len;
-  if (!ROAD_LEN[level] && L.route) { // not built yet: as buildWorld() will find it
+// a lap's or a stage's metres on this level, from the world when it is built, else as buildWorld() will find them
+function roadLen(key) {
+  const L = LEVELS[key];
+  if (T && T.key === key) ROAD_LEN[key] = T.len;
+  if (!ROAD_LEN[key] && L && L.route) {
     const n = samplesOf(L), p = routePath(L.route, n, L.stage).pts; let d = 0;
     for (let i = L.stage ? 1 : 0; i < n; i++) { const q = p[(i || n) - 1]; d += Math.hypot(p[i].x - q.x, p[i].z - q.z); }
-    ROAD_LEN[level] = L.stage ? d - STAGE_RUNOUT : d;
+    ROAD_LEN[key] = L.stage ? d - STAGE_RUNOUT : d;
   }
-  const len = ROAD_LEN[level];
+  return ROAD_LEN[key] || 0;
+}
+function lenLine(L) {
+  const len = roadLen(level);
   if (!len) return "";
   const km = (x) => num(x / 1000, 1);
   return L.stage ? t("lenStage", { km: km(len) }) : t("lenLaps", { n: LAPS, km: km(len), tot: km(len * LAPS) });
 }
 function stepLevel(d) {
   if (netOn()) return; // a room keeps the track its host picked when hosting
-  const k = pickLevels(), i = k.indexOf(level); pickLevel(k[(i + d + k.length) % k.length]);
+  const k = pickLevels(), i = k.indexOf(level); spareDir = d; pickLevel(k[(i + d + k.length) % k.length]);
 }
 // Going through the tracks: the name and a picture straight away, and the track itself once you stop for a moment. It
 // is built a few milliseconds per picture (layWorld(), from tick()), so the buttons keep working, and another pick just
@@ -210,6 +215,11 @@ function pickLevel(k) {
   st.best = +store.get(BEST + k, 0) || null; $("best").textContent = fmt(st.best);
   clearTimeout(pickT); pickT = 0; BUILD = null;
   if (worldReady(k)) { ensureWorld(); return; } // back where we were
+  if (spareReady(k)) { // built already, beside the last one (spareStep())
+    beginWorld(k); levelBuilt();
+    if (mode === "menu" && warmLeft()) { showLoading("scene", k); covered = performance.now(); } else { covered = 0; hideLoading(); }
+    return;
+  }
   showLoading("scene", k); covered = performance.now();
   const from = covered, wait = () => { // until the photo has faded in (or takes too long to come)
     const pic = $("loadPic");
@@ -383,6 +393,7 @@ $("pauseBtn").onclick = () => pause();
 $("settingsBtn").onclick = () => openSettings("choose");
 $("watchBtn").onclick = () => startWatch();
 $("watchBack").onclick = () => stopWatch();
+opt("resultWatch", (b) => (b.onclick = () => startWatch())); // finished: watch who still drives
 $("asRacer").onclick = () => setRole("race");
 $("asWatcher").onclick = () => { NET.late = false; setRole("watch"); }; // chosen yourself: stay a spectator
 // while in a room, check now and then whether a race started or ended (the Start and Watch buttons follow)
@@ -396,7 +407,7 @@ $("helpBack").onclick = () => closeHelp();
 opt("garageBtn", (b) => (b.onclick = () => openGarage()));
 opt("garageBack", (b) => (b.onclick = () => closeGarage()));
 opt("cupBtn", (b) => (b.onclick = () => openCup()));
-opt("cupBack", (b) => (b.onclick = () => closeCup()));
+opt("cupBack", (b) => (b.onclick = () => (typeof cupTrip !== "undefined" && cupTrip ? closeTrip() : closeCup())));
 $("statsBtn").onclick = () => openStats();
 $("statsBack").onclick = () => closeStats();
 opt("ownBtn", (b) => (b.onclick = () => openOwn()));
@@ -588,15 +599,18 @@ function watchRace(id, lv, order, bots = null) {
   // the same race again (a finished racer, or a spectator back to watching): keep its grid and the results so far
   const same = NET.res === id;
   if (!same || !NET.bots) setBots(bots);
-  NET.watch = id; NET.race = "";
+  // Straight from your own result (a finished racer): your race goes on behind it as it does on the result screen
+  // (NET.race stays: your car at the finish, the race clock, the opponents you drive), and Back returns to the result.
+  const mine = same && NET.race === id && st.finished;
+  NET.watch = id; if (!mine) NET.race = "";
   if (!same || !NET.order.length) NET.order = order;
   if (!same) { NET.res = id; NET.mine = null; NET.results = {}; resetDebris(); } // a new race: what was knocked over stands again
   for (const k in NET.peers) if (NET.peers[k].cur && NET.peers[k].cur.r !== id) { NET.peers[k].cur = null; NET.peers[k].shown = false; }
-  placeRivals(); // the opponents that fill up the room
+  if (!mine) placeRivals(); // the opponents that fill up the room
   watchI = 0; watchLost = 0; mode = "watch"; st.running = false; countdown = 0; $("big").textContent = "";
   document.body.classList.remove("inmenu"); document.body.classList.add("watching"); showPanel(null);
 }
-function stopWatch() { NET.watch = ""; document.body.classList.remove("watching"); toMenu(); }
+function stopWatch() { if (NET.race) { endWatch(); return; } NET.watch = ""; document.body.classList.remove("watching"); toMenu(); }
 // the watched race is over: show its result, with the positions, as the racers see it
 function endWatch() {
   NET.watch = ""; document.body.classList.remove("watching");
@@ -714,6 +728,7 @@ function showResult() {
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
     (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") +
       (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
+  opt("resultWatch", (b) => (b.hidden = !(netOn() && roomRace()))); // others still drive: watch them, as a spectator does
   if (typeof dareButton === "function") dareButton();
 }
 $("back").onclick = () => toMenu();
@@ -786,7 +801,7 @@ function uiAction(a, from) {
   } else if (mode === "garage") {
     if (a === "back" || a === "pause") closeGarage(); else panelAction(a, from);
   } else if (mode === "cup") {
-    if (a === "back" || a === "pause") closeCup(); else panelAction(a, from);
+    if (a === "back" || a === "pause") { if (typeof cupTrip !== "undefined" && cupTrip) closeTrip(); else closeCup(); } else panelAction(a, from);
   } else if (mode === "pause") {
     if (a === "pause" || a === "back") resume(); else panelAction(a, from);
   } else if (mode === "result") {
@@ -1053,10 +1068,10 @@ function stepCar(dt) {
     st.air = st.air || st.y > gyNow + 0.2; // flying until it touches down again (not a hand high over a crest)
   }
   st.landT = Math.max(0, (st.landT || 0) - dt);
-  // the body leans in corners and pitches under braking and gas (the whole car follows the slope: tiltCar() in world.js)
+  // the body leans in corners (less on a car with a taut chassis: roll in CARS) and pitches under braking and gas (the whole car follows the slope: tiltCar() in world.js)
   // and it sags onto a flat tyre's corner (+z rotation lifts the car's left, +x lowers the nose)
   const sag = tyreSag(dm), sagZ = sag.z, sagX = sag.x;
-  me.body.rotation.z += ((-vl * 0.012 + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
+  me.body.rotation.z += ((-vl * 0.012 * (C.roll || 1) + sagZ) - me.body.rotation.z) * Math.min(1, dt * 8);
   // in the air the nose follows the way it flies (+x lowers the nose); after a hard landing it dips and bounces
   const pitch = st.air ? -Math.atan2(st.vy, Math.max(5, Math.abs(vf))) * 0.7 : (brk ? 0.03 : 0) - (gas ? 0.025 : 0) + sagX;
   me.body.rotation.x += (pitch + (st.landT ? 0.06 * st.landK * Math.sin(st.landT / 0.35 * Math.PI) : 0) - me.body.rotation.x) * Math.min(1, dt * (st.air ? 3 : 6));
@@ -1178,6 +1193,12 @@ function progress(lap, idx, finished) { return finished ? 1e9 : (lap - 1) * M + 
 // (In a championship a long lap only twice, so that no stage takes twice as long as the others.)
 function raceLaps() { return T && T.stage ? 1 : st.cup && T.len > CUP_LONG ? 2 : LAPS; }
 function stageKm(i) { return num(Math.max(0, Math.min(i, T.fin)) / T.fin * T.len / 1000, 1); }
+// On a lap level the HUD also shows the km driven of the whole race, small under the lap (#lapKm): behind the line on
+// the grid (past the far half without having been half way round) counts as nothing of this lap yet
+function raceKm(lap, i, half) {
+  const n = raceLaps(), done = Math.min(n, lap - 1 + (!half && i > M * 0.55 ? 0 : i / M));
+  return num(Math.max(0, done) * T.len / 1000, 1) + " / " + num(n * T.len / 1000, 1) + " km";
+}
 function lapText(lap, i) { return T && T.stage ? stageKm(i) + " / " + num(T.len / 1000, 1) + " km" : Math.min(lap, raceLaps()) + " / " + raceLaps(); }
 // the HUD's labels follow the level: Lap and Best lap, or Stage and Best time
 function stageLabels() {
@@ -1246,7 +1267,7 @@ function clock(real) {
 let raceT0 = 0, behind = 0;
 function raceSec() {
   const from = mode === "settings" ? settingsFrom : mode === "help" ? helpFrom : "";
-  if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard") return null;
+  if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard" && !(mode === "watch" && NET.race)) return null; // (watching after your own finish: it runs on)
   if (st.running && !st.laps.length) raceT0 = st.lapStart;
   return st.running || st.laps.length ? now - raceT0 - behind : 0;
 }
@@ -1270,7 +1291,7 @@ function step() {
   stepDust(STEP, wn.x, wn.z);
   stepSnow(STEP, now, st.x, st.z, wn.x, wn.z);
   // send our position to the others
-  if (netOn() && NET.race && mode !== "menu" && mode !== "watch") {
+  if (netOn() && NET.race && mode !== "menu") { // (a spectator has no NET.race; who watches after finishing does)
     sendTimer -= STEP;
     if (sendTimer <= 0) {
       sendTimer = 1 / 15;
@@ -1296,7 +1317,7 @@ function render(alpha, real) {
   me.group.position.set(cx, cy, cz); me.group.rotation.y = ch; tiltCar(me.group, st.idx, mode === "race" ? Math.min(1, dt * 14) : 1);
   // the intro (intro.js) places its own cars and camera and says where it looks; your car is not in it
   const film = mode === "intro" && typeof introFrame === "function" ? introFrame(dt, alpha) : null;
-  me.group.visible = !film && !(spectator() && (mode === "menu" || mode === "watch")); // a spectator has no car on the track
+  me.group.visible = !film && !(mode === "watch" ? !NET.race : mode === "menu" && spectator()); // a spectator has no car on the track; who finished and watches has
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   stepGhosts(dt); drawRivals(alpha, dt); if (typeof drawGhost === "function") drawGhost(alpha, dt);
@@ -1424,6 +1445,7 @@ function render(alpha, real) {
     el.hidden = !txt;
   });
   say("lap", lapText(st.lap, st.idx));
+  opt("lapKm", (el) => { el.hidden = !!T.stage; const txt = T.stage ? "" : st.finished ? raceKm(raceLaps() + 1, 0, true) : raceKm(st.lap, st.idx, st.half); if (el.textContent !== txt) el.textContent = txt; });
   say("time", fmt(st.running ? now - st.lapStart : 0));
   const racers = netOn() ? Object.values(NET.peers).filter((p) => p.cur && p.cur.r === NET.race) : [];
   $("posBox").hidden = mode === "watch" || (!racers.length && !RIVALS.length);
@@ -1604,7 +1626,30 @@ function tick(ts) {
   if (filmWaits()) { acc = 0; requestAnimationFrame(tick); return; } // the intro's next level is on its way, under a photo
   render(acc / STEP, real);
   paceFps(real);
+  spareStep(real);
   requestAnimationFrame(tick);
+}
+// The levels that will most likely come next are built beside this one in quiet moments (SPARES in world.js), so that
+// they are there at once: in the menu the track the way you last went through them and then the one on the other side
+// (back and forth is quick both ways), in a film the next shot's level (or the one the film goes back to), in a
+// championship the next stage. SPARE_MS a picture, or when pictures are slow (more than 22 ms) an eighth of one: as
+// little as it can do while costing hardly anything that shows.
+let spareDir = 1, spareKeys = [], spareAt = 0;
+const SPARE_MS = 8;
+function spareNext() {
+  if (mode === "menu" && menuMode() === "solo" && !covered && !pickT && !starting) {
+    const k = pickLevels(), i = k.indexOf(level), at = (d) => k[(i + d + k.length) % k.length];
+    return [...new Set([at(spareDir), at(-spareDir)])].filter((q) => q !== level);
+  }
+  const one = mode === "intro" ? (typeof introNext === "function" ? introNext() : null) : mode === "cup" || (mode === "result" && st.cup) ? (typeof cupSpare === "function" ? cupSpare() : null) : null;
+  return one ? [one] : [];
+}
+function spareStep(real) {
+  if (typeof spareWork !== "function") return; // (an older cached world.js)
+  const now0 = performance.now();
+  if (now0 - spareAt > 500) { spareAt = now0; spareKeys = spareNext().slice(0, spareMax()); } // (asked now and then: a championship's is read from storage)
+  const key = spareKeys.find((k) => k !== T.key && !spareReady(k)); // the first that is not there yet
+  if (key && worldOk && !BUILD) spareWork(key, real < 0.022 ? SPARE_MS : Math.min(40, real * 1000 / 8), spareKeys);
 }
 
 // ---------- the Android app's Back button ----------

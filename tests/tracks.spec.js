@@ -1333,14 +1333,21 @@ test("the land ends in rock, a fence or water: on every level, wherever you driv
         for (let q = 0; q < 700 && !st.sunk; q++) { input.gas = 1; input.steer = input.brake = 0; stepCar(1 / 60); if (!st.sunk) far = Math.max(far, edgeAt(st.x, st.z)); }
         past = Math.max(past, far); if (far > -4) stopped++;
       }
-      world.traverse((o) => { if (o.name === "edge") rock++; });
-      out[k] = { past, stopped, rock, road: Math.max(...S.map((s) => edgeAt(s.x, s.z))) };
+      // the rock faces stand on the line itself, never across the road (Haparanda's line runs off the grid over the ice)
+      let near = 1e9;
+      world.traverse((o) => {
+        if (o.name !== "edge") return;
+        rock++;
+        const p = o.geometry.attributes.position;
+        for (let v = 0; v < p.count; v += 3) near = Math.min(near, roadDist(p.getX(v), p.getZ(v)));
+      });
+      out[k] = { past, stopped, rock, near, road: Math.max(...S.map((s) => edgeAt(s.x, s.z))) };
     }
     return out;
   });
   for (const [k, o] of Object.entries(r)) {
     expect(o.past, k).toBeLessThan(0.5); expect(o.stopped, k).toBeGreaterThan(4);
-    expect(o.rock, k).toBeGreaterThan(5); expect(o.road, k).toBeLessThan(-100);
+    expect(o.rock, k).toBeGreaterThan(5); expect(o.road, k).toBeLessThan(-100); expect(o.near, k).toBeGreaterThan(100);
   }
 });
 
