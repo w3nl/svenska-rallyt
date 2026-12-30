@@ -90,7 +90,7 @@ const ownPoints = (a, b) => ownList(ownRow("z, y", ownNum(-2.8, 2.8), ownNum(0.1
 const OWN_SHAPE = ownObj({
   body: ownPoints(6, 30), cab: ownPoints(4, 14), wf: ownNum(0.7, 2), wr: ownNum(-2, -0.7), r: ownNum(0.26, 0.5), ly: ownNum(0.4, 1.1), round: ownInt(0, 1), lift: ownNum(0, 0.3), doors: ownOne(2, 4),
   lamps: ownOne("round", "rect", "wide"), grille: ownOne("wide", "slats", "box", "oval", "slim", "modern", "chrome"), tail: ownOne("round", "tall", "fin", "blocks", "band"), bumper: ownOne("chrome", "big", "black"),
-  rim: ownOne("cap", "aero", "slots", "twist", "star", "deep", "mesh", "six", "ball", "seven", "blade", "turbine", "pair"), side: ownOne("rub", "sweep"), sill: ownInt(0, 1), clad: ownInt(0, 1)
+  rim: ownOne("cap", "aero", "slots", "twist", "star", "deep", "mesh", "six", "ball", "seven", "blade", "turbine", "pair"), side: ownOne("rub", "sweep"), sill: ownInt(0, 1), clad: ownInt(0, 1), arch: ownNum(0.04, 0.22), tyre: ownOne("low")
 }, ["body", "cab", "wf", "wr", "r", "ly", "lamps", "grille", "tail", "bumper"]);
 const OWN_EXTRA = ["scoop", "searchlight", "lights", "lights2", "lights3", "rack", "roofbox", "flaps", "spoiler", "bootlip", "lip", "fogs", "twin", "tow", "fin", "wing"];
 const OWN_CAR = ownObj({
