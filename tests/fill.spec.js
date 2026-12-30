@@ -84,18 +84,22 @@ test("who drives them goes on doing so while watching the others after the finis
   const { pages: { anna, bo }, close } = await room(browser, ["anna", "bo"]);
   await anna.evaluate(() => { SETTINGS.roomFill = 4; startRace(true); });
   await bo.waitForFunction(() => mode === "race" && RIVALS.length === 2 && RIVALS.every((r) => r.v > 8), null, { timeout: 30_000 });
-  const s0 = await anna.evaluate(() => { st.laps = [40, 41, 39]; finish(); $("resultWatch").click(); return RIVALS.map((r) => r.s); });
-  // what Anna's page did meanwhile, to say why when it goes wrong: its pictures, its longest gap, and who drove when
-  await anna.evaluate(() => {
-    const w = (window.__watch = { frames: 0, gap: 0, lost: null, race: NET.race, at: performance.now() });
-    let last = w.at; const f = () => { const n = performance.now(); w.frames++; w.gap = Math.max(w.gap, n - last); last = n; if (w.lost == null && NET.bots && !NET.bots.mine) w.lost = Math.round(n - w.at); requestAnimationFrame(f); };
-    requestAnimationFrame(f);
+  // from here on both pages go by a clock of the test's own, a tenth of a second a turn: on a busy computer one of them can
+  // stand still for longer than BOT_STALE, and then the other rightly takes over
+  for (const p of [anna, bo]) await p.evaluate(() => {
+    let at = performance.now() + 100; performance.now = () => at; requestAnimationFrame = () => 0; renderer.render = () => {};
+    window.turn = () => { at += 100; tick(at); };
   });
-  await bo.waitForTimeout(3500); // longer than BOT_STALE: Bo would have taken them over
-  const [a, b] = await Promise.all([anna, bo].map((p) => p.evaluate(() => [mode, botsMine(), RIVALS.map((r) => r.s), RIVALS.every((r) => r.v > 5), window.__watch || null, NET.race])));
-  const why = JSON.stringify({ anna: a[4], annaRace: a[5], bo: [b[0], b[1]] });
-  expect([a[0], a[1], a[3]], why).toEqual(["watch", true, true]); expect([b[0], b[1], b[3]], why).toEqual(["race", false, true]);
-  a[2].forEach((s, k) => expect(s, why).toBeGreaterThan(s0[k] + 10));
+  const turns = async (n, ...pages) => { for (let k = 0; k < n; k++) for (const p of pages) await p.evaluate(() => turn()); };
+  await turns(3, anna, bo);
+  const s0 = await anna.evaluate(() => { st.laps = [40, 41, 39]; finish(); $("resultWatch").click(); return RIVALS.map((r) => r.s); });
+  await turns(35, anna, bo); // longer than BOT_STALE: Bo would have taken them over
+  const [a, b] = await Promise.all([anna, bo].map((p) => p.evaluate(() => [mode, botsMine(), RIVALS.map((r) => r.s), RIVALS.every((r) => r.v > 5)])));
+  expect([a[0], a[1], a[3]]).toEqual(["watch", true, true]); expect([b[0], b[1], b[3]]).toEqual(["race", false, true]);
+  a[2].forEach((s, k) => expect(s).toBeGreaterThan(s0[k] + 10));
+  // and once nothing comes from Anna any more, Bo does take them over
+  await turns(20, bo);
+  expect(await bo.evaluate(() => NET.bots.mine)).toBe(true);
   await close();
 });
 
