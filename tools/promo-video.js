@@ -249,6 +249,7 @@ function startScene([sc, card, cap, t0, t1]) {
     document.getElementById("best").textContent = fmt(st.best);
     camH = st.h;
     // the camera settles behind the car; nobody sees these, so they are not drawn (each would take as long as a frame)
+    stepTreePics(); // taken once, so not while nothing is drawn (or the trees in the distance stay away)
     const draw = renderer.render; renderer.render = () => {};
     try { for (let k = 0; k < 30; k++) { window.sceneDrive(); clock(1 / 60); step(); render(1, 1 / 60); } } finally { renderer.render = draw; }
   }
