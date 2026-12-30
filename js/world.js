@@ -3241,7 +3241,7 @@ function kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }) {
   };
   const along = (k, a, b, y) => { const L = []; for (let i = 0; i <= 8; i++) { const v = shape(k * X, y, a + (b - a) * i / 8); L.push([v[0], v[2]]); } return normals(L); };
   const strip = (path, sec, m) => { const o = own(sweepGeo(path, sec), m); shell.push(o); return o; };
-  const AG = archRoom(P) + 0.01, F = P.wf + R + 0.09, B = -(P.wr - R - 0.09), S1 = P.wf - R - AG, S0 = P.wr + R + AG, nose = round(1, F), tail = round(-1, B);
+  const AG = archRoom(P) + 0.01, F = P.wf + R + Math.max(0.09, AG), B = -(P.wr - R - Math.max(0.09, AG)), S1 = P.wf - R - AG, S0 = P.wr + R + AG, nose = round(1, F), tail = round(-1, B);
   return { own, X, round, along, strip, nose, tail, F, B, S0, S1 };
 }
 function kitCabin({ def, P, cab, belt, shell, shape, topAt, gx, seatZ }, own, open) {
@@ -3896,6 +3896,7 @@ const doorAt = (P, four) => {
   if (P.win && P.posts && P.posts.length) return four ? P.posts[0][0] + 0.04 : P.posts[0][0] - P.posts[0][1] / 2;
   return null;
 };
+const ARCH_UP = 0.045; // metres of room between the top of a tyre and its wheel arch
 const archRoom = (P) => P.arch ?? (P.round && !P.old && P.kit !== "mid" ? 0.14 : 0.08);
 function makeCar(def, label, extraljus = false) {
   const group = new THREE.Group(), body = new THREE.Group(), wheels = [];
@@ -3934,13 +3935,13 @@ function makeCar(def, label, extraljus = false) {
   const out = softOutline(P.body, round ? 0.16 : 0.07), yb = P.body[P.body.length - 1][1], rear = out.pop();
   const floor = [rear];
   for (const wz of [P.wr, P.wf]) {
-    const ar = R + archRoom(P), ah = P.spats || Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.1));
+    const ar = R + archRoom(P), ah = P.spats || Math.max(0.15, Math.min(R + ARCH_UP, profileTop(P.body, wz) - R - 0.1)); // long, but low over the tyre
     floor.push([wz - ar, yb], [wz - ar, R]);
     for (let k = 1; k < 14; k++) { const a = Math.PI - k * Math.PI / 14; floor.push([wz + Math.cos(a) * ar, R + Math.sin(a) * ah]); }
     floor.push([wz + ar, R], [wz + ar, yb]);
   }
   const bodyPts = out.concat(floor);
-  const darkAt = (y, z) => y <= yb + (P.clad === 2 ? 0.03 : 0.002) || [P.wf, P.wr].some((wz) => { const ar = R + archRoom(P) + 0.004, ah = P.spats || Math.max(0.15, Math.min(ar, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
+  const darkAt = (y, z) => y <= yb + (P.clad === 2 ? 0.03 : 0.002) || [P.wf, P.wr].some((wz) => { const ar = R + archRoom(P) + 0.004, ah = P.spats || Math.max(0.15, Math.min(R + ARCH_UP + 0.004, profileTop(P.body, wz) - R - 0.096)); return Math.abs(z - wz) <= ar && (y <= R || ((z - wz) / ar) ** 2 + ((y - R) / ah) ** 2 <= 1); });
   const bodyTop = Math.max(...P.body.map((q) => q[1]));
   const bodyPinch = (y) => (round ? 0.1 : 0.045) * smooth((y - 0.6) / (bodyTop - 0.6)) ** 2 + (round ? 0.07 : 0.05) * smooth((0.56 - y) / 0.3) ** 1.6;
   const bev = round ? 0.09 : 0.05; // the rounded edge stands this far outside the profile
@@ -3962,7 +3963,7 @@ function makeCar(def, label, extraljus = false) {
   };
   const dim = [], bodyM = lacquer(def.col, true), bodyG = panelGeo(bodyPts, Wd, bev, round ? 5 : 3, (x, y, z) => { dim.push(darkAt(y, z)); return shape(x, y, z); }, P.fins ? 0.21 : undefined, P.prow ? 0.075 : 0);
   { // the wheel arches' insides and the floor dark, as on every real car (three points at a time: a triangle)
-    const c = new Float32Array(dim.length * 3); for (let i = 0; i < dim.length; i++) { const t0 = i - i % 3, v = dim[t0] && dim[t0 + 1] && dim[t0 + 2] ? 0.022 : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; }
+    const c = new Float32Array(dim.length * 3); for (let i = 0; i < dim.length; i++) { const t0 = i - i % 3, v = dim[t0] && dim[t0 + 1] && dim[t0 + 2] ? 0.1 : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; }
     bodyG.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); bodyM.vertexColors = true;
   }
   const shell = [add(bodyG, bodyM, 0, 0, 0)]; // dented by dentCar()
@@ -4473,7 +4474,7 @@ function makeCar(def, label, extraljus = false) {
   }
   if (P.skirt) { // a lip under the nose and flared sills in the body colour, a lamp on each front wing and the round fuel flap
     const K = kitTools({ P, Wd, R, bev, body, shell, shape, fz, rz }), coat = lacquer(def.col);
-    K.strip(K.nose, [[-0.012, 0.35], [0.002, 0.31], [0.014, 0.275], [0.012, 0.252], [-0.03, 0.245]], coat);
+    K.strip(K.round(1, K.F, 0.32), [[-0.012, 0.35], [0.002, 0.31], [0.014, 0.275], [0.012, 0.252], [-0.03, 0.245]], coat);
     for (const k of [-1, 1]) K.strip(K.along(k, K.S0, K.S1, 0.35), [[-0.012, 0.4], [0.008, 0.36], [0.026, 0.3], [0.016, 0.255], [-0.04, 0.245]], coat);
     const o = { neat: 1, round: 0.05 }, ring = (r) => Array.from({ length: 16 }, (_, i) => [-0.9, -1.42 + Math.cos(i * Math.PI / 8) * r, 0.845 + Math.sin(i * Math.PI / 8) * r]);
     part("wrapF", Math.PI / 2, [[0.9, 2.16, 0.71], [0.9, 1.85, 0.69], [0.9, 1.85, 0.682], [0.9, 2.16, 0.702]], black, { ...o, both: true, lift: 0.004 });
@@ -4497,7 +4498,7 @@ function makeCar(def, label, extraljus = false) {
     }
     if (P.sill) box(0.04, 0.13, P.wf - P.wr - 2 * (R + 0.1), black, k * (halfAt(0.36) + 0.004), 0.36, (P.wf + P.wr) / 2);
     if (P.clad) { // black plastic round the wheel arches and along the sills
-      for (const wz of [P.wf, P.wr]) { const ar = R + 0.1, t = add(new THREE.TorusGeometry(ar, P.clad === 2 ? 0.05 : 0.04, 8, 32, Math.PI * 1.06), plastic, k * (Wd / 2 - 0.035), R, wz); t.rotation.set(0, Math.PI / 2, 0); t.rotateZ(-Math.PI * 0.03); t.scale.y = Math.min(1, (profileTop(P.body, wz) - R - 0.06) / ar); }
+      for (const wz of [P.wf, P.wr]) { const ar = R + archRoom(P) + 0.005, t = add(new THREE.TorusGeometry(ar, P.clad === 2 ? 0.05 : 0.04, 8, 32, Math.PI * 1.06), plastic, k * (Wd / 2 - 0.035), R, wz); t.rotation.set(0, Math.PI / 2, 0); t.rotateZ(-Math.PI * 0.03); t.scale.y = Math.min(1, (R + ARCH_UP + 0.005) / ar, (profileTop(P.body, wz) - R - 0.06) / ar); } // round the arch: long, but low over the tyre
       if (P.clad === 2) for (const wz of [P.wf, P.wr]) for (const q of [-1, 1]) box(0.07, 0.24, 0.1, plastic, k * (Wd / 2 - 0.035), 0.31, wz + q * (R + 0.1)); // the feet of the arches
       const sl = P.wf - P.wr - 2 * (R + 0.12); box(0.06, P.clad === 2 ? 0.17 : 0.12, sl, plastic, k * (Wd / 2 - 0.01), P.clad === 2 ? 0.33 : 0.36, (P.wf + P.wr) / 2);
       if (P.clad === 2) box(0.035, 0.028, sl - 0.04, chrome, k * (Wd / 2 + 0.002), 0.432, (P.wf + P.wr) / 2); // a bright strip on top of it
@@ -4640,7 +4641,7 @@ function makeCar(def, label, extraljus = false) {
   // wheels: tyre and rim (look.js); they turn in their arches, dark inside
   const slim = P.slim || P.tyre === "low" || (!!kit && kit !== "cross" && !P.old), tyreG = tyreGeo(R, 0.24, slim), tyreM = mat(0x1b1b1e, { roughness: 0.85 }), rimG = rimGeo(R, 0.24, !!def.spokes, def.spokes || def.hub || 0xc9ccd0, def.spokes || P.rim === "aero" || P.rim === "slots" || P.rim === "mesh" ? 0x1a1b1d : P.rim === "cap" ? def.col : 0x3a3c40, P.rim, slim ? 0.75 : 0.66);
   const rimM = mat(0xffffff, { vertexColors: true, roughness: 0.3, metalness: 0.65, shine: true, side: THREE.DoubleSide }), well = mat(0x0c0c0e);
-  for (const z of [P.wf, P.wr]) { const wr = Math.min(R + archRoom(P) - 0.05, profileTop(P.body, z) - R - 0.06), o = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, Wd - 0.5, 20), well); o.rotation.z = Math.PI / 2; o.position.set(0, R + 0.02, z); body.add(o); }
+  for (const z of [P.wf, P.wr]) { const wr = Math.min(R + 0.03, profileTop(P.body, z) - R - 0.06), o = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, Wd - 0.5, 20), well); o.rotation.z = Math.PI / 2; o.position.set(0, R + 0.02, z); body.add(o); }
   // the soft shadow right under the car, so that it stands on the road at any picture quality
   { const c = new THREE.Mesh(new THREE.PlaneGeometry(Wd * 1.5, half * 2.5), new THREE.MeshBasicMaterial({ map: underTex(), color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); c.rotation.x = -Math.PI / 2; c.position.y = 0.125; c.name = "under"; group.add(c); }
   [[-1, P.wf], [1, P.wf], [-1, P.wr], [1, P.wr]].forEach(([k, z]) => {
