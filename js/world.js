@@ -3082,13 +3082,15 @@ function lampPicture(kind) {
   const T1 = (lampTex[kind] = new THREE.CanvasTexture(c)); T1.anisotropy = 4; return T1;
 }
 // What stands on a number plate: a name (its letters and digits, at most PLATE_MAX), or else the number every car of
-// this kind has from itself, always the same: three letters and three digits, as in Sweden
+// this kind has from itself, always the same: three letters and three digits, as in Sweden, where the last one
+// can be a letter since 2019 (ABC 12D): so it is for a car from then on
 const PLATE_MAX = 10, PLATE_OWN = 7; // PLATE_OWN: for the text of your own, as long as on a real one
 const plateText = (v, max = PLATE_MAX) => Array.from(String(v == null ? "" : v).toUpperCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/\s+/g, " ").trim()).slice(0, max).join("").trim();
 function regNo(name) {
   const r = ownRnd(Array.from(name).reduce((h, c) => (h * 31 + c.codePointAt(0)) % 99991, 7)), A = "ABCDEFGHJKLMNPRSTUWXYZ"; let s = "";
   for (let i = 0; i < 3; i++) s += A[Math.floor(r() * A.length)];
   s += " "; for (let i = 0; i < 3; i++) s += Math.floor(r() * 10);
+  if ((CARS.find((c) => c.name === name) || {}).year >= 2019) s = s.slice(0, -1) + A[Math.floor(r() * A.length)];
   return s;
 }
 const plateTexs = new Map(); // drawn once per text

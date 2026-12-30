@@ -1,5 +1,6 @@
-• Byte av bil och bana och start sker direkt, utan hack
-• Nytt i Grannrallyt: före varje sträcka en karta över Sverige med resan, båda bilarna och berättaren
+• Byte av bil, bana och start sker direkt, utan hack
+• Grannrallyt: Rune mot Ove, med en karta över resan före varje sträcka, båda bilarna och berättaren
+• Fler motståndare med svenska namn, från Åsa till Vidar
 • Kartläsaren och berättaren talar med egna röster, även offline. Välj din favorit i inställningarna
 • Introt och slutet spelas som jämna filmer
 • Egna banor och bilar! Låt en AI göra en och dela den

@@ -8,7 +8,10 @@
 // between you and an opponent shares the momentum by both masses all the same (collideStep() in collide.js).
 // Everything happens in the fixed step (stepRivals()); drawRivals() only draws between two steps.
 
-const RIVAL_NAMES = ["Astrid", "Nils", "Elsa", "Gustav", "Maja", "Olle", "Saga", "Viggo", "Tuva", "Arvid", "Ebba", "Sixten"];
+// A room sends a driver as the place in this list: only add at its end, and raise NET_PROTO (net.js) with it.
+const RIVAL_NAMES = ["Astrid", "Nils", "Elsa", "Rune", "Maja", "Olle", "Saga", "Viggo", "Tuva", "Ove", "Ebba", "Sixten",
+  "Sven", "Bengt", "Fredrik", "Gustaf", "Olof", "Sten", "Arvid", "Vidar", "Björn", "Leif", "Sigurd", "Ivar",
+  "Ingrid", "Malin", "Lovisa", "Britta", "Inga", "Gunilla", "Freja", "Linnea", "Alva", "Tova", "Åsa"];
 // Every driver has a character of their own, the same in every race, so you get to know them. bend, pull and slip multiply
 // what the difficulty gives them (settings.js); room: metres more (or less) they leave behind whoever is in front; early: how
 // far ahead they move over for someone slower; wait: how quickly they react to Go; off: how much harder they pull away in
@@ -20,7 +23,9 @@ const CHARACTERS = {
   quick: { icon: "⚡", bend: 0.98, pull: 1, slip: 1, room: 0, early: 1, wait: 0.1, off: 1.25, guard: 0 },
   stubborn: { icon: "🐂", bend: 1, pull: 0.99, slip: 0.8, room: 0, early: 1, wait: 1, off: 1, guard: 1.7 }
 };
-const DRIVERS = { Astrid: "bold", Nils: "tidy", Elsa: "quick", Gustav: "stubborn", Maja: "tidy", Olle: "bold", Saga: "stubborn", Viggo: "quick", Tuva: "quick", Arvid: "stubborn", Ebba: "bold", Sixten: "tidy" };
+const DRIVERS = { Astrid: "bold", Nils: "tidy", Elsa: "quick", Rune: "stubborn", Maja: "tidy", Olle: "bold", Saga: "stubborn", Viggo: "quick", Tuva: "quick", Ove: "stubborn", Ebba: "bold", Sixten: "tidy",
+  Sven: "stubborn", Bengt: "tidy", Fredrik: "quick", Gustaf: "bold", Olof: "tidy", Sten: "stubborn", Arvid: "stubborn", Vidar: "bold", Björn: "stubborn", Leif: "quick", Sigurd: "bold", Ivar: "quick",
+  Ingrid: "tidy", Malin: "quick", Lovisa: "bold", Britta: "stubborn", Inga: "tidy", Gunilla: "stubborn", Freja: "quick", Linnea: "tidy", Alva: "bold", Tova: "quick", Åsa: "bold" };
 const RIVAL_OFF = 8; // seconds that a quick starter pulls harder
 function driverChar(name) { return CHARACTERS[DRIVERS[name]] || CHARACTERS.tidy; }
 // a driver's character in words, for the lists: "🔥 bold"
@@ -107,12 +112,12 @@ function placeRivals() {
   const ahead = !B && !st.cup && rivalNext && rivalNext.like === carI && rivalNext.n === n && rivalNext.cars === CARS.length ? rivalNext.foes : null;
   if (ahead) rivalNext = null; else dropRivalsAhead();
   if (!n) return;
-  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge })) : ahead || pickRivals(n); // the same ones all championship long
+  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge, plate: f.plate })) : ahead || pickRivals(n); // the same ones all championship long
   const R = rivalRoad();
   for (let k = 0; k < foes.length; k++) {
     const slot = gridSlot(k, B ? NET.order.length : n + 1), { name, def, edge } = foes[k];
     const r = {
-      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: foes[k].mesh || raceCar(def, name),
+      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: foes[k].mesh || raceCar(foes[k].plate ? { ...def, plate: foes[k].plate } : def, name),
       edge, char: driverChar(name), like: B ? B.like : carI, off: RIVAL_OFF, dmg: newDamage(), dents: [],
       s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
       lap: 1, back: 0, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35 * driverChar(name).wait, skid: 0, skidTo: 0, vy: 0, y: null
