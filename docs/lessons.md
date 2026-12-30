@@ -162,6 +162,42 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **Two top-level functions with the same name do not clash**: the later one silently takes the earlier one's place, and
   the game broke elsewhere (`rivalsAhead()` already counted who is ahead of you). `npm run check` now refuses a
   top-level name that is declared twice.
+- **The page is done long before the graphics card is.** WebGL only hands its drawing over: warming up a new track
+  under the photo took 0.4 s in the page but 1.2 s on the card, and the photo went away in between, so the track
+  stood still for 1.3 to 2 s right after it showed. A trace showed no long JavaScript at all, only the page waiting
+  for the card (`ReadPixels` while compositing, `finish` on the card's side). Now the photo stays until a fence of
+  WebGL 2 says the card is done (`gpuMark()`, `gpuBusy()` in `main.js`), asked once a picture, so the page keeps
+  answering; first the warm-up, then the first whole picture, each waited for on its own, because drawing into the
+  page's canvas makes the next picture wait for everything the card still has to do. The loading screens at the start
+  and before a race wait the same way (`gpuSettled()`). Loading lasts as long, the worst picture went from some 1.5 s
+  to 0.3 s. A test that loops `layWorld()` in one go never sees the fence change: the card answers between tasks.
+  Never wait between saying `mode = "menu"` and starting the loop: a test (or a player) that acts at once then finds
+  a menu that does not run. At the start the loop runs under the loading screen while it waits for the card.
+- **Work ahead must never cost the picture it is there for.** After picking a car or a track the picture stuttered for
+  a moment: building the next car ahead (`carsAhead()`), the opponents ahead and the next track beside it (a spare)
+  each did a whole piece at once, and a car is some 125 parts (60 to 230 ms in software, 20 to 80 on a desktop); a
+  parked car in a track's homes was such a piece too. Now a car is a generator (`carSteps()` in `world.js`,
+  `raceSteps()` in `carmesh.js`, `parkedSteps()` in `homes.js`; `makeCar()` and `raceCar()` run them through at
+  once), with a `yield` before every part that takes time, and what is built ahead takes at most `SPARE_MS` of a
+  picture, never more than a third of it, so a fast screen keeps its pace (`aheadMs()`), and nothing for `SETTLE_MS`
+  after something new came into view (`settle()`). One piece of a track (a town, a parked car's lamp) took up to half
+  a second; the worst is now under a tenth in software. Look for the worst single step, not the total: profile each
+  `next()` of `worldSteps()` by itself and give it a name the profiler can show. The `yield`s in the car's kit were put
+  in by a script that read the code (acorn), before each statement that makes a part, and only where the generator's
+  own body is, never in a callback; a dump of every car's points before and after must be the same.
+- **The same answer asked many times: keep it.** Grass in a town asked `pavedAt()` for the nearest road sample by
+  going through half the road for every tuft; `roadDist()` had just found it (`roadDist.at()`). A lamp laid over a
+  step in the body (`smoothSkin()` in `look.js`) asked every corner of its patch some 300 times, with strings as keys
+  and new lists each time: numbers as keys and every corner kept once made a parked car some three times quicker,
+  with exactly the same points.
+- **Something a world shares must not be given back by the next one built beside it.** `placeHomes()` let go of the
+  parked cars' shapes that the new level did not use, while the level on screen still showed them: they went to the
+  card again and were built again on the way back. Now they wait in `GEO_LATER` until `dropUnused()` finds nothing
+  that shows them.
+- **A limit on waiting counts from when the wait began.** The photo of a track waited for the card at most
+  `COVER_MAX + GPU_WAIT` from when the track was built: on a slow computer warming up alone took longer, and the
+  photo went away before the card was done. Now `GPU_WAIT` counts from the fence, and no chore runs while a track is
+  laid under its photo.
 - **A second link of the same shader comes from the browser's cache** (0.6 instead of 8 ms in software), and
   software WebGL has no `KHR_parallel_shader_compile`. Three.js r128 asks for a program's uniforms right after
   linking it, so it waits for each in turn; linking ahead side by side would need a second renderer (`docs/ideas.md`).
@@ -442,3 +478,8 @@ reach was read from the scene's fog, and `sampleArrays()` kept the old arrays wh
 them was a test that builds a level beside another and compares it, number by number, with the same level built at
 once, and checks that the one in use did not change meanwhile (`tests/preload.spec.js`). Leave out what moves by the
 clock (freeze `Date.now`) and what is drawn with `Math.random()` (birds, clouds): they differ every time anyway.
+
+The same went wrong once more, the other way round: a level built at once (not beside the other) put the one in use aside
+as a spare, but left `TREE_PICS` pointing at its pictures, so `plantTrees()` emptied them, and back on that track the
+forest beyond 50 metres was gone. Whatever a build clears must first be let go of in `worldAside()`. The numbers of the
+world were all right; only a look at the pixels showed it, so that is what the test does.

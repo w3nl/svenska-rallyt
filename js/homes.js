@@ -51,9 +51,10 @@ function homeKinds() {
   return out;
 }
 // a car of ours as one shape with its colours, for one that only stands there: nobody in it, and without the rally's lamps and flaps
-function parkedCar(name) {
+function parkedCar(name) { return allSteps(parkedSteps(name)); }
+function* parkedSteps(name) { // (a piece at a time, as the world is built: carSteps() in world.js)
   if (homeCarGeo[name]) return homeCarGeo[name];
-  const def = CARS.find((d) => d.name === name), car = makeCar({ ...def, parked: true, extra: def.extra.split(" ").filter((e) => !/^(lights\d?|searchlight|flaps)$/.test(e)).join(" ") }), parts = [], tint = []; car.group.updateMatrixWorld(true);
+  const def = CARS.find((d) => d.name === name), car = yield* carSteps({ ...def, parked: true, extra: def.extra.split(" ").filter((e) => !/^(lights\d?|searchlight|flaps)$/.test(e)).join(" ") }), parts = [], tint = []; car.group.updateMatrixWorld(true);
   car.group.traverse((o) => {
     if (!o.isMesh || !o.visible || !o.geometry.attributes.normal || !o.material.color) return;
     if (o.material.transparent && o.material.onBeforeCompile !== THREE.MeshStandardMaterial.prototype.onBeforeCompile) return; // (the dirt over the body)
@@ -138,7 +139,7 @@ function* placeHomes(list, keep, add) {
     let d; do d = kinds[parked++ % kinds.length]; while (homeShare(d) < 1 && seen[d.name]);
     seen[d.name] = true; return d;
   };
-  for (const k in homeCarGeo) if (!kinds.some((d) => d.name === k)) { homeCarGeo[k].dispose(); delete homeCarGeo[k]; } // (some 6 MB each: only this level's are kept)
+  for (const k in homeCarGeo) if (!kinds.some((d) => d.name === k)) { GEO_LATER.add(homeCarGeo[k]); delete homeCarGeo[k]; } // (some 6 MB each: only this level's are kept, and given back once no world shows them: dropUnused())
   life.homes = [];
   const solid = (h, p, a, hp, ha, kind) => { const [x, z] = h.to(p, a); obstacles.push({ x, z, r: Math.hypot(hp, ha), kind, hx: hp, hz: ha, rot: h.rot }); };
   const smokeM = new THREE.SpriteMaterial({ map: softSpot(), color: cold ? 0xd8dbe2 : 0xb9b6b4, transparent: true, opacity: 0, depthWrite: false });
@@ -240,7 +241,7 @@ function* placeHomes(list, keep, add) {
       const paint = homeM[key] || (homeM[key] = (bare ? snowOn : (m) => m)(mat(0xffffff, { vertexColors: true, roughness: 0.35, shine: true, side: THREE.DoubleSide })));
       if (!far[car.name]) { const [a, b] = lightCar(CARS.find((d) => d.name === car.name)); far[car.name] = mergeTinted(a, car.col, b); }
       home.far = stand(new THREE.Mesh(far[car.name], paint)); home.far.name = "homeCarFar";
-      if (SETTINGS.quality !== "low") { yield; home.near = stand(new THREE.Mesh(parkedCar(car.name), paint)); home.near.name = "homeCar"; }
+      if (SETTINGS.quality !== "low") { yield; home.near = stand(new THREE.Mesh(yield* parkedSteps(car.name), paint)); home.near.name = "homeCar"; }
     }
     if (cold || T.lamps || T.autumn) { // the stove is lit (houses.js)
       const [ax, ay, az] = h.house.chimney, cx = h.x + ax * Math.cos(h.rot) + az * Math.sin(h.rot), cz = h.z - ax * Math.sin(h.rot) + az * Math.cos(h.rot); life.smoke = life.smoke || [];

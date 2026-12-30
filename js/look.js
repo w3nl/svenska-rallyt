@@ -739,6 +739,8 @@ const FOLIAGE = {
   }, 78)
 };
 const foliageTex = {};
+// every one the levels use, to be made ahead (startGame() in main.js)
+const FOLIAGE_ALL = [["spruce"], ["spruce", "snow"], ["pine"], ["birch"], ["twigs"], ["grass"], ["flowers"], ["blossom"], ["rape"], ["lupin"], ["hands"]];
 // Those with a photographed picture (vendor/textures/leaf_*.webp, made by tools/foliage.py in the same layout) get it
 // as soon as it has loaded; the drawn one stands in until then.
 const LEAF_PHOTOS = ["spruce", "sprucesnow", "pine", "birch", "grass"];
@@ -798,12 +800,17 @@ function fuse(group) {
 // a sliver a few millimetres high, whose own direction says nothing, takes that of its biggest neighbour
 function creaseNormals(g, deg = 40) {
   const p = g.attributes.position.array, n = p.length / 9, cos = Math.cos(deg * Math.PI / 180), fn = new Float32Array(n * 3), at = new Map(), key = new Array(n * 3);
+  // a corner's place to a fifth of a millimetre as one number (a string for something larger than some 30 m): the
+  // same corners meet as before, many times quicker (a car is built when you pick it, and this was half of that)
+  let big = false; for (let i = 0; i < p.length && !big; i++) big = Math.abs(p[i]) * 2000 >= 65535;
+  const R = 131072, place = big ? (q) => Math.round(p[q] * 2000) + "," + Math.round(p[q + 1] * 2000) + "," + Math.round(p[q + 2] * 2000)
+    : (q) => ((Math.round(p[q] * 2000) + 65536) * R + Math.round(p[q + 1] * 2000) + 65536) * R + Math.round(p[q + 2] * 2000) + 65536;
   for (let f = 0; f < n; f++) {
     const o = f * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
     fn[f * 3] = ay * bz - az * by; fn[f * 3 + 1] = az * bx - ax * bz; fn[f * 3 + 2] = ax * by - ay * bx; // as long as the face is big
-    for (let v = 0; v < 3; v++) { const q = o + v * 3, k = Math.round(p[q] * 2000) + "," + Math.round(p[q + 1] * 2000) + "," + Math.round(p[q + 2] * 2000); key[f * 3 + v] = k; const l = at.get(k); if (l) l.push(f); else at.set(k, [f]); }
+    for (let v = 0; v < 3; v++) { const k = place(o + v * 3); key[f * 3 + v] = k; const l = at.get(k); if (l) l.push(f); else at.set(k, [f]); }
   }
-  const out = new Float32Array(p.length), len = (f) => Math.hypot(fn[f * 3], fn[f * 3 + 1], fn[f * 3 + 2]) || 1;
+  const out = new Float32Array(p.length), lens = new Float64Array(n);
   if (g.userData.even) {
     const own = fn.slice(), size = (f) => Math.hypot(own[f * 3], own[f * 3 + 1], own[f * 3 + 2]);
     for (let f = 0; f < n; f++) {
@@ -813,12 +820,13 @@ function creaseNormals(g, deg = 40) {
       const s = 1e-6 / (size(big) || 1); for (let j = 0; j < 3; j++) fn[f * 3 + j] = own[big * 3 + j] * s;
     }
   }
+  for (let f = 0; f < n; f++) lens[f] = Math.hypot(fn[f * 3], fn[f * 3 + 1], fn[f * 3 + 2]) || 1;
   for (let f = 0; f < n; f++) {
-    const lf = len(f);
+    const lf = lens[f];
     for (let v = 0; v < 3; v++) {
       let x = 0, y = 0, z = 0;
-      for (const h of at.get(key[f * 3 + v])) if ((fn[f * 3] * fn[h * 3] + fn[f * 3 + 1] * fn[h * 3 + 1] + fn[f * 3 + 2] * fn[h * 3 + 2]) / (lf * len(h)) >= cos) { x += fn[h * 3]; y += fn[h * 3 + 1]; z += fn[h * 3 + 2]; }
-      const l = Math.hypot(x, y, z) || 1; out.set([x / l, y / l, z / l], (f * 3 + v) * 3);
+      for (const h of at.get(key[f * 3 + v])) if ((fn[f * 3] * fn[h * 3] + fn[f * 3 + 1] * fn[h * 3 + 1] + fn[f * 3 + 2] * fn[h * 3 + 2]) / (lf * lens[h]) >= cos) { x += fn[h * 3]; y += fn[h * 3 + 1]; z += fn[h * 3 + 2]; }
+      const l = Math.hypot(x, y, z) || 1, q = (f * 3 + v) * 3; out[q] = x / l; out[q + 1] = y / l; out[q + 2] = z / l;
     }
   }
   g.setAttribute("normal", new THREE.BufferAttribute(out, 3));
@@ -1010,14 +1018,23 @@ function roundCorners(pts, k = 0.2, times = 2) {
  * onto the glasshouse lies in one smooth curve; a little past the body's edge it goes on as at that edge. */
 function smoothSkin(skin, over) {
   const ring = (r, n) => Array.from({ length: n }, (_, i) => [Math.cos(i * 2 * Math.PI / n) * r, Math.sin(i * 2 * Math.PI / n) * r]), wide = ring(over, 12).concat(ring(over / 2, 6)), near = ring(over * 0.9, 10).concat(ring(over * 0.45, 6)), done = new Map();
+  // (numbers as keys and no lists made per point: this was most of the time a parked car took to build)
+  const all = new Float64Array(wide.length);
   const bridge = (u, y) => {
-    const key = Math.round(u * 250) + "," + Math.round(y * 250); if (done.has(key)) return done.get(key);
-    let d = skin(u, y); const all = wide.map(([a, b]) => skin(u + a, y + b)).filter((e) => e != null);
-    if (d == null && all.length) d = Math.min(...all);
-    if (d != null) { const d0 = d; for (const e of all) if (e > d && e < d0 + 0.2) d = e; }
+    const key = (Math.round(u * 250) + 5e4) * 1e5 + Math.round(y * 250) + 5e4, got = done.get(key); if (got !== undefined) return got;
+    let d = skin(u, y), n = 0, lo = Infinity;
+    for (const [a, b] of wide) { const e = skin(u + a, y + b); if (e != null) { all[n++] = e; if (e < lo) lo = e; } }
+    if (d == null && n) d = lo;
+    if (d != null) { const d0 = d; for (let k = 0; k < n; k++) { const e = all[k]; if (e > d && e < d0 + 0.2) d = e; } }
     done.set(key, d); return d;
   };
-  return (u, y) => { const d = bridge(u, y); if (d == null) return null; let s = d * 2, w = 2; for (const [a, b] of near) { const e = bridge(u + a, y + b); if (e != null && Math.abs(e - d) < 0.25) { s += e; w++; } } return s / w; };
+  const seen = new Map(); // each corner of the patch is asked for by every triangle round it
+  return (u, y) => {
+    const key = u + ":" + y, got = seen.get(key); if (got !== undefined) return got;
+    const d = bridge(u, y); let r = null;
+    if (d != null) { let s = d * 2, w = 2; for (const [a, b] of near) { const e = bridge(u + a, y + b); if (e != null && Math.abs(e - d) < 0.25) { s += e; w++; } } r = s / w; }
+    seen.set(key, r); return r;
+  };
 }
 /** The patch: outline and hole in [u, y], `lift` metres above the skin (less at its edge, so that it looks set in);
  * `rim`: the share of that lift at its edge; `fine` metres: how closely it follows the body;

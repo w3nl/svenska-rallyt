@@ -10,13 +10,13 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 |---|---|---|
 | App icon | [`icons/icon-512.png`](../icons/icon-512.png) | 512×512 PNG (Play rounds the corners itself) |
 | Feature graphic | `docs/store-assets/play/<lang>/feature-graphic.jpg` | 1024×500 JPEG |
-| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-8-result.jpg` | eight of 1920×1080 JPEG (16:9) |
+| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-8-garage.jpg` | eight of 1920×1080 JPEG (16:9) |
 | 7-inch tablet screenshots | the same eight | 1920×1080 |
 | 10-inch tablet screenshots | the same eight | 1920×1080 |
 | Chromebook screenshots | the same eight | 1920×1080 |
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
-- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), past the two neighbours in Småland (summer), a race against opponents there, the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the finish with the score of the two towns. Play takes at most eight, so not every track has a screenshot of its own.
+- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), past the two neighbours in Småland (summer), a race against opponents there, the journey card of the neighbours' rally with its map (on the way to Höga Kusten), the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the garage. Play takes at most eight, so not every track has a screenshot of its own.
 - The promo video: the link under each language below, on YouTube with ads (monetisation) off and not age-restricted, or Google Play does not show it; how it is made: [below](#the-promo-video-and-the-youtube-short).
 
 ## Straight to Google Play (also from a phone)
@@ -34,7 +34,7 @@ GitHub → *Actions → Update the store page → Run workflow*, branch `main` (
 
 ### English (en-GB)
 
-**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
+**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=q6yxE9onCv8`
 
 **App name** (at most 30 characters; the owner's own choice per language, the game itself is called Svenska Rallyt everywhere)
 
@@ -95,7 +95,7 @@ No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 
 ### Nederlands (nl-NL)
 
-**Promo video** (the English one, until this language has its own): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
+**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=ZONAvIwhRic`
 
 **Naam**
 
@@ -156,7 +156,7 @@ Geen advertenties, geen aankopen in de app, geen account. Gratis en open source 
 
 ### Svenska (sv-SE)
 
-**Promo video** (the English one, until this language has its own): `https://www.youtube.com/watch?v=fJFR1GlGtSc`
+**Promo video** (a YouTube link): `https://www.youtube.com/watch?v=0dPqywV8bl4`
 
 **Namn**
 
@@ -316,7 +316,7 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 | `thumbnail-duel-<lang>.jpg` | another one: Göteborg vs Trollhättan |
 | `icons/icon-512.png` | the channel's picture |
 
-**The texts for YouTube**, the same story as the intro and the store page (one video per language; `[link]` is the same video in the other languages). The chapters are the scenes' times in `SCENES` (`tools/promo-video.js`): work them out again when those change. The Short takes the promo's title with `#shorts` and the first two sentences.
+**The texts for YouTube**, the same story as the intro and the store page (one video per language). The chapters are the scenes' times in `SCENES` (`tools/promo-video.js`): work them out again when those change. The Short takes the promo's title with `#shorts` and the first two sentences.
 
 #### YouTube, English
 
@@ -355,8 +355,8 @@ Chapters
 1:01 Championship and racing together
 
 This video in other languages
-Nederlands: [link]
-Svenska: [link]
+Nederlands: https://youtu.be/ZONAvIwhRic
+Svenska: https://youtu.be/0dPqywV8bl4
 
 The game is open source: https://github.com/w3nl/svenska-rallyt
 Would you like to support it?
@@ -417,8 +417,8 @@ Hoofdstukken
 1:01 Kampioenschap en samen racen
 
 Deze video in andere talen
-English: [link]
-Svenska: [link]
+English: https://youtu.be/q6yxE9onCv8
+Svenska: https://youtu.be/0dPqywV8bl4
 
 Het spel is open source: https://github.com/w3nl/svenska-rallyt
 Wil je het steunen?
@@ -479,8 +479,8 @@ Kapitel
 1:01 Mästerskap och att köra tillsammans
 
 Videon på andra språk
-English: [link]
-Nederlands: [link]
+English: https://youtu.be/q6yxE9onCv8
+Nederlands: https://youtu.be/ZONAvIwhRic
 
 Spelet har öppen källkod: https://github.com/w3nl/svenska-rallyt
 Vill du stödja det?

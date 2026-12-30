@@ -73,7 +73,7 @@ No ads, no in-app purchases, no account. Free and open source (GPL-3.0).
 **Video** (a YouTube link)
 
 ```text
-https://www.youtube.com/watch?v=fJFR1GlGtSc
+https://www.youtube.com/watch?v=q6yxE9onCv8
 ```
 
 ## The other fields
