@@ -156,8 +156,9 @@ function stepCaravan(dt) {
 
   // tipping: the pull at its weight's height against its own weight on the outer wheel; ground that slopes helps along
   const hw = r.hw, hc = r.hc, tilt = (heightAt(r.x + c * hw, r.z - q * hw, r.idx) - heightAt(r.x - c * hw, r.z + q * hw, r.idx)) / (2 * hw);
-  // half of it by what its tyres hold: one that slides sideways trips over them. Dragged along askew it stands less firmly
-  const firm = TIP_G * (1 - 0.6 * Math.sin(fold) ** 2);
+  // half of it by what its tyres hold: one that slides sideways trips over them. Dragged along askew it stands less firmly,
+  // but not at a walking pace: reversing it into a fold does not turn it over
+  const firm = TIP_G * (1 - 0.6 * Math.sin(fold) ** 2 * lim(Math.max(0, speed - 3) / 7, 1));
   r.load += ((side + hold1) / 2 + TIP_G * 0.6 * lim(tilt, 0.6) - r.load) * Math.min(1, dt * 10);
   if (r.roll || Math.abs(r.load) * hc > firm * hw && !r.air) {
     const s = Math.sign(r.roll) || Math.sign(r.load), p = Math.abs(r.roll), cs = Math.cos(p), sn = Math.sin(p);
