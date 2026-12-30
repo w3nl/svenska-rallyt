@@ -38,7 +38,7 @@ const STEPS_PER_FRAME = 60 / FPS;
 const FADE = Math.round(FPS / 5); // frames of fading in and out of a scene
 const SIZE = SHORT ? { w: 540, h: 960 } : { w: 1280, h: 720 };
 const ICON = "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "icons", "icon-512.png")).toString("base64");
-const URL_TEXT = "w3nl.github.io/svenska-rallyt";
+const URL_TEXT = "rallyt.online"; // the page that introduces the game (w3nl/svenska-rallyt-promo), with a button to play
 
 // The video's own lines, in the game's three languages (no numbers of tracks or cars: there keep being more)
 const TEXT = {
