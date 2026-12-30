@@ -38,7 +38,8 @@ function facade(kind, v) {
   }
   return (FACADES[key] = [a, b].map((c) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }));
 }
-const facadeMat = (kind, v) => { const [map, emissiveMap] = facade(kind, v); return mat(0xffffff, { map, emissiveMap, emissive: 0xffffff, emissiveIntensity: T.lamps ? 0.95 : 0, roughness: 0.9, tex: kind === "house" ? "wood" : "plaster", tn: 0.45 }); };
+// (without a pattern of look.js: the boards and bricks are painted on the canvas, and a grain over them would cover the windows too)
+const facadeMat = (kind, v) => { const [map, emissiveMap] = facade(kind, v); return mat(0xffffff, { map, emissiveMap, emissive: 0xffffff, emissiveIntensity: T.lamps ? 0.95 : 0, roughness: 0.9 }); };
 // a box w × h × d on the ground (and `foot` metres into it) with the facade once round each side; the top is plain
 function facadeBox(w, h, d, foot) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
@@ -194,7 +195,7 @@ function placeYule(env, add) {
   dots(bulbs, 0xffe0a0, "yuleLights"); dots(reds, 0xff4a34, "yuleBaubles");
   // churches over the roofs: a brick nave under snow and a tower with a tall dark spire
   for (const [x, z, rot] of T.spires || []) {
-    const y = groundY(x, z), g = add(new THREE.Group()), brick = mat(0x8f4a3a, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), iron = mat(0x2b3338, { roughness: 0.6 });
+    const y = groundY(x, z), g = add(new THREE.Group()), brick = mat(0x8f4a3a, { tex: "brick", round: true }), iron = mat(0x2b3338, { roughness: 0.6 });
     g.name = "spire"; g.position.set(x, y, z); g.rotation.y = rot;
     box(g, 13, 15, 28, 0, 6, 0, brick); box(g, 9, 34, 9, 0, 15.5, 18, brick); box(g, 9.8, 0.7, 9.8, 0, 32.6, 18, mat(0xd9cdb8));
     const sh = new THREE.Shape(); sh.moveTo(-7.2, 0); sh.lineTo(7.2, 0); sh.lineTo(0, 9); sh.lineTo(-7.2, 0);
@@ -345,7 +346,7 @@ function* placeHarbour(env, add, done, fits) {
   // the brick town hall by the water: wings round a courtyard, an arcade to the quay, and the tall tower at the corner
   // under an open lantern of green copper with three golden crowns
   yield; if (H.hall) {
-    const p = at(H.hall[0], H.hall[1], w + 26), g = group(p.x, top, p.z, p.rot, "townHall"), brick = mat(0x9a4c3c, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), copper = mat(0x6fa58c, { roughness: 0.7 }), pale = mat(0xd9cdb8), gold = mat(0xf2c14a, { roughness: 0.25, shine: true, emissive: 0xc07a18, emissiveIntensity: T.lamps ? 0.55 : 0 }), pane = lit(0xffc877, 0.95);
+    const p = at(H.hall[0], H.hall[1], w + 26), g = group(p.x, top, p.z, p.rot, "townHall"), brick = mat(0x9a4c3c, { tex: "brick", round: true }), copper = mat(0x6fa58c, { roughness: 0.7 }), pale = mat(0xd9cdb8), gold = mat(0xf2c14a, { roughness: 0.25, shine: true, emissive: 0xc07a18, emissiveIntensity: T.lamps ? 0.55 : 0 }), pane = lit(0xffc877, 0.95);
     const roof = (bw, bl, h, x, y, z) => { const q = taperBox(bw, h, bl, 0, 0, 0.12); q.computeBoundingBox(); q.translate(0, -q.boundingBox.min.y, 0); const o = new THREE.Mesh(q, T.winter ? mat(0xf1f5fb, { tex: "snow", tm: 4 }) : copper); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
     // the four wings (x across the quay, z along it) with rows of tall lit windows on both long sides
     yield; for (const [bw, bl, x, z] of [[9, 62, 11, 0], [9, 62, -11, 0], [13, 9, 0, 26.5], [13, 9, 0, -26.5]]) { box(g, bw, 17, bl, x, 7.5, z, brick); box(g, bw + 0.5, 0.6, bl + 0.5, x, 16.1, z, pale); roof(bw + 0.8, bl + 0.8, 4.4, x, 16.4, z); }
@@ -417,7 +418,7 @@ function factoryYard([u, side], sm) {
 const FACTORY_CARS = { trollhattan: ["Järv", "Björn", "Säl"], goteborg: ["Falk", "Svan", "Grönfink"] };
 function* placeFactory(Y, add) {
   const g = add(new THREE.Group()); g.name = "carFactory"; g.position.set(Y.x, Y.y, Y.z); g.rotation.y = Y.turn;
-  const brick = mat(0x9c5a44, { tex: "rock", tm: 1.4, tn: 0.5, round: true }), pale = mat(0xd9d2c2, { roughness: 0.9 }), roof = mat(0x5a5c5e, { roughness: 0.9, side: THREE.DoubleSide }), pane = mat(0xffd08a, { emissive: 0xffc070, emissiveIntensity: T.lamps ? 0.9 : 0, roughness: 0.3 });
+  const brick = mat(0x9c5a44, { tex: "brick", round: true }), pale = mat(0xd9d2c2, { roughness: 0.9 }), roof = mat(0x5a5c5e, { roughness: 0.9, side: THREE.DoubleSide }), pane = mat(0xffd08a, { emissive: 0xffc070, emissiveIntensity: T.lamps ? 0.9 : 0, roughness: 0.3 });
   const box = (w, h, l, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   box(84, 10.5, 40, 4, 4.25, 0, brick); box(84.4, 0.7, 40.4, 4, 9.6, 0, pale); box(84.4, 0.9, 40.4, 4, 0.2, 0, pale);
   // the saw teeth, their upright side of glass

@@ -119,6 +119,14 @@ const SURFACES = {
     const lumps = cloudNoise(S, 10, 4, 93), grit = cloudNoise(S, 38, 3, 251);
     return (x, y, i) => 0.5 + (lumps[i] - 0.5) * 0.65 + (grit[i] - 0.5) * 0.35;
   } },
+  // courses of bricks with darker joints, every other course half a brick along
+  brick: { m: 1.5, n: 0.7, c: 0.5, at(S) {
+    const f = cloudNoise(S, 24, 3, 137);
+    return (x, y, i) => {
+      const row = Math.floor(y / S * 16), u = x / S * 6 + (row % 2) * 0.5, k = u - Math.floor(u), v = y / S * 16 - row, tone = Math.sin((Math.floor(u) % 6) * 12.9 + row * 78.2) * 0.1;
+      return (k < 0.05 || v < 0.14 ? 0.3 : 0.53 + tone) + (f[i] - 0.5) * 0.24;
+    };
+  } },
   snow: { m: 6, n: 0.7, c: 0.11, grain: true, at(S) {
     const f = cloudNoise(S, 48, 3, 63);
     return (x, y, i) => 0.5 + (f[i] - 0.5) * 0.55;
@@ -661,7 +669,7 @@ uniform sampler2D uMirrorT; uniform mat4 uMirrorVP; uniform float uMirrorY; unif
 const SHINY = new Set();
 const TILE_ROUGHNESS = {
   grass: 0.98, gravel: 0.92, asphalt: 0.82, straw: 0.97, boards: 0.84, wood: 0.83, plank: 0.85,
-  bark: 0.96, birch: 0.92, rock: 0.86, plaster: 0.97, snow: 0.91, tiles: 0.76, fur: 0.94
+  bark: 0.96, birch: 0.92, rock: 0.86, plaster: 0.97, brick: 0.93, snow: 0.91, tiles: 0.76, fur: 0.94
 };
 let envRT = null;
 function shiny(m) {
@@ -1094,20 +1102,32 @@ function leafData(g, w, h) {
 }
 const FOLIAGE = {
   // Two hanging branches; their midribs start at the top and the whorls in branchesGeo() alternate the halves.
+  // In winter snow lies along the branch and its twigs in uneven layers, with needles sticking out through it.
   spruce: (snow) => leafTex(512, 512, (g, r) => {
+    const heaps = [];
     for (const mid of [128, 384]) {
       g.strokeStyle = "#493e29"; g.lineWidth = 7; g.beginPath(); g.moveTo(mid, 0); g.quadraticCurveTo(mid - 8, 280, mid + 6, 496); g.stroke();
       for (const side of [-1, 1]) for (let y = 18 + r() * 10; y < 475; y += 12 + r() * 13) {
         const u = y / 500, len = (15 + 98 * Math.sin(Math.PI * u ** 0.75)) * (0.72 + r() * 0.28), drop = 0.24 + r() * 0.48;
-        const tone = 0.66 + r() * 0.54, white = snow && r() < 0.55;
+        const tone = 0.66 + r() * 0.54, load = snow ? r() : 0;
         for (let x = 0; x < len; x += 2.3) {
-          const py = y + x * drop, px = mid + side * x, w = (10 + r() * 7) * (1 - 0.62 * x / len);
-          const v = tone * (0.76 + 0.45 * r());
-          g.strokeStyle = white && x < len * 0.65 ? `rgb(${226 * v},${236 * v},${244 * v})` : `rgb(${59 * v},${86 * v},${52 * v})`;
+          const py = y + x * drop, px = mid + side * x, w = (10 + r() * 7) * (1 - 0.62 * x / len), rime = snow ? 0.1 + 0.16 * r() : 0;
+          const v = tone * (0.76 + 0.45 * r()), c = (k, white) => k * v * (1 - rime) + white * rime;
+          g.strokeStyle = `rgb(${c(59, 205)},${c(86, 216)},${c(52, 226)})`;
           g.lineWidth = 2.4; g.beginPath(); g.moveTo(px + side * w * 0.6, py - w); g.lineTo(px, py); g.lineTo(px + side * w, py + w * 0.78); g.stroke();
         }
+        // the snow on this twig: one uneven layer that thins out towards the tip, now and then with a gap
+        if (load > 0.12) for (let x = 0, end = len * (0.35 + 0.6 * load), wave = r() * 6.3; x < end; x += 2) {
+          const s = (3.4 + 6 * load) * (1 - 0.75 * x / end) * (0.75 + 0.4 * Math.sin(x * 0.13 + wave) + 0.25 * r());
+          if (s > 1.1) heaps.push([mid + side * x, y + x * drop - s * 0.35, s, 0.84 + r() * 0.16]);
+        }
       }
+      if (snow) for (let y = 4; y < 480; y += 2.5) heaps.push([mid - 4 + (r() - 0.5) * 5, y, (8 + 3 * Math.sin(y * 0.05 + mid)) * (1 - 0.6 * y / 480) + r() * 2, 0.88 + r() * 0.12]);
     }
+    for (const [x, y, s, v] of heaps) { g.fillStyle = `rgba(${226 * v},${236 * v},${246 * v},0.8)`; g.beginPath(); g.ellipse(x, y, s * 1.2, s, 0, 0, 6.3); g.fill(); }
+    // needles that stick out through it
+    g.lineWidth = 1.5;
+    for (const [x, y, s] of heaps) if (r() < 0.3) { const v = 0.7 + r() * 0.6, q = r() < 0.5 ? -1 : 1, l = s + 3 + r() * 4; g.strokeStyle = `rgb(${72 * v},${98 * v},${68 * v})`; g.beginPath(); g.moveTo(x + q * s * 0.4, y); g.lineTo(x + q * l, y + (r() - 0.35) * l); g.stroke(); }
   }, 71, true),
   // a clump of pine needles in tufts
   pine: () => leafTex(256, 256, (g, r) => {
