@@ -75,6 +75,7 @@ test("shedding valley shadows keeps the same shaders and the full car", async ({
   await open(page, "high");
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0;
+    while (warmLeft()) warmUp(40); // as goRace() does: else a door lamp that comes into view counts as a new shader
     startRace(true); run(240);
     const draw = (n) => {
       setThrift(n); render(1, 1 / 60);
