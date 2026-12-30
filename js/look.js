@@ -1501,7 +1501,9 @@ function sweepGeo(path, sec) {
   const at = path.map(([x, z, nx, nz]) => sec.map(([o, y]) => [x + nx * o, y, z + nz * o])), tri = [], n = path.length - 1;
   for (let i = 0; i < n; i++) for (let j = 0; j < sec.length - 1; j++) { const a = at[i][j], b = at[i + 1][j], c = at[i + 1][j + 1], d = at[i][j + 1]; tri.push([a, b, c], [a, c, d]); }
   for (let j = 1; j < sec.length - 1; j++) tri.push([at[0][0], at[0][j], at[0][j + 1]], [at[n][0], at[n][j + 1], at[n][j]]);
-  const q = path[0], tx = path[1][0] - q[0], tz = path[1][1] - q[1], flip = tz * q[2] - tx * q[3] < 0; // which way round the path runs
+  // which way round the path runs, by the whole of it: a little step back at its start would turn all of it inside out
+  let way = 0; for (let i = 0; i < n; i++) { const [x, z, nx, nz] = path[i]; way += (path[i + 1][1] - z) * nx - (path[i + 1][0] - x) * nz; }
+  const flip = way < 0;
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(tri.flatMap(([a, b, c]) => (flip ? [a, c, b] : [a, b, c]).flat()), 3));
   return creaseNormals(g, 38);
 }
