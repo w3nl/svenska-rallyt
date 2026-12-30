@@ -198,6 +198,10 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   a lot more triangles). Compare with `main` in a worktree on another port, one change at a time.
 - **Every shader program is paid for at the start.** About 0.1 s each in software: 29 instead of 8 made the start 3 s
   slower. Prefer a uniform to a define where the difference is small.
+- **Three.js throws a program away when nothing uses it, and builds the same one again.** Every other car in the menu
+  made 7 programs again and every other track some 25, each identical to one that was there a moment before (December
+  2026, counted with `linkProgram` and `renderer.info.programs`); waiting for them was most of a track's warming up.
+  `keepPrograms()` in `world.js` keeps each one (all levels together need some 45). Count the links before you guess.
 - **A heavy test starves its neighbours.** Tests at high quality use a small viewport; what they check is not in the
   picture's size, and menu tests beside them ran into their time limit.
 - **A start in steps needs a mode of its own.** The game now starts over several frames (`mode` `"load"`). Tests that

@@ -9,6 +9,16 @@ renderer.setPixelRatio(pixelRatio());
 renderer.shadowMap.enabled = true;
 shadowKind();
 document.body.prepend(renderer.domElement);
+// Three.js throws a shader program away as soon as no material uses it any more, and builds it again the next time one
+// does: every other car in the menu made 7 programs again, every other track some 25, each the same as a moment
+// before, and building one is what makes a picture stand still. So every program is kept once it is made (all levels
+// together need some 45): only what was never drawn before is built. `usedTimes` is how three.js counts its users.
+const KEEP_MAX = 240, keptProgs = new WeakSet();
+let keptN = 0;
+function keepPrograms() {
+  for (const p of renderer.info.programs || []) if (keptN < KEEP_MAX && !keptProgs.has(p)) { keptProgs.add(p); p.usedTimes++; keptN++; }
+}
+{ const draw = renderer.render.bind(renderer); renderer.render = (s, c) => { draw(s, c); keepPrograms(); }; }
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
