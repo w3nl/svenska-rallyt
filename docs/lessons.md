@@ -498,6 +498,14 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   `mat()` over it covers the windows too. And a tile needs the thing itself: brick is courses with joints, not small rock.
 - **Snow lies along a branch.** Colouring whole twigs white gave hard stripes, loose dots gave a leopard. One uneven layer along the
   branch and its twigs, thinner towards the tip, with needles sticking out through it, reads as snow (`FOLIAGE.spruce`).
+- **A small tile shows every stain it has.** Soft light and dark patches made grass livelier, but on a tile of 1.8 m on a wall they came back
+  every 1.8 m, as rows of blots. Broad variation belongs in the world (`uNoise`), not in the tile.
+- **`thinWorld()` draws instances where their matrix says.** An `InstancedMesh` of 24 or more loses its own position and rotation, so put
+  the place in the world in each matrix.
+- **A new sound channel stands at full volume.** `setTargetAtTime()` only starts to bring it down, so the first tenth of a second blared, just
+  while the voices were being made. Give every new gain its value at once, and let the first sound swell from silence.
+- **Whoever places a car by hand tilts it too.** The photos of both neighbours' cars stood level on Höga Kusten's sloping road, as if the road
+  dropped away under them. `tiltCar()` puts a car along the slope, as in a race; a picture tool needs it as much as the game.
 - **What is drawn once for a new level must not fall in a picture nobody draws.** `stepTreePics()` bakes the distant trees on a level's first
   picture. A tool that skips drawing to run a film ahead threw that picture away, and the distance was bare. Call it first.
 - **A search near the last place misses a short cut.** `nearest()` looks 40 samples each way, so a car that crossed the grass to another

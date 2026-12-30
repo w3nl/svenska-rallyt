@@ -6,9 +6,9 @@
  "car": {
   "name": "Kungsfiskare 2",
   "desc": {
-   "nl": "Superauto zo blauw als een ijsvogel, laag en breed, met de motor achter de stoelen: een 5,0-liter V8 met twee turbo's en ruim 800 pk op de achterwielen. Met 320 km/h de snelste van allemaal, maar op grind en sneeuw wil hij alle kanten op. Doseer dat gas.",
-   "en": "Supercar as blue as a kingfisher, low and wide, with its engine behind the seats: a 5.0-litre V8 with two turbos and over 800 hp on the rear wheels. At 320 km/h the fastest of them all, but on gravel and snow it wants to go everywhere at once. Easy on the throttle.",
-   "sv": "Superbil, blå som en kungsfiskare, låg och bred, med motorn bakom stolarna: en 5,0-liters V8 med två turbo och över 800 hk på bakhjulen. Med 320 km/h den snabbaste av alla, men på grus och snö vill den åt alla håll. Lätt på gasen."
+   "nl": "Superauto met de motor achter de stoelen, de snelste van allemaal. Op grind wil hij alle kanten op.",
+   "en": "Supercar with its engine in the middle, the fastest of them all. On gravel it goes everywhere.",
+   "sv": "Superbil med motorn i mitten, den snabbaste av alla. På grus vill den åt alla håll."
   },
   "base": "Kungsfiskare",
   "year": 2021,

@@ -6,9 +6,9 @@
  "car": {
   "name": "Tjäder 2",
   "desc": {
-   "nl": "Klassieke cabrio uit de jaren tachtig, groenzwart glanzend als een auerhaan, met grijze bumpers en flanken, driespaaks velgen en een lederen interieur. Een 2,0-liter viercilinder turbo met 16 kleppen en 175 pk, met een vijfbak: rustig onderin, en dan komt de turbo.",
-   "en": "Classic eighties convertible, green-black and shining like a capercaillie, with grey bumpers and flanks, three-spoke wheels and a leather cabin. A 2.0-litre 16-valve four-cylinder turbo with 175 hp and a five-speed box: calm at first, and then the turbo wakes up.",
-   "sv": "Klassisk cabriolet från åttiotalet, grönsvart och glänsande som en tjäder, med grå stötfångare och sidor, treekrade fälgar och läderinredning. En fyrcylindrig 2,0-liters turbo med 16 ventiler och 175 hk och femväxlad låda: lugn först, sedan vaknar turbon."
+   "nl": "Groenzwarte cabrio uit de jaren tachtig met lederen stoelen. Rustig onderin, en dan komt de turbo.",
+   "en": "Green-black eighties convertible with leather seats. Calm at first, and then the turbo wakes up.",
+   "sv": "Grönsvart åttiotalscabriolet med skinnstolar. Lugn först, sedan vaknar turbon."
   },
   "base": "Tjäder",
   "year": 1987,

@@ -82,7 +82,7 @@ function pose(shot) {
   const f = [Math.sin(a), Math.cos(a)], at = (ahead, left) => { const x = s.x + f[0] * ahead + f[1] * left, z = s.z + f[1] * ahead - f[0] * left; return [x, heightAt(x, z, i), z]; };
   const off = shot.yaw % 180 ? -5 : 0; // looking across the road: then they stand in the middle of it
   INTRO.cars.forEach((c, k) => {
-    const side = k ? -1 : 1, g = c.mesh.group, [x, y, z] = at(off + (k ? 5.6 : 4.8), side * 2.05); g.position.set(x, y + ROAD_UP, z); g.rotation.set(0, a + Math.PI + side * 0.6, 0);
+    const side = k ? -1 : 1, g = c.mesh.group, [x, y, z] = at(off + (k ? 5.6 : 4.8), side * 2.05); g.position.set(x, y, z); g.rotation.set(0, a + Math.PI + side * 0.6, 0); tiltCar(g, i, 1); // along the slope, as in a race
     c.mesh.body.rotation.set(0, 0, 0); c.mesh.wheels[0].rotation.y = c.mesh.wheels[1].rotation.y = side * -0.3; g.updateMatrixWorld(true);
   });
   const [x, y, z] = at(off - 4, 0), [u, , w] = at(20, 0); camera.position.set(x, y + 1.75, z); camera.fov = 36; camera.updateProjectionMatrix(); camera.lookAt(u, y + 1.9, w); camera.updateMatrixWorld(true);

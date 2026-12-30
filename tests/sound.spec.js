@@ -197,3 +197,29 @@ gameTest("the music is a choice in the settings, kept after a reload", async ({ 
   await page.locator("#setMusicVol").fill("20");
   expect(await page.evaluate(() => SETTINGS.musicVol)).toBe(20);
 });
+
+test("sound comes on gently: silent first, then swelling, also when you switch it on or come back to the page", async ({ page }) => {
+  // audio.js by itself, in a context whose sound can be read afterwards, with a loud note from the first moment
+  await page.addScriptTag({ content: "var SETTINGS = { sound: true, engine: true, effects: true, volume: 100 };" });
+  await page.addScriptTag({ path: require.resolve("../js/audio.js") });
+  const r = await page.evaluate(async () => {
+    const rate = 8000, off = new OfflineAudioContext(1, rate * 3, rate);
+    window.AudioContext = function () { return off; }; unlockAudio();
+    const o = off.createOscillator(); o.connect(fxBus); o.start();
+    const d = (await off.startRendering()).getChannelData(0), peak = (a, b) => { let m = 0; for (let i = a * rate; i < b * rate; i++) m = Math.max(m, Math.abs(d[i | 0])); return m; };
+    return { start: peak(0, 0.35), early: peak(0.4, 0.6), half: peak(1, 1.1), full: peak(2.2, 3) };
+  });
+  expect(r.start).toBe(0);
+  expect(r.early).toBeLessThan(0.2);
+  expect(r.half).toBeGreaterThan(r.early); expect(r.half).toBeLessThan(r.full * 0.7);
+  expect(r.full).toBeGreaterThan(0.8);
+  // hidden and back: the door is shut before the sound goes on again
+  const back = await page.evaluate(async () => {
+    const calls = [], g = { value: 1, cancelScheduledValues() {}, setValueAtTime: (v) => calls.push(["set", v]), linearRampToValueAtTime: (v) => calls.push(["ramp", v]) };
+    AC = { currentTime: 0, suspend: () => Promise.resolve(), resume: () => { calls.push(["resume"]); return Promise.resolve(); } }; soundDoor = { gain: g };
+    Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document, "hidden", { value: false, configurable: true }); document.dispatchEvent(new Event("visibilitychange"));
+    return calls;
+  });
+  expect(back).toEqual([["set", 1], ["ramp", 0], ["set", 0], ["set", 0], ["ramp", 1], ["resume"]]);
+});

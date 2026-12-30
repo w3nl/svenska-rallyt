@@ -45,7 +45,7 @@ for (const k in LEVELS) {
   files[f] = text(r.file); levels.push(`| [${L.name}](${f}) | ${L.desc.en} | ${r.out.map((x) => "`" + x + "`").join(", ") || "–"} |`);
 }
 for (const c of CARS) {
-  const { len, wid, shape, extra, ...rest } = c, car = { name: c.name + " 2", desc: c.desc, base: c.name, ...plain(rest), extra: extra ? extra.split(" ") : [] }; car.name = c.name + " 2";
+  const { len, wid, shape, extra, story, ...rest } = c, car = { name: c.name + " 2", desc: c.desc, base: c.name, ...plain(rest), extra: extra ? extra.split(" ") : [] }; car.name = c.name + " 2";
   let r = fit({ format: "svenska-rallyt", v: 1, kind: "car", id: slug(c.name), car }); const f = `cars/${slug(c.name)}.rallyt.json`;
   if (r.errors && r.errors.every((e) => e.startsWith("car.extra"))) { delete r.file.car.extra; r = fit(r.file); } // (parts only the base has: they come along with it)
   if (r.errors) wrong.push(`${f}\n  ${r.errors.join("\n  ")}`);

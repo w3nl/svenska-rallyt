@@ -55,6 +55,36 @@ test("road and ground tiles keep their grain without repeating broad stains", as
   noErrors(page);
 });
 
+test("a wall, a roof or a bale shows no blots that come back in every tile", async ({ page }) => {
+  await open(page, "low");
+  const r = await page.evaluate(() => {
+    // how much the lightness of one strip of boards or straw changes from one quarter of the tile to the next
+    const blots = (kind) => {
+      const { width: n, data } = surface(kind).image, b = n / 4; let most = 0;
+      for (let x = 0; x < 4; x++) {
+        const m = [0, 0, 0, 0].map((_, y) => { let v = 0; for (let j = 0; j < b; j++) for (let i = 0; i < b; i++) v += data[((y * b + j) * n + x * b + i) * 4 + 2]; return v / b / b; });
+        most = Math.max(most, Math.max(...m) - Math.min(...m));
+      }
+      return most;
+    };
+    return Object.fromEntries(["boards", "straw", "wood", "plaster", "brick"].map((k) => [k, blots(k)]));
+  });
+  expect(r.boards).toBeLessThan(12.5); expect(r.straw).toBeLessThan(12); expect(r.wood).toBeLessThan(19); expect(r.plaster).toBeLessThan(9.5); expect(r.brick).toBeLessThan(9); // (with the stains: 16, 23, 23, 12 and 12)
+  noErrors(page);
+});
+
+test("the road's ends and the crowds have real bales: apart, tied with string, two layers across the road", async ({ page }) => {
+  await open(page, "low");
+  const r = await page.evaluate(() => {
+    level = "haparanda"; buildWorld(level); const ends = []; world.traverse((o) => { if (o.name === "endBales") ends.push(o); });
+    const m = new THREE.Matrix4(), v = new THREE.Vector3(), all = ends.map((o) => { const p = []; for (let i = 0; i < o.instanceMatrix.count; i++) { o.getMatrixAt(i, m); p.push(v.setFromMatrixPosition(m).clone()); } return p; });
+    return { n: all.map((p) => p.length), off: all.flat().filter((p) => Math.min(Math.hypot(p.x - S[0].x, p.z - S[0].z), Math.hypot(p.x - S[M - 1].x, p.z - S[M - 1].z)) > W / 2 + 6).length, layers: new Set(all[0].map((p) => (p.y - S[0].y).toFixed(1))).size, tri: ends[0].geometry.attributes.position.count / 3 };
+  });
+  expect(r.n).toHaveLength(2); for (const n of r.n) expect(n).toBeGreaterThan(20);
+  expect(r).toMatchObject({ off: 0, layers: 2 }); expect(r.tri).toBeLessThan(200); // cheap enough for hundreds of them
+  noErrors(page);
+});
+
 test("the picture quality changes how it looks, never where anything stands", async ({ page }) => {
   await open(page, "low");
   const r = await page.evaluate(() => {
@@ -332,6 +362,9 @@ test("a modern car's lamps and openings lie on its skin, the same on both sides;
   // no headlight runs back as far as the wheel arch
   const back = await page.evaluate(() => CARS.filter((d) => ["trio", "broad", "c30", "sweep", "slant"].includes(d.shape.lamps)).map((def) => { const car = makeCar(def), rims = carParts.get(def.name + "|lampRim"), z = []; car.group.traverse((m) => { if (m.isMesh && rims.includes(m.geometry)) z.push(new THREE.Box3().setFromObject(m).min.z); }); return [def.name, z.length, +(Math.min(...z) - def.shape.wf - def.shape.r).toFixed(3)]; }));
   expect(back.length).toBeGreaterThan(4); for (const b of back) { expect(b[1], b[0]).toBeGreaterThan(0); expect(b[2], b[0]).toBeGreaterThan(0.04); }
+  // the black estate is the silver one with sportier bumpers: the same body, bonnet, wheels, windows and washers
+  const base = await page.evaluate(() => ["Säl", "Järv"].map((n) => { const d = CARS.find((c) => c.name === n), { body, cab, wf, wr, r, arch, clam, drop, win, posts } = d.shape, ex = d.extra.split(" "); return JSON.stringify({ body, cab, wf, wr, r, arch, clam, drop, win, posts, len: d.len, wid: d.wid, jets: ex.includes("jets"), washers: ex.includes("washers") }); }));
+  expect(base[1]).toBe(base[0]);
   const seal = await page.evaluate(() => { setCar(CARS.findIndex((c) => c.name === "Säl")); return [C.gears.length, C.kmh, ENGINES[C.engine].turbo, ENGINES[C.engine].cyl]; });
   expect(seal).toEqual([6, 240, true, 4]);
 });

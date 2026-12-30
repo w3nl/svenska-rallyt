@@ -6,9 +6,9 @@
  "car": {
   "name": "Svala 2",
   "desc": {
-   "nl": "Felgele cabrio uit de late jaren negentig met het dak open, een viercilinder turbo van 2,3 liter en 230 pk, een vleugel op de kofferklep en een vijfbak. Snel, met de wind in je haren.",
-   "en": "Bright yellow late-nineties convertible with the top down, a 2.3-litre four-cylinder turbo with 230 hp, a wing on the boot lid and a five-speed box. Fast, with the wind in your hair.",
-   "sv": "Knallgul cabriolet från det sena nittiotalet med suffletten nere, en fyrcylindrig 2,3-liters turbo på 230 hk, vinge på bakluckan och femväxlad låda. Snabb, med vinden i håret."
+   "nl": "Felgele turbocabrio met het dak open en een vleugel achterop. Snel, met de wind in je haren.",
+   "en": "Bright yellow turbo convertible, top down and a wing on its tail. Fast, with the wind in your hair.",
+   "sv": "Knallgul turbocabriolet med öppet tak och vinge bak. Snabb, med vinden i håret."
   },
   "base": "Svala",
   "year": 1998,

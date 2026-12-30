@@ -6,9 +6,9 @@
  "car": {
   "name": "Fasan 2",
   "desc": {
-   "nl": "Koperrode directiewagen uit de vroege jaren zeventig, statig als een fazant: een hoge grille vol chroom, een lange motorkap en leren stoelen. De eerste zescilinder van deze stad in lange tijd: 3,0 liter, 160 pk, en zijdezacht. Achterwielaandrijving.",
-   "en": "A copper red executive car of the early seventies, stately as a pheasant: a tall grille full of chrome, a long bonnet and leather seats. This town's first six-cylinder in a long time: 3.0 litres, 160 hp, and smooth as silk. Rear-wheel drive.",
-   "sv": "En kopparröd direktionsvagn från tidigt sjuttiotal, ståtlig som en fasan: en hög grill full av krom, lång motorhuv och skinnstolar. Stadens första sexcylindriga på länge: 3,0 liter, 160 hk och len som siden. Bakhjulsdrift."
+   "nl": "Koperrode directiewagen, statig als een fazant, met een grille vol chroom. Zijdezacht en deftig.",
+   "en": "Copper red executive car, stately as a pheasant, its grille full of chrome. Smooth as silk.",
+   "sv": "Kopparröd direktionsvagn, ståtlig som en fasan, med grillen full av krom. Len som siden."
   },
   "base": "Fasan",
   "year": 1973,

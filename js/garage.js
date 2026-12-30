@@ -196,7 +196,8 @@ function buildGarage() {
     }).join("") + "</div>"
     : (garageTab === "fast" ? `<p class="help">${t("garageRoom")}</p>` : "") +
       (garageTab === "look" ? `<div class="part"><div><b>${t("plate")}</b><small>${t("plate_d", { n: PLATE_OWN })}</small></div><input id="plate" maxlength="${PLATE_OWN}" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="${esc(t("plate"))}" placeholder="${regNo(def.name)}" value="${esc(ownPlate || "")}"></div>` : "") +
-      Object.keys(UPGRADES).filter((id) => !!UPGRADES[id].fast === (garageTab === "fast") && (!UPGRADES[id].fits || UPGRADES[id].fits(def))).map(row).join("");
+      Object.keys(UPGRADES).filter((id) => !!UPGRADES[id].fast === (garageTab === "fast") && (!UPGRADES[id].fits || UPGRADES[id].fits(def))).map(row).join("") +
+      (garageTab === "fast" ? `<p class="help" id="carStory">${esc(tx(def.story || def.desc))}</p>` : ""); // the car's whole story: the menu has room for two lines
   const wire = (data, fn) => $("garagePanel").querySelectorAll(`[data-${data}]`).forEach((b) => (b.onclick = () => { fn(b.dataset[data]); refreshGarage(data, b.dataset[data]); }));
   wire("tab", (g) => { garageTab = g; }); wire("buy", buyPart); wire("toggle", togglePart); wire("paint", (i) => paintCar(+i));
   if (garageTab === "look") $("plate").onchange = (e) => { setPlate(e.target.value); e.target.value = ownPlate; };

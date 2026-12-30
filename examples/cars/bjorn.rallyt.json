@@ -6,9 +6,9 @@
  "car": {
   "name": "Björn 2",
   "desc": {
-   "nl": "Grote turbo-sedan, opgevoerd tot ruim 300 pk. Brute kracht op het rechte stuk, tot 270 km/h, zwaar in de bocht.",
-   "en": "Large turbo saloon, tuned to over 300 hp. Brute force on the straights, up to 270 km/h, heavy in the corners.",
-   "sv": "Stor turbosedan, trimmad till över 300 hk. Rå kraft på rakorna, upp till 270 km/h, tung i kurvorna."
+   "nl": "Grote turbosedan, opgevoerd tot ruim 300 pk. Brute kracht rechtuit, zwaar in de bocht.",
+   "en": "Large turbo saloon, tuned to over 300 hp. Brute force on the straights, heavy in the corners.",
+   "sv": "Stor turbosedan, trimmad till över 300 hk. Rå kraft på rakorna, tung i kurvorna."
   },
   "base": "Björn",
   "year": 1999,

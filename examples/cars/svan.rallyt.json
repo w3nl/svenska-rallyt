@@ -6,9 +6,9 @@
  "car": {
   "name": "Svan 2",
   "desc": {
-   "nl": "Witte turbo-stationwagen uit de vroege jaren negentig, lang, laag en kaarsrecht getekend, op gouden velgen. Een onverwoestbare 2,3-liter viercilinder, opgevoerd tot 230 pk, en achterwielaandrijving. Rustig op de rechte stukken, gewillig dwars in de bocht.",
-   "en": "White turbo estate from the early nineties, long, low and drawn with a ruler, on golden wheels. An indestructible 2.3-litre four-cylinder tuned to 230 hp, and rear-wheel drive. Calm on the straights, happily sideways in the bends.",
-   "sv": "Vit turbokombi från det tidiga nittiotalet, lång, låg och ritad med linjal, på guldfärgade fälgar. En outslitlig fyrcylindrig 2,3-liters motor, trimmad till 230 hk, och bakhjulsdrift. Lugn på rakorna, går gärna på tvären i kurvorna."
+   "nl": "Witte turbo-stationwagen op gouden velgen. Rustig rechtuit, gewillig dwars in de bocht.",
+   "en": "White turbo estate on golden wheels. Calm on the straights, happily sideways in the bends.",
+   "sv": "Vit turbokombi på guldfärgade fälgar. Lugn på rakorna, går gärna på tvären i kurvorna."
   },
   "base": "Svan",
   "year": 1992,

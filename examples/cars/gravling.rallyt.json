@@ -6,9 +6,9 @@
  "car": {
   "name": "Grävling 2",
   "desc": {
-   "nl": "Werkpaard uit de jaren vijftig en zestig, dasgrijs: dezelfde ronde neus, met een vierkante laadruimte erachter, twee achterdeuren, en een ladder en melkbussen op het dak. Doordeweeks naar het werk, op zondag met het hele gezin naar zee. Langzaam, maar niets houdt hem tegen.",
-   "en": "Workhorse of the fifties and sixties in badger grey: the same round nose with a square load space behind it, two doors at the rear, and a ladder and milk churns on the roof. To work all week, to the sea with the whole family on Sunday. Slow, but nothing stops it.",
-   "sv": "Arbetshäst från femtio- och sextiotalet i grävlinggrått: samma runda nos med ett fyrkantigt lastutrymme bakom, två bakdörrar, och en stege och mjölkkannor på taket. Till jobbet i veckorna, till havet med hela familjen på söndagen. Långsam, men inget stoppar den."
+   "nl": "Dasgrijs werkpaard met een ladder en melkbussen op het dak. Langzaam, maar niets houdt hem tegen.",
+   "en": "Badger grey workhorse with a ladder and milk churns on the roof. Slow, but nothing stops it.",
+   "sv": "Grävlinggrå arbetshäst med stege och mjölkkannor på taket. Långsam, men inget stoppar den."
   },
   "base": "Grävling",
   "year": 1953,

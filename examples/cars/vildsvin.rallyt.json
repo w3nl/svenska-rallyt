@@ -6,9 +6,9 @@
  "car": {
   "name": "Vildsvin 2",
   "desc": {
-   "nl": "Lange, vierkante turbosedan uit de jaren tachtig, borstelig grijsbruin, met een kaarsrechte achterruit. Een viercilinder met 182 pk die van onderuit al duwt, en achterwielaandrijving: geef gas in de bocht en de achterkant komt om.",
-   "en": "Long, square turbo saloon from the eighties in a bristly grey-brown, with a bolt upright rear window. A four-cylinder with 182 hp that shoves from low down, and rear-wheel drive: press the gas in a bend and the tail comes round.",
-   "sv": "Lång, fyrkantig turbosedan från åttiotalet i borstigt gråbrunt, med spikrak bakruta. En fyrcylindrig motor med 182 hk som drar från låga varv, och bakhjulsdrift: gasa i kurvan så kommer bakänden."
+   "nl": "Lange, vierkante turbosedan. Geef gas in de bocht en de achterkant komt om.",
+   "en": "Long, square turbo saloon with rear-wheel drive. Press the gas in a bend and the tail comes round.",
+   "sv": "Lång, fyrkantig turbosedan med bakhjulsdrift. Gasa i kurvan så kommer bakänden."
   },
   "base": "Vildsvin",
   "year": 1985,

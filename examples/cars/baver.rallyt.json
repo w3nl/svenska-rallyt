@@ -6,9 +6,9 @@
  "car": {
   "name": "Bäver 2",
   "desc": {
-   "nl": "Roodbruine turbo-stationwagen uit de late jaren negentig, op hoge poten en rondom in grijs kunststof, met een imperiaal op het dak. Een vijfcilinder turbo van 193 pk en vierwielaandrijving: waar anderen spinnen in grind, sneeuw of modder, rijdt hij gewoon door.",
-   "en": "Red-brown turbo estate from the late nineties, standing tall and wrapped in grey plastic, with a rack on its roof. A five-cylinder turbo with 193 hp and four-wheel drive: where others spin on gravel, snow or mud, it just keeps going.",
-   "sv": "Rödbrun turbokombi från det sena nittiotalet, högbent och klädd i grå plast, med takräcke. En femcylindrig turbo på 193 hk och fyrhjulsdrift: där andra spinner i grus, snö eller lera kör den bara vidare."
+   "nl": "Roodbruine turbo-stationwagen op hoge poten. Waar anderen spinnen, rijdt hij gewoon door.",
+   "en": "Red-brown turbo estate, standing tall. Where others spin their wheels, it just keeps going.",
+   "sv": "Rödbrun högbent turbokombi. Där andra spinner loss kör den bara vidare."
   },
   "base": "Bäver",
   "year": 1998,

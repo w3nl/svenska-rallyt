@@ -4,29 +4,40 @@
 // background music (musicStep()). In a tunnel the engine and effects echo (tunnelEcho()).
 // The AudioContext starts after the first key, tap or click (browsers allow sound only then).
 
-let AC = null, master = null, engineBus = null, fxBus = null, engOsc = null, engFilt = null;
+let AC = null, soundDoor = null, master = null, engineBus = null, fxBus = null, engOsc = null, engFilt = null;
 
+// All sound comes through a door that opens gently. Right after the start the voices, the echo and the noises are still
+// being made, which clicks and stutters: nothing is heard for SOUND_WAIT seconds, then it swells to your volume.
+const SOUND_WAIT = 0.4, SOUND_SWELL = 1.4, SOUND_OUT = 0.08;
+function soundIn() { // before resume(): the clock stands still until then, so nothing slips through
+  if (!soundDoor) return;
+  const g = soundDoor.gain, now = AC.currentTime;
+  g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.setValueAtTime(0, now + SOUND_WAIT); g.linearRampToValueAtTime(1, now + SOUND_WAIT + SOUND_SWELL);
+}
 function unlockAudio() {
-  if (AC) { if (AC.state === "suspended" && !document.hidden) AC.resume().catch(() => {}); return; }
+  if (AC) { if (AC.state !== "running" && AC.state !== "closed" && !document.hidden) { soundIn(); AC.resume().catch(() => {}); } return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.connect(AC.destination);
-    engineBus = AC.createGain(); engineBus.connect(master);
-    fxBus = AC.createGain(); fxBus.connect(master);
+    soundDoor = AC.createGain(); soundDoor.gain.value = 0; soundDoor.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = 0; master.connect(soundDoor); // (a new channel stands at full volume)
+    engineBus = AC.createGain(); engineBus.gain.value = 0; engineBus.connect(master);
+    fxBus = AC.createGain(); fxBus.gain.value = 0; fxBus.connect(master);
     engOsc = AC.createOscillator(); engOsc.type = "sawtooth"; engOsc.frequency.value = 60;
     engFilt = AC.createBiquadFilter(); engFilt.type = "lowpass"; engFilt.frequency.value = 500;
     const g = AC.createGain(); g.gain.value = 0.05;
     engOsc.connect(engFilt).connect(g).connect(engineBus); engOsc.start();
-    applySound();
-  } catch (_) { AC = null; }
+    applySound(); soundIn();
+  } catch (_) { AC = soundDoor = null; }
 }
 ["keydown", "pointerdown", "touchstart"].forEach((t) => addEventListener(t, unlockAudio, { capture: true, passive: true }));
 
+let soundWasOn = false;
 function applySound() {
   if (typeof coSound === "function") coSound(); // the co-driver's words (codriver.js)
   if (!AC) return;
   const now = AC.currentTime;
-  master.gain.setTargetAtTime(SETTINGS.sound ? SETTINGS.volume / 100 : 0, now, 0.03);
+  master.gain.setTargetAtTime(SETTINGS.sound ? SETTINGS.volume / 100 : 0, now, SETTINGS.sound && !soundWasOn ? 0.35 : 0.03); // switched on: gently
+  soundWasOn = SETTINGS.sound;
   engineBus.gain.setTargetAtTime(SETTINGS.engine ? 1 : 0, now, 0.03);
   fxBus.gain.setTargetAtTime(SETTINGS.effects ? 1 : 0, now, 0.03);
 }
@@ -539,9 +550,13 @@ function musicStep(m) {
   while (MUSIC.next < now + MUSIC_AHEAD) { musicBar(P, MUSIC.next); MUSIC.next += barLen; }
 }
 
-// a hidden page (another tab, another app on the phone) is quiet
+// a hidden page (another tab, another app on the phone) is quiet: a short fade out, and back in as at the start
+let soundOff = 0;
 document.addEventListener("visibilitychange", () => {
   if (!AC) return;
-  if (document.hidden) AC.suspend().catch(() => {}); else AC.resume().catch(() => {});
+  clearTimeout(soundOff);
+  if (!document.hidden) { soundIn(); AC.resume().catch(() => {}); return; }
+  if (soundDoor) { const g = soundDoor.gain, now = AC.currentTime, v = g.value; g.cancelScheduledValues(now); g.setValueAtTime(v, now); g.linearRampToValueAtTime(0, now + SOUND_OUT); }
+  soundOff = setTimeout(() => { if (document.hidden) AC.suspend().catch(() => {}); }, SOUND_OUT * 1000 + 60);
 });
 // @license-end

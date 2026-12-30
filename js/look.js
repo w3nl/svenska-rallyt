@@ -44,7 +44,8 @@ function sharp(t) {
 // ---------- surfaces ----------
 // Each surface is a tile: a height painted in grey (drawn on a canvas that wraps, or worked out from noise). In the
 // texture red and green hold its slope (the relief the light falls on), blue how light or dark it is (0.5: the
-// material's own colour) and alpha how warm or cool. m: metres per tile, n: relief, c: contrast.
+// material's own colour) and alpha how warm or cool. m: metres per tile, n: relief, c: contrast. even: something people
+// made, without the larger stains: on a wall they come back in every tile, as a pattern of blots. stains: how strong they are, when not as usual.
 const TILE = 256;
 const SMALL_SCENERY = matchMedia("(pointer: coarse)").matches;
 const SURFACES = {
@@ -72,26 +73,28 @@ const SURFACES = {
       wrap(x, y, s + 1, () => { g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(x, y, s, 0, 6.3); g.fill(); });
     }
   } },
-  straw: { m: 0.9, n: 2.2, c: 0.8, paint(g, r, wrap) {
-    g.fillStyle = "#555"; g.fillRect(0, 0, TILE, TILE);
-    for (let i = 0; i < 2200; i++) {
-      const x = r() * TILE, y = r() * TILE, a = (r() - 0.5) * 1.1, l = 14 + r() * 34, v = 80 + r() * 160;
-      wrap(x, y, l, () => { g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); });
+  // stalks pressed together in a bale, the dark gaps between them, and here and there a cut end
+  straw: { even: true, m: 0.9, n: 1.8, c: 0.72, paint(g, r, wrap) {
+    g.fillStyle = "#383838"; g.fillRect(0, 0, TILE, TILE);
+    for (let i = 0; i < 2600; i++) {
+      const x = r() * TILE, y = r() * TILE, a = (r() - 0.5) * (r() < 0.2 ? 2.4 : 0.7), l = 10 + r() * 30, v = 90 + i / 2600 * 70 + r() * 70;
+      wrap(x, y, l, () => { g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 0.9 + r() * 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); });
     }
+    for (let i = 0; i < 260; i++) { const x = r() * TILE, y = r() * TILE; wrap(x, y, 3, () => { g.fillStyle = "#d8d8d8"; g.beginPath(); g.arc(x, y, 1.5, 0, 6.3); g.fill(); g.fillStyle = "#2c2c2c"; g.beginPath(); g.arc(x, y, 0.7, 0, 6.3); g.fill(); }); }
   } },
   // standing boards with a batten over every joint, as on a falu-red cottage
-  boards: { m: 1.8, n: 2.4, c: 0.6, at(S) {
+  boards: { even: true, m: 1.8, n: 2.4, c: 0.6, at(S) {
     const f = cloudNoise(S, 4, 5, 31), g = wrapNoise(64, 5, 4), n = 8;
-    return (x, y, i) => { const u = x / S * n, k = u - Math.floor(u), b = Math.abs(k - 0.5) < 0.17 ? 0.2 : 0, tone = Math.sin(Math.floor(u) * 7.3) * 0.05; return 0.46 + b + tone - (k < 0.03 || k > 0.97 ? 0.15 : 0) + (g(x / S * 64, y / S * 4) - 0.5) * 0.2 + (f[i] - 0.5) * 0.22; };
+    return (x, y, i) => { const u = x / S * n, k = u - Math.floor(u), b = Math.abs(k - 0.5) < 0.17 ? 0.2 : 0, tone = Math.sin(Math.floor(u) * 7.3) * 0.05; return 0.46 + b + tone - (k < 0.03 || k > 0.97 ? 0.15 : 0) + (g(x / S * 64, y / S * 4) - 0.5) * 0.24 + (f[i] - 0.5) * 0.08; };
   } },
   // sawn wood, its grain running along v
-  wood: { m: 1.1, n: 1.4, c: 0.8, at(S) {
+  wood: { even: true, m: 1.1, n: 1.4, c: 0.8, at(S) {
     const f = cloudNoise(S, 3, 4, 8), g = wrapNoise(64, 91, 4), h = wrapNoise(128, 17, 8);
     return (x, y, i) => 0.5 + (g(x / S * 64 + f[i] * 2, y / S * 4) - 0.5) * 0.45 + (h(x / S * 128, y / S * 8) - 0.5) * 0.25;
   } },
   // a planed plank, for a bridge: long quiet grain along v that bends round a knot here and there. (wood's short dark
   // streaks run on from plank to plank, so that a row of planks looks like waves)
-  plank: { m: 2.4, n: 0.8, c: 0.6, at(S) {
+  plank: { even: true, m: 2.4, n: 0.8, c: 0.6, at(S) {
     const g = wrapNoise(48, 23, 2), h = wrapNoise(128, 71, 3), knots = [[0.13, 0.22], [0.38, 0.71], [0.62, 0.4], [0.86, 0.9]];
     return (x, y, i) => {
       const u = x / S, v = y / S; let bend = 0, dark = 0;
@@ -111,16 +114,16 @@ const SURFACES = {
       wrap(x, y, l + 4, () => { g.fillStyle = `rgba(${v},${v},${v},${0.5 + r() * 0.5})`; g.beginPath(); g.ellipse(x, y, l, h, 0, 0, 6.3); g.fill(); });
     }
   } },
-  rock: { m: 5, n: 3.4, c: 0.7, at(S) {
+  rock: { stains: 0.15, m: 5, n: 3.4, c: 0.7, at(S) {
     const f = cloudNoise(S, 4, 6, 41), g = cloudNoise(S, 3, 5, 12);
     return (x, y, i) => { const crack = Math.min(1, Math.abs(g[i] - 0.5) * 14); return 0.26 + 0.34 * f[i] + 0.12 * crack + 0.25 * Math.abs(f[i] - 0.5) * 2; };
   } },
-  plaster: { m: 1.6, n: 0.9, c: 0.35, at(S) {
+  plaster: { even: true, m: 1.6, n: 0.9, c: 0.35, at(S) {
     const lumps = cloudNoise(S, 10, 4, 93), grit = cloudNoise(S, 38, 3, 251);
     return (x, y, i) => 0.5 + (lumps[i] - 0.5) * 0.65 + (grit[i] - 0.5) * 0.35;
   } },
   // courses of bricks with darker joints, every other course half a brick along
-  brick: { m: 1.5, n: 0.7, c: 0.5, at(S) {
+  brick: { even: true, m: 1.5, n: 0.7, c: 0.5, at(S) {
     const f = cloudNoise(S, 24, 3, 137);
     return (x, y, i) => {
       const row = Math.floor(y / S * 16), u = x / S * 6 + (row % 2) * 0.5, k = u - Math.floor(u), v = y / S * 16 - row, tone = Math.sin((Math.floor(u) % 6) * 12.9 + row * 78.2) * 0.1;
@@ -132,7 +135,7 @@ const SURFACES = {
     return (x, y, i) => 0.5 + (f[i] - 0.5) * 0.55;
   } },
   // rows of curved roof tiles
-  tiles: { m: 2.2, n: 3, c: 0.7, at(S) {
+  tiles: { even: true, m: 2.2, n: 3, c: 0.7, at(S) {
     const f = cloudNoise(S, 8, 4, 19);
     return (x, y, i) => { const u = x / S * 9, v = y / S * 6, k = v - Math.floor(v), t = Math.sin(Math.floor(u) * 12.9 + Math.floor(v) * 78.2) * 0.07; return 0.3 + 0.24 * Math.abs(Math.sin(u * Math.PI)) + 0.2 * k + t + (f[i] - 0.5) * 0.25; };
   } },
@@ -157,7 +160,7 @@ function surface(kind) {
     for (let i = 0; i < h.length; i++) h[i] = d[i * 4] / 255;
   } else { const f = K.at(S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) h[y * S + x] = f(x, y, y * S + x); }
   // On the road and land only the fine grain belongs in the tile. Larger stains come from world-space noise.
-  const variation = K.grain ? cloudNoise(S, S / 2, 2, 71) : cloudNoise(S, 4, 4, 71);
+  const variation = K.grain ? cloudNoise(S, S / 2, 2, 71) : cloudNoise(S, 4, 4, 71), stains = K.stains ?? (K.even ? 0.06 : 0.55), warmth = K.even ? 12 : 56;
   if (K.grain) {
     const grit = ownRnd(855);
     for (let i = 0; i < h.length; i++) h[i] += (grit() - 0.5) * 0.24;
@@ -166,7 +169,7 @@ function surface(kind) {
   const out = new Uint8Array(S * S * 4), b = (v) => Math.max(0, Math.min(255, Math.round(v)));
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const i = y * S + x, dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x];
-    out.set([b(128 - dx * K.n * 127), b(128 - dy * K.n * 127), b(128 + ((h[i] - mean) + (variation[i] - 0.5) * 0.55) * K.c * 255), b(128 + (variation[i] - 0.5) * K.c * 56)], i * 4);
+    out.set([b(128 - dx * K.n * 127), b(128 - dy * K.n * 127), b(128 + ((h[i] - mean) + (variation[i] - 0.5) * stains) * K.c * 255), b(128 + (variation[i] - 0.5) * K.c * warmth)], i * 4);
   }
   surfaceTex[kind] = dataTex(out, S, S, true);
   return surfaceTex[kind];

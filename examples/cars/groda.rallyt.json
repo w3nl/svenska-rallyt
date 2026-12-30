@@ -6,9 +6,9 @@
  "car": {
   "name": "Groda 2",
   "desc": {
-   "nl": "Het kleintje waarmee het rond 1950 begon: gevormd als een vliegtuigvleugel, de wielen half afgedekt, en in het begin alleen in donkergroen. Een pruttelende tweetakt met een blauw rookwolkje. De langzaamste van allemaal, maar licht en wendbaar.",
-   "en": "The little one it all began with, around 1950: shaped like an aircraft's wing, its wheels half covered, and at first only in dark green. A popping two-stroke with a puff of blue smoke. The slowest of all, but light and nimble.",
-   "sv": "Den lilla som det började med, kring 1950: formad som en flygplansvinge, med halvt täckta hjul och till en början bara i mörkgrönt. En puttrande tvåtaktare med ett blått rökmoln. Långsammast av alla, men lätt och kvick."
+   "nl": "Het kleintje waarmee het begon: een pruttelende tweetakt. De langzaamste, maar licht en wendbaar.",
+   "en": "The little one it all began with: a popping two-stroke. The slowest of all, but light and nimble.",
+   "sv": "Den lilla som det började med: en puttrande tvåtaktare. Långsammast av alla, men lätt och kvick."
   },
   "base": "Groda",
   "year": 1950,

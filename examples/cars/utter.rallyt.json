@@ -6,9 +6,9 @@
  "car": {
   "name": "Utter 2",
   "desc": {
-   "nl": "De stationwagen die nooit meer in de showroom kwam: er zijn er maar een paar tientallen gebouwd voor de fabriek dichtging. Lang en glad als een otter, met een dak dat zacht naar achteren afloopt en een eigen ruit achter de achterdeuren. Een 2,0-liter viercilinder turbo die ook op bio-ethanol loopt, met 220 pk en een zesbak.",
-   "en": "The estate that never reached the showroom: only a few dozen were built before the factory closed. Long and sleek as an otter, with a roof that falls gently to the rear and a window of its own behind the rear doors. A 2.0-litre four-cylinder turbo that also runs on bioethanol, with 220 hp and a six-speed box.",
-   "sv": "Kombin som aldrig nådde bilhallen: bara några dussin hann byggas innan fabriken stängde. Lång och slank som en utter, med ett tak som sluttar mjukt bakåt och en egen ruta bakom bakdörrarna. En fyrcylindrig 2,0-liters turbo som även går på bioetanol, med 220 hk och sex växlar."
+   "nl": "De stationwagen die nooit in de showroom kwam. Lang en glad als een otter, en zeldzaam.",
+   "en": "The estate that never reached the showroom. Long and sleek as an otter, and very rare.",
+   "sv": "Kombin som aldrig nådde bilhallen. Lång och slank som en utter, och sällsynt."
   },
   "base": "Utter",
   "year": 2011,

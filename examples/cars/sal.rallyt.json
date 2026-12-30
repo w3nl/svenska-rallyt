@@ -6,9 +6,9 @@
  "car": {
   "name": "Säl 2",
   "desc": {
-   "nl": "Zilveren stationwagen met een aflopende daklijn en heldere achterlichten langs de achterruit. Een 2,0-liter viercilinder turbo die ook op bio-ethanol loopt, opgevoerd tot 240 pk en 400 Nm, met een handgeschakelde zesbak. Ruim, rustig op de weg en verrassend snel.",
-   "en": "Silver estate with a falling roofline and clear tail lights up beside the rear window. A 2.0-litre four-cylinder turbo that also runs on bioethanol, tuned to 240 hp and 400 Nm, with a six-speed manual box. Roomy, calm on the road and surprisingly quick.",
-   "sv": "Silverfärgad kombi med sluttande taklinje och klara bakljus längs bakrutan. En fyrcylindrig 2,0-liters turbo som också går på bioetanol, trimmad till 240 hk och 400 Nm, med sexväxlad manuell låda. Rymlig, lugn på vägen och förvånansvärt snabb."
+   "nl": "Zilveren turbo-stationwagen met een aflopend dak. Ruim, rustig op de weg en verrassend snel.",
+   "en": "Silver turbo estate with a falling roofline. Roomy, calm on the road and surprisingly quick.",
+   "sv": "Silverfärgad turbokombi med sluttande tak. Rymlig, lugn på vägen och förvånansvärt snabb."
   },
   "base": "Säl",
   "year": 2010,

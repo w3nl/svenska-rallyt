@@ -6,9 +6,9 @@
  "car": {
   "name": "Hjort 2",
   "desc": {
-   "nl": "Bordeauxrode driedeurs uit de jaren zeventig met een lange, aflopende neus: de eerste turbo, met 145 pk, een spoiler op de achterklep, zilveren sierstrepen en een vierbak. Klassiek en vol karakter.",
-   "en": "Burgundy seventies three-door with a long, sloping nose: the first turbo, with 145 hp, a spoiler on the tailgate, silver stripes and a four-speed box. Classic and full of character.",
-   "sv": "Vinröd tredörrars från sjuttiotalet med lång, sluttande nos: den första turbon, med 145 hk, spoiler på bakluckan, silverränder och fyrväxlad låda. Klassisk och full av karaktär."
+   "nl": "Bordeauxrode driedeurs met een lange, aflopende neus: de eerste turbo. Klassiek en vol karakter.",
+   "en": "Burgundy three-door with a long, sloping nose: the first turbo. Classic and full of character.",
+   "sv": "Vinröd tredörrars med lång, sluttande nos: den första turbon. Klassisk och full av karaktär."
   },
   "base": "Hjort",
   "year": 1978,

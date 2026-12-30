@@ -6,9 +6,9 @@
  "car": {
   "name": "Rödhake 2",
   "desc": {
-   "nl": "Koperrode cabrio met een licht lederen interieur en oranje stiksels, een brede grille in drie delen en donkere achterlichten. Een 2,0-liter viercilinder turbo die ook op bio-ethanol loopt, met 220 pk en een handgeschakelde zesbak. Vlot, comfortabel en gemaakt voor de zomer.",
-   "en": "Copper-red convertible with a pale leather cabin and orange stitching, a wide grille in three parts and smoked tail lights. A 2.0-litre four-cylinder turbo that also runs on bioethanol, with 220 hp and a six-speed manual box. Quick, comfortable and made for summer.",
-   "sv": "Kopparröd cabriolet med ljus läderinredning och orange sömmar, en bred grill i tre delar och rökfärgade bakljus. En fyrcylindrig 2,0-liters turbo som också går på bioetanol, med 220 hk och sexväxlad manuell låda. Kvick, bekväm och gjord för sommaren."
+   "nl": "Koperrode turbocabrio met licht leer en oranje stiksels. Vlot en gemaakt voor de zomer.",
+   "en": "Copper-red turbo convertible, pale leather, orange stitching. Quick and made for summer.",
+   "sv": "Kopparröd turbocabriolet med ljust läder och orange sömmar. Kvick och gjord för sommaren."
   },
   "base": "Rödhake",
   "year": 2012,

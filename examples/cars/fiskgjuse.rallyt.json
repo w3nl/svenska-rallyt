@@ -6,9 +6,9 @@
  "car": {
   "name": "Fiskgjuse 2",
   "desc": {
-   "nl": "Grote nachtblauwe vijfdeurs uit de jaren negentig, die onverwacht hard toeslaat, zoals een visarend. Van buiten een nette gezinsauto met een grote achterklep, van binnen ruim als een zaal, en onder de kap een 2,3-liter turbo met 225 pk die in de versnellingen menig sportwagen voorbijging.",
-   "en": "A big midnight blue five-door of the nineties that strikes harder than you expect, like an osprey. A tidy family car with a big tailgate outside, roomy as a hall inside, and under the bonnet a 2.3-litre turbo with 225 hp that overtook many a sports car.",
-   "sv": "En stor midnattsblå femdörrars från nittiotalet som slår till hårdare än man väntar sig, som en fiskgjuse. Utvändigt en prydlig familjebil med stor baklucka, invändigt rymlig som en sal, och under huven en 2,3-liters turbo på 225 hk som körde om mången sportbil."
+   "nl": "Nachtblauwe vijfdeurs, van binnen ruim als een zaal. Een nette gezinsauto die onverwacht toeslaat.",
+   "en": "Midnight blue five-door, roomy as a hall inside. A tidy family car that strikes unexpectedly hard.",
+   "sv": "Midnattsblå femdörrars, rymlig som en sal. En prydlig familjebil som slår till oväntat hårt."
   },
   "base": "Fiskgjuse",
   "year": 1996,
