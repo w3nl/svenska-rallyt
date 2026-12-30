@@ -158,7 +158,8 @@ function propShape(kind, c, roof) {
 // is this point on the town's pavement? (no grass there)
 function pavedAt(x, z) {
   const d = roadDist(x, z) - W / 2; if (d < PAVE_IN - 0.3 || d > PAVE_OUT + 0.3) return false;
-  const i = nearest(x, z, 0, M / 2), s = S[i], side = (x - s.x) * s.nx + (z - s.z) * s.nz > 0 ? 1 : -1;
+  // the nearest sample, as roadDist() found it just now (going through half the road for every tuft of grass was most of a town's building)
+  const i = roadDist.at ? roadDist.at() : nearest(x, z, 0, M / 2), s = S[i], side = (x - s.x) * s.nx + (z - s.z) * s.nz > 0 ? 1 : -1;
   return !!cityK[i] && d > paveIn(side) - 0.3 && life.fronts.some((f) => f.town && f.side === side && (f.x - x) ** 2 + (f.z - z) ** 2 < 280);
 }
 
@@ -170,13 +171,13 @@ function placeLanes(list, add) {
   }
 }
 
-function placeLived({ clear, keep, sm, crowdAt, wet }, add) {
+function* placeLived({ clear, keep, sm, crowdAt, wet }, add) {
   const many = {}, signs = [], own = ownRnd(T.seed * 17 + 5), winter = !!T.winter, near = [];
   life.lived = []; life.props = many;
   // put down a thing of a kind; col goes over its white parts, c is worked into its shape
   const put = (kind, x, z, rot, { col, c, y = groundY(x, z), roof } = {}) => { const k = kind + (c ?? ""); (many[k] = many[k] || { kind, c, roof, at: [] }).at.push([x, y, z, rot, col ?? 0xffffff]); };
   // is a box hx × hz free there, at least `road` metres from the road's edge, and off what stands there already? Then it is taken
-  const take = (kind, x, z, rot, hx, hz, road) => {
+  yield; const take = (kind, x, z, rot, hx, hz, road) => {
     const r = Math.hypot(hx, hz), c = Math.cos(rot), s = Math.sin(rot); let lo = 1e9, hi = -1e9;
     for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const px = x + a * hx * c + b * hz * s, pz = z - a * hx * s + b * hz * c, y = groundY(px, pz); lo = Math.min(lo, y); hi = Math.max(hi, y); if (roadDist(px, pz) < W / 2 + road || waterAt(px, pz) != null) return false; }
     if (hi - lo > 0.25 + r * 0.22) return false;
@@ -190,12 +191,12 @@ function placeLived({ clear, keep, sm, crowdAt, wet }, add) {
   };
 
   // along the town's streets a pavement of stone slabs before the houses, with a kerb
-  if (T.city) for (const k of [-1, 1]) {
+  yield; if (T.city) for (const k of [-1, 1]) {
     const pos = [], uv = [], idx = [], side = life.fronts.filter((f) => f.town && f.side === k), from = paveIn(k), N = Math.round((PAVE_OUT - from) / 1.2) + 1; let last = -2;
-    for (let i = 0; i <= M; i++) {
+    yield; for (let i = 0; i <= M; i++) {
       if (!side.some((f) => { const d = Math.abs(f.i - i % M); return Math.min(d, M - d) < sm(11); })) continue;
-      const s = S[i % M]; for (let j = 0; j <= N; j++) { const o = W / 2 + from + Math.max(0, j - 1) / (N - 1) * (PAVE_OUT - from), x = s.x + s.nx * k * o, z = s.z + s.nz * k * o; pos.push(x, groundY(x, z) + (j ? 0.09 : -0.3), z); uv.push(i * T.len / (T.fin || M) / 2.4, o / 2.4); }
-      const n = pos.length / 3 - N - 1; if (last === i - 1) for (let j = 0; j < N; j++) { const a = n + j, b = a - N - 1; idx.push(b, b + 1, a, a, b + 1, a + 1); } last = i;
+      const s = S[i % M]; yield; for (let j = 0; j <= N; j++) { const o = W / 2 + from + Math.max(0, j - 1) / (N - 1) * (PAVE_OUT - from), x = s.x + s.nx * k * o, z = s.z + s.nz * k * o; pos.push(x, groundY(x, z) + (j ? 0.09 : -0.3), z); uv.push(i * T.len / (T.fin || M) / 2.4, o / 2.4); }
+      const n = pos.length / 3 - N - 1; yield; if (last === i - 1) for (let j = 0; j < N; j++) { const a = n + j, b = a - N - 1; idx.push(b, b + 1, a, a, b + 1, a + 1); } last = i;
     }
     if (!idx.length) continue;
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -205,7 +206,7 @@ function placeLived({ clear, keep, sm, crowdAt, wet }, add) {
 
   // before each house: a shop with its sign and awning, or a bench, bicycles and flowers
   const BIKES = [0x3a6ea8, 0xb8322a, 0x3f7a4a, 0xe0b23a, 0x8fc0c0, 0x4a4e54];
-  life.fronts.forEach((f, n) => {
+  yield; life.fronts.forEach((f, n) => {
     const c = Math.cos(f.rot), q = Math.sin(f.rot), to = (a, b) => [f.x + a * c + b * q, f.z - a * q + b * c], k = f.k, watched = crowdAt(f.i, f.side), step = Math.abs(groundY(...to(0, f.b + 1)) - f.y);
     const shop = f.town ? own() < 0.5 : f.shop && own() < 0.4, what = Math.floor(own() * SHOPS.length), road = f.town ? 9.4 : 4.4;
     if (shop && step < 1) {
@@ -236,13 +237,13 @@ function placeLived({ clear, keep, sm, crowdAt, wet }, add) {
 
   // the farms: their machines in the yard, the milk stand where the lane meets the road
   const PAINT = [0xa8322a, 0x2f5f9a, 0x3f7a4a, 0xc8641e], METAL = "parked";
-  const farm = (f, spots, n) => { // spots: { tractor: [a, b, turn], … } round the farm's middle, +b to the road
+  yield; const farm = (f, spots, n) => { // spots: { tractor: [a, b, turn], … } round the farm's middle, +b to the road
     const c = Math.cos(f.rot), q = Math.sin(f.rot), size = { tractor: [1.12, 2.2], oldTractor: [0.8, 1.45], combine: [2.5, 4.6], trailer: [1.2, 2.9], plough: [0.6, 1.55], churns: [1.15, 0.9] };
     for (const [kind, a, b, turn] of spots) { const x = f.x + a * c + b * q, z = f.z - a * q + b * c, rot = f.rot + turn, [hx, hz] = size[kind]; if (take(kind === "churns" ? "rail" : METAL, x, z, rot, hx, hz, 6)) put(kind, x, z, rot, { c: kind === "oldTractor" ? 0x9aa1a6 : kind === "churns" || kind === "trailer" ? undefined : PAINT[(n + (kind === "plough" ? 2 : 0)) % 4], roof: 0xe9e2cf }); }
   };
-  life.farms.forEach((f, n) => farm(f, [n % 3 === 0 ? ["combine", -6.2, 3.5, 0.06] : ["tractor", -7.6, -3, 0.15], n % 3 === 0 ? ["tractor", 7.4, -5.5, -0.2] : ["trailer", 7.8, -4.2, 0.08], n % 2 ? ["oldTractor", -4.2, 7.5, 0.5] : ["plough", 8, 9, 0.3], ["churns", 4.6, f.b - 1.4, 0]], n));
+  yield; life.farms.forEach((f, n) => farm(f, [n % 3 === 0 ? ["combine", -6.2, 3.5, 0.06] : ["tractor", -7.6, -3, 0.15], n % 3 === 0 ? ["tractor", 7.4, -5.5, -0.2] : ["trailer", 7.8, -4.2, 0.08], n % 2 ? ["oldTractor", -4.2, 7.5, 0.5] : ["plough", 8, 9, 0.3], ["churns", 4.6, f.b - 1.4, 0]], n));
   // beside a pasture a tractor with a trailer or a plough
-  life.pastures.forEach((f, n) => {
+  yield; life.pastures.forEach((f, n) => {
     for (const k of [25, -25, 30, -30, 36, -36].map((a) => n % 2 ? a : -a)) {
       const c = Math.cos(f.rot), q = Math.sin(f.rot), a = k, spot = (b) => clear(f.x + a * c + b * q, f.z - a * q + b * c, 1.5), e = (f.i + Math.round(-a * f.side / (T.len / (T.fin || M))) + M) % M;
       if (!spot(0) || !spot(6) || wet[e] || crowdAt(e, f.side)) continue;
