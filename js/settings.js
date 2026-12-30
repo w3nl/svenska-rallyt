@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 140;
+const GAME_VERSION = 141;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -293,15 +293,26 @@ function applyQuality(rebuild) {
 // What a device keeps up with is remembered. When even the sharpest is easy, the automatic quality goes up in the menu. When fewer pixels do not help, it is not the pixels: then it goes back to all
 // of them, and with the automatic quality the next menu takes a step down. A screen that shows 30 a second (a phone
 // saving its battery) looks the same as a slow game, but nothing helps there: it is left alone.
-const pace = { n: 0, time: 0, good: 0, before: 0, up: 0, from: 1, top: Infinity, off: false, lower: false, higher: false, full: false, tried: false };
+// paceFps() under load: PACE_REST seconds before it tries again after fewer pixels did not help, twice as long each
+// time up to PACE_REST_MAX; HITCHES pictures later than HITCH_MS (and two and a half times the usual) in two seconds
+// count as stuttering
+const PACE_REST = 10, PACE_REST_MAX = 80, HITCH_MS = 45, HITCHES = 3;
+// rest: seconds it waits before it tries again after fewer pixels did not help (restFor, longer each time: the computer
+// may only have been busy with something else for a while); hitch: pictures in this window that came far too late
+// (typ: how long a picture usually takes here)
+const pace = { n: 0, time: 0, good: 0, before: 0, up: 0, from: 1, top: Infinity, rest: 0, restFor: PACE_REST, hitch: 0, typ: 0, lower: false, higher: false, full: false, tried: false };
 function keepSharp() { SETTINGS.sharp = Object.assign({}, SETTINGS.sharp, { [SETTINGS.quality]: Math.max(1, paceScale) }); saveSettings(); }
-function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0, up: 0 }); if (k >= 1) { Object.assign(pace, { top: Infinity, off: false, lower: false, higher: false, full: false, tried: false }); setThrift(0); } applyPixels(); }
+function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0, up: 0, hitch: 0 }); if (k >= 1) { Object.assign(pace, { top: Infinity, rest: 0, restFor: PACE_REST, lower: false, higher: false, full: false, tried: false }); setThrift(0); } applyPixels(); }
 function applyPixels() { if (Math.abs(renderer.getPixelRatio() - pixelRatio()) > 0.01) renderer.setPixelRatio(pixelRatio()); }
 function paceFps(real) {
-  if (!SETTINGS.smooth || pace.off || real > 1 || document.hidden || (mode !== "race" && mode !== "watch")) { pace.n = pace.time = 0; return; }
+  if (!SETTINGS.smooth || real > 1 || document.hidden || (mode !== "race" && mode !== "watch")) { pace.n = pace.time = pace.hitch = 0; return; }
+  if (pace.rest > 0) { pace.rest -= real; pace.n = pace.time = pace.hitch = 0; return; } // (then it tries again: the load may have gone, or come back)
+  // a picture far later than usual is a stutter, even when the average looks fine (another program wanted the computer)
+  if (pace.typ && real > Math.max(HITCH_MS / 1000, pace.typ * 2.5)) pace.hitch++;
+  pace.typ = pace.typ ? pace.typ + (Math.min(real, pace.typ * 1.5) - pace.typ) * 0.05 : real;
   pace.n++; pace.time += real;
   if (pace.time < 2) return;
-  const fps = pace.n / pace.time; pace.n = pace.time = 0;
+  const fps = pace.n / pace.time, hitch = pace.hitch; pace.n = pace.time = pace.hitch = 0;
   if (pace.up) { // did the last step up cost pictures? Then that is too much for this device
     const cost = fps < pace.up * 0.95; pace.up = 0;
     if (cost) { paceScale = pace.top = pace.from; pace.good = 0; applyPixels(); keepSharp(); return; }
@@ -309,8 +320,11 @@ function paceFps(real) {
   }
   if (pace.before) { // did the last step down help?
     const helped = fps > pace.before * 1.08; pace.before = 0;
-    if (!helped && fps < 54) { const capped = fps > 28 && fps < 31.5; paceScale = pace.from; pace.off = true; pace.lower = !capped && fps < 45; applyPixels(); return; }
+    if (!helped && fps < 54) { const capped = fps > 28 && fps < 31.5; paceScale = pace.from; pace.rest = pace.restFor; pace.restFor = Math.min(PACE_REST_MAX, pace.restFor * 2); pace.lower = !capped && fps < 45; applyPixels(); return; }
   }
+  // fast enough on average, but stuttering: less to draw makes each picture quicker, so a busy computer has room;
+  // and no sharper picture while it stutters
+  if (fps >= 54 && hitch >= HITCHES) { if (thrift < 2 && SETTINGS.quality !== "low") { setThrift(thrift + 1); pace.full = pace.full || pace.tried; } pace.good = 0; return; }
   if (fps < 54 && thrift < 2 && SETTINGS.quality !== "low") { setThrift(fps < 40 ? 2 : thrift + 1); pace.good = 0; pace.full = pace.full || pace.tried; return; }
   if (fps < 45 && paceScale > 0.5 || fps < 54 && paceScale > 0.7) { // (just short of 60: a little less sharp)
     pace.before = fps; pace.from = paceScale; pace.top = Math.min(pace.top, paceScale); pace.good = 0;
