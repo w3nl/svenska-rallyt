@@ -311,7 +311,10 @@ function stepFlight(dt) {
     // it takes a moment to get going, and to stop
     const k = Math.min(1, dt * 3);
     o.fvx = (o.fvx || 0) + (vx - (o.fvx || 0)) * k; o.fvz = (o.fvz || 0) + (vz - (o.fvz || 0)) * k;
-    if (Math.abs(o.fvx) + Math.abs(o.fvz) < 1e-3 && !vx && !vz) { o.fvx = o.fvz = 0; continue; }
+    if (Math.abs(o.fvx) + Math.abs(o.fvz) < 1e-3 && !vx && !vz) { o.fvx = o.fvz = 0; o.fh = null; continue; }
+    // it turns round before it runs that way, not in one go
+    if (o.fh == null) o.fh = a.g.rotation.y;
+    if (Math.hypot(o.fvx, o.fvz) > 0.3) { const d = Math.atan2(o.fvx, o.fvz) - o.fh; o.fh += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 7); }
     // the step itself must keep it off the road and dry too (a turn of the run can point it back)
     const sx = o.fvx * dt, sz = o.fvz * dt;
     if (!animalOk(o.x + sx, o.z + sz, a.minD, a.pen) && !(o.calm <= 0 && (o.fx || o.fz))) { o.fvx = o.fvz = 0; continue; }

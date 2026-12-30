@@ -146,7 +146,7 @@ function stepCaravan(dt) {
   }
 
   // where the axle is, and its height: over the ground as the car's own (it flies over a jump as well)
-  r.x = hx - q * L; r.z = hz - c * L; r.idx = nearest(r.x, r.z, r.idx, 40);
+  r.x = hx - q * L; r.z = hz - c * L; r.idx = roadUnder(r.x, r.z, r.y, r.idx);
   const gy = heightAt(r.x, r.z, r.idx), up = lim((gy - r.gy) / dt, 20), jumps = !!(T.jumps && T.jumps.length); r.gy = gy;
   r.vy -= (jumps ? JUMP_FALL : CAR_FALL) * dt; r.y += r.vy * dt;
   if (r.y <= gy) {
@@ -241,7 +241,7 @@ function stepWreck(r, dt) {
     const vn = r.vx * ct.nx + r.vz * ct.nz; o.x += ct.nx * ct.depth; o.z += ct.nz * ct.depth; r.x += ct.nx * ct.depth; r.z += ct.nz * ct.depth;
     if (vn < 0) { r.vx -= ct.nx * vn * 1.15; r.vz -= ct.nz * vn * 1.15; if (vn < -3) hitSound((MATERIAL[e.kind] || MATERIAL.tree).fx, Math.min(1, -vn / 15)); }
   }
-  r.idx = nearest(r.x, r.z, r.idx, 40); r.gy = heightAt(r.x, r.z, r.idx);
+  r.idx = roadUnder(r.x, r.z, r.y, r.idx); r.gy = heightAt(r.x, r.z, r.idx);
   r.vy -= CAR_FALL * dt; r.y = Math.max(r.gy, r.y + r.vy * dt); if (r.y === r.gy) r.vy = 0;
 }
 // for the opponents (roadUsers() in rivals.js): where it is on the road, hanging or lying. They always find a way round
