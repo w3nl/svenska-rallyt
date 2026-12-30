@@ -9,6 +9,16 @@ renderer.setPixelRatio(pixelRatio());
 renderer.shadowMap.enabled = true;
 shadowKind();
 document.body.prepend(renderer.domElement);
+// Three.js throws a shader program away as soon as no material uses it any more, and builds it again the next time one
+// does: every other car in the menu made 7 programs again, every other track some 25, each the same as a moment
+// before, and building one is what makes a picture stand still. So every program is kept once it is made (all levels
+// together need some 45): only what was never drawn before is built. `usedTimes` is how three.js counts its users.
+const KEEP_MAX = 240, keptProgs = new WeakSet();
+let keptN = 0;
+function keepPrograms() {
+  for (const p of renderer.info.programs || []) if (keptN < KEEP_MAX && !keptProgs.has(p)) { keptProgs.add(p); p.usedTimes++; keptN++; }
+}
+{ const draw = renderer.render.bind(renderer); renderer.render = (s, c) => { draw(s, c); keepPrograms(); }; }
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
@@ -66,12 +76,51 @@ function stepFlags(t, wx, wz, ms) {
   }
 }
 
+// Looking things up by place while a level is built: whatever has a place and a reach goes into cells of CELL metres
+// (the very large and the odd ones into a list that is always looked at). cellsOf(list, reach) gives (x, z, pad) =>
+// everything whose reach comes within pad of the point, in no particular order; things pushed onto the list later are
+// taken in at the next look. keepGrid(keep) is keep.every(…) of the places kept free, without going through all of them.
+const CELL = 32;
+function cellsOf(list, reach) {
+  const cells = new Map(), always = []; let done = 0;
+  const key = (i, j) => i * 65536 + j;
+  return (x, z, pad) => {
+    for (; done < list.length; done++) {
+      const k = list[done], r = reach(k);
+      if (!(r <= CELL * 2) || !isFinite(k.x) || !isFinite(k.z)) { always.push(k); continue; }
+      for (let i = Math.floor((k.x - r) / CELL); i <= Math.floor((k.x + r) / CELL); i++)
+        for (let j = Math.floor((k.z - r) / CELL); j <= Math.floor((k.z + r) / CELL); j++) { const c = cells.get(key(i, j)); if (c) c.push(k); else cells.set(key(i, j), [k]); }
+    }
+    const out = new Set(always); pad = Math.max(0, pad);
+    for (let i = Math.floor((x - pad) / CELL); i <= Math.floor((x + pad) / CELL); i++)
+      for (let j = Math.floor((z - pad) / CELL); j <= Math.floor((z + pad) / CELL); j++) for (const k of cells.get(key(i, j)) || []) out.add(k);
+    return out;
+  };
+}
+function keepGrid(keep) {
+  const near = cellsOf(keep, (k) => k.r);
+  return (x, z, pad) => { for (const k of near(x, z, pad)) if (!((k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2)) return false; return true; };
+}
 function disposeTree(o) {
   o.traverse((n) => {
     if (n.geometry) n.geometry.dispose();
     if (n.userData.nets) n.userData.nets.forEach((g) => g.dispose()); // (a car's, near and far: carmesh.js)
-    if (n.material) [].concat(n.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+    if (n.material) [].concat(n.material).forEach((m) => { if (m.map) TEX_LATER.add(m.map); m.dispose(); });
   });
+  if (TEX_LATER.size && typeof chore === "function") chore(texLater);
+}
+// Many pictures are shared: the spectators', the leaves', the plates', a sign's, kept by the code that made them. Given
+// back to the graphics card with a world or a car, each was sent to it again a moment later (some 25 at every track,
+// the spectators' eight large ones among them). So what disposeTree() gives up waits here until a whole world stands
+// again, and only what nothing uses then is given back (dropUnused(): the world in use, the spares, every car).
+const TEX_LATER = new Set();
+function texLater() { if (worldOk && !BUILD) dropUnused(); else if (TEX_LATER.size) chore(texLater); }
+function dropUnused() {
+  if (!TEX_LATER.size) return;
+  const used = new Set(), look = (o) => o && o.traverse((n) => { if (n.material) for (const m of [].concat(n.material)) if (m.map) used.add(m.map); });
+  look(scene); look(world); for (const sp of SPARES) look(sp.vars.world);
+  for (const x of TEX_LATER) if (!used.has(x)) x.dispose();
+  TEX_LATER.clear();
 }
 
 // ---------- the world ----------
@@ -183,7 +232,20 @@ function spareOk() {
   if (SETTINGS.quality === "low" || (navigator.deviceMemory && navigator.deviceMemory < 4)) return false;
   return !(typeof netOn === "function" && netOn());
 }
-const spareMax = () => ((navigator.deviceMemory || 8) >= 8 ? 2 : 1);
+const spareMax = () => (memTight() ? 0 : (navigator.deviceMemory || 8) >= 8 ? 2 : 1);
+// How much is kept for later (spare worlds, built cars) goes by the device's memory: navigator.deviceMemory where the
+// browser says it (rounded GB), and where it also says how full the page's own memory is (performance.memory), less
+// as that fills. memTight() is when nothing more should be kept: then freeMemory() lets go of what was.
+function memTight() {
+  const m = performance.memory;
+  return !!(m && m.jsHeapSizeLimit && m.usedJSHeapSize > MEM_FULL * m.jsHeapSizeLimit);
+}
+const MEM_FULL = 0.6;
+function freeMemory() {
+  spareDrop();
+  if (typeof dropCars === "function") dropCars();
+  if (typeof dropRivalsAhead === "function") dropRivalsAhead();
+}
 const spareOf = (key) => SPARES.find((sp) => sp.key === key && sp.q === SETTINGS.quality);
 // put a spare away for good (all of them without one)
 function spareDrop(sp) {
@@ -223,6 +285,7 @@ function spareTake(key) {
 // whole. keep: the other levels wanted as spares now, which it does not push out to make room
 function spareWork(key, ms, keep = []) {
   if (!key || !LEVELS[key] || !spareOk() || BUILD || !worldOk) return false; // (never beside a world still being built)
+  if (memTight()) { freeMemory(); return false; }
   if (key === T.key) return true;
   let sp = spareOf(key);
   if (!sp) { spareRoom(keep); sp = { key, q: SETTINGS.quality, vars: worldBlank(), it: null, seed: 1, done: 0, fresh: true }; SPARES.push(sp); }
@@ -559,7 +622,8 @@ function* worldSteps(key, side) {
   }
   if (T.pit) keep.push({ x: T.pit.x, z: T.pit.z, r: T.pit.r + 16 }, { x: T.pit.yard.x, z: T.pit.yard.z, r: T.pit.yard.r + 60 });
   let crop = null; // the fields (country, js/country.js), once what stands in the open land has its place
-  const clear = (x, z, pad) => keep.every((k) => (k.x - x) ** 2 + (k.z - z) ** 2 > (k.r + pad) ** 2) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
+  const keepOut = keepGrid(keep); // (every place kept free, looked up by cells: a town has thousands)
+  const clear = (x, z, pad) => keepOut(x, z, pad) && (!river || riverAt(x, z) > river.w + bankW + pad) &&
     (!T.sea || offshore(x, z) < -25 - pad) && (!lakeK || lakeK(x, z) < 0.02) && !railNear(x, z, 9 + pad) && !canalNear(x, z, CANAL_W + 9 + pad);
   const free = (x, z, pad) => clear(x, z, pad) && !(crop && crop.at(x, z));
   if (T.rail) railLay(trackDist); // the railway (js/rail.js)
@@ -1232,10 +1296,12 @@ function* worldSteps(key, side) {
   const trees = [];
   // the long buildings of a town reach past the circle that free() keeps clear: no tree in their corners
   const walls = obstacles.filter((o) => o.kind === "house" && o.hx);
-  const indoors = (x, z) => walls.find((h) => {
+  const inWall = (x, z, h) => {
     const dx = x - h.x, dz = z - h.z, c = Math.cos(h.rot || 0), n = Math.sin(h.rot || 0);
     return Math.abs(dx * c - dz * n) < h.hx + 0.5 && Math.abs(dx * n + dz * c) < h.hz + 0.5;
-  });
+  };
+  const wallCells = cellsOf(walls, (h) => Math.hypot(h.hx, h.hz) + 0.5);
+  const indoors = (x, z) => { const c = wallCells(x, z, 0); let first = null; for (const h of c) if ((!first || walls.indexOf(h) < walls.indexOf(first)) && inWall(x, z, h)) first = h; return first; };
   const treeAt = (x, z, big) => {
     // above the tree line (treeline, metres) the fell is bare; just below it only low mountain birches grow
     const ty = groundY(x, z), up = T.treeline ? (ty - T.treeline) / 12 + 0.5 * Math.sin(x * 0.07 + z * 0.05) : -9;
@@ -1759,6 +1825,7 @@ function* worldSteps(key, side) {
   if (FAIRWAY) { FAIRWAY.set = true; stepChannel(chanTime(), 1e9, 1e9); } // from here on only what the ship has cut is water
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
+  dropUnused(); // the pictures the last world shared with this one stay on the graphics card
 }
 
 // What stands along the edge of the world (edgeAt() = 0, see buildWorld()): the line is found on a grid, walked in steps
@@ -3015,13 +3082,15 @@ function lampPicture(kind) {
   const T1 = (lampTex[kind] = new THREE.CanvasTexture(c)); T1.anisotropy = 4; return T1;
 }
 // What stands on a number plate: a name (its letters and digits, at most PLATE_MAX), or else the number every car of
-// this kind has from itself, always the same: three letters and three digits, as in Sweden
+// this kind has from itself, always the same: three letters and three digits, as in Sweden, where the last one
+// can be a letter since 2019 (ABC 12D): so it is for a car from then on
 const PLATE_MAX = 10, PLATE_OWN = 7; // PLATE_OWN: for the text of your own, as long as on a real one
 const plateText = (v, max = PLATE_MAX) => Array.from(String(v == null ? "" : v).toUpperCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/\s+/g, " ").trim()).slice(0, max).join("").trim();
 function regNo(name) {
   const r = ownRnd(Array.from(name).reduce((h, c) => (h * 31 + c.codePointAt(0)) % 99991, 7)), A = "ABCDEFGHJKLMNPRSTUWXYZ"; let s = "";
   for (let i = 0; i < 3; i++) s += A[Math.floor(r() * A.length)];
   s += " "; for (let i = 0; i < 3; i++) s += Math.floor(r() * 10);
+  if ((CARS.find((c) => c.name === name) || {}).year >= 2019) s = s.slice(0, -1) + A[Math.floor(r() * A.length)];
   return s;
 }
 const plateTexs = new Map(); // drawn once per text

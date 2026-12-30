@@ -15,6 +15,15 @@ for (const f of scripts) {
   if (!lines[0].startsWith("// @license magnet:") || lines[lines.length - 1] !== "// @license-end") fail(`${f}: missing the LibreJS licence lines`);
 }
 
+// the game's scripts share one scope: a second top-level function of the same name silently takes the first one's place
+{
+  const seen = new Map();
+  for (const f of scripts.filter((f) => f.startsWith("js/"))) for (const m of read(f).matchAll(/^(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) {
+    if (seen.has(m[1]) && seen.get(m[1]) !== f + m.index) fail(`${f}: ${m[1]} is also a top-level name in ${seen.get(m[1]).replace(/\d+$/, "")}`);
+    else seen.set(m[1], f + m.index);
+  }
+}
+
 const version = (read("js/settings.js").match(/const GAME_VERSION = (\d+);/) || [])[1];
 const cache = (read("sw.js").match(/const CACHE = "rallyt-v(\d+)";/) || [])[1];
 if (!version || version !== cache) fail(`sw.js CACHE (rallyt-v${cache}) and GAME_VERSION (${version}) must match`);

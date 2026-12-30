@@ -19,9 +19,16 @@ const CUPS = {
 };
 // the two neighbours by town (names of DRIVERS in rivals.js, both stubborn) and their cars, one a stage, ever newer
 const DUEL = {
-  goteborg: { name: "Gustav", cars: ["Igelkott", "Uggla", "Räv", "Fasan", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Ejder", "Vessla"] },
-  trollhattan: { name: "Arvid", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Fiskgjuse", "Svala", "Björn", "Järv", "Säl", "Duvhök"] }
+  goteborg: { name: "Rune", cars: ["Igelkott", "Uggla", "Räv", "Fasan", "Vildsvin", "Örn", "Svan", "Gulsparv", "Bäver", "Grönfink", "Ejder", "Vessla"] },
+  trollhattan: { name: "Ove", cars: ["Groda", "Lodjur", "Mård", "Hjort", "Tjäder", "Varg", "Fiskgjuse", "Svala", "Björn", "Järv", "Säl", "Duvhök"] }
 };
+// Each of those cars has a plate of its own, always the same: OVE 001 for Ove's first one, RUNE012 for Rune's last. At most
+// seven characters with the space, as on a personal plate in Sweden. "" for a car that is not that town's in the rally.
+function duelPlate(town, car) {
+  const d = town && DUEL[town], k = d ? d.cars.indexOf(car) : -1; if (k < 0) return "";
+  return d.name.toUpperCase() + (d.name.length < 4 ? " " : "") + String(k + 1).padStart(3, "0");
+}
+const OLD_NAMES = { Gustav: "Rune", Arvid: "Ove" }; // what the neighbours were called before: a rally that began then goes on (cupRun()). Another opponent may be called Arvid.
 const DUEL_EDGE = 1.03; // how well the other neighbour drives: a little better than most (pickRivals())
 const CUP_FOES = 5, CUP_PTS = [10, 8, 6, 5, 4, 3];
 const CUP_PRIZE = [1500, 900, 500]; // garage points for the first three at the end, times how hard it was
@@ -62,9 +69,10 @@ function cupRun(r) {
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), frac = (v) => (v > 0 && isFinite(v) ? +v : 0);
   if (!r || typeof r !== "object" || !own(CUPS, r.key) || !own(DIFFICULTY, r.diff) || !CARS.some((c) => c.name === r.car)) return null;
   const fine = (f) => f && RIVAL_NAMES.includes(f.name) && CARS.some((c) => c.name === f.car) && f.edge > 0.5 && f.edge < 1.5;
-  if (!Array.isArray(r.foes) || r.foes.length !== CUP_FOES || !r.foes.every(fine)) return null;
+  const foes = Array.isArray(r.foes) ? r.foes.map((f, i) => (f && own(OLD_NAMES, f.name) && (!RIVAL_NAMES.includes(f.name) || (r.key === "duel" && i === 0)) ? { ...f, name: OLD_NAMES[f.name] } : f)) : [];
+  if (foes.length !== CUP_FOES || !foes.every(fine)) return null;
   const all = cupIds().sort().join(), whole = (d) => Array.isArray(d) && d.slice().sort().join() === all;
-  if (r.key === "duel" ? !own(DUEL, r.town) || r.foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
+  if (r.key === "duel" ? !own(DUEL, r.town) || foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
   const roads = [CUPS[r.key].stages, ...CUPS[r.key].old].map((road) => cupRoad(r.key, r.town, road)), stages = r.stages === undefined ? roads[1] : r.stages;
   const same = (road) => stages.slice().sort().join() === road.slice().sort().join();
   if (!Array.isArray(stages) || !roads.some(same)) return null;
@@ -72,7 +80,7 @@ function cupRun(r) {
   const d = r.dmg || {}, tyre = Array.isArray(d.tyre) ? d.tyre : [];
   const dent = (x) => x && [x.lx, x.lz, x.nx, x.nz, x.d].every(Number.isFinite);
   return {
-    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes: r.foes, done: r.done, paid: !!r.paid, film: !!r.film, stages: stages.slice(), ...(r.town ? { town: r.town } : {}),
+    id: String(r.id), key: r.key, car: r.car, diff: r.diff, foes, done: r.done, paid: !!r.paid, film: !!r.film, stages: stages.slice(), ...(r.town ? { town: r.town } : {}),
     dmg: { f: frac(d.f), r: frac(d.r), l: frac(d.l), rt: frac(d.rt), glass: frac(d.glass), tyre: [0, 1, 2, 3].map((i) => frac(tyre[i])) },
     dents: (Array.isArray(r.dents) ? r.dents : []).filter(dent).slice(-CUP_DENTS)
   };
@@ -99,7 +107,7 @@ function cupFoes(run) {
   const mine = CARS.find((c) => c.name === cupCar(run)), his = DUEL[duelOther(run.town)].cars[duelK(run)];
   const like = (c) => Math.abs(c.kmh - mine.kmh) / 25 + Math.abs(c.t100 - mine.t100) / 2 + Math.abs(c.year - mine.year) / 8;
   const near = CARS.filter((c) => c !== mine && c.name !== his && !c.own).sort((a, b) => like(a) - like(b));
-  return run.foes.map((f, i) => ({ ...f, car: i ? near[i - 1].name : his }));
+  return run.foes.map((f, i) => ({ ...f, car: i ? near[i - 1].name : his, ...(i ? {} : { plate: duelPlate(duelOther(run.town), his) }) }));
 }
 // is the first ahead of the second in this order of ids: you against the neighbour
 const duelAhead = (order) => order.indexOf("me") < order.indexOf("rival0");
@@ -140,13 +148,13 @@ function cupDrive() {
 }
 // Between the neighbours the car is the story's, not your choice: your own comes back with closeCup(), and stays the one
 // that is stored
-let cupMine = null;
+let cupMine = null, duelTown = ""; // duelTown: whose neighbour you are now, for the number plate (myTunedCar() in garage.js)
 function duelCar(run) {
   const car = CARS.findIndex((c) => c.name === cupCar(run)); if (cupMine === null) cupMine = carI;
-  if (car !== carI) setCar(car);
+  duelTown = run.town; if (car !== carI) setCar(car); else if (C.plate !== duelPlate(duelTown, C.name)) buildMyCar();
   store.set("car", CARS[cupMine].name);
 }
-function duelBack() { if (cupMine === null) return; const i = cupMine; cupMine = null; if (i !== carI) setCar(i); else store.set("car", CARS[i].name); }
+function duelBack() { if (cupMine === null) return; const i = cupMine; cupMine = null; duelTown = ""; if (i !== carI) setCar(i); else { store.set("car", CARS[i].name); buildMyCar(); } }
 // in beginRace(), once the car is whole again: this race is a stage of the championship, with the damage you brought along
 function cupDress(run) {
   st.dmg = cupCopy(run.dmg); st.hpSeen = carHealth();

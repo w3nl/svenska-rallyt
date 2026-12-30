@@ -1,12 +1,12 @@
 # The neighbours' rally
 
-The championship between the two neighbours: Gustav from Göteborg against Arvid from Trollhättan. You pick a town and
+The championship between the two neighbours: Rune from Göteborg against Ove from Trollhättan. You pick a town and
 drive as its neighbour; the other one and four more opponents race against you. On every stage both have a newer car
 of their own town. The second stage is in the town you drive for.
 
 This page is made from the game's own data by `npm run levels` (`tools/levels.js`): do not edit it by hand.
 
-| Stage | Level | Gustav (Göteborg) | Year | Top speed | 0-100 | Arvid (Trollhättan) | Year | Top speed | 0-100 |
+| Stage | Level | Rune (Göteborg) | Year | Top speed | 0-100 | Ove (Trollhättan) | Year | Top speed | 0-100 |
 | ---: | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
 | 1 | [Småland](maps/smaland.webp) | *Igelkott* | 1947 | 130 km/h | 18.0 s | *Groda* | 1950 | 105 km/h | 32.0 s |
 | 2 | [Göteborg](maps/goteborg.webp) or [Trollhättan](maps/trollhattan.webp) | *Uggla* | 1962 | 135 km/h | 17.0 s | *Lodjur* | 1967 | 145 km/h | 14.5 s |
@@ -23,7 +23,7 @@ This page is made from the game's own data by `npm run levels` (`tools/levels.js
 
 ## Stage by stage
 
-On the left the car of Gustav, on the right that of Arvid. The pictures are made in the game itself by
+On the left the car of Rune, on the right that of Ove. The pictures are made in the game itself by
 `npm run scenes -- rally`: make them again after a change to these cars or levels. The game shows each of them on the
 journey card before the stage (`js/trip.js`): a map of Sweden with the way there, both cars, and the stage's story.
 Under each picture is what the narrator says on that card, and the story; after changing what the narrator says, run
@@ -31,7 +31,7 @@ Under each picture is what the narrator says on that card, and the story; after 
 
 ### 1. Småland
 
-Forests, blue lakes and red cottages. Gustav: *Igelkott* (1947); Arvid: *Groda* (1950).
+Forests, blue lakes and red cottages. Rune: *Igelkott* (1947); Ove: *Groda* (1950).
 
 ![Igelkott and Groda in Småland](../icons/rally/smaland.webp)
 
@@ -43,13 +43,13 @@ Forests, blue lakes and red cottages. Gustav: *Igelkott* (1947); Arvid: *Groda* 
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: Years of arguing over the fence. Arvid swears by Trollhättan, you by Göteborg. Today you settle it: your Igelkott against the Groda next door.
-- Nederlands: Al jaren ruzie over het hek. Arvid zweert bij Trollhättan, jij bij Göteborg. Vandaag maken jullie het uit: jouw Igelkott tegen de Groda van hiernaast.
-- Svenska: Åratal av gräl över staketet. Arvid svär vid Trollhättan, du vid Göteborg. I dag ska det avgöras: din Igelkott mot grannens Groda.
+- English: Years of arguing over the fence. Ove swears by Trollhättan, you by Göteborg. Today you settle it: your Igelkott against the Groda next door.
+- Nederlands: Al jaren ruzie over het hek. Ove zweert bij Trollhättan, jij bij Göteborg. Vandaag maken jullie het uit: jouw Igelkott tegen de Groda van hiernaast.
+- Svenska: Åratal av gräl över staketet. Ove svär vid Trollhättan, du vid Göteborg. I dag ska det avgöras: din Igelkott mot grannens Groda.
 
 ### 2. Göteborg
 
-A harbour town by the sea, a great suspension bridge and the skerries. Gustav: *Uggla* (1962); Arvid: *Lodjur* (1967).
+A harbour town by the sea, a great suspension bridge and the skerries. Rune: *Uggla* (1962); Ove: *Lodjur* (1967).
 
 ![Uggla and Lodjur in Göteborg](../icons/rally/goteborg.webp)
 
@@ -61,13 +61,13 @@ A harbour town by the sea, a great suspension bridge and the skerries. Gustav: *
 
 **The story** (for Göteborg)
 
-- English: Arvid has a new car: a Lodjur. You cannot let that pass. In Göteborg a Uggla is waiting for you.
-- Nederlands: Arvid heeft een nieuwe auto: een Lodjur. Dat kun je niet op je laten zitten. In Göteborg staat een Uggla voor je klaar.
-- Svenska: Arvid har köpt ny bil: en Lodjur. Det kan du inte låta passera. I Göteborg står en Uggla och väntar på dig.
+- English: Ove has a new car: a Lodjur. You cannot let that pass. In Göteborg a Uggla is waiting for you.
+- Nederlands: Ove heeft een nieuwe auto: een Lodjur. Dat kun je niet op je laten zitten. In Göteborg staat een Uggla voor je klaar.
+- Svenska: Ove har köpt ny bil: en Lodjur. Det kan du inte låta passera. I Göteborg står en Uggla och väntar på dig.
 
 ### 2. Trollhättan
 
-Göta älv, locks and falls in the mist. Gustav: *Uggla* (1962); Arvid: *Lodjur* (1967).
+Göta älv, locks and falls in the mist. Rune: *Uggla* (1962); Ove: *Lodjur* (1967).
 
 ![Uggla and Lodjur in Trollhättan](../icons/rally/trollhattan.webp)
 
@@ -79,13 +79,13 @@ Göta älv, locks and falls in the mist. Gustav: *Uggla* (1962); Arvid: *Lodjur*
 
 **The story** (for Trollhättan)
 
-- English: Gustav has a new car: a Uggla. You cannot let that pass. In Trollhättan a Lodjur is waiting for you.
-- Nederlands: Gustav heeft een nieuwe auto: een Uggla. Dat kun je niet op je laten zitten. In Trollhättan staat een Lodjur voor je klaar.
-- Svenska: Gustav har köpt ny bil: en Uggla. Det kan du inte låta passera. I Trollhättan står en Lodjur och väntar på dig.
+- English: Rune has a new car: a Uggla. You cannot let that pass. In Trollhättan a Lodjur is waiting for you.
+- Nederlands: Rune heeft een nieuwe auto: een Uggla. Dat kun je niet op je laten zitten. In Trollhättan staat een Lodjur voor je klaar.
+- Svenska: Rune har köpt ny bil: en Uggla. Det kan du inte låta passera. I Trollhättan står en Lodjur och väntar på dig.
 
 ### 3. Göta kanal
 
-Up beside the locks, over lifting bridges and under the canal. Gustav: *Räv* (1965); Arvid: *Mård* (1970).
+Up beside the locks, over lifting bridges and under the canal. Rune: *Räv* (1965); Ove: *Mård* (1970).
 
 ![Räv and Mård in Göta kanal](../icons/rally/gotakanal.webp)
 
@@ -105,13 +105,13 @@ Driving for Trollhättan:
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: Along the canal the bridges stay down today, boats or no boats. One excuse less for Arvid, who now has a Mård. You drive a Räv.
-- Nederlands: Langs het kanaal blijven de bruggen vandaag dicht voor de boten. Weer een smoes minder voor Arvid, die nu een Mård heeft. Jij rijdt een Räv.
-- Svenska: Längs kanalen håller broarna stängt för båtarna i dag. En ursäkt mindre för Arvid, som nu har en Mård. Du kör en Räv.
+- English: Along the canal the bridges stay down today, boats or no boats. One excuse less for Ove, who now has a Mård. You drive a Räv.
+- Nederlands: Langs het kanaal blijven de bruggen vandaag dicht voor de boten. Weer een smoes minder voor Ove, die nu een Mård heeft. Jij rijdt een Räv.
+- Svenska: Längs kanalen håller broarna stängt för båtarna i dag. En ursäkt mindre för Ove, som nu har en Mård. Du kör en Räv.
 
 ### 4. Gränna
 
-Hot-air balloons over lake Vättern and a town of candy canes. Gustav: *Fasan* (1973); Arvid: *Hjort* (1978).
+Hot-air balloons over lake Vättern and a town of candy canes. Rune: *Fasan* (1973); Ove: *Hjort* (1978).
 
 ![Fasan and Hjort in Gränna](../icons/rally/granna.webp)
 
@@ -123,13 +123,13 @@ Hot-air balloons over lake Vättern and a town of candy canes. Gustav: *Fasan* (
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: A lake full of hot-air balloons and a town full of candy canes. Arvid only looks at your Fasan, and says that a Hjort drinks less.
-- Nederlands: Een meer vol luchtballonnen en een stadje vol zuurstokken. Arvid kijkt alleen naar jouw Fasan, en zegt dat een Hjort minder drinkt.
-- Svenska: En sjö full av luftballonger och en stad full av polkagrisar. Arvid tittar bara på din Fasan, och säger att en Hjort drar mindre.
+- English: A lake full of hot-air balloons and a town full of candy canes. Ove only looks at your Fasan, and says that a Hjort drinks less.
+- Nederlands: Een meer vol luchtballonnen en een stadje vol zuurstokken. Ove kijkt alleen naar jouw Fasan, en zegt dat een Hjort minder drinkt.
+- Svenska: En sjö full av luftballonger och en stad full av polkagrisar. Ove tittar bara på din Fasan, och säger att en Hjort drar mindre.
 
 ### 5. Österlen
 
-Yellow rape fields, half-timbered farms and the Baltic. Gustav: *Vildsvin* (1985); Arvid: *Tjäder* (1987).
+Yellow rape fields, half-timbered farms and the Baltic. Rune: *Vildsvin* (1985); Ove: *Tjäder* (1987).
 
 ![Vildsvin and Tjäder in Österlen](../icons/rally/osterlen.webp)
 
@@ -141,13 +141,13 @@ Yellow rape fields, half-timbered farms and the Baltic. Gustav: *Vildsvin* (1985
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: Coffee among the rapeseed, each at a table of your own. Arvid says not a word, but parks the new Tjäder right in front of you.
-- Nederlands: Koffie tussen het koolzaad, elk aan een eigen tafel. Arvid zegt geen woord, maar zet de nieuwe Tjäder wel recht voor je neus.
-- Svenska: Fika bland rapsen, vid var sitt bord. Arvid säger inte ett ord, men ställer nya Tjäder mitt framför näsan på dig.
+- English: Coffee among the rapeseed, each at a table of your own. Ove says not a word, but parks the new Tjäder right in front of you.
+- Nederlands: Koffie tussen het koolzaad, elk aan een eigen tafel. Ove zegt geen woord, maar zet de nieuwe Tjäder wel recht voor je neus.
+- Svenska: Fika bland rapsen, vid var sitt bord. Ove säger inte ett ord, men ställer nya Tjäder mitt framför näsan på dig.
 
 ### 6. Fårö
 
-Trust your co-driver in the mist, among the sea stacks. Gustav: *Örn* (1988); Arvid: *Varg* (1990).
+Trust your co-driver in the mist, among the sea stacks. Rune: *Örn* (1988); Ove: *Varg* (1990).
 
 ![Örn and Varg in Fårö](../icons/rally/faro.webp)
 
@@ -159,13 +159,13 @@ Trust your co-driver in the mist, among the sea stacks. Gustav: *Örn* (1988); A
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: Mist on Fårö. Arvid claims to know the road by heart. All you see are the lamps of a Varg, and you hope they are behind you.
-- Nederlands: Mist op Fårö. Arvid beweert de weg uit het hoofd te kennen. Jij ziet alleen de lampen van een Varg, en hoopt dat die achter je rijdt.
-- Svenska: Dimma på Fårö. Arvid påstår sig kunna vägen utantill. Du ser bara lyktorna på en Varg, och hoppas att de är bakom dig.
+- English: Mist on Fårö. Ove claims to know the road by heart. All you see are the lamps of a Varg, and you hope they are behind you.
+- Nederlands: Mist op Fårö. Ove beweert de weg uit het hoofd te kennen. Jij ziet alleen de lampen van een Varg, en hoopt dat die achter je rijdt.
+- Svenska: Dimma på Fårö. Ove påstår sig kunna vägen utantill. Du ser bara lyktorna på en Varg, och hoppas att de är bakom dig.
 
 ### 7. Stockholm
 
-Christmas Eve in the capital: lights, quays and fresh snow. Gustav: *Svan* (1992); Arvid: *Fiskgjuse* (1996).
+Christmas Eve in the capital: lights, quays and fresh snow. Rune: *Svan* (1992); Ove: *Fiskgjuse* (1996).
 
 ![Svan and Fiskgjuse in Stockholm](../icons/rally/stockholm.webp)
 
@@ -177,13 +177,13 @@ Christmas Eve in the capital: lights, quays and fresh snow. Gustav: *Svan* (1992
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: Christmas Eve in Stockholm. Arvid has a present for you: a brochure of the Fiskgjuse. You had one ready too, of your Svan.
-- Nederlands: Kerstavond in Stockholm. Arvid heeft een pakje voor je: een folder van de Fiskgjuse. Jij had er ook een klaarliggen, van je Svan.
-- Svenska: Julafton i Stockholm. Arvid har en julklapp till dig: en broschyr om Fiskgjuse. Du hade också en redo, om din Svan.
+- English: Christmas Eve in Stockholm. Ove has a present for you: a brochure of the Fiskgjuse. You had one ready too, of your Svan.
+- Nederlands: Kerstavond in Stockholm. Ove heeft een pakje voor je: een folder van de Fiskgjuse. Jij had er ook een klaarliggen, van je Svan.
+- Svenska: Julafton i Stockholm. Ove har en julklapp till dig: en broschyr om Fiskgjuse. Du hade också en redo, om din Svan.
 
 ### 8. Falun
 
-Down a spiral of lamps into the copper mine. Gustav: *Gulsparv* (1996); Arvid: *Svala* (1998).
+Down a spiral of lamps into the copper mine. Rune: *Gulsparv* (1996); Ove: *Svala* (1998).
 
 ![Gulsparv and Svala in Falun](../icons/rally/falun.webp)
 
@@ -201,7 +201,7 @@ Down a spiral of lamps into the copper mine. Gustav: *Gulsparv* (1996); Arvid: *
 
 ### 9. Höga Kusten
 
-A steep coast, tunnels and a hard sea wind. Gustav: *Bäver* (1998); Arvid: *Björn* (1999).
+A steep coast, tunnels and a hard sea wind. Rune: *Bäver* (1998); Ove: *Björn* (1999).
 
 ![Bäver and Björn in Höga Kusten](../icons/rally/hogakusten.webp)
 
@@ -213,13 +213,13 @@ A steep coast, tunnels and a hard sea wind. Gustav: *Bäver* (1998); Arvid: *Bj�
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: Past halfway, and neither of you gives an inch. You now have a Bäver, Arvid a Björn.
-- Nederlands: Over de helft, en geen van beiden geeft een meter toe. Jij hebt nu een Bäver, Arvid een Björn.
-- Svenska: Över halvvägs, och ingen av er ger sig en tum. Du har nu en Bäver, Arvid en Björn.
+- English: Past halfway, and neither of you gives an inch. You now have a Bäver, Ove a Björn.
+- Nederlands: Over de helft, en geen van beiden geeft een meter toe. Jij hebt nu een Bäver, Ove een Björn.
+- Svenska: Över halvvägs, och ingen av er ger sig en tum. Du har nu en Bäver, Ove en Björn.
 
 ### 10. Arjeplog
 
-An ice road over the lake, jumps and a frozen waterfall. Gustav: *Grönfink* (2010); Arvid: *Järv* (2008).
+An ice road over the lake, jumps and a frozen waterfall. Rune: *Grönfink* (2010); Ove: *Järv* (2008).
 
 ![Grönfink and Järv in Arjeplog](../icons/rally/arjeplog.webp)
 
@@ -231,13 +231,13 @@ An ice road over the lake, jumps and a frozen waterfall. Gustav: *Grönfink* (20
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: On the ice one of you broke down and the other had to tow. Who towed whom? Arvid and you still do not agree.
-- Nederlands: Op het ijs viel er een stil en moest de ander slepen. Wie wie sleepte? Daar zijn Arvid en jij het nog steeds niet over eens.
-- Svenska: På isen stannade en av er och den andre fick bogsera. Vem som bogserade vem? Det är Arvid och du fortfarande inte överens om.
+- English: On the ice one of you broke down and the other had to tow. Who towed whom? Ove and you still do not agree.
+- Nederlands: Op het ijs viel er een stil en moest de ander slepen. Wie wie sleepte? Daar zijn Ove en jij het nog steeds niet over eens.
+- Svenska: På isen stannade en av er och den andre fick bogsera. Vem som bogserade vem? Det är Ove och du fortfarande inte överens om.
 
 ### 11. Haparanda
 
-Over the frozen sea beside an icebreaker. Gustav: *Ejder* (2011); Arvid: *Säl* (2010).
+Over the frozen sea beside an icebreaker. Rune: *Ejder* (2011); Ove: *Säl* (2010).
 
 ![Ejder and Säl in Haparanda](../icons/rally/haparanda.webp)
 
@@ -249,13 +249,13 @@ Over the frozen sea beside an icebreaker. Gustav: *Ejder* (2011); Arvid: *Säl* 
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: The sea is frozen, and so is the silence between you. Then Arvid mutters: ‘Nice Ejder.’ You are sure you heard it right.
-- Nederlands: De zee is bevroren, en de stilte tussen jullie ook. Dan bromt Arvid: ‘Mooie Ejder.’ Je weet zeker dat je het goed hoorde.
-- Svenska: Havet är fruset, och tystnaden mellan er också. Då muttrar Arvid: ”Fin Ejder.” Du är säker på att du hörde rätt.
+- English: The sea is frozen, and so is the silence between you. Then Ove mutters: ‘Nice Ejder.’ You are sure you heard it right.
+- Nederlands: De zee is bevroren, en de stilte tussen jullie ook. Dan bromt Ove: ‘Mooie Ejder.’ Je weet zeker dat je het goed hoorde.
+- Svenska: Havet är fruset, och tystnaden mellan er också. Då muttrar Ove: ”Fin Ejder.” Du är säker på att du hörde rätt.
 
 ### 12. Riksgränsen
 
-The midnight sun between towering walls of snow. Gustav: *Vessla* (2012); Arvid: *Duvhök* (2011).
+The midnight sun between towering walls of snow. Rune: *Vessla* (2012); Ove: *Duvhök* (2011).
 
 ![Vessla and Duvhök in Riksgränsen](../icons/rally/riksgransen.webp)
 
@@ -267,6 +267,6 @@ The midnight sun between towering walls of snow. Gustav: *Vessla* (2012); Arvid:
 
 **The story** (driving for Göteborg; for Trollhättan the names and cars change places)
 
-- English: The end of the road, under the midnight sun. One last time: your Vessla against the Duvhök of Arvid. Here it shows who was right all these years.
-- Nederlands: Het einde van de weg, onder de middernachtzon. Nog één keer: jouw Vessla tegen de Duvhök van Arvid. Hier blijkt wie er al die jaren gelijk had.
-- Svenska: Vägens slut, under midnattssolen. En sista gång: din Vessla mot Duvhök som Arvid kör. Här visar det sig vem som har haft rätt i alla år.
+- English: The end of the road, under the midnight sun. One last time: your Vessla against the Duvhök of Ove. Here it shows who was right all these years.
+- Nederlands: Het einde van de weg, onder de middernachtzon. Nog één keer: jouw Vessla tegen de Duvhök van Ove. Hier blijkt wie er al die jaren gelijk had.
+- Svenska: Vägens slut, under midnattssolen. En sista gång: din Vessla mot Duvhök som Ove kör. Här visar det sig vem som har haft rätt i alla år.

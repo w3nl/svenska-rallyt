@@ -88,7 +88,7 @@ test("they drive round a car that stands still on the road, and round a moose", 
 test("they never run into a parked car and never stay behind it, however they come up to it", async ({ page }) => {
   await seed(page, { settings: on("normal", 3) });
   const r = await page.evaluate(() => {
-    requestAnimationFrame = () => 0; const rnd = Math.random, out = [];
+    requestAnimationFrame = () => 0; const rnd = Math.random, out = []; dropRivalsAhead(); // (picked in the menu with other random numbers)
     CARS.length = CARS.findIndex((c) => c.name === "Hermelin") + 1; // the cars of then: every car more shifts the random numbers, and these seeds would be other races
     for (const seed of [4, 11, 74, 101, 202, 208]) { // these went wrong once: crossing over right behind it, and standing too close to steer out
       let a = seed * 7919 + 1; Math.random = () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296; for (let i = 0; i < 5; i++) Math.random();
@@ -268,10 +268,12 @@ test("every driver has a character of their own, always the same, and a race get
     RIVALS.length = 1; const doors = [guard("stubborn"), guard("tidy")];
     // the quick one is off first
     const off = (kind) => { q.char = CHARACTERS[kind]; q.off = RIVAL_OFF; q.v = 0; q.s = road.len[60]; for (let k = 0; k < 120; k++) driveRival(q, [], road, road.lap, 1 / 60); return q.v; };
-    return { kinds, same, all, doors, quick: off("quick") / off("tidy"), line: ["nl", "en", "sv"].map((l) => { setLang(l); return driverLine("Astrid"); }) };
+    // everyone once, and the name whole on the number plate
+    const names = [RIVAL_NAMES.length === new Set(RIVAL_NAMES).size, Object.keys(DRIVERS).length === RIVAL_NAMES.length, RIVAL_NAMES.every((n) => plateText(n) === n.toUpperCase())];
+    return { names, kinds, same, all, doors, quick: off("quick") / off("tidy"), line: ["nl", "en", "sv"].map((l) => { setLang(l); return driverLine("Astrid"); }) };
   });
   for (const n of r.kinds) expect(n).toBe(4);
-  expect(r.same).toBe(true); expect(r.all).toBe(true);
+  expect(r.names).toEqual([true, true, true]); expect(r.same).toBe(true); expect(r.all).toBe(true);
   expect(r.doors[0]).toBeGreaterThan(1); expect(Math.abs(r.doors[1])).toBeLessThan(0.3);
   expect(r.quick).toBeGreaterThan(1.1);
   expect(r.line).toEqual(["🔥 waaghals", "🔥 daredevil", "🔥 våghals"]);

@@ -122,17 +122,20 @@ gameTest("a turbo as it left the factory is quiet, a performance or tuned one lo
 });
 
 gameTest("picking a car in the menu revs its engine once, then it idles again", async ({ page }) => {
-  const r = await page.evaluate(async () => {
+  // on a clock of its own, picture by picture: a slow computer draws too few pictures to follow the revs in real time
+  const r = await page.evaluate(() => {
     unlockAudio();
+    const draw = renderer.render; let at = performance.now(); performance.now = () => at; renderer.render = () => {};
+    const play = (sec) => { for (let k = 0; k < sec * 60; k++) { at += 1000 / 60; render(1, 1 / 60); } };
     const heard = []; const real = engineVoice;
     window.engineVoice = (e, rpm, load, level, gear) => { heard.push([rpm, load, level, gear]); return real(e, rpm, load, level, gear); };
     const before = revBlip(engineOf(C));
     $("next").click();
-    await new Promise((ok) => setTimeout(ok, 900));
+    play(0.9);
     const mid = heard.slice(-20);
-    await new Promise((ok) => setTimeout(ok, (REV_LEN + 0.3) * 1000));
+    play(REV_LEN + 0.3);
     const after = heard[heard.length - 1];
-    window.engineVoice = real;
+    window.engineVoice = real; renderer.render = draw; delete performance.now;
     const e = engineOf(C);
     return { before, top: Math.max(...mid.map((h) => h[0])), level: mid[mid.length - 1][2], gears: mid.map((h) => h[3]), after, idle: e.idle, red: e.red };
   });

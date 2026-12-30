@@ -88,6 +88,60 @@ test("a race that starts by itself (a room) never waits for the picture", async 
   expect(await page.evaluate(() => { stepLevel(1); startRace(true); return [mode, T.key, $("loading").classList.contains("away")]; })).toEqual(["race", "goteborg", true]);
 });
 
+test("a car or track seen before builds no shader again and sends no shared picture again; the next car is built ahead, as far as memory allows", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const gl = renderer.getContext(), link = gl.linkProgram, up = gl.texImage2D; window.links = 0; window.ups = 0;
+    gl.linkProgram = function () { window.links++; return link.apply(this, arguments); };
+    gl.texImage2D = function (...a) { if (a.some((x) => x && x.width >= 512)) window.ups++; return up.apply(this, a); }; // the large ones
+    const draw = () => { while (warmLeft()) warmUp(50); render(1, 1 / 60); };
+    const tour = () => { setCar(nextCar(1)); draw(); setCar(nextCar(-1)); draw(); for (const d of [1, -1]) { stepLevel(d); ensureWorld(); draw(); } };
+    tour(); const first = [window.links, window.ups]; window.links = window.ups = 0;
+    tour(); tour();
+    // the car you had is the car you get back, and the next one is ready before you pick it
+    const mine = me; setCar(nextCar(1)); setCar(nextCar(-1)); const same = me === mine;
+    while (CHORES.includes(carsAhead)) { CHORES.splice(CHORES.indexOf(carsAhead), 1); carsAhead(); }
+    const ahead = carsKept.has(carKey(tunedFor(nextCar(1)), extraljus())) && carsKept.has(carKey(tunedFor(nextCar(-1)), extraljus()));
+    // and when the page's memory fills up, what is kept goes and nothing more is built ahead
+    const had = carsKept.size;
+    Object.defineProperty(performance, "memory", { configurable: true, get: () => ({ jsHeapSizeLimit: 100, usedJSHeapSize: 90 }) });
+    keepCar(Object.assign(raceCar(CARS[0]), { kept: "x" })); carsAhead(); const full = carsKept.size;
+    freeMemory(); const freed = carsKept.size + SPARES.length;
+    delete performance.memory;
+    return { first, links: window.links, ups: window.ups, kept: renderer.info.programs.every((p) => p.usedTimes > 0), same, ahead, had, full, freed, car: CARS[carI].name, level };
+  });
+  expect(r.first[0]).toBeGreaterThan(0);
+  expect(r).toMatchObject({ links: 0, kept: true, same: true, ahead: true, full: 0, freed: 0, car: "Lodjur", level: "smaland" });
+  expect(r.had).toBeGreaterThanOrEqual(2);
+  // a round sends some 5 large pictures again (what a track makes anew: its own signs and banners), not some 15
+  expect(r.ups / 2).toBeLessThan(r.first[1] * 0.6);
+  noErrors(page);
+});
+
+test("Start does not build the opponents' cars: they are picked and built ahead in the menu, and dropped when they no longer fit", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { settings: { rivalCount: 3 } });
+  const r = await page.evaluate(() => {
+    const ahead = () => { buildRivalsAhead(); while (CHORES.includes(buildRivalsAhead)) { CHORES.splice(CHORES.indexOf(buildRivalsAhead), 1); buildRivalsAhead(); } };
+    ahead(); const built = rivalNext.foes.map((f) => f.mesh);
+    // another car: others that fit it
+    setCar(nextCar(1)); ahead(); const other = rivalNext.foes.every((f, k) => f.mesh && f.mesh !== built[k]) && built.every((m) => !m.group.parent);
+    const meshes = rivalNext.foes.map((f) => f.mesh), names = rivalNext.foes.map((f) => f.name);
+    let made = 0; const make = raceCar; raceCar = (...a) => { made++; return make(...a); };
+    startRace(true); raceCar = make;
+    const used = RIVALS.length === 3 && RIVALS.every((q, k) => q.mesh === meshes[k] && q.name === names[k]) && rivalNext === null;
+    toMenu(); ahead(); const again = !!rivalNext && rivalNext.foes.every((f) => f.mesh);
+    // a full memory keeps none
+    Object.defineProperty(performance, "memory", { configurable: true, get: () => ({ jsHeapSizeLimit: 100, usedJSHeapSize: 90 }) });
+    freeMemory(); const freed = rivalNext; dropRivalsAhead(); buildRivalsAhead(); const none = rivalNext;
+    delete performance.memory;
+    return { other, made, used, again, freed, none };
+  });
+  expect(r).toEqual({ other: true, made: 0, used: true, again: true, freed: null, none: null });
+  noErrors(page);
+});
+
 test("every level has its picture, small enough to be there at once", async ({ page, request }) => {
   await seed(page);
   for (const k of await page.evaluate(() => Object.keys(LEVELS))) {
