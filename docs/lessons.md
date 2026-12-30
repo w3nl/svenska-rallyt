@@ -198,6 +198,12 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   `COVER_MAX + GPU_WAIT` from when the track was built: on a slow computer warming up alone took longer, and the
   photo went away before the card was done. Now `GPU_WAIT` counts from the fence, and no chore runs while a track is
   laid under its photo.
+- **Giving up on keeping a race smooth must not be for good.** When fewer pixels did not help, `paceFps()` set
+  `pace.off` and never looked again until the quality was changed: not the rest of that race, nor any race after it.
+  A computer that was busy for a moment (an update, a browser tab, a video call) left the game without any help once it
+  got busy again. Now it rests and tries again (`pace.rest`), longer each time. And an average of two seconds hides a
+  stutter: sixty a second with a picture of 80 ms now and then looks fine on average and does not to the eye. Pictures
+  far later than usual are counted (`pace.hitch`): less to draw, and no step to a sharper picture meanwhile.
 - **A second link of the same shader comes from the browser's cache** (0.6 instead of 8 ms in software), and
   software WebGL has no `KHR_parallel_shader_compile`. Three.js r128 asks for a program's uniforms right after
   linking it, so it waits for each in turn; linking ahead side by side would need a second renderer (`docs/ideas.md`).
