@@ -129,7 +129,7 @@ async function main() {
       if (ONLY && !ONLY.includes("feature") && !ONLY.includes("banner")) return;
       // the feature graphic: the two neighbours of the intro (js/feud.js) above the icon, the name and a line of text
       await page.evaluate(() => toMenu());
-      await page.evaluate(() => { setLevel("smaland", true); const sh = { ...INTRO_SHOTS[0], cap: "" }; sh.from = sh.to = [12.4, 1, 2.6]; sh.eye = [-2, 0, -0.1]; openIntro(null, [sh]); introReady(); const draw = renderer.render; renderer.render = () => {}; run(150, () => render(1, 1 / 60)); renderer.render = draw; });
+      await page.evaluate(() => { setLevel("smaland", true); const sh = { ...INTRO_SHOTS[0], cap: "" }; sh.from = sh.to = [12.4, 1, 2.6]; sh.eye = [-2, 0, -0.1]; openIntro(null, [sh]); introReady(); stepTreePics(); const draw = renderer.render; renderer.render = () => {}; run(150, () => render(1, 1 / 60)); renderer.render = draw; });
       await page.addStyleTag({ content: "#hud, #tools, #map, #menu, #intro, .pad, #fps { display: none !important; }" });
       if (!ONLY || ONLY.includes("feature")) await card(page, browser, 1024, 500, 1, TAGLINE[lang], path.join(dir, "feature-graphic.jpg"));
       if (lang === "en" && (!ONLY || ONLY.includes("banner"))) {

@@ -608,3 +608,15 @@ test("a car's bumpers and strips show their outside, also where a wheel arch rea
   expect(r.n).toBeGreaterThan(40);
   expect(r.wrong).toEqual([]);
 });
+
+test("no pattern over a painted front, and brick has courses", async ({ page }) => {
+  await seed(page, { settings: { quality: "high", autoQuality: false } });
+  const r = await page.evaluate(() => {
+    const front = facadeMat("house", 0), tex = surface("brick"), S = tex.image.width, d = tex.image.data;
+    // sixteen courses, each with a joint that is darker than its bricks (lightness, in blue, per row)
+    const row = (y) => { let n = 0; for (let x = 0; x < S; x++) n += d[(y * S + x) * 4 + 2]; return n / S; }, h = S / 16;
+    const courses = Array.from({ length: 16 }, (_, k) => row(k * h) < row(k * h + h / 2) - 5).filter(Boolean).length;
+    return { pattern: "LK_TEX" in front.defines, painted: !!front.map, courses };
+  });
+  expect(r).toEqual({ pattern: false, painted: true, courses: 16 });
+});
