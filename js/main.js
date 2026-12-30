@@ -1795,14 +1795,16 @@ async function startGame() {
   setLevel(level, true); st.px = st.x; st.pz = st.z; st.py = st.y; st.ph = st.h; loadBar(0.55); await painted();
   await arrived(2500); loadBar(0.75); await painted();
   ownGuard(false);
+  await gpuSettled(); // what the card still has to do for the track, before anything runs
   mode = "menu"; showPanel("choose"); onNetChange(); checkPortrait();
   if (invite) {
     $("code").value = invite; togetherOpen = true; showView();
     if (inviteV && inviteV !== GAME_VERSION) versionMismatch(inviteV); else netJoin(invite);
   }
-  await gpuSettled(); render(0, 0); loadBar(1); await gpuSettled(); // the menu's first picture is done before it shows
-  last = performance.now(); hideLoading();
+  last = performance.now(); render(0, 0); loadBar(1);
   requestAnimationFrame(tick);
+  await gpuSettled(); // the menu's first pictures are done on the card before they show (the game runs meanwhile)
+  if (mode === "menu" && !starting && !covered && !pickT) hideLoading(); // unless a click meanwhile has its own picture up
   if (typeof loadModels === "function") loadModels();
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
   for (const k of PHOTOS) chore(() => surface(k));

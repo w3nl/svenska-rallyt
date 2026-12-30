@@ -171,6 +171,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   page's canvas makes the next picture wait for everything the card still has to do. The loading screens at the start
   and before a race wait the same way (`gpuSettled()`). Loading lasts as long, the worst picture went from some 1.5 s
   to 0.3 s. A test that loops `layWorld()` in one go never sees the fence change: the card answers between tasks.
+  Never wait between saying `mode = "menu"` and starting the loop: a test (or a player) that acts at once then finds
+  a menu that does not run. At the start the loop runs under the loading screen while it waits for the card.
 - **A second link of the same shader comes from the browser's cache** (0.6 instead of 8 ms in software), and
   software WebGL has no `KHR_parallel_shader_compile`. Three.js r128 asks for a program's uniforms right after
   linking it, so it waits for each in turn; linking ahead side by side would need a second renderer (`docs/ideas.md`).
