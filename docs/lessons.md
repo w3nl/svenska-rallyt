@@ -113,6 +113,38 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **An older release can meet newer files.** Globals that `render()` needs live in `main.js`, and new elements are
   looked up with `opt()`, so a page from before never crashes on a file from after.
 
+## Loading without a stutter
+
+- **What the owner wants**: a click shows at once that it was taken; whatever has to load shows something quickly (a
+  picture, a bar), never a few seconds of nothing; a stutter is prevented, and where it cannot be, hidden (under the
+  loading picture, before the race starts). What is not too large stays loaded; look at what really has to be thrown
+  away and made again before keeping or dropping it.
+- **Measure before making anything faster, and count rather than time.** Software WebGL draws a frame in some 120 ms,
+  so its times say little about a phone, but counts hold everywhere: wrap `linkProgram`, `texImage2D` and
+  `bufferData` on the context and count what a car or a track sends a second time (December 2026). In a profile,
+  `getProgramInfoLog` is where the page waits for the driver to build a shader. For a click, time `pointerdown` to the
+  second `requestAnimationFrame` after it.
+- **Three.js throws a program away when nothing uses it, and builds the same one again.** Every other car in the menu
+  made 7 programs again and every other track some 25, each identical to one that was there a moment before, while
+  all levels together need some 45. `keepPrograms()` in `world.js` keeps each one.
+- **A shared picture went with every world.** `disposeTree()` gave back each material's picture, also those a cache
+  shares between worlds (the spectators' eight large ones, leaves, plates, lamp glows): some 25 were sent to the
+  graphics card again at every track. Now they wait in `TEX_LATER` until a whole world stands, and only what nothing
+  uses then goes (`dropUnused()`). Shared shapes cost little (some 6 MB a round), so they still go at once: holding
+  the old world's shapes would double the memory a weak phone needs while the next track is built.
+- **A car was built anew at every click**, some 125 parts, 0.2 s in software. Built cars are kept (`carsKept` in
+  `main.js`) and the next and previous are built ahead in quiet moments; `repairCar()` makes a kept car as good as
+  new. Work a click may need goes to the front of the queue (`chore(fn, true)`): behind the warming up of a track it
+  never came in time.
+- **Keep what is used again, but never without a limit.** What is kept goes by the device's memory
+  (`navigator.deviceMemory`): spare worlds two from 8 GB, one from 4 GB; built cars four from 8 GB, two below or at
+  low quality, none under 4 GB. Where the browser says how full the page's memory is (`performance.memory`, Chrome),
+  `memTight()` past `MEM_FULL` stops keeping anything and `freeMemory()` lets go of the spares and kept cars. The
+  shaders are small and capped (`KEEP_MAX`); the shared pictures wait only until the next world stands.
+- **A second link of the same shader comes from the browser's cache** (0.6 instead of 8 ms in software), and
+  software WebGL has no `KHR_parallel_shader_compile`. Three.js r128 asks for a program's uniforms right after
+  linking it, so it waits for each in turn; linking ahead side by side would need a second renderer (`docs/ideas.md`).
+
 ## Texts
 
 - **A text key used twice silently loses the first.** `STR` is one object literal, so a second `tiltSteer` (a slider's
@@ -198,10 +230,6 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   a lot more triangles). Compare with `main` in a worktree on another port, one change at a time.
 - **Every shader program is paid for at the start.** About 0.1 s each in software: 29 instead of 8 made the start 3 s
   slower. Prefer a uniform to a define where the difference is small.
-- **Three.js throws a program away when nothing uses it, and builds the same one again.** Every other car in the menu
-  made 7 programs again and every other track some 25, each identical to one that was there a moment before (December
-  2026, counted with `linkProgram` and `renderer.info.programs`); waiting for them was most of a track's warming up.
-  `keepPrograms()` in `world.js` keeps each one (all levels together need some 45). Count the links before you guess.
 - **A heavy test starves its neighbours.** Tests at high quality use a small viewport; what they check is not in the
   picture's size, and menu tests beside them ran into their time limit.
 - **A start in steps needs a mode of its own.** The game now starts over several frames (`mode` `"load"`). Tests that

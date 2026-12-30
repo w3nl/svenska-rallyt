@@ -1,7 +1,6 @@
-• Snabbare byte av bil och bana
+• Byte av bil och bana sker direkt, utan hack
 • Nytt i Grannrallyt: före varje sträcka en karta över Sverige med resan, båda bilarna och berättaren
 • Kartläsaren och berättaren talar med egna röster, även offline. Välj din favorit i inställningarna
 • Introt och slutet spelas som jämna filmer
 • Egna banor och bilar! Låt en AI göra en och dela den
 • Varje bil krängar som den riktiga modellen. Nytt i garaget: sportchassi
-• I ett rum: i mål? Titta på medan de andra kör

@@ -80,8 +80,22 @@ function disposeTree(o) {
   o.traverse((n) => {
     if (n.geometry) n.geometry.dispose();
     if (n.userData.nets) n.userData.nets.forEach((g) => g.dispose()); // (a car's, near and far: carmesh.js)
-    if (n.material) [].concat(n.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+    if (n.material) [].concat(n.material).forEach((m) => { if (m.map) TEX_LATER.add(m.map); m.dispose(); });
   });
+  if (TEX_LATER.size && typeof chore === "function") chore(texLater);
+}
+// Many pictures are shared: the spectators', the leaves', the plates', a sign's, kept by the code that made them. Given
+// back to the graphics card with a world or a car, each was sent to it again a moment later (some 25 at every track,
+// the spectators' eight large ones among them). So what disposeTree() gives up waits here until a whole world stands
+// again, and only what nothing uses then is given back (dropUnused(): the world in use, the spares, every car).
+const TEX_LATER = new Set();
+function texLater() { if (worldOk && !BUILD) dropUnused(); else if (TEX_LATER.size) chore(texLater); }
+function dropUnused() {
+  if (!TEX_LATER.size) return;
+  const used = new Set(), look = (o) => o && o.traverse((n) => { if (n.material) for (const m of [].concat(n.material)) if (m.map) used.add(m.map); });
+  look(scene); look(world); for (const sp of SPARES) look(sp.vars.world);
+  for (const x of TEX_LATER) if (!used.has(x)) x.dispose();
+  TEX_LATER.clear();
 }
 
 // ---------- the world ----------
@@ -193,7 +207,19 @@ function spareOk() {
   if (SETTINGS.quality === "low" || (navigator.deviceMemory && navigator.deviceMemory < 4)) return false;
   return !(typeof netOn === "function" && netOn());
 }
-const spareMax = () => ((navigator.deviceMemory || 8) >= 8 ? 2 : 1);
+const spareMax = () => (memTight() ? 0 : (navigator.deviceMemory || 8) >= 8 ? 2 : 1);
+// How much is kept for later (spare worlds, built cars) goes by the device's memory: navigator.deviceMemory where the
+// browser says it (rounded GB), and where it also says how full the page's own memory is (performance.memory), less
+// as that fills. memTight() is when nothing more should be kept: then freeMemory() lets go of what was.
+function memTight() {
+  const m = performance.memory;
+  return !!(m && m.jsHeapSizeLimit && m.usedJSHeapSize > MEM_FULL * m.jsHeapSizeLimit);
+}
+const MEM_FULL = 0.6;
+function freeMemory() {
+  spareDrop();
+  if (typeof dropCars === "function") dropCars();
+}
 const spareOf = (key) => SPARES.find((sp) => sp.key === key && sp.q === SETTINGS.quality);
 // put a spare away for good (all of them without one)
 function spareDrop(sp) {
@@ -233,6 +259,7 @@ function spareTake(key) {
 // whole. keep: the other levels wanted as spares now, which it does not push out to make room
 function spareWork(key, ms, keep = []) {
   if (!key || !LEVELS[key] || !spareOk() || BUILD || !worldOk) return false; // (never beside a world still being built)
+  if (memTight()) { freeMemory(); return false; }
   if (key === T.key) return true;
   let sp = spareOf(key);
   if (!sp) { spareRoom(keep); sp = { key, q: SETTINGS.quality, vars: worldBlank(), it: null, seed: 1, done: 0, fresh: true }; SPARES.push(sp); }
@@ -1769,6 +1796,7 @@ function* worldSteps(key, side) {
   if (FAIRWAY) { FAIRWAY.set = true; stepChannel(chanTime(), 1e9, 1e9); } // from here on only what the ship has cut is water
   thinWorld(); // last: sight.js takes over the instances
   worldOk = true;
+  dropUnused(); // the pictures the last world shared with this one stay on the graphics card
 }
 
 // What stands along the edge of the world (edgeAt() = 0, see buildWorld()): the line is found on a grid, walked in steps

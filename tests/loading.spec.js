@@ -88,20 +88,34 @@ test("a race that starts by itself (a room) never waits for the picture", async 
   expect(await page.evaluate(() => { stepLevel(1); startRace(true); return [mode, T.key, $("loading").classList.contains("away")]; })).toEqual(["race", "goteborg", true]);
 });
 
-test("a car or track seen before builds no shader again (keepPrograms())", async ({ page }) => {
+test("a car or track seen before builds no shader again and sends no shared picture again; the next car is built ahead, as far as memory allows", async ({ page }) => {
   test.setTimeout(120_000);
   await seed(page);
   const r = await page.evaluate(() => {
-    const gl = renderer.getContext(), link = gl.linkProgram; window.links = 0;
+    const gl = renderer.getContext(), link = gl.linkProgram, up = gl.texImage2D; window.links = 0; window.ups = 0;
     gl.linkProgram = function () { window.links++; return link.apply(this, arguments); };
+    gl.texImage2D = function (...a) { if (a.some((x) => x && x.width >= 512)) window.ups++; return up.apply(this, a); }; // the large ones
     const draw = () => { while (warmLeft()) warmUp(50); render(1, 1 / 60); };
     const tour = () => { setCar(nextCar(1)); draw(); setCar(nextCar(-1)); draw(); for (const d of [1, -1]) { stepLevel(d); ensureWorld(); draw(); } };
-    tour(); const first = window.links; window.links = 0;
+    tour(); const first = [window.links, window.ups]; window.links = window.ups = 0;
     tour(); tour();
-    return { first, again: window.links, kept: renderer.info.programs.every((p) => p.usedTimes > 0), car: CARS[carI].name, level };
+    // the car you had is the car you get back, and the next one is ready before you pick it
+    const mine = me; setCar(nextCar(1)); setCar(nextCar(-1)); const same = me === mine;
+    while (CHORES.includes(carsAhead)) { CHORES.splice(CHORES.indexOf(carsAhead), 1); carsAhead(); }
+    const ahead = carsKept.has(carKey(tunedFor(nextCar(1)), extraljus())) && carsKept.has(carKey(tunedFor(nextCar(-1)), extraljus()));
+    // and when the page's memory fills up, what is kept goes and nothing more is built ahead
+    const had = carsKept.size;
+    Object.defineProperty(performance, "memory", { configurable: true, get: () => ({ jsHeapSizeLimit: 100, usedJSHeapSize: 90 }) });
+    keepCar(Object.assign(raceCar(CARS[0]), { kept: "x" })); carsAhead(); const full = carsKept.size;
+    freeMemory(); const freed = carsKept.size + SPARES.length;
+    delete performance.memory;
+    return { first, links: window.links, ups: window.ups, kept: renderer.info.programs.every((p) => p.usedTimes > 0), same, ahead, had, full, freed, car: CARS[carI].name, level };
   });
-  expect(r.first).toBeGreaterThan(0);
-  expect(r).toMatchObject({ again: 0, kept: true, car: "Lodjur", level: "smaland" });
+  expect(r.first[0]).toBeGreaterThan(0);
+  expect(r).toMatchObject({ links: 0, kept: true, same: true, ahead: true, full: 0, freed: 0, car: "Lodjur", level: "smaland" });
+  expect(r.had).toBeGreaterThanOrEqual(2);
+  // a round sends some 5 large pictures again (what a track makes anew: its own signs and banners), not some 15
+  expect(r.ups / 2).toBeLessThan(r.first[1] * 0.6);
   noErrors(page);
 });
 

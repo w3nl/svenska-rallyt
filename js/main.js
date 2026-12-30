@@ -27,10 +27,45 @@ function playerName() { return ($("name").value || "").trim().slice(0, 16) || t(
 
 // ---------- the car ----------
 function buildMyCar() {
-  if (me) { scene.remove(me.group); disposeTree(me.group); }
-  C = myTunedCar(); me = raceCar(C, undefined, extraljus()); scene.add(me.group);
+  if (me) { scene.remove(me.group); keepCar(me); }
+  C = myTunedCar(); me = takeCar(C, extraljus()); scene.add(me.group);
   repairCar();
   carInfo();
+  chore(carsAhead, true); // (chores wait while driving)
+}
+// Building a car takes a moment (some 125 parts): picking the next one made the picture stand still. So a car that was
+// built stays built (CARS_KEPT of them besides your own), and in quiet moments the next and the previous one in the
+// list are built ahead: ◀ ▶ then only swap one for another. repairCar() makes a kept car as good as new.
+// CARS_KEPT(): as many as the memory allows (a car is some 5 to 10 MB): 4 with 8 GB or more, 2 below that or at low
+// quality (the next and previous), none under 4 GB or when the page's memory fills up (memTight() in world.js)
+const carsKept = new Map();
+function CARS_KEPT() {
+  const gb = navigator.deviceMemory || 8;
+  return gb < 4 || memTight() ? 0 : gb < 8 || SETTINGS.quality === "low" ? 2 : 4;
+}
+function dropCars() { for (const c of carsKept.values()) disposeTree(c.group); carsKept.clear(); }
+const carKey = (def, xl) => SETTINGS.quality + (xl ? "+" : "-") + JSON.stringify(def);
+function takeCar(def, xl) {
+  const k = carKey(def, xl), car = carsKept.get(k) || raceCar(def, undefined, xl);
+  carsKept.delete(k); car.kept = k; return car;
+}
+function keepCar(car) {
+  if (!car.kept) { disposeTree(car.group); return; }
+  carsKept.delete(car.kept); carsKept.set(car.kept, car);
+  const most = CARS_KEPT();
+  for (const [k, c] of carsKept) { if (carsKept.size <= most) break; carsKept.delete(k); disposeTree(c.group); }
+}
+// the car the list would give you for car number i, as myTunedCar() makes yours
+function tunedFor(i) { const was = carI; carI = i; try { return myTunedCar(); } finally { carI = was; } }
+function carsAhead() {
+  if (!me || !CARS_KEPT()) return;
+  const xl = extraljus();
+  for (const d of [1, -1]) {
+    const def = tunedFor(nextCar(d)), k = carKey(def, xl);
+    if (k === me.kept || carsKept.has(k)) continue;
+    const car = raceCar(def, undefined, xl); car.kept = k; keepCar(car);
+    chore(carsAhead, true); return; // one car per quiet moment
+  }
 }
 // a car as good as new: no damage (st.dmg, collide.js), no dents, lamps on; on every race start and back in the menu
 function repairCar() {
