@@ -442,3 +442,8 @@ reach was read from the scene's fog, and `sampleArrays()` kept the old arrays wh
 them was a test that builds a level beside another and compares it, number by number, with the same level built at
 once, and checks that the one in use did not change meanwhile (`tests/preload.spec.js`). Leave out what moves by the
 clock (freeze `Date.now`) and what is drawn with `Math.random()` (birds, clouds): they differ every time anyway.
+
+The same went wrong once more, the other way round: a level built at once (not beside the other) put the one in use aside
+as a spare, but left `TREE_PICS` pointing at its pictures, so `plantTrees()` emptied them, and back on that track the
+forest beyond 50 metres was gone. Whatever a build clears must first be let go of in `worldAside()`. The numbers of the
+world were all right; only a look at the pixels showed it, so that is what the test does.

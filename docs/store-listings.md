@@ -10,13 +10,13 @@ All made from the game itself by `npm run store` (see [below](#making-the-artwor
 |---|---|---|
 | App icon | [`icons/icon-512.png`](../icons/icon-512.png) | 512×512 PNG (Play rounds the corners itself) |
 | Feature graphic | `docs/store-assets/play/<lang>/feature-graphic.jpg` | 1024×500 JPEG |
-| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-8-result.jpg` | eight of 1920×1080 JPEG (16:9) |
+| Phone screenshots | `docs/store-assets/play/<lang>/screenshot-1-menu.jpg` … `screenshot-8-garage.jpg` | eight of 1920×1080 JPEG (16:9) |
 | 7-inch tablet screenshots | the same eight | 1920×1080 |
 | 10-inch tablet screenshots | the same eight | 1920×1080 |
 | Chromebook screenshots | the same eight | 1920×1080 |
 
 - Upload the English set in the main listing, `nl/` in the Dutch translation and `sv/` in the Swedish one (each translation has its own *Graphics* section; tick it off the default graphics first).
-- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), past the two neighbours in Småland (summer), a race against opponents there, the garage, the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the finish with the score of the two towns. Play takes at most eight, so not every track has a screenshot of its own.
+- The screenshots are landscape at 1080p, which Google Play asks of games to be shown in its game recommendations. In order: the menu with the track and car picker (Gränna), past the two neighbours in Småland (summer), a race against opponents there, the journey card of the neighbours' rally with its map (on the way to Höga Kusten), the Göta canal (a steamer over the road), Abisko (polar night, northern lights), Riksgränsen (midnight sun between walls of snow), the garage. Play takes at most eight, so not every track has a screenshot of its own.
 - The promo video: the link under each language below, on YouTube with ads (monetisation) off and not age-restricted, or Google Play does not show it; how it is made: [below](#the-promo-video-and-the-youtube-short).
 
 ## Straight to Google Play (also from a phone)

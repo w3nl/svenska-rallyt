@@ -263,7 +263,7 @@ function spareRoom(keep = []) {
 function worldAside() {
   if (!world) return;
   scene.remove(world);
-  if (worldOk && !BUILD && spareOk()) { const sp = spareOf(T.key); if (sp) spareDrop(sp); spareRoom(); SPARES.push({ key: T.key, q: SETTINGS.quality, vars: worldSave(), it: null, seed: 1, done: 1 }); }
+  if (worldOk && !BUILD && spareOk()) { const sp = spareOf(T.key); if (sp) spareDrop(sp); spareRoom(); SPARES.push({ key: T.key, q: SETTINGS.quality, vars: worldSave(), it: null, seed: 1, done: 1 }); TREE_PICS = []; } // (its pictures of trees go along: else plantTrees() would empty them for the next level)
   else { disposeTree(world); clearTreePics(); if (!spareOk()) spareDrop(); }
   world = null;
 }
