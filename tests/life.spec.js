@@ -280,3 +280,30 @@ test("moose and reindeer cross the road now and then, behind a warning sign, and
   expect(r.jamtland.deer).toBe(true); // reindeer in Jämtland
   expect(r.off).toBeGreaterThan(15);
 });
+
+test("snow falls round the camera in winter, drawn out by speed unless the picture is calm, and not in a tunnel", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    level = "torsby"; ensureWorld(); startRace(true); run(240);
+    // how many pixels the snow changes: the same picture with and without it
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    const shot = (on) => { snow.visible = on; renderer.render(scene, camera); const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const flakes = () => { const a = shot(false), b = shot(true); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++; return n / (w * h); };
+    render(1, 1 / 60);
+    const out = {}; tunDark = 0; out.still = flakes();
+    camera.position.y += 300; camera.updateMatrixWorld(); out.high = flakes(); camera.position.y -= 300; camera.updateMatrixWorld(); // also up on a mountain
+    out.shut = snowU.uShut.value; SETTINGS.calm = true; flakes(); out.calm = snowU.uShut.value; SETTINGS.calm = false;
+    tunDark = 1; out.tunnel = flakes(); tunDark = 0;
+    // a camera that drives gives its speed; one that is put somewhere else gives none
+    for (let i = 0; i < 90; i++) { camera.position.x += 0.5; stepSnow(1 / 60); } out.speed = snowU.uEyeV.value.x;
+    camera.position.x += 500; stepSnow(1 / 60); out.jumped = snowU.uEyeV.value.length();
+    level = "smaland"; ensureWorld(); out.summer = snow.visible;
+    return out;
+  });
+  expect(r.still).toBeGreaterThan(0.001); expect(r.still).toBeLessThan(0.2);
+  expect(r.high).toBeGreaterThan(0.001);
+  expect(r.shut).toBeGreaterThan(0); expect(r.calm).toBe(0);
+  expect(r.tunnel).toBe(0);
+  expect(r.speed).toBeGreaterThan(28); expect(r.speed).toBeLessThan(31);
+  expect(r.jumped).toBe(0);
+  expect(r.summer).toBe(false);
+});

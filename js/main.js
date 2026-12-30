@@ -1349,7 +1349,7 @@ function step() {
   if (mode === "intro") { // the intro film (intro.js): its cars are planned ahead, the dust and snow drift as in a race
     const f = typeof stepIntro === "function" ? stepIntro(STEP) : null, wn = windNow(-1);
     stepDust(STEP, wn.x, wn.z);
-    stepSnow(STEP, now, camera.position.x, camera.position.z, wn.x, wn.z);
+    stepSnow(STEP, wn.x, wn.z);
     if (!f && mode === "intro") mode = "menu";
     return;
   }
@@ -1361,7 +1361,7 @@ function step() {
   driveTrain(STEP);
   const wn = windNow(-1);
   stepDust(STEP, wn.x, wn.z);
-  stepSnow(STEP, now, st.x, st.z, wn.x, wn.z);
+  stepSnow(STEP, wn.x, wn.z);
   // send our position to the others
   if (netOn() && NET.race && mode !== "menu") { // (a spectator has no NET.race; who watches after finishing does)
     sendTimer -= STEP;
