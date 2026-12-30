@@ -155,3 +155,31 @@ test("a waterfall pours off a rock ledge beside the river, upstream of the first
   await page.evaluate(() => setLevel("smaland", true));
   expect(await page.evaluate(() => life.falls)).toBeNull();
 });
+
+test("a car that cuts across the land onto another stretch of road stands on it, not in it", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const out = [];
+    for (const lv of ["stekenjokk", "gotakanal"].filter(isLevel)) {
+      setLevel(lv, true); ensureWorld(); startRace(true); countdown = 0; st.running = true;
+      let tried = 0;
+      for (let a = 0; a < M && tried < 8; a += 15) {
+        // the nearest place on a stretch further on, over dry land with nothing but land between
+        let to = -1, far = 160;
+        for (let q = a + 90; q < Math.min(M, a + M * 0.8); q += 4) { const d = Math.hypot(S[a].x - S[q].x, S[a].z - S[q].z); if (d < far && Math.abs(S[a].y - S[q].y) < 12 && !bridgeK[q] && !tunnelK[q] && !(T.fin && q >= T.fin)) { far = d; to = q; } }
+        if (to < 0) continue;
+        place(a); let wet = false;
+        for (let i = 1, n = Math.ceil(far); i <= n; i++) {
+          st.x = S[a].x + (S[to].x - S[a].x) * i / n; st.z = S[a].z + (S[to].z - S[a].z) * i / n; st.vx = st.vz = 0; stepCar(1 / 60); wet = wet || !!st.sunk;
+        }
+        if (wet) { st.sunk = 0; continue; }
+        for (let i = 0; i < 30; i++) { st.x = S[to].x; st.z = S[to].z; st.vx = st.vz = 0; stepCar(1 / 60); }
+        const lat = Math.hypot(st.x - S[to].x, st.z - S[to].z);
+        tried++; out.push({ lv, a, to, idx: st.idx, lat, off: Math.abs(st.y - S[to].y) });
+      }
+    }
+    return out;
+  });
+  expect(r.length).toBeGreaterThan(5);
+  for (const q of r) { expect(Math.abs(q.idx - q.to), JSON.stringify(q)).toBeLessThan(4); expect(q.off, JSON.stringify(q)).toBeLessThan(0.1); }
+});
