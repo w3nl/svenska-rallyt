@@ -147,3 +147,19 @@ test("on every level it stands clear on the grid and lasts a first stretch, over
     expect(r, lv).toMatchObject({ still: true, on: true, sane: true }); expect(r.dy, lv).toBeLessThan(0.3); expect(r.gone, lv).toBeGreaterThan(5);
   }
 });
+
+test("cutting across onto another stretch of road, it stands on that road too, not in it", async ({ page }) => {
+  await open(page, { level: "stekenjokk" });
+  const r = await page.evaluate(() => {
+    go(); const out = [];
+    for (let a = 100; a < M - 400; a += 150) {
+      const to = a + 200; if (bridgeK[to] || tunnelK[to]) continue;
+      place(to); rig.idx = a; // as when it came over the land from there
+      run(5, () => { input.gas = input.brake = input.steer = 0; });
+      const s = S[nearest(rig.x, rig.z, to, 40)]; out.push({ to, idx: rig.idx, off: Math.abs(rig.y - s.y) });
+    }
+    return out;
+  });
+  expect(r.length).toBeGreaterThan(5);
+  for (const q of r) { expect(Math.abs(q.idx - q.to), JSON.stringify(q)).toBeLessThan(8); expect(q.off, JSON.stringify(q)).toBeLessThan(0.15); }
+});
