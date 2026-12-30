@@ -174,7 +174,7 @@ const filmShots = () => {
         }
         const rally = job.startsWith("rally/"), key = job.replace("rally/", "");
         const urls = await page.evaluate(async ([key, shot, pose, big]) => {
-          if (!shot.cars) { const k = CUPS.duel.stages.indexOf(key === "trollhattan" ? "goteborg" : key); shot.cars = [DUEL.goteborg.cars[k], DUEL.trollhattan.cars[k]]; }
+          if (!shot.cars) { const k = CUPS.duel.stages.indexOf(key === "trollhattan" ? "goteborg" : key); shot.cars = [DUEL.goteborg.cars[k], DUEL.trollhattan.cars[k]]; ["goteborg", "trollhattan"].forEach((town, n) => { CARS.find((c) => c.name === shot.cars[n]).plate = duelPlate(town, shot.cars[n]); }); }
           openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
           if (shot.wave) { const u = (shot.at + 0.012) * M, w = surfSpots.reduce((b, w) => (Math.abs(w.i - u) < Math.abs(b.i - u) ? w : b)); surfTime = () => shot.wave - w.ph; } // a wave ahead, so many seconds old
           if (shot.ship) chanTime = () => shot.ship; // the icebreaker beside the road

@@ -112,12 +112,12 @@ function placeRivals() {
   const ahead = !B && !st.cup && rivalNext && rivalNext.like === carI && rivalNext.n === n && rivalNext.cars === CARS.length ? rivalNext.foes : null;
   if (ahead) rivalNext = null; else dropRivalsAhead();
   if (!n) return;
-  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge })) : ahead || pickRivals(n); // the same ones all championship long
+  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge, plate: f.plate })) : ahead || pickRivals(n); // the same ones all championship long
   const R = rivalRoad();
   for (let k = 0; k < foes.length; k++) {
     const slot = gridSlot(k, B ? NET.order.length : n + 1), { name, def, edge } = foes[k];
     const r = {
-      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: foes[k].mesh || raceCar(def, name),
+      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: foes[k].mesh || raceCar(foes[k].plate ? { ...def, plate: foes[k].plate } : def, name),
       edge, char: driverChar(name), like: B ? B.like : carI, off: RIVAL_OFF, dmg: newDamage(), dents: [],
       s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
       lap: 1, back: 0, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35 * driverChar(name).wait, skid: 0, skidTo: 0, vy: 0, y: null
