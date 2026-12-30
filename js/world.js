@@ -3927,7 +3927,7 @@ function makeCar(def, label, extraljus = false) {
   // the paint, with the shut lines of the doors, bonnet and boot drawn in it (LK_PAINT in look.js)
   const cabF = P.cab[0][0], cabR = P.cab[P.cab.length - 1][0], doorF = P.door ? P.door[0] : Math.min(cabF - 0.12, P.wf - R - 0.18), four = P.doors === 4, doorR = P.door ? P.door[1] : doorAt(P, four) ?? (four ? doorF - 1.0 : Math.max(doorF - 1.25, P.wr + R + 0.16)), doorE = P.wr + R * 0.45;
   const lacquer = (c, lines) => mat(c, { roughness: 0.42, shine: true, envMapIntensity: 0.6, physical: fine(), ...(fine() ? { clearcoat: 1, clearcoatRoughness: 0.04 } : { roughness: 0.24 }), def: lines ? ["LK_PAINT"] : undefined,
-    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) } } });
+    look: { uDoor: { value: new THREE.Vector4(doorF, doorR, 0.36, P.cab[0][1] - (P.prow ? 0.08 : 0.22)) }, uDoor2: { value: four ? new THREE.Vector2(doorR, doorE) : new THREE.Vector2(99, 99) }, uLids: { value: new THREE.Vector2(cabF + 0.1, P.open || cabR - 0.12 > -half + 0.25 ? cabR - 0.1 : 99) }, uClam: { value: P.clam ? new THREE.Vector4(cabF - 0.02, P.clam[0], half - 0.12, P.clam[1]) : new THREE.Vector4(99, 0, 99, 0) } } });
   const paint = lacquer(def.col, true), roofM = lacquer(def.roof);
 
   // the body: the profile, with the floor and the wheel arches added underneath
@@ -4532,6 +4532,7 @@ function makeCar(def, label, extraljus = false) {
   // extras, as whole words (lights is not lights2, lip is not bootlip, spoiler is not roofspoiler): rally lamps, roof rack,
   // mud flaps, rally wing, roof wing, roof spoiler, spoiler, boot wing
   const ex2 = def.extra.split(" "), roofF = top[0][0], roofR = top[top.length - 1][0];
+  if (ex2.includes("jets")) for (const k of [-1, 1]) { const x = k * Wd * 0.17, z = P.cab[0][0] + 0.2; onTop([[x - 0.018, z - 0.02], [x + 0.018, z - 0.02], [x + 0.018, z + 0.02], [x - 0.018, z + 0.02]], black, 0.008); } // the windscreen washers' two little jets on the bonnet
   // the rally lamps share one material (rallyM), so they glow at night and break one by one like the headlights
   const rallyM = mat(0xf6f3e4, { map: lensTex(), emissive: 0xffe9a0, emissiveIntensity: 0.12, roughness: 0.1, shine: true });
   lamps.push(rallyM);
