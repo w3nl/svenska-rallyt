@@ -8,7 +8,7 @@ it cannot. This page says what the videos are, how they were made, and when whic
 
 | Film | Length | Shots | WebM (VP9 + Opus) | MP4 (H.264 + AAC) |
 |---|---|---|---|---|
-| `intro` | 45 s | 10 | 7.1 MB | 10.5 MB |
+| `intro` | 45 s | 10 | 7.0 MB | 10.5 MB |
 | `outro-goteborg` (Göteborg won) | 31 s | 6 | 4.9 MB | 7.3 MB |
 | `outro-trollhattan` (Trollhättan won) | 31 s | 6 | 4.9 MB | 7.3 MB |
 
@@ -39,8 +39,8 @@ it cannot. This page says what the videos are, how they were made, and when whic
 - **Frame by frame:** the game's loop is stopped, and every frame is drawn after exactly 1/30 s of the game's fixed steps
   (1/60 s each). So a slow computer gives the same film as a fast one, only later: every frame is as sharp and as
   complete as the game can make it, and nothing jumps or waits between the levels.
-- **Drawing:** Chromium with WebGL in software (SwiftShader, `GL=swiftshader`), the way the tests and the promo video draw
-  it.
+- **Drawing:** Chromium with WebGL. The default is software rendering (SwiftShader, `GL=swiftshader`), as in the tests.
+  The films for release 141 were recorded with `GL=mesa JOBS=2 npm run film` on an Intel Iris Xe.
 - **Each shot on its own page,** so they are recorded side by side (`JOBS`), then put together without encoding again,
   and only then encoded once into WebM and MP4 (`squeeze()`).
 - **Time:** about half an hour for all three films on 4 CPUs. With `KEEP=DIR npm run film` the films' picture and sound
