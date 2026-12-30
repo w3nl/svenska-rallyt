@@ -4744,7 +4744,7 @@ function makeCar(def, label, extraljus = false) {
   if (!def.parked && (def.year || 0) >= THIRD_STOP && !P.open && !body.children.some((c) => c.material === stopM)) {
     // an estate's steep tailgate has it at the top of the glass; a saloon's or hatchback's sloping rear window at its
     // foot, just over the boot lid
-    const C3 = P.cab, n = C3.length, steep = (C3[n - 2][1] - C3[n - 1][1]) / Math.max(0.01, C3[n - 2][0] - C3[n - 1][0]) > 1.8;
+    const C3 = P.cab, n = C3.length, steep = (C3[n - 2][1] - C3[n - 1][1]) / Math.max(0.01, C3[n - 2][0] - C3[n - 1][0]) > 1.8 || P.kit === "wedge"; // the wedge's glass tailgate too
     let e = n - 1; if (!steep) while (e > 1 && C3[e][1] < belt - 0.03) e--;
     const [z1, y1] = C3[e - 1], [z2, y2] = C3[e], L = Math.hypot(z1 - z2, y1 - y2);
     let u = steep ? Math.min(0.6, 0.07 / L) : 1 - Math.min(0.5, 0.17 / L); // and clear of the boot lid that rises to meet the glass
