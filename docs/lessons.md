@@ -77,6 +77,13 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   on every level from the road and at an angle, and fails if any car touches one (it found 15 of 36 runs reaching
   someone without the straw bales).
 
+- **"Low on a fast laptop" is seldom a game that grew.** Measure first: per picture, version 155 draws 0.7 instead of 0.94
+  million triangles in Småland and 0.56 instead of 1.26 in Torsby compared with version 104, and takes less time per
+  picture at 480 and 1600 pixels wide alike (software drawing, so only to compare). A laptop with two graphics cards
+  gives a browser on Linux the slow one, and a browser without hardware acceleration has none: the settings say which one
+  draws (`gpuLine()`). And look at the way back up: low spent its time to spare on four times the pixels first, so it
+  never got to medium.
+
 ## Levels and landscape
 
 - **Draw a route as corner points, not as a shape.** The levels were first a polar spline round the middle; however it

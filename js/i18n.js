@@ -530,6 +530,28 @@ const STR = {
     en: "The camera keeps still, warnings and lamps do not blink, and fires and the lighthouse move slowly.",
     sv: "Kameran är stilla, varningar och lampor blinkar inte, och eldar och fyren rör sig långsamt."
   },
+  gpuName: { nl: "Videokaart: {name}.", en: "Graphics card: {name}.", sv: "Grafikkort: {name}." },
+  gpuFps: { nl: "Laatste race: zo'n {n} beelden per seconde.", en: "Last race: about {n} pictures a second.", sv: "Senaste loppet: ungefär {n} bilder i sekunden." },
+  gpuNone: {
+    nl: "Je browser tekent het spel zonder videokaart. Daarom is het traag en staat de kwaliteit op laag. Zet in de instellingen van je browser hardwareversnelling (grafische versnelling) aan en start hem opnieuw.",
+    en: "Your browser draws the game without a graphics card. That is why it is slow and the quality is low. Turn on hardware acceleration (graphics acceleration) in your browser's settings and start it again.",
+    sv: "Din webbläsare ritar spelet utan grafikkort. Därför går det långsamt och kvaliteten är låg. Slå på maskinvaruacceleration (grafikacceleration) i webbläsarens inställningar och starta om den."
+  },
+  gpuNoneApp: {
+    nl: "Het spel wordt getekend zonder videokaart. Daarom is het traag en staat de kwaliteit op laag. In je browser gaat het misschien vlotter.",
+    en: "The game is drawn without a graphics card. That is why it is slow and the quality is low. It may be faster in your browser.",
+    sv: "Spelet ritas utan grafikkort. Därför går det långsamt och kvaliteten är låg. Det kan gå snabbare i webbläsaren."
+  },
+  gpuLinux: {
+    nl: "Heeft deze computer ook een tweede, snellere videokaart? Die wordt nu niet gebruikt. Sluit het spel of de browser helemaal, klik met rechts op het pictogram en start met de snellere kaart.",
+    en: "Does this computer have a second, faster graphics card too? It is not used now. Close the game or the browser completely, right-click its icon and launch it with the faster card.",
+    sv: "Har datorn också ett andra, snabbare grafikkort? Det används inte nu. Stäng spelet eller webbläsaren helt, högerklicka på ikonen och starta med det snabbare kortet."
+  },
+  gpuWindows: {
+    nl: "Heeft deze computer ook een tweede, snellere videokaart? Die wordt nu niet gebruikt. Kies bij Windows onder Instellingen, Beeldscherm, Graphics voor je browser hoge prestaties en start hem opnieuw.",
+    en: "Does this computer have a second, faster graphics card too? It is not used now. In Windows, under Settings, Display, Graphics, choose high performance for your browser and start it again.",
+    sv: "Har datorn också ett andra, snabbare grafikkort? Det används inte nu. Välj hög prestanda för webbläsaren i Windows under Inställningar, Bildskärm, Grafik och starta om den."
+  },
   smoothHelp: {
     nl: "Tekent met minder beeldpunten zodra het spel te traag wordt, en scherper zolang je apparaat het aankan.",
     en: "Draws fewer pixels as soon as the game gets too slow, and a sharper picture as long as your device keeps up.",
