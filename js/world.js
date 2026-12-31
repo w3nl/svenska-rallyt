@@ -4750,7 +4750,7 @@ function* carSteps(def, label, extraljus = false) {
   }
   const ownBar = def.extra.split(" ").includes("tow");
   if (ownBar || def.tow) { // a tow bar: its own, or the one that every car gets with a caravan (js/caravan.js), its ball right in the coupling
-    const z = rz(0.3), b = def.tow ? -def.len / 2 - BALL_OUT : z - 0.1, up = def.tow ? BALL_Y : 0.405, dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 });
+    const z = rz(Math.max(0.3, Math.min(...P.body.map((q) => q[1])) + 0.01)), b = def.tow ? -def.len / 2 - BALL_OUT : z - 0.1, up = def.tow ? BALL_Y : 0.405, dk = mat(0x3a3b3f, { roughness: 0.5, metalness: 0.5 });
     beam(dk, 0, 0.235, Math.max(z, b) + 0.12, 0, 0.225, b + 0.05, 0.045); beam(dk, 0, 0.225, b + 0.05, 0, 0.3, b, 0.04); beam(dk, 0, 0.3, b, 0, up - 0.035, b, 0.035);
     add(new THREE.SphereGeometry(0.032, 16, 12), dk, 0, up, b);
   }
