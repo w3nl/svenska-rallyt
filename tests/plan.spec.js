@@ -3,6 +3,7 @@ const { test, expect } = require("@playwright/test");
 const { execFileSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const { planFor, output, RULES, ALL } = require("../tools/test-plan");
+const { deal, secondsOf } = require("../tools/test-shard");
 const { needsRaces } = require("../tools/benchmark");
 const ROOT = path.join(__dirname, "..");
 
@@ -27,8 +28,20 @@ test("documents need no tests, a page or a tool its own, and anything of the gam
     "playwright.config.js", "tools/serve.js", "tools/test-plan.js", "tools/test-shard.js", ".github/workflows/tests.yml", "something/new.txt"]) expect(plan("README.md", f), f).toBe(ALL);
 
   expect(output({ tests: [] })).toEqual({ shares: [], specs: [] });
-  expect(output({ tests: ALL })).toEqual({ shares: [1, 2, 3, 4, 5, 6], specs: [] });
+  expect(output({ tests: ALL })).toEqual({ shares: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], specs: [] });
   expect(output({ tests: ["gone", "wind"] })).toEqual({ shares: [1], specs: ["tests/wind.spec.js"] }); // a test that was taken away
+});
+
+test("the shares get every test once and about as much work, also with tests that have no time yet", () => {
+  const times = require("../tools/test-times.json"), seconds = secondsOf(times);
+  const list = Object.keys(times).map((k) => k.replace(/^(\[\w+\]) (.+?) › /, "$1 › $2:1:1 › ").replace("› tests/", "› ")); // as Playwright lists them
+  expect(list.length).toBeGreaterThan(400);
+  expect(list.map(seconds)).toEqual(Object.values(times)); // each line finds its own time
+  list.push("[desktop] › tests/look.spec.js:1:1 › a new one", "[desktop] › tests/new.spec.js:1:1 › in a new file");
+  const { shares, work } = deal(list, 12, seconds);
+  expect(shares.flat().sort()).toEqual([...list].sort());
+  expect(Math.max(...work) / Math.min(...work)).toBeLessThan(1.05);
+  expect(deal(list.slice(0, 3), 12, seconds).shares.flat().length).toBe(3); // fewer tests than shares
 });
 
 test("every test the rules name exists, and a test that reads or opens a file outside the game is named for it", () => {

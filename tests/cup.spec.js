@@ -19,7 +19,6 @@ const open = (page) => page.evaluate(() => {
 });
 
 test("a few stages: the same opponents, points per place, damage that goes along and the service, the prize once", async ({ page }) => {
-  test.setTimeout(240_000); // it builds five levels
   await seed(page);
   await page.locator("#cupBtn").click();
   await expect(page.locator("#cupPanel [data-cup]")).toHaveCount(6); // the neighbours' rally has a button for each of them
@@ -223,7 +222,6 @@ test("everyone gets a finish: a moose on the road does not hold up the end of a 
 });
 
 test("the neighbours' rally: you pick a neighbour, both have a newer car on every stage, and at the end one of them is right", async ({ page }) => {
-  test.setTimeout(240_000);
   await seed(page);
   const plan = await page.evaluate(() => Object.keys(DUEL).map((town) => {
     cupBegin("duel", town); const run = cupRead().run, out = { stages: run.stages.join(), foe: run.foes[0].name, names: new Set(run.foes.map((f) => f.name)).size, neighbours: run.foes.filter((f) => ["Rune", "Ove"].includes(f.name)).length, ok: true };
@@ -286,7 +284,6 @@ test("the neighbours' rally: you pick a neighbour, both have a newer car on ever
 });
 
 test("a longer championship: a run that began with the old stages goes on with those, and a long lap is driven twice, with a ghost of its own", async ({ page }) => {
-  test.setTimeout(240_000); // it builds two long levels
   await seed(page);
   const old = await page.evaluate(() => {
     cupBegin("duel", "trollhattan"); const good = cupRead().run, six = ["smaland", "trollhattan", "osterlen", "hogakusten", "arjeplog", "riksgransen"];
@@ -342,7 +339,6 @@ test("once you have finished the neighbours' rally, the menu has the outro for g
 });
 
 test("the outro after the neighbours' rally: once by itself, as it really ended, again with its button, and it leaves the neighbours as they were", async ({ page }) => {
-  test.setTimeout(240_000); // it builds three levels
   await seed(page);
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0;
@@ -378,7 +374,6 @@ test("the outro after the neighbours' rally: once by itself, as it really ended,
 });
 
 test("the journey of the neighbours' rally: before each stage a map of Sweden, where it goes, both cars, read aloud", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   expect(await page.evaluate(() => TOUR.filter((k) => !PLACES[k]))).toEqual([]); // every level lies somewhere in Sweden
   await page.evaluate(() => { window.said = []; SETTINGS.narrator = true; window.realSpeak = coSpeak; coSpeak = (text) => { said.push(text); return true; }; });

@@ -51,6 +51,11 @@ In the project: *Settings* → *Builds*.
 - Open a pull request (or push to a branch): after a minute the Cloudflare bot comments with the URL, and the check
   *Cloudflare Pages* links to it. A branch pushed before the project was connected gets no preview until its next push
   that touches the game.
+- **No comment with the link?** Cloudflare only writes it when it builds while the pull request is open. A branch that was
+  pushed some minutes before its pull request was opened is built already, and later pushes that touch only tests build
+  nothing, so the comment never comes (pull request 167, December 2026). So open the pull request right after the push.
+  Afterwards: the check *Cloudflare Pages* on the last commit that touched the game has the link, and the next push that
+  touches the game, or *Retry deployment* in Cloudflare's dashboard, builds again.
 - Every push gets its own URL (`https://<hash>.svenska-rallyt.pages.dev`), and the branch a fixed one
   (`https://<branch>.svenska-rallyt.pages.dev`, with `/` and other odd characters turned into `-`, so
   `claude/new-car` becomes `https://claude-new-car.svenska-rallyt.pages.dev`): the branch URL always shows the latest push.

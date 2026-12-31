@@ -5,7 +5,6 @@ const { test, expect } = require("@playwright/test");
 const { seed, inMenu, trackBuilt, noErrors } = require("./helpers");
 
 test("the picture of the two neighbours shows while the game starts, then the menu; the rest comes later, in quiet moments", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   await page.evaluate(() => localStorage.setItem("rallyt-level", "dalarna"));
   const asked = []; page.on("request", (r) => asked.push(new URL(r.url()).pathname));
@@ -65,7 +64,6 @@ test("the buttons keep working while a track is built: another pick drops it, an
 });
 
 test("a picked track's photo stays until the graphics card has done its work, and the page keeps answering meanwhile", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   const r = await page.evaluate(async () => {
     const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -111,7 +109,6 @@ test("a race that starts by itself (a room) never waits for the picture", async 
 });
 
 test("a car or track seen before builds no shader again and sends no shared picture again; the next car is built ahead, as far as memory allows", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   const r = await page.evaluate(() => {
     const gl = renderer.getContext(), link = gl.linkProgram, up = gl.texImage2D; window.links = 0; window.ups = 0;
@@ -145,7 +142,6 @@ test("a car or track seen before builds no shader again and sends no shared pict
 });
 
 test("Start does not build the opponents' cars: they are picked and built ahead in the menu, and dropped when they no longer fit", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page, { settings: { rivalCount: 3 } });
   const r = await page.evaluate(() => {
     const ahead = () => { buildRivalsAhead(); while (CHORES.includes(buildRivalsAhead) || aheadJob) { if (aheadJob) aheadDone(); else { CHORES.splice(CHORES.indexOf(buildRivalsAhead), 1); buildRivalsAhead(); } } };
@@ -189,6 +185,21 @@ test("a sharp picture on a big screen, the small one on a small screen or with d
     innerWidth = 1000; innerHeight = 500; out.small = bigPics(); return out;
   });
   expect(r).toEqual({ src: "icons/scenes/big/oland.webp", size: [2880, 1440], film: "icons/film/big/home.webp", feud: "icons/scenes/big/feud.webp", saving: false, slow: false, big: true, small: false });
+});
+
+test("an iPhone or iPad starts at medium, however few cores it owns up to; a small Android phone at low", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    NO_GPU.test = () => false; const set = (o) => { for (const [k, v] of Object.entries(o)) Object.defineProperty(navigator, k, { configurable: true, value: v }); return guessQuality(); };
+    window.matchMedia = (q) => ({ matches: /coarse/.test(q) });
+    return [
+      set({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", platform: "iPhone", maxTouchPoints: 5, hardwareConcurrency: 2, deviceMemory: undefined }),
+      set({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel", maxTouchPoints: 5, hardwareConcurrency: 4 }), // an iPad says it is a Mac
+      set({ userAgent: "Mozilla/5.0 (Linux; Android 14)", platform: "Linux armv8l", hardwareConcurrency: 4, deviceMemory: 4 }),
+      set({ hardwareConcurrency: 8, deviceMemory: 8 })
+    ];
+  });
+  expect(r).toEqual(["mid", "mid", "low", "mid"]);
 });
 
 test("the quality suits the device by itself, and a choice of your own stays", async ({ page }) => {

@@ -5,7 +5,7 @@ const { seed, startAndGo, noErrors } = require("./helpers");
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 test("the neighbours stand out of every car's reach and clear of everything, each with a car of his own town", async ({ page }) => {
-  test.setTimeout(240000); await seed(page);
+  await seed(page);
   const r = await page.evaluate(() => Object.keys(LEVELS).filter((k) => LEVELS[k].feud || LEVELS[k].tale).map((k) => {
     setLevel(k, true); if (!life.feud) return { k };
     const o = life.feud.box, c = Math.cos(o.rot), s = Math.sin(o.rot), at = (a, p) => [o.x + a * c + p * s, o.z - a * s + p * c];

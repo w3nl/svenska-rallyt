@@ -7,7 +7,9 @@ const args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignor
 
 module.exports = defineConfig({
   testDir: "./tests",
-  timeout: 120_000, // the CI machines differ a lot: the same tests have taken two to four times as long
+  // One limit for every test, far above what the slowest needs: the CI machines differ a lot, and the same tests have taken
+  // two to four times as long. With tight limits of their own, tests failed on a slow machine with nothing wrong.
+  timeout: 300_000,
   expect: { timeout: 20_000 },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

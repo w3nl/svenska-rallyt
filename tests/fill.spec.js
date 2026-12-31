@@ -42,7 +42,7 @@ test("the host fills up the grid: the same opponents on every screen, bumps and 
   await bo.waitForFunction(() => mode === "race");
   let [a, b] = await all(bots);
   expect(a.length).toBe(2); expect(b.map((x) => [x.name, x.car])).toEqual(a.map((x) => [x.name, x.car]));
-  const grid = await all(() => [NET.order, st.idx < Math.min(...RIVALS.map((r) => r.i)) + 1, botsMine()]);
+  const grid = await all(() => [NET.order, st.idx < Math.min(...RIVALS.map((r) => r.i)) + 1, NET.bots.by === NET.selfId]); // (by: who was given them; a page that stands still for long hands them over)
   expect(grid).toEqual([[["rival0", "rival1", "anna", "bo"], true, true], [["rival0", "rival1", "anna", "bo"], true, false]]);
   // they drive, and are in the same place on both screens (a few metres for the time between the two looks)
   await bo.waitForFunction(() => RIVALS.every((r) => r.v > 10), null, { timeout: 30_000 });

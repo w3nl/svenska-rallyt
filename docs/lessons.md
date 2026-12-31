@@ -77,6 +77,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   on every level from the road and at an angle, and fails if any car touches one (it found 15 of 36 runs reaching
   someone without the straw bales).
 
+- **Speed and picture quality have a page of their own**, with what each quality costs and what to change at it:
+  [performance.md](performance.md).
 - **Measure speed with a car that drives and every effect on.** With a car standing still the game seemed to have become
   lighter since version 104. Driving at high quality through Dalsland, versions 129 to 142 cost about the same per picture
   and 143 far more: the water's reflection is only drawn while you race near water, and it drew the whole world a second
@@ -273,6 +275,16 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   themselves still differ: up to twice as fast as each other on the same tests, and no way of sharing evens that out.
   Running only the tests a change to the game needs is not safe here: the scripts share one scope and build one world.
   So `tools/test-plan.js` leaves tests out only for what stands apart (documents, the test pages, the Android app).
+- **Deal the tests out by how long they take, over many small shares.** One by one the shares still differed by a fifth, so
+  `test-shard.js` now goes by `tools/test-times.json`. What is left is GitHub's own: one runner is up to twice as fast as the
+  next. That cannot be dealt away, but smaller shares make it matter less: twelve instead of six should take some 13 minutes
+  instead of 25, for 6% more computer time (December 2026, worked out from eleven runs).
+- **A stand-in that goes stale fails on a slow machine only.** The game forgets a racer after `RACE_STALE` (5 s), and a
+  notice goes after a few seconds: two room tests took longer than that on GitHub and failed there alone. A stand-in player
+  is now always just heard from. Put a pause of six seconds in such a test to see here what happens there.
+- **Look at what failed once and passed the second time.** Over nineteen runs a few tests kept failing now and then, all for
+  one reason: a slow runner. Four times a time limit of two minutes, for tests that take one on a usual runner. There is one
+  limit now for all, five minutes (`playwright.config.js`): do not give a test a tighter one of its own.
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.

@@ -57,7 +57,6 @@ test("your car and an opponent's caravan are solid to each other", async ({ page
 });
 
 for (const key of ["smaland", "granna", "gotland", "dalarna"]) test(`they bring their caravans round ${key} and past a wreck on the road, and nobody gets stuck`, async ({ page }) => {
-  test.setTimeout(180_000);
   await open(page);
   const r = await page.evaluate((key) => {
     race(key); st.running = true; place(gridBack(M - 5, 4)); st.finished = true; // you stand out of the way

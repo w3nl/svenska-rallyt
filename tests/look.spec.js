@@ -282,7 +282,6 @@ test("trees in the distance are pictures of the full tree, and less in full when
 });
 
 test("everything in the picture is drawn, on every level and every quality: what is left out is out of sight", async ({ page }) => {
-  test.setTimeout(150_000); // it builds every level, and CI draws in software
   await open(page, "mid");
   const r = await page.evaluate((src) => {
     requestAnimationFrame = () => 0; const at = eval(src), out = {}, v = new V3(), keys = Object.keys(LEVELS), Qs = Object.keys(QUALITY);
@@ -676,4 +675,27 @@ test("no pattern over a painted front, and brick has courses", async ({ page }) 
     return { pattern: "LK_TEX" in front.defines, painted: !!front.map, courses };
   });
   expect(r).toEqual({ pattern: false, painted: true, courses: 16 });
+});
+
+test("shadows nobody sees are not drawn: less work, the very same picture, also on a steep slope and with a low sun", async ({ page }) => {
+  await seed(page, { settings: { quality: "mid", autoQuality: false, smooth: false, rivalCount: 0, sound: false } });
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; renderer.setSize(480, 270, false); const out = [];
+    for (const [level, u] of [["smaland", 0.3], ["stekenjokk", 0.6], ["riksgransen", 0.4]]) {
+      setLevel(level, true); needWorld(); const i = Math.floor(u * M), s = S[i], n = S[i + 12];
+      for (const turn of [0, 1.6, 3.1]) {
+        const a = Math.atan2(n.x - s.x, n.z - s.z) + turn; camera.position.set(s.x, s.y + 4, s.z); camera.lookAt(s.x + Math.sin(a) * 30, s.y + 1, s.z + Math.cos(a) * 30); camera.updateMatrixWorld();
+        const sa = sun.position.clone().sub(sun.target.position); sun.target.position.set(s.x, s.y, s.z); sun.position.copy(sun.target.position).add(sa); sun.target.updateMatrixWorld();
+        const pics = [true, false].map((all) => {
+          sight.all = all; sight.dirty = true; stepSight(); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera);
+          const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return { px, tri: renderer.info.render.triangles };
+        });
+        let off = 0; for (let k = 0; k < pics[0].px.length; k += 4) if (Math.abs(pics[0].px[k] - pics[1].px[k]) + Math.abs(pics[0].px[k + 1] - pics[1].px[k + 1]) > 10) off++;
+        out.push({ level, turn, off, less: pics[0].tri - pics[1].tri });
+      }
+    }
+    sight.all = false; return out;
+  });
+  for (const o of r) { expect(o.off, `${o.level}, turned ${o.turn}: points that differ`).toBeLessThan(5); expect(o.less, o.level).toBeGreaterThanOrEqual(0); }
+  expect(r.filter((o) => o.level === "smaland").reduce((n, o) => n + o.less, 0)).toBeGreaterThan(5000);
 });

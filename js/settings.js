@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 157;
+const GAME_VERSION = 158;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -64,6 +64,9 @@ function guessQuality() {
   } catch (_) { /* no idea, then */ }
   const cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8;
   if (NO_GPU.test(gpu)) return "low"; // no graphics card at all
+  // An iPhone or iPad tells every page that it has 2 or 4 cores, the newest too, and nothing about its memory: that says
+  // nothing, so it starts at medium, and goes down like any other when that is too much.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || /^Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) return "mid";
   if (matchMedia("(pointer: coarse)").matches) return cores <= 4 || mem <= 3 ? "low" : "mid";
   return cores <= 4 || mem <= 4 ? "mid" : "high";
 }
