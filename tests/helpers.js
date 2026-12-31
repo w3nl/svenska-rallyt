@@ -67,7 +67,10 @@ function installFrameStepper(defaultDt = 1 / 60) {
   };
 }
 
+/** Go to a tab of the settings screen that is open: sound, race, picture or general. */
+async function settingsTo(page, tab) { await page.click(`#settingsTabs [data-tab="${tab}"]`); }
+
 /** No errors in the page or the console. */
 function noErrors(page) { expect(page.errors, page.errors.join("\n")).toEqual([]); }
 
-module.exports = { seed, inMenu, trackBuilt, startAndGo, installFrameStepper, noErrors };
+module.exports = { seed, inMenu, trackBuilt, startAndGo, installFrameStepper, settingsTo, noErrors };

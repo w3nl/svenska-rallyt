@@ -1,6 +1,6 @@
 // The menu: cars, seasons, languages, the settings screen, the controls screen and installing.
 const { test, expect } = require("@playwright/test");
-const { seed, inMenu, startAndGo, installFrameStepper, noErrors } = require("./helpers");
+const { seed, inMenu, startAndGo, installFrameStepper, noErrors, settingsTo } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -105,6 +105,7 @@ test("the settings: the FPS counter goes on and stays on after a reload", async 
   await page.click("#settingsBtn");
   expect(await page.evaluate(() => mode)).toBe("settings");
   await expect(page.locator("#fps")).toBeHidden();
+  await settingsTo(page, "picture");
   await page.click("#setFps");
   await expect(page.locator("#setFps")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#fps")).toBeVisible();
@@ -120,6 +121,7 @@ test("the settings say quietly who would like to support the game, with the link
   const sponsor = /^github:\s*\[(\w+)\]/m.exec(funding)[1], patreon = /^patreon:\s*(\w+)/m.exec(funding)[1];
   const pkg = require("../package.json").funding.map((f) => f.url);
   await page.click("#settingsBtn");
+  await settingsTo(page, "general");
   const links = page.locator("#fundIt a");
   await expect(links).toHaveCount(2);
   const hrefs = await links.evaluateAll((as) => as.map((a) => [a.href, a.target, a.rel]));
@@ -143,10 +145,12 @@ test("a computer without a motion sensor does not offer steering by moving", asy
 
 test("the settings: picture quality and sound are kept", async ({ page }) => {
   await page.click("#settingsBtn");
+  await settingsTo(page, "picture");
   await page.click('#setQuality [data-q="low"]');
   expect(await page.evaluate(() => [SETTINGS.quality, sun.castShadow])).toEqual(["low", false]);
   await page.click('#setQuality [data-q="high"]');
   expect(await page.evaluate(() => [SETTINGS.quality, sun.castShadow])).toEqual(["high", true]);
+  await settingsTo(page, "sound");
   await page.click("#setSound");
   await expect(page.locator("#setSound")).toHaveAttribute("aria-checked", "false");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).sound)).toBe(false);
@@ -188,6 +192,7 @@ test("a new player starts with the camera behind the car and no wind in the HUD;
 
 test("the camera: chosen in the settings, kept, and C switches it in a race", async ({ page }) => {
   await page.click("#settingsBtn");
+  await settingsTo(page, "picture");
   await page.click('#setCamera [data-cam="low"]');
   await expect(page.locator('#setCamera [data-cam="low"]')).toHaveClass(/on/);
   await page.keyboard.press("Escape");
@@ -228,6 +233,7 @@ test("the controls screen shows the device you used last first", async ({ page }
 
 test("installing explains how when the browser does not offer it", async ({ page }) => {
   await page.click("#settingsBtn");
+  await settingsTo(page, "general");
   await page.click("#installBtn");
   await expect(page.locator("#installInfo")).toBeVisible();
   expect((await page.locator("#installInfo").textContent()).length).toBeGreaterThan(20);
@@ -248,6 +254,7 @@ test("the settings offer the web app and, where there is one, the app from a sto
   }, UA);
   expect(where).toMatchObject({ linux: "snap", firefox: "snap", android: "play", chromebook: "play", windows: null, iphone: null });
   await page.click("#settingsBtn");
+  await settingsTo(page, "general");
   await expect(page.locator("#installBtn")).toBeVisible(); // the web app, always
   const btn = page.locator("#storeBtn");
   await expect(btn).toHaveCount(where.here ? 1 : 0);
@@ -296,6 +303,7 @@ test("Windows and Apple get the web app with clear steps; where the browser offe
   // as on an iPhone: the steps under the button at once, and why an app
   await page.evaluate(() => { installByHand = () => true; installHow = () => "installIos"; storeHere = () => null; });
   await page.click("#settingsBtn");
+  await settingsTo(page, "general");
   await expect(page.locator("#installInfo")).toBeVisible();
   await expect(page.locator("#installInfo")).toContainText("Safari");
   await expect(page.locator("#webLine")).toBeVisible();
@@ -375,4 +383,25 @@ test("the FPS counter names the quality that automatic chose, and follows it; a 
   expect(await shown("high", true)).toMatch(/^\d+ FPS · Hoog$/);
   expect(await shown("mid", true)).toMatch(/^\d+ FPS · Midden$/);
   expect(await shown("high", false)).toMatch(/^\d+ FPS$/);
+});
+
+test("the settings have four tabs with a few choices each: no scrolling on a big screen, and the tabs stay where they are", async ({ page }) => {
+  await seed(page); await page.evaluate(() => openSettings("choose"));
+  for (const [width, height, cols] of [[1920, 1000, 2], [915, 412, 1]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
+    const tops = [];
+    for (const [tab, id] of [["race", "setDiff"], ["picture", "setQuality"], ["general", "setLangs"], ["sound", "setSound"]]) {
+      await settingsTo(page, tab); await expect(page.locator("#" + id)).toBeVisible();
+      const r = await page.evaluate(() => {
+        const box = $("settings"), kids = [...document.querySelectorAll(".setgroup:not([hidden]) > *")].filter((e) => e.offsetHeight), seen = box.getBoundingClientRect();
+        return { tabs: document.querySelectorAll(".setgroup:not([hidden])").length, on: document.activeElement.dataset.tab, cols: new Set(kids.map((e) => Math.round(e.getBoundingClientRect().left))).size,
+          cut: kids.filter((e) => e.getBoundingClientRect().right > seen.right || e.scrollWidth > e.clientWidth + 2).length, scrolls: box.scrollHeight > box.clientHeight + 1, top: $("settingsTabs").getBoundingClientRect().top };
+      });
+      expect(r, tab).toMatchObject({ tabs: 1, on: tab, cols, cut: 0 }); if (cols === 2) expect(r.scrolls, tab).toBe(false); tops.push(r.top);
+    }
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
+  }
+  await settingsTo(page, "picture"); await page.click("#settingsBack"); await page.click("#settingsBtn"); // the tab you were on is open again
+  await expect(page.locator("#setQuality")).toBeVisible();
 });

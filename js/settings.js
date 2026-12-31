@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 160;
+const GAME_VERSION = 161;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -169,6 +169,9 @@ function nextVoice(d) {
   SETTINGS.voice = "game"; SETTINGS.speaker = Object.assign({}, SETTINGS.speaker, { [LANG]: v.id });
   saveSettings(); coHush(); coSpeak(coText({ kind: "bend", dir: 1, grade: 3 }));
 }
+// four tabs, so that no screen holds more than a few choices; the one you were on stays open until the page is closed
+const SETTINGS_TABS = ["sound", "race", "picture", "general"];
+let settingsTab = "sound";
 function buildSettings() {
   const on = (k) => (SETTINGS[k] ? t("on") : t("off"));
   const sw = (id, key, label) => `<div class="setrow"><span>${t(label)}</span><button id="${id}" role="switch" aria-checked="${!!SETTINGS[key]}" class="toggle">${on(key)}</button></div>`;
@@ -177,8 +180,10 @@ function buildSettings() {
   const dmg = DAMAGE_SHOW.map((k) => `<button data-dmg="${k}" class="${SETTINGS.damage === k ? "on" : ""}">${t("dmg_" + k)}</button>`).join("");
   const seg = (data, keys, now, say) => keys.map((k) => `<button data-${data}="${k}" class="${now === k ? "on" : ""}">${say(k)}</button>`).join("");
   const langs = Object.keys(LANGS).map((l) => `<button data-setlang="${l}" lang="${l}" class="${LANG === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("");
+  const group = (k) => `<div class="setgroup" data-group="${k}"${k === settingsTab ? "" : " hidden"}>`;
   $("settingsBody").innerHTML =
-    `<h2>${t("sound")}</h2>` +
+    `<div class="seg3" id="settingsTabs" role="group" aria-label="${esc(t("settings"))}">${SETTINGS_TABS.map((k) => `<button data-tab="${k}" aria-pressed="${k === settingsTab}"${k === settingsTab ? ' class="on"' : ""}>${t("set_" + k)}</button>`).join("")}</div>` +
+    group("sound") +
     sw("setSound", "sound", "soundAll") +
     `<div class="setrow"><label for="setVolume">${t("volume")}</label><input type="range" id="setVolume" min="0" max="100" step="5" value="${SETTINGS.volume}"></div>` +
     sw("setEngine", "engine", "engineSound") +
@@ -187,7 +192,7 @@ function buildSettings() {
     `<div class="setrow"><label for="setMusicVol">${t("musicVol")}</label><input type="range" id="setMusicVol" min="0" max="100" step="5" value="${SETTINGS.musicVol}"></div>` +
     `<p class="help">${t("musicHelp")}</p>` +
     (typeof CAN_SPEAK !== "undefined" && CAN_SPEAK ? sw("setNarrator", "narrator", "narrator") + `<p class="help">${t("narratorHelp")}</p>` : "") +
-    `<h2>${t("racing")}</h2>` +
+    "</div>" + group("race") +
     `<div class="setrow stack"><span>${t("difficulty")}</span><div class="seg3" id="setDiff">${seg("diff", Object.keys(DIFFICULTY), myDifficulty(), (k) => t("diff_" + k))}</div></div>` +
     `<p class="help">${t("diffHelp")}</p>` +
     `<div class="setrow stack"><span>${t("rivals")}</span><div class="seg3" id="setRivalCount">${seg("rn", RIVAL_COUNTS, SETTINGS.rivalCount, String)}</div></div>` +
@@ -197,7 +202,7 @@ function buildSettings() {
     (typeof CODRIVER === "undefined" ? "" : `<div class="setrow stack"><span>${t("codriver")}</span><div class="seg3" id="setCodriver">${seg("co", CODRIVER.filter((k) => k !== "voice" || CAN_SPEAK), coMode(), (k) => t("co_" + k))}</div></div>` +
     `<p class="help">${t("codriverHelp")}${coMode() === "voice" && coNoVoice() ? " <b>" + t("coNoVoice") + "</b>" : ""}</p>` +
     voiceRow()) +
-    `<h2>${t("picture")}</h2>` +
+    "</div>" + group("picture") +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
     `<p class="help">${t("qualityHelp")}</p>` + gpuLine() +
     sw("setSmooth", "smooth", "smooth") +
@@ -212,13 +217,14 @@ function buildSettings() {
     sw("setWind", "wind", "showWind") +
     sw("setFps", "fps", "showFps") +
     `<div class="setrow"><span>${t("showDamage")}</span><div class="seg3" id="setDamage">${dmg}</div></div>` +
-    `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
+    "</div>" + group("general") + `<h2>${t("language")}</h2><div class="seg3" id="setLangs">${langs}</div>` +
     `<h2>${t("app")}</h2>` +
     installRow() +
     (CAN_UPDATE ? `<button id="checkUpdate" class="ghost wide"></button><div id="checkInfo" class="help" role="status" hidden></div>` : "") +
     `<p class="help">${t("freeGame")} <a id="joinIn" href="${JOIN_URL}" target="_blank" rel="noopener">${t("joinIn")}</a></p>` +
     (ANDROID_APP ? "" : `<p class="help" id="fundIt">${t("fundIt")} ${FUND_URLS.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(" · ")}</p>`) +
-    `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${IN_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>`;
+    `<p class="help">${t("version", { v: GAME_VERSION })} · <a href="https://github.com/w3nl/svenska-rallyt" target="_blank" rel="noopener">${t("source")}</a> · <a href="${IN_APP ? "https://github.com/w3nl/svenska-rallyt/blob/main/LICENSE" : "LICENSE"}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${SITE_URL}privacy.html" target="_blank" rel="noopener">${t("privacy")}</a></p>` + "</div>";
+  document.querySelectorAll("#settingsTabs button").forEach((b) => (b.onclick = () => { settingsTab = b.dataset.tab; refreshSettings("tab:" + settingsTab); $("settings").scrollTop = 0; }));
 
   const toggle = (id, key, after) => {
     $(id).onclick = () => { SETTINGS[key] = !SETTINGS[key]; saveSettings(); after && after(); refreshSettings(id); };
@@ -264,7 +270,8 @@ function buildSettings() {
 // rebuild the screen (texts change with the language) and keep the focus where it was
 function refreshSettings(focusId) {
   buildSettings();
-  const el = focusId && (focusId.startsWith("q:") ? document.querySelector(`#setQuality [data-q="${focusId.slice(2)}"]`)
+  const el = focusId && (focusId.startsWith("tab:") ? document.querySelector(`#settingsTabs [data-tab="${focusId.slice(4)}"]`)
+    : focusId.startsWith("q:") ? document.querySelector(`#setQuality [data-q="${focusId.slice(2)}"]`)
     : focusId.startsWith("c:") ? document.querySelector(`#setCamera [data-cam="${focusId.slice(2)}"]`)
     : focusId.startsWith("d:") ? document.querySelector(`#setDamage [data-dmg="${focusId.slice(2)}"]`)
     : focusId.startsWith("m:") ? document.querySelector(`#setMusic [data-music="${focusId.slice(2)}"]`)
@@ -279,7 +286,7 @@ function refreshSettings(focusId) {
 function openSettings(from) {
   if (updateState === "latest" || updateState === "failed") updateState = ""; // the answer of an earlier visit
   settingsFrom = from; buildSettings(); showPanel("settings"); mode = "settings";
-  const first = document.querySelector("#settings button, #settings input"); if (first) first.focus();
+  const first = document.querySelector("#settings .setgroup:not([hidden]) :is(button, input)"); if (first) first.focus();
 }
 function closeSettings() {
   if (settingsFrom === "pauseCard") { mode = "pause"; showPanel("pauseCard"); $("resume").focus(); }

@@ -1,6 +1,6 @@
 // The ghost car (js/ghost.js): your quickest race on a track drives along, and the HUD compares you with it.
 const { test, expect } = require("@playwright/test");
-const { seed, inMenu, noErrors } = require("./helpers");
+const { seed, inMenu, noErrors, settingsTo } = require("./helpers");
 
 test.afterEach(async ({ page }) => { noErrors(page); });
 
@@ -112,6 +112,7 @@ test("the switch is in the settings, in three languages", async ({ page }) => {
     await page.evaluate(() => closeSettings());
   }
   await page.evaluate(() => openSettings("choose"));
+  await settingsTo(page, "race");
   await expect(page.locator("#setGhost")).toHaveAttribute("aria-checked", "true");
   await page.locator("#setGhost").click();
   expect(await page.evaluate(() => JSON.parse(localStorage["rallyt-settings"]).ghost)).toBe(false);

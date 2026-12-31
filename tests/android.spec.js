@@ -1,7 +1,7 @@
 // What the Android app (android/) uses from the game: the Back button (window.appBack) and the controller it passes
 // on itself (window.__nativePad), with analogue triggers and a press counter per button.
 const { test, expect } = require("@playwright/test");
-const { seed, inMenu, startAndGo, noErrors } = require("./helpers");
+const { seed, inMenu, startAndGo, noErrors, settingsTo } = require("./helpers");
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -85,6 +85,7 @@ test("the app shows no support links: Google Play wants payments to go through i
   await page.goto("https://appassets.androidplatform.net/assets/game/?lang=en");
   await inMenu(page);
   await page.click("#settingsBtn");
+  await settingsTo(page, "general");
   await expect(page.locator("#joinIn")).toBeVisible();
   await expect(page.locator("#fundIt")).toHaveCount(0);
 });
