@@ -9,6 +9,8 @@
 //   docs/store-assets/video/rallyt-promo-<lang>-silent.mp4  the same picture without sound
 // `npm run short` makes a vertical YouTube Short (1080×1920, under a minute) from a choice of the same scenes:
 //   docs/store-assets/video/rallyt-short-<lang>[-silent].mp4
+// `npm run caravan` (`npm run short -- caravan`) makes one of half a minute about the Caravan Race (CARAVAN_SCENES), to share by itself:
+//   docs/store-assets/video/rallyt-caravan-<lang>[-silent].mp4
 // Options (environment):
 //   LANGS=en,nl,sv   which languages (all three by default)
 //   SCENE=snow       only that scene, as a contact sheet (sheet-<scene>.jpg next to the videos), to tune a scene
@@ -29,7 +31,7 @@ const { chromium } = require("@playwright/test");
 
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "docs", "store-assets", "video");
 const PORT = 4197, BASE = `http://127.0.0.1:${PORT}/`;
-const SHORT = process.argv[2] === "short";
+const SHORT = process.argv[2] === "short", CARAVAN = SHORT && process.argv[3] === "caravan";
 const FPS = +process.env.FPS || 60, SCALE = +process.env.SCALE || 2, QUAL = process.env.QUALITY || "high";
 const GL = process.env.GL || "swiftshader";
 if (!["swiftshader", "mesa"].includes(GL)) throw new Error("GL must be swiftshader or mesa");
@@ -54,6 +56,12 @@ const TEXT = {
   levels: { en: "Pick a track, all over Sweden", nl: "Kies een baan, door heel Zweden", sv: "Välj en bana, i hela Sverige" },
   cup: { en: "Easy or hard, one race or a championship", nl: "Makkelijk of moeilijk, één race of een kampioenschap", sv: "Lätt eller svårt, ett lopp eller ett mästerskap" },
   together: { en: "Race your friends, straight from device to device", nl: "Race tegen je vrienden, rechtstreeks van apparaat naar apparaat", sv: "Tävla mot vänner, direkt från enhet till enhet" },
+  vanOne: { en: "Six caravans.\nOne place by the lake.", nl: "Zes caravans.\nEén plek aan het meer.", sv: "Sex husvagnar.\nEn plats vid sjön." },
+  vanYou: { en: "Everyone pulls one. You too.", nl: "Iedereen trekt er een. Jij ook.", sv: "Alla drar en. Du också." },
+  vanBump: { en: "Bump, sway, stay upright", nl: "Botsen, slingeren, overeind blijven", sv: "Knuffas, vingla, håll dig upprätt" },
+  vanFast: { en: "Too fast? Over it goes", nl: "Te snel? Dan ligt hij om", sv: "För fort? Då välter den" },
+  vanHen: { en: "And in yours: a hen as stowaway", nl: "En in die van jou: een kip als verstekeling", sv: "Och i din: en höna som fripassagerare" },
+  vanStory: { en: "Right through Sweden, with a story at every stage", nl: "Dwars door Zweden, met een verhaal per etappe", sv: "Tvärs genom Sverige, med en historia per etapp" },
   free: { en: "Free · no ads · no account", nl: "Gratis · geen reclame · geen account", sv: "Gratis · ingen reklam · inget konto" },
   where: { en: "Play in your browser, on a computer, phone or tablet", nl: "Speel in je browser, op je computer, telefoon of tablet", sv: "Spela i webbläsaren, på dator, mobil eller surfplatta" }
 };
@@ -99,6 +107,21 @@ const SHORT_SCENES = [["title", 2.8], ["feud", 3.8], ["start", 4.8], ["goteborg"
   .map(([id, secs]) => ({ ...SCENES.find((s) => s.id === id), secs }))
   .map((s) => (SHORT_FILM[s.id] ? { ...s, film: { ...s.film, ...SHORT_FILM[s.id] } } : s));
 
+// The Short of the Caravan Race. `tow` makes a race one of that championship, with these opponents (seed) and everyone's
+// caravan; warm: seconds they have driven before the scene begins. view: no HUD, and a camera of its own: `front` rides ahead
+// of the first of them looking back, `side` stands beside the road that far ahead of him (ahead, side: metres, up). tip:
+// [seconds into the scene, whose caravan (0 the first), which way]: a push that turns it over.
+const CARAVAN_SCENES = [
+  { id: "hook", secs: 3.4, race: { lv: "smaland", car: "Varg", tow: 33, warm: 4, pace: 0.7, view: { cam: "front", ahead: 9, side: 2.6, up: 1.7 }, tip: [0.9, 0, 1] }, cap: "vanOne" },
+  { id: "title", card: "caravan", secs: 2.4, race: { lv: "smaland", car: "Varg", tow: 33, warm: 8, pace: 0.7, view: { cam: "front", ahead: 12, side: -2, up: 2.4 } } },
+  { id: "start", secs: 4.8, race: { lv: "smaland", car: "Varg", tow: 33, warm: 3.2, pace: 0.8, cam: "chase" }, cap: "vanYou" },
+  { id: "bump", secs: 4, race: { lv: "granna", car: "Lodjur", tow: 7, at: 0.655, warm: 6, pace: 0.7, cam: "chase", tip: [1, 4, 1] }, cap: "vanBump" },
+  { id: "hen", secs: 4, race: { lv: "gotland", car: "Lodjur", tow: 21, at: 0.62, warm: 5, pace: 0.55, cam: "chase" }, cap: "vanHen" },
+  { id: "fast", secs: 4, race: { lv: "gotland", car: "Älg", tow: 21, at: 0.45, warm: 5, pace: 0.7, view: { cam: "front", ahead: 10, side: -2.4, up: 1.8 }, tip: [0.7, 0, -1] }, cap: "vanFast" },
+  { id: "story", secs: 3.8, race: { lv: "dalarna", car: "Älg", tow: 5, at: 0.12, warm: 8, pace: 0.7, view: { cam: "side", ahead: 26, side: -5.6, up: 1.5 } }, cap: "vanStory" },
+  { id: "end", card: "end", secs: 3.8, race: { lv: "dalarna", car: "Älg", tow: 5, at: 0.12, warm: 12, pace: 0.7, view: { cam: "front", ahead: 12, side: 2, up: 2.6 } } }
+];
+
 // ---------- in the page ----------
 // Set up before the game loads: no frames of its own (the script steps and draws), the clocks follow the video, and
 // the overlay for captions and cards.
@@ -127,6 +150,7 @@ function pageSetup() {
       #promo.race #promoCap{bottom:66px}
       #promo.tall.race #promoCap{bottom:auto;top:22%}
       #promo.menu #promoCap{left:828px;width:max-content;max-width:800px;box-sizing:border-box;white-space:normal;text-align:center;font-size:32px;line-height:1.2} /* beside the menu */
+      body.noHud #hud,body.noHud #names,body.noHud #map,body.noHud #codriver,body.noHud #toast{visibility:hidden!important}
       #promoTap{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#ffffff80;border:3px solid #fff;box-shadow:0 0 12px #0008;box-sizing:border-box;opacity:0}
       #promoFade{position:absolute;inset:0;background:#000;opacity:0}
       #promo.tall #promoCap{white-space:normal;width:84%;box-sizing:border-box;text-align:center;bottom:25%;padding:12px 18px;font-size:28px;line-height:1.2}
@@ -218,7 +242,7 @@ function startScene([sc, card, cap, t0, t1]) {
     document.body.classList.remove("inintro"); document.getElementById("intro").hidden = true;
   }
   if (mode !== "menu") { mode = "menu"; st.running = false; countdown = 0; document.getElementById("big").textContent = ""; document.body.classList.add("inmenu"); showPanel("choose"); }
-  window.scene = { sc, auto: null };
+  window.scene = { sc, auto: null, t: 0 };
   if (sc.film) {
     if (sc.film.boat) { const from = Date.now(); canalTime = () => sc.film.boat + (Date.now() - from) / 1000; }
     if (sc.film.ship) { const from = Date.now(); chanTime = () => sc.film.ship + (Date.now() - from) / 1000; }
@@ -232,12 +256,14 @@ function startScene([sc, card, cap, t0, t1]) {
     window.scene.taps = 0;
     return;
   }
+  document.body.classList.toggle("noHud", !!(sc.race && sc.race.view));
   const r = sc.race, ci = Math.max(0, CARS.findIndex((d) => d.name === r.car));
   SETTINGS.camera = r.cam || "high";
   if (T.key !== r.lv || level !== r.lv) setLevel(r.lv, true);
   if (carI !== ci) setCar(ci);
   st.best = null; document.getElementById("best").textContent = fmt(null);
   SETTINGS.rivalCount = r.start && r.rivals || 0;
+  if (r.tow) return window.startTow(r);
   startRace(true);
   if (r.start) for (let k = 0; k < 84; k++) clock(1 / 60); // the countdown is well on its way, so you also see them drive off
   else { // a flying start somewhere on the lap, in the second lap, at the speed that bend allows
@@ -253,6 +279,49 @@ function startScene([sc, card, cap, t0, t1]) {
     const draw = renderer.render; renderer.render = () => {};
     try { for (let k = 0; k < 30; k++) { window.sceneDrive(); clock(1 / 60); step(); render(1, 1 / 60); } } finally { renderer.render = draw; }
   }
+}
+
+// In the page: a scene of the caravan race (`tow`), from the grid or somewhere on the lap
+function startTow(r) {
+  let x = r.tow; Math.random = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646; // the same race every time
+  SETTINGS.codriver = "off"; SETTINGS.damage = "off"; cupBegin("caravan"); cupNext = cupRead().run; beginRace(r.lv, ["me"], "");
+  const s = window.scene; s.t = 0; s.tip = r.tip;
+  if (r.start) { // the camera first settles behind your caravan, or it flies through it
+    camH = st.h; stepTreePics(); const draw = renderer.render; renderer.render = () => {};
+    try { for (let k = 0; k < 40; k++) render(1, 0.1); } finally { renderer.render = draw; }
+    for (let k = 0; k < 84; k++) clock(1 / 60); return;
+  }
+  countdown = 0; document.getElementById("big").textContent = ""; st.running = true;
+  if (r.at) {
+    const R = rivalRoad(), L = R.lap || T.len, go = r.at * L, me0 = R.len[st.idx]; let i = 0;
+    RIVALS.forEach((q, k) => { q.s += go; q.y = null; rivalAt(q); q.px = q.x; q.py = q.y; q.pz = q.z; q.ph = q.h; clearVan(q); placeVan(q, k); });
+    const want = ((me0 + go) % L + L) % L; while (i < M - 2 && R.len[i + 1] < want) i++;
+    place(i); straightCaravan();
+  }
+  camH = st.h; stepTreePics();
+  const draw = renderer.render; renderer.render = () => {};
+  try { for (let k = 0; k < r.warm * 60; k++) { window.sceneDrive(); clock(1 / 60); step(); if (k % 6 === 0) render(1, 0.1); } } finally { renderer.render = draw; }
+  if (!r.view) return;
+  // render() sets the race camera with these two: here they go where the scene wants it
+  const v = r.view, first = () => RIVALS.reduce((a, b) => (b.lap * 1e5 + b.s > a.lap * 1e5 + a.s ? b : a)), lead = first(), eye = new THREE.Vector3(), look = new THREE.Vector3();
+  const road = (q, ahead, side, up, out) => { // a place on the road so far ahead of a car
+    const R = rivalRoad(), n = M, L = R.lap || R.len[n - 1]; let i = q.i, want = q.s + ahead - R.len[i];
+    while (want > 0 && i < n * 2) { const j = i % n, d = Math.max(0.01, R.len[j + 1] - R.len[j]); if (want < d) break; want -= d; i++; }
+    const a = S[i % n], b = S[(i + 1) % n], f = Math.max(0, Math.min(1, want / Math.max(0.01, Math.hypot(b.x - a.x, b.z - a.z)))), g = (k) => a[k] + (b[k] - a[k]) * f;
+    const px = g("x") + g("nx") * side, pz = g("z") + g("nz") * side; return out.set(px, Math.max(g("y"), heightAt(px, pz, i % n)) + up, pz);
+  };
+  const still = v.cam === "side" ? road(lead, v.ahead, v.side, v.up, new THREE.Vector3()) : null;
+  camera.position.lerp = function () { return this.copy(still || road(lead, v.ahead, v.side, v.up, eye)); };
+  camera.lookAt = function () {
+    const p = lead.mesh.group.position, q = lead.van && !lead.van.gone ? lead.van.root.position : p;
+    look.set((p.x * 1.4 + q.x * 0.6) / 2, p.y + 1.25, (p.z * 1.4 + q.z * 0.6) / 2); THREE.PerspectiveCamera.prototype.lookAt.call(this, look);
+  };
+}
+// a push that turns a caravan over, when it is time (sceneFrame())
+function towTip() {
+  const s = window.scene; if (!s.tip || s.t < s.tip[0]) return;
+  const q = [...RIVALS].sort((a, b) => b.lap * 1e5 + b.s - a.lap * 1e5 - a.s)[s.tip[1]], v = q.van, k = s.tip[2]; s.tip = null;
+  if (vanOn(q)) pushVan(q, Math.cos(v.h) * k, -Math.sin(v.h) * k, v.m * 9, v.x, v.z, 0);
 }
 
 // In the page: the autopilot for a race scene. It aims at the road some way ahead (further at speed) and drives at
@@ -289,7 +358,7 @@ function sceneFrame([f, frames, steps, fades, fade]) {
     const past = s.taps ? at - sc.menu.taps[s.taps - 1][0] : 9;
     dot.style.opacity = String(Math.max(0, 1 - past / 0.45)); dot.style.transform = `scale(${1 + past})`;
   }
-  for (let i = 0; i < steps; i++) { if (sc.race) window.sceneDrive(); clock(1 / 60); step(); }
+  for (let i = 0; i < steps; i++) { if (sc.race) window.sceneDrive(); if (s.tip) window.towTip(); s.t += 1 / 60; clock(1 / 60); step(); }
   render(1, steps / 60);
   const k = Math.min(f, frames - 1 - f);
   document.getElementById("promoFade").style.opacity = fades ? String(Math.max(0, 1 - k / fade)) : "0";
@@ -327,7 +396,7 @@ async function openGame(browser, lang, secs, base, errors) {
   await page.evaluate(() => document.fonts.ready);
   if (SHORT) await page.evaluate(() => document.getElementById("promo").classList.add("tall"));
   await page.evaluate(([secs, base]) => window.audioSetup(secs, base), [secs, base]);
-  await page.evaluate(`window.sceneDrive = ${sceneDrive}; window.sceneFrameFn = ${sceneFrame};`);
+  await page.evaluate(`window.sceneDrive = ${sceneDrive}; window.sceneFrameFn = ${sceneFrame}; window.startTow = ${startTow}; window.towTip = ${towTip};`);
   return page;
 }
 
@@ -357,7 +426,7 @@ async function recordScene(browser, job) {
   const put = (png) => (ff.stdin.write(png) ? null : new Promise((ok) => ff.stdin.once("drain", ok)));
   try {
     const cap = (!sc.cap ? "" : sc.str ? await page.evaluate((k) => t(k), sc.cap) : say(sc.cap, lang)).replace(/\. /g, ".\n");
-    const card = sc.card === "title" ? await titleCard(page) : sc.card === "end" ? endCard(lang) : "";
+    const card = sc.card === "title" ? await titleCard(page) : sc.card === "end" ? endCard(lang) : sc.card === "caravan" ? await caravanCard(page) : "";
     await page.evaluate(([tm]) => window.videoTime(tm), [from / FPS]);
     await page.evaluate(`(${startScene})(${JSON.stringify([sc, card, cap, 0, secs])})`);
     for (let f = 0; f < frames; f++) {
@@ -463,6 +532,7 @@ async function titleCard(page) {
   const tag = await page.evaluate(() => t("introTag"));
   return `<img src="${ICON}" alt=""><h1>Svenska Rallyt</h1><p>${tag}</p>`;
 }
+async function caravanCard(page) { return `<img src="${ICON}" alt=""><h1 style="font-size:62px">${await page.evaluate(() => t("cup_caravan"))}</h1><p>Svenska Rallyt</p>`; }
 function endCard(lang) {
   return `<img src="${ICON}" alt=""><h1>Svenska Rallyt</h1><p>${TEXT.free[lang]}</p><small>${TEXT.where[lang]}</small><div class="url">${URL_TEXT}</div>`;
 }
@@ -472,8 +542,8 @@ const clockText = (s) => (s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)}
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const only = process.env.SCENE, langs = (process.env.LANGS || "en,nl,sv").split(",");
-  const name = SHORT ? "rallyt-short" : "rallyt-promo";
-  const all = SHORT ? SHORT_SCENES : SCENES.filter((s) => !s.short);
+  const name = CARAVAN ? "rallyt-caravan" : SHORT ? "rallyt-short" : "rallyt-promo";
+  const all = CARAVAN ? CARAVAN_SCENES : SHORT ? SHORT_SCENES : SCENES.filter((s) => !s.short);
   if (only && !all.some((s) => s.id === only)) throw new Error("no scene " + only + "; there are " + all.map((s) => s.id).join(", "));
   const frames = all.map((s) => Math.round(s.secs * FPS)), total = frames.reduce((a, b) => a + b, 0);
   if (SHORT && !only && total / FPS >= 60) throw new Error(`the short is ${total / FPS} s, a minute or more`);
@@ -540,7 +610,7 @@ async function main() {
     await Promise.all(Array.from({ length: JOBS }, worker));
     if (failed) throw failed;
     if (only) {
-      const sheet = path.join(OUT, `sheet-${SHORT ? "short-" : ""}${only}.jpg`);
+      const sheet = path.join(OUT, `sheet-${CARAVAN ? "caravan-" : SHORT ? "short-" : ""}${only}.jpg`);
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", jobs[0].video,
         "-vf", `select='not(mod(n\\,${Math.max(1, FPS / 2)}))',scale=${SHORT ? "180:320" : "426:240"},tile=${SHORT ? "6x2" : "3x4"}`, "-frames:v", "1", sheet]);
       console.log("Contact sheet:", path.relative(ROOT, sheet));

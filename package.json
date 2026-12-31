@@ -29,7 +29,8 @@
     "own": "node tools/own.js",
     "examples": "node tools/examples.js",
     "video": "node tools/promo-video.js",
-    "short": "node tools/promo-video.js short"
+    "short": "node tools/promo-video.js short",
+    "caravan": "node tools/promo-video.js short caravan"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"

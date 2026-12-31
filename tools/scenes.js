@@ -76,6 +76,32 @@ const RALLY = path.join(ROOT, "icons", "rally"), STAGES = {
   haparanda: { at: 0.424, yaw: 0, ahead: 20, ship: 232 },
   riksgransen: { at: 0.522, yaw: 0, ahead: 20 }
 };
+// icons/caravan/<level>.webp (`npm run scenes -- caravan [level …]` makes only these): a moment of the caravan race on each
+// of its tracks, for its story: the opponents come towards the camera and one caravan is going over (tip: whose, from the
+// front; -1: nobody's). seed: which opponents; ahead, side, up: where the camera stands, metres from the first of them. at: how far round the lap they
+// start.
+const VANS = path.join(ROOT, "icons", "caravan"), VAN_SHOTS = {
+  smaland: { seed: 33, secs: 6, ahead: 8, side: 3.9, up: 1.4, tip: 0, hit: 1, car: "Uggla" },
+  granna: { at: 0.66, seed: 7, secs: 8, ahead: 10, side: 3.6, up: 1.6, tip: 1, hit: 1, car: "Varg" },
+  gotland: { seed: 21, secs: 16, ahead: 10, side: -3.6, up: 1.5, tip: 0, hit: -1, car: "Lodjur" },
+  dalarna: { at: 0.12, seed: 5, secs: 14, ahead: 10, side: 3.6, up: 1.5, tip: -1, hit: 1, car: "Älg" }
+};
+async function vans([lv, { at = 0, seed, secs, ahead, side, up, tip, hit, car }]) {
+  let x = seed; const chance = Math.random; Math.random = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
+  try {
+    localStorage.removeItem("rallyt-garage"); setLevel(lv, true); setCar(CARS.findIndex((c) => c.name === car)); cupBegin("caravan"); cupNext = cupRead().run; await arrived(20000);
+    beginRace(lv, ["me"], ""); countdown = 0; st.running = true; pollInput = () => {};
+    if (at) RIVALS.forEach((r, k) => { r.s += at * rivalRoad().lap; r.y = null; rivalAt(r); r.px = r.x; r.py = r.y; r.pz = r.z; r.ph = r.h; clearVan(r); placeVan(r, k); }); // further round the lap
+    run(Math.round(secs * 60));
+    const order = [...RIVALS].sort((a, b) => b.s - a.s), f = order[0], m = order[1];
+    if (tip >= 0) { const q = order[tip], v = q.van; let n = 0; pushVan(q, Math.cos(v.h) * hit, -Math.sin(v.h) * hit, v.m * 11, v.x, v.z, 0); while (Math.abs(v.roll) < 0.5 && n++ < 60) run(1); }
+    finest(true); render(1, 1 / 60); render(1, 0);
+    const i = f.i, s = S[(i + Math.round(ahead / Math.hypot(S[i + 1].x - S[i].x, S[i + 1].z - S[i].z))) % M], X = s.x + s.nx * side, Z = s.z + s.nz * side;
+    camera.position.set(X, heightAt(X, Z, i) + up, Z); camera.fov = 36; camera.updateProjectionMatrix(); camera.lookAt((f.x + m.x) / 2, f.y + 1.2, (f.z + m.z) / 2); camera.updateMatrixWorld(true);
+    sky.position.copy(camera.position); stepTreePics(); stepSight(); renderer.render(scene, camera); renderer.render(scene, camera);
+    const urls = [photo(1, 0.72)]; finest(false); toMenu(); return urls;
+  } finally { Math.random = chance; }
+}
 // in the page, once the shot stands still: the two cars and the camera in their places
 function pose(shot) {
   const i0 = INTRO.plan.cars[0][0].i, i = ((Math.round(i0 + (shot.ahead || 0) / 2.5) % M) + M) % M, s = S[i], a = Math.atan2(s.tx, s.tz) + shot.yaw * Math.PI / 180;
@@ -148,9 +174,10 @@ const filmShots = () => {
   const server = spawn(process.execPath, [path.join(__dirname, "serve.js"), String(PORT)], { stdio: "ignore" });
   try {
     fs.mkdirSync(OUT, { recursive: true });
-    const keys = process.argv.slice(2).length ? process.argv.slice(2).filter((k) => k !== "film" && k !== "rally") : [...Object.keys(SHOTS), "feud"];
-    if (process.argv.includes("rally")) { const some = keys.splice(0); keys.push(...(some.length ? some : Object.keys(STAGES)).map((k) => "rally/" + k)); }
-    else if (!process.argv[2]) keys.push(...Object.keys(STAGES).map((k) => "rally/" + k));
+    const keys = process.argv.slice(2).length ? process.argv.slice(2).filter((k) => k !== "film" && k !== "rally" && k !== "caravan") : [...Object.keys(SHOTS), "feud"];
+    if (process.argv.includes("caravan")) { const some = keys.splice(0); keys.push(...(some.length ? some : Object.keys(VAN_SHOTS)).map((k) => "caravan/" + k)); }
+    else if (process.argv.includes("rally")) { const some = keys.splice(0); keys.push(...(some.length ? some : Object.keys(STAGES)).map((k) => "rally/" + k)); }
+    else if (!process.argv[2]) keys.push(...Object.keys(STAGES).map((k) => "rally/" + k), ...Object.keys(VAN_SHOTS).map((k) => "caravan/" + k));
     fs.mkdirSync(RALLY, { recursive: true });
     const film = !process.argv[2] || process.argv.includes("film"); let pics = null;
     await Promise.all(Array.from({ length: film ? JOBS : Math.min(JOBS, keys.length) }, async () => {
@@ -172,6 +199,7 @@ const filmShots = () => {
           }, [`(${feudLook})`, 2]);
           console.log(job, write(OUT, job, urls)); await page.setViewportSize({ width: 1200, height: 600 }); await page.evaluate(() => resize()); continue;
         }
+        if (job.startsWith("caravan/")) { const key = job.slice(8), shot = { ...VAN_SHOTS[key], ...JSON.parse(process.env.SHOT || "{}") }; console.log(job, write(VANS, key, await page.evaluate(`(${vans})(${JSON.stringify([key, shot])})`))); continue; }
         const rally = job.startsWith("rally/"), key = job.replace("rally/", "");
         const urls = await page.evaluate(async ([key, shot, pose, big]) => {
           if (!shot.cars) { const k = CUPS.duel.stages.indexOf(key === "trollhattan" ? "goteborg" : key); shot.cars = [DUEL.goteborg.cars[k], DUEL.trollhattan.cars[k]]; ["goteborg", "trollhattan"].forEach((town, n) => { CARS.find((c) => c.name === shot.cars[n]).plate = duelPlate(town, shot.cars[n]); }); }

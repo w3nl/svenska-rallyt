@@ -1387,6 +1387,15 @@ function run(n, fn) { for (let i = 0; i < n; i++) { if (fn) fn(i); clock(STEP); 
 
 // a text in the HUD: only touched when it changes, or the browser lays out the page again for every picture
 function say(id, txt) { const el = $(id); if (el.textContent !== txt) el.textContent = txt; }
+// The beam over the start or finish is away while the race camera hangs right behind it, as high as it is, with your car
+// already past it (a caravan's camera on the grid): else you see nothing but the beam.
+function clearArch(on, cx, cz) {
+  for (const a of life.arches || []) {
+    const along = (x, z) => (x - a.x) * a.tx + (z - a.z) * a.tz, back = -along(camera.position.x, camera.position.z);
+    const hide = on && back > -0.5 && back < 10 && along(cx, cz) > 0 && along(cx, cz) < 60 && camera.position.y - a.y > 4.9 && Math.hypot(camera.position.x - a.x, camera.position.z - a.z) < 20;
+    for (const b of a.beams) b.visible = !hide;
+  }
+}
 function render(alpha, real) {
   needWorld();
   const dt = Math.min(0.1, real);
@@ -1460,6 +1469,7 @@ function render(alpha, real) {
     const v = mode === "race" ? Math.abs(st.vf || 0) : 0, shake = SETTINGS.calm ? 0 : Math.min(1, v / 50) * (st.surf === 1 || st.surf === 2 ? 0.09 : T.gravel || T.winter ? 0.05 : 0.025);
     camera.lookAt(cx + Math.sin(ch) * cv.ahead + (Math.random() - 0.5) * shake, cy + cv.up + (Math.random() - 0.5) * shake, cz + Math.cos(ch) * cv.ahead);
   }
+  clearArch(!film && mode !== "menu" && mode !== "watch", cx, cz);
   const fov = film ? film.fov : CAM_FOV + (SETTINGS.calm ? 0 : CAM_FOV_FAST) * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   const sa = T.sunAt || [-40, 70, -30];

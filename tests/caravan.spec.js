@@ -189,10 +189,19 @@ test("a camper top fits only Trollhättan's hatchbacks: bought it takes the plac
   });
   expect(r.fits.sort()).toEqual(["Fiskgjuse", "Hjort", "Varg"]); expect(r.before.rig).toBe(true); expect(r.on).toEqual(["caravan", "roofbox", "spoiler"]);
   expect(r.mine).toMatchObject({ camper: true, rig: false, seen: true }); expect(r.mine.kmh).toBeLessThan(r.before.kmh * 0.85); expect(r.mine.kg).toBeGreaterThan(100);
-  for (const s of r.shapes) { expect(s.high).toBeGreaterThan(2); expect(s.high).toBeLessThan(2.4); expect(s.low).toBeGreaterThan(0.9); expect(s.wide).toBeLessThan(0.05); expect(s.back).toBeGreaterThan(-0.05); expect(s.front).toBeLessThan(0.8); }
+  for (const s of r.shapes) { expect(s.high).toBeGreaterThan(2); expect(s.high).toBeLessThan(2.4); expect(s.low).toBeGreaterThan(0.5); expect(s.low).toBeLessThan(0.65); /* its back wall comes down to the bumper */ expect(s.wide).toBeLessThan(0.05); expect(s.back).toBeGreaterThan(-0.1); expect(s.front).toBeLessThan(0.8); }
   expect(r.drives.kmh).toBeGreaterThan(90); expect(r.drives.camper).toBe(true); expect(r.other).toBe(false); expect(r.room.camper).toBe(false); expect(r.room.up).toBeUndefined();
 });
 
+test("on the grid of the caravan race the beam over the start is not in front of the camera, and it is back once you are away", async ({ page }) => {
+  await open(page, { cars: ["Varg"] });
+  const r = await page.evaluate(() => {
+    const seen = () => life.arches.map((a) => a.beams.every((b) => b.visible)), out = {}; SETTINGS.camera = "chase"; cupBegin("caravan"); cupNext = cupRead().run; beginRace("smaland", ["me"], "");
+    for (let i = 0; i < 40; i++) render(1, 0.1); const a = life.arches[0], y = camera.position.y - a.y;
+    out.grid = seen(); out.high = y > 5; place(200); for (let i = 0; i < 40; i++) render(1, 0.1); out.away = seen(); toMenu(); render(1, 0.1); out.menu = seen(); return out;
+  });
+  expect(r).toEqual({ grid: [false], high: true, away: [true], menu: [true] });
+});
 test("a hatchback that owns both has the caravan behind it or the camper top on it, as you choose; in the caravan race always the caravan", async ({ page }) => {
   await open(page, { cars: ["Varg"], bought: false, points: 20000 });
   const r = await page.evaluate(() => {

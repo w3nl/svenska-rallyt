@@ -228,6 +228,16 @@ function duelText(run) {
   const foe = run.foes[0].name, says = { foe, car: cupCar(run), his: cupFoes(run)[0].car, town: FEUD_TOWNS[run.town], other: FEUD_TOWNS[duelOther(run.town)] };
   return t(cupOver(run) ? (duelAhead(cupTable(run).map((r) => r.id)) ? "duelWon" : "duelLost") : "duel" + duelK(run), says);
 }
+// the caravan race has a story too: one place left at the campsite, and a hen in your caravan. A line per stage, and an end.
+const cupTale = (run) => !!run && (!!run.town || !!CUPS[run.key].tow); // this championship tells a story, with a card before each stage (trip.js)
+function vanText(run) {
+  if (!cupOver(run)) return t("van_" + run.stages[run.done.length]);
+  const table = cupTable(run); return t(table[0].me ? "vanWon" : "vanLate", { foe: table.find((r) => !r.me).name });
+}
+function vanStory(run) {
+  const k = run.done.length, over = cupOver(run), won = over && cupTable(run)[0].me;
+  return `<div id="cupTale"><img src="${vanPic(run.stages[Math.min(k, run.stages.length - 1)])}" alt=""><div>` + (over ? `<b>${t(won ? "vanWonHead" : "vanLateHead")}</b>` : "") + `<p>${esc(vanText(run))}</p></div></div>`;
+}
 function duelStory(run) {
   const k = run.done.length, over = cupOver(run), foe = run.foes[0].name, won = run.done.filter(duelAhead).length;
   const right = duelAhead(cupTable(run).map((r) => r.id)), text = duelText(run);
@@ -238,7 +248,7 @@ const cupMedal = (n) => ["🥇", "🥈", "🥉"][n - 1] || "🏁";
 function buildCup() {
   const { run, best } = cupRead(), body = $("cupBody");
   $("cupTitle").textContent = run ? `${CUPS[run.key].icon} ${t("cup_" + run.key)}` : t("cupTitle");
-  const trip = !!run && !!run.town && !cupOver(run) && typeof cupTrip !== "undefined" && cupTrip;
+  const trip = cupTale(run) && !cupOver(run) && typeof cupTrip !== "undefined" && cupTrip;
   $("cupPanel").classList.toggle("trip", trip);
   if (trip) { // where the next stage goes (trip.js)
     body.innerHTML = tripCard(run);
@@ -261,7 +271,7 @@ function buildCup() {
     const row = (w, cost) => `<div class="part"><div><b>${t("cupFix_" + w)}</b>${w === "all" ? "" : `<small>${t("cupBad", { n: Math.max(1, Math.round(CUP_FIX[w].bad(run.dmg) * 100)) })}</small>`}</div>` +
       `<button data-fix="${w}" ${cost > have ? "disabled" : ""} aria-label="${esc(t("cupFix_" + w))}: ${pts(cost)}">${cost > have ? "🔒" : "🛠"} ${pts(cost)}</button></div>`;
     const prize = over ? cupPrize(run, place) : 0;
-    body.innerHTML = `<ol id="cupStages">${stages}</ol>` + (run.town ? duelStory(run) : "") +
+    body.innerHTML = `<ol id="cupStages">${stages}</ol>` + (run.town ? duelStory(run) : cupTale(run) ? vanStory(run) : "") +
       (over ? `<p class="cupEnd">${t("placeOf", { medal: cupMedal(place), n: place, of: table.length })}</p>` + (prize ? `<p class="prize">${t("cupPrize", { n: pts(prize) })}</p>` : "")
         : `<button class="start" id="cupGo">${t("cupGo", { k: k + 1, name: esc(LEVELS[run.stages[k]].name) })}</button>`) +
       (k ? `<ol class="standings">${table.map((r, i) => `<li${r.me ? ' class="me"' : ""}><span class="num">${i + 1}</span><b>${esc(r.name)}</b> <small>${esc(r.me ? r.car : r.car + " · " + driverLine(r.name))}</small> ${t("cupPts", { n: r.pts })}</li>`).join("")}</ol>` : "") +
@@ -276,7 +286,7 @@ function buildCup() {
   body.querySelectorAll("[data-cup]").forEach((b) => (b.onclick = () => { cupBegin(b.dataset.cup, b.dataset.town); refreshCup("cupGo"); }));
   body.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => { cupRepair(b.dataset.fix); refreshCup("cupGo"); }));
   const end = () => { cupChange(run.id, (_, g) => { g.cup.run = null; }); refreshCup(); };
-  on("cupGo", () => (run.town && typeof openTrip === "function" ? openTrip() : cupDrive())); on("cupNew", end); on("cupFilm", () => duelFilm(run));
+  on("cupGo", () => (cupTale(run) && typeof openTrip === "function" ? openTrip() : cupDrive())); on("cupNew", end); on("cupFilm", () => duelFilm(run));
   on("cupStop", () => { if (cupQuitting) end(); else { cupQuitting = true; refreshCup("cupStop"); } });
 }
 // draw it again; the focus goes to this button, else to the first one there is

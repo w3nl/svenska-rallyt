@@ -271,6 +271,7 @@ It writes, per language (`en`, `nl`, `sv`):
 
 - `docs/store-assets/video/rallyt-promo-<lang>.mp4`: 2560×1440 (2K) at 60 fps, well over a minute (the script stops if the scenes add up to more than `PROMO_MAX`), with sound; and `rallyt-promo-<lang>-silent.mp4`, the same picture without sound (copied, not encoded again), for places that play it muted.
 - `rallyt-short-<lang>.mp4` and `-silent.mp4` with `npm run short`: 1080×1920 at 60 fps, under a minute (the script stops if the scenes add up to a minute or more), captions a quarter up from the bottom (in a race above the cars instead, in the sky), above what YouTube lays over a Short; its scenes are `SHORT_SCENES` (without the menu, which covers the car on an upright screen).
+- `rallyt-caravan-<lang>.mp4` and `-silent.mp4` with `npm run caravan`: half a minute about the Caravan Race alone, in the same shape as the Short (`CARAVAN_SCENES`), to share by itself.
 
 It needs ffmpeg, and Playwright's Chromium as for `npm test` (`PW_CHROMIUM=/path/to/chrome` uses one you already have). Chromium draws in software here (SwiftShader), so one page takes roughly a second per 2K frame and uses little more than one core; with the scenes side by side a computer with many cores goes many times faster (on 4 threads, 3 at a time took the short from 251 to 114 s; more than the threads gains nothing). The script says how far it is and how long it expects still to take after every scene.
 
@@ -298,7 +299,7 @@ It needs ffmpeg, and Playwright's Chromium as for `npm test` (`PW_CHROMIUM=/path
 
 The time goes mostly into drawing each frame, so fewer frames (`FPS=30`) saves more than a smaller size: a small size still pays a fixed part per frame. For a quick look at the whole video: `FPS=30 SCALE=1`; for the real thing, the defaults.
 
-**On GitHub instead:** the workflow *Make the promo videos* (`.github/workflows/video.yml`) runs only when started by hand: Actions → *Make the promo videos* → *Run workflow*, with which videos (both, the promo or the Short), the languages, the frames per second and the size: the same `LANGS`, `FPS` and `SCALE` as above. Drawing takes a second or more per frame there, so the scenes are shared out over about 18 runners at a time (`PART`; free for this public repository): 9 for each video when you ask for the promo and the Short in one language, 3 each for everything in three languages, so start one run per language, one after another, rather than all three at once: the parts stay small, far from the time limit. A last job per video puts its scenes together; the videos come as artifacts of the run (`rallyt-promo-<lang>`, `rallyt-short-<lang>`, each with the silent file too), kept 90 days, and nothing is committed.
+**On GitHub instead:** the workflow *Make the promo videos* (`.github/workflows/video.yml`) runs only when started by hand: Actions → *Make the promo videos* → *Run workflow*, with which videos (both, the promo, the Short or the one about the Caravan Race), the languages, the frames per second and the size: the same `LANGS`, `FPS` and `SCALE` as above. Drawing takes a second or more per frame there, so the scenes are shared out over about 18 runners at a time (`PART`; free for this public repository): 9 for each video when you ask for the promo and the Short in one language, 3 each for everything in three languages, so start one run per language, one after another, rather than all three at once: the parts stay small, far from the time limit. A last job per video puts its scenes together; the videos come as artifacts of the run (`rallyt-promo-<lang>`, `rallyt-short-<lang>`, each with the silent file too), kept 90 days, and nothing is committed.
 
 Run it again after a visible change to the levels, the cars or the intro, and check the scenes with `SCENE=…` after changing a route: the race scenes start at fixed places on the lap (`at`, a fraction of it).
 
@@ -317,6 +318,44 @@ Run it again after a visible change to the levels, the cars or the intro, and ch
 | `icons/icon-512.png` | the channel's picture |
 
 **The texts for YouTube**, the same story as the intro and the store page (one video per language). The chapters are the scenes' times in `SCENES` (`tools/promo-video.js`): work them out again when those change. The Short takes the promo's title with `#shorts` and the first two sentences.
+
+#### YouTube, the Short about the Caravan Race
+
+English:
+
+```text
+Six caravans, one place by the lake 🚐 #shorts
+
+Six caravans, one last place at the campsite by the lake. Everyone pulls one, a strong tow car beats a fast one, and drive too fast and it turns over. In yours: Agda, a hen as stowaway.
+
+▶ Play it free, no ads, no account: https://rallyt.online/
+
+#caravan #rally #sweden #indiegame #browsergame
+```
+
+Dutch:
+
+```text
+Zes caravans, één plek aan het meer 🚐 #shorts
+
+Zes caravans, nog één plek op de camping aan het meer. Iedereen trekt er een, een sterke trekauto wint van een snelle, en rijd je te hard, dan ligt hij om. In die van jou: Agda, een kip als verstekeling.
+
+▶ Speel gratis, zonder reclame of account: https://rallyt.online/
+
+#caravan #rally #zweden #indiegame #browsergame
+```
+
+Swedish:
+
+```text
+Sex husvagnar, en plats vid sjön 🚐 #shorts
+
+Sex husvagnar, en enda plats kvar på campingen vid sjön. Alla drar en, en stark dragbil slår en snabb, och kör du för fort välter den. I din: Agda, en höna som fripassagerare.
+
+▶ Spela gratis, utan reklam eller konto: https://rallyt.online/
+
+#husvagn #rally #sverige #indiegame #browsergame
+```
 
 #### YouTube, English
 

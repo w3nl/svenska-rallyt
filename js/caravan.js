@@ -70,25 +70,46 @@ function swaySpeed(c = C) { return SWAY_V * Math.max(0.9, Math.min(1.2, Math.sqr
 const CAMPERS = ["Varg", "Hjort", "Fiskgjuse"];
 function camperFits(c) { return !c.own && CAMPERS.includes(c.name); }
 function camperOn(c) { c.extra = (c.extra + " camper").trim(); c.camper = true; c.kg = (c.kg || 1100) + 170; c.kmh *= 0.8; c.t100 *= 1.22; c.brake = (c.brake || 1) * 0.88; c.grip *= 0.92; c.roll = (c.roll || 1) * 1.55; }
-// half: half the body's width, cab: the glasshouse's outline, top: the roof's height, body: the body's outline
-function camperTop({ add, half, cab, top, body }) {
-  const roofR = cab[cab.length - 3][0], end = Math.min(...body.map(([z]) => z)), belt = 0.985, zr = end + 0.04, zf = 0.62, zs = roofR + 0.1, y1 = top + 0.74, hw = half - 0.035, bev = 0.07;
-  const O = [[zf - 0.1, top + 0.03], [zf, top + 0.12], [zf - 0.07, top + 0.3], [zf - 0.42, y1 - 0.13], [zf - 0.72, y1 - 0.02], [zf - 1.1, y1], [zr + 0.45, y1 - 0.03], [zr + 0.16, y1 - 0.12], [zr + 0.05, y1 - 0.36], [zr, belt + 0.12], [zr + 0.05, belt], [zs, belt], [zs + 0.12, top + 0.03]];
-  let g = new THREE.ExtrudeGeometry(new THREE.Shape(O.map(([z, y]) => new THREE.Vector2(z, y))), { depth: hw * 2 - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 4 });
-  g.rotateY(-Math.PI / 2); g.translate(hw - bev, 0, 0); g = creaseNormals(g.index ? g.toNonIndexed() : g, 42);
-  const [a, b] = cutLevel(g, top + 0.1), [c, d] = cutLevel(b, top + 0.2), white = 0xf0ece2, paint = [[a, white], [c, 0xc8703a], [d, white]], glass = [], lens = [], dark = 0x26282b;
-  const box = (w, h, l, x, y, z, col, list = paint, rx = 0) => { const q = roundBox(w, h, l, 0.012); if (rx) q.rotateX(rx); q.translate(x, y, z); list.push(list === paint ? [q, col] : q); };
-  for (const k of [1, -1]) {
-    const x = k * hw, zm = (zs + zr) / 2 + 0.02, l = Math.min(0.8, zs - zr - 0.36), y = (belt + top) / 2 + 0.05, pane = (w, h, yy, z) => { box(0.02, h, w, x, yy, z, dark); box(0.02, h - 0.05, w - 0.05, x + k * 0.004, yy, z, 0, glass); };
-    pane(l, 0.27, y, zm); for (const e of [-1, 1]) box(0.008, 0.2, l * 0.2, x + k * 0.012, y, zm + e * l * 0.34, 0xd08a55); // the window beside the table, with its curtains
-    pane(0.62, 0.2, y1 - 0.26, zf - 1.0); // the bed's, up over the roof
-    box(0.02, 0.03, 0.08, x, belt + 0.05, zr + 0.3, 0xc41a1a); box(0.05, 0.045, 0.03, k * (hw - 0.15), y1 - 0.24, zf - 0.33, 0xf4f1e2); box(0.07, 0.05, 0.03, k * (hw - 0.14), y1 - 0.2, zr + 0.09, 0, lens);
+// The tailgate is off (the kits in world.js leave its spoiler away): where it sloped there is room to stand now, behind an
+// upright back wall with a door from the bumper to the roof, between the tail lights. Dark walls close the sides along the
+// slope, and the bedroom lies on the roof's bars, a wedge out over the windscreen.
+const CAMPER_LAMPS = { Varg: [0.345, 0.8], Hjort: [0.375, 0.765], Fiskgjuse: [0.475, 0.9] }; // half the room between the tail lights, and their top
+function camperBack(body) { return Math.min(...body.map(([z]) => z)) - 0.07; } // where the back wall stands
+// half: half the body's width, cab: the glasshouse's outline, top: the roof's height, body: the body's outline, gx: half the glasshouse's width at a height
+function camperTop({ add, name, half, cab, top, body, gx }) {
+  const zb = camperBack(body), [wl, yl] = CAMPER_LAMPS[name] || [0.35, 0.8], w2 = Math.max(wl, 0.5), y0 = 0.585, floor = top + 0.1, y1 = top + 0.76, hw = half - 0.02, zf = 0.7, bev = 0.045;
+  const white = 0xf0ece2, dark = 0x26282b, edge = 0x3a3d40, orange = 0xc8703a, paint = [], glass = [], lens = [], amber = [];
+  const box = (w, h, l, x, y, z, col, list = paint, rx = 0) => { const q = roundBox(w, h, l, Math.min(0.012, w / 2.1, h / 2.1, l / 2.1)); if (rx) q.rotateX(rx); q.translate(x, y, z); list.push(list === paint ? [q, col] : q); };
+  // the bedroom: a wedge, narrower towards its nose
+  const O = [[zf - 0.12, floor], [zf, floor + 0.07], [zf - 0.03, floor + 0.16], [zf - 1.12, y1 - 0.02], [zf - 1.3, y1], [zb + 0.1, y1 - 0.05], [zb, y1 - 0.13], [zb, floor + 0.06], [zb + 0.06, floor]];
+  let g = new THREE.ExtrudeGeometry(new THREE.Shape(O.map(([z, y]) => new THREE.Vector2(z, y))), { depth: hw * 2 - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 3 });
+  g.rotateY(-Math.PI / 2); g.translate(hw - bev, 0, 0); if (g.index) g = g.toNonIndexed();
+  const slim = (z) => 1 - 0.2 * Math.max(0, Math.min(1, (z - zf + 1.12) / 1.12)); // along the slope of its front
+  { const v = g.attributes.position; for (let i = 0; i < v.count; i++) v.setX(i, v.getX(i) * slim(v.getZ(i))); }
+  g = creaseNormals(g, 30); const [a, b] = cutLevel(g, floor + 0.075), [c, d] = cutLevel(b, floor + 0.105); paint.push([a, edge], [c, orange], [d, white]);
+  // the dark walls: from the edges of the opening, along the slope of the tailgate, in to the back wall
+  { const slope = cab.slice(-3).map(([z, y]) => [z, Math.min(y, top), gx(y) - 0.045]), up = slope[0], at = [];
+    const L = [[up[0], floor + 0.03, up[2]], ...slope, [slope[2][0] - 0.05, 0.86, slope[2][2]], [zb + 0.05, 0.86, wl - 0.01], [zb + 0.05, yl + 0.05, w2 - 0.02], [zb + 0.05, floor + 0.03, w2 - 0.02]], face = THREE.ShapeUtils.triangulateShape(L.map(([z, y]) => new THREE.Vector2(z, y)), []);
+    for (const k of [1, -1]) for (const f of face) { const q = f.map((i) => new THREE.Vector3(k * L[i][2], L[i][1], L[i][0])), n = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])); if (n.x * k < 0) q.reverse(); at.push(...q.flatMap((v) => [v.x, v.y, v.z])); }
+    const w = new THREE.BufferGeometry(); w.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); w.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(at.length / 3 * 2), 2)); w.setAttribute("normal", new THREE.Float32BufferAttribute(at.map((v, i) => (i % 3 === 0 ? Math.sign(v) * 0.95 : i % 3 === 1 ? 0 : -0.31)), 3)); paint.push([w, dark]); }
+  // the back wall, down to the bumper between the lights, and the door in it with a window high and one low
+  { const w = new THREE.Shape([[-wl, y0], [wl, y0], [wl, yl], [w2, yl + 0.05], [w2, floor + 0.1], [-w2, floor + 0.1], [-w2, yl + 0.05], [-wl, yl]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const q = new THREE.ExtrudeGeometry(w, { depth: 0.09, bevelEnabled: false }); q.translate(0, 0, zb); paint.push([creaseNormals(q.index ? q.toNonIndexed() : q, 30), white]);
+    const dh = y1 - 0.17 - y0 - 0.02, dy = y0 + 0.02 + dh / 2; box(0.66, dh, 0.03, 0, dy, zb + 0.004, 0x8b8d8c); box(0.635, dh - 0.025, 0.03, 0, dy, zb - 0.002, white);
+    const pane = (h, y) => { box(0.46, h, 0.03, 0, y, zb - 0.008, dark); box(0.41, h - 0.05, 0.03, 0, y, zb - 0.013, 0, glass); }; pane(0.42, floor + 0.32); pane(0.3, 1.16);
+    box(0.09, 0.03, 0.04, 0.25, 0.95, zb - 0.016, dark); for (const y of [0.88, 1.36, floor + 0.42]) box(0.025, 0.07, 0.03, -0.325, y, zb - 0.01, 0xb9bcbc); // its handle and hinges
   }
-  { const [z0, h0] = O[8], [z1, h1] = O[9], tilt = Math.atan2(z0 - z1, h0 - h1), hy = (h0 + h1) / 2, hz = (z0 + z1) / 2; // the door at the back, with a window in it
-    box(0.74, h0 - h1 + 0.12, 0.02, 0, hy, hz, 0xd9d4c8, paint, tilt); box(0.7, h0 - h1 + 0.08, 0.02, 0, hy, hz - 0.003, white, paint, tilt); box(0.56, 0.4, 0.02, 0, hy + 0.12, hz - 0.006 + 0.12 * Math.tan(tilt), dark, paint, tilt); box(0.51, 0.35, 0.02, 0, hy + 0.12, hz - 0.012 + 0.12 * Math.tan(tilt), 0, glass, tilt); box(0.1, 0.03, 0.03, 0.27, hy - 0.2, hz - 0.03, dark, paint); }
-  box(0.5, 0.06, 0.5, 0, y1 + 0.015, zf - 1.35, 0xd9dcdd); box(hw * 2 - 0.1, 0.03, 0.05, 0, belt - 0.005, zr + 0.06, dark); // the hatch in its roof, and the rubber it stands on
+  for (const k of [1, -1]) {
+    const side = (w, h, y, z) => { box(0.02, h, w, k * hw, y, z, dark); box(0.02, h - 0.05, w - 0.05, k * (hw + 0.005), y, z, 0, glass); };
+    side(0.56, 0.25, floor + 0.36, zb + 0.62); for (const e of [-1, 1]) box(0.008, 0.19, 0.09, k * (hw + 0.013), floor + 0.36, zb + 0.62 + e * 0.19, 0xd08a55); // the window beside the bed, with its curtains
+    const hole = (r, off, col, list = paint) => { const q = new THREE.CylinderGeometry(r, r, 0.02, 24).rotateZ(Math.PI / 2); q.translate(k * (hw + off), floor + 0.33, zb + 1.3); list.push(list === paint ? [q, col] : q); }; hole(0.075, 0, dark); hole(0.055, 0.006, 0, glass); // and a round one
+    box(0.13, 0.07, 0.03, k * (hw - 0.12), y1 - 0.21, zb - 0.004, 0, lens); box(0.07, 0.07, 0.03, k * (hw - 0.225), y1 - 0.21, zb - 0.004, 0, amber); // lights high at the back
+    for (const z of [cab[cab.length - 3][0] + 0.2, cab[3][0] - 0.1]) box(0.05, 0.13, 0.05, k * (gx(top) - 0.1), top + 0.045, z, dark); // the feet of the roof's bars
+  }
+  for (const z of [cab[cab.length - 3][0] + 0.2, cab[3][0] - 0.1]) box(gx(top) * 2 - 0.06, 0.03, 0.04, 0, top + 0.08, z, dark);
+  box(0.5, 0.06, 0.5, 0, y1 + 0.005, zb + 1.0, 0xd9dcdd); // the hatch in its roof
   const e = add(mergeGeo(paint), mat(0xffffff, { vertexColors: true, roughness: 0.42, shine: true }), 0, 0, 0); e.name = "camper"; e.castShadow = true;
-  add(mergeGeo(glass), mat(0x2b3036, { roughness: 0.1, shine: true }), 0, 0, 0); add(mergeGeo(lens), mat(0x9c1414, { roughness: 0.3, emissive: 0xff2412, emissiveIntensity: T.lamps ? 0.7 : 0.1 }), 0, 0, 0);
+  add(mergeGeo(glass), mat(0x2b3036, { roughness: 0.1, shine: true }), 0, 0, 0); add(mergeGeo(amber), mat(0xd9760f, { roughness: 0.3 }), 0, 0, 0); add(mergeGeo(lens), mat(0x9c1414, { roughness: 0.3, emissive: 0xff2412, emissiveIntensity: T.lamps ? 0.7 : 0.1 }), 0, 0, 0);
 }
 
 // ---------- hitching and losing it ----------
