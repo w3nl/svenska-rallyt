@@ -19,11 +19,9 @@ function arrowTex() {
   arrowMap = new THREE.CanvasTexture(c); arrowMap.anisotropy = 4; return arrowMap;
 }
 
-// skip(i, k): nothing at sample i on side k (1 along the normal, −1): a bridge, a drive, a crowd …
-function* placeBends({ skip, poleRow }, add) {
-  const R = filmRoad(), boards = { "1": [], "-1": [] }, rails = [];
-  // is there room for a thing of radius r at (x, z), off all that stands there already?
-  const near = cellsOf(obstacles.slice(), (o) => o.r + 1.5), room = (x, z, r) => {
+// is there room for a thing of radius r at (x, z), off all that stands there now?
+function roomNow() {
+  const near = cellsOf(obstacles.slice(), (o) => o.r + 1.5); return (x, z, r) => {
     for (const o of near(x, z, 0)) {
       const dx = x - o.x, dz = z - o.z;
       if (o.hx === undefined) { if (dx * dx + dz * dz < (o.r + r) ** 2) return false; continue; }
@@ -31,6 +29,12 @@ function* placeBends({ skip, poleRow }, add) {
     }
     return true;
   };
+}
+
+// skip(i, k): nothing at sample i on side k (1 along the normal, −1): a bridge, a drive, a crowd …
+function* placeBends({ skip, poleRow }, add) {
+  const R = filmRoad(), boards = { "1": [], "-1": [] }, rails = [];
+  const room = roomNow();
   for (const b of roadBends(R)) {
     yield; if (b.grade > BEND_GRADE) continue;
     const s0 = S[b.i0], k = Math.sign(-b.dir * (s0.tz * s0.nx - s0.tx * s0.nz)) || 1; // the outside
