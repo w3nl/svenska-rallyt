@@ -43,11 +43,12 @@ function buildStats() {
   const sum = statCar ? cars[statCar] : names.reduce((a, n) => statAdd(a, cars[n]), statNew());
   const h = Math.floor(sum.s / 3600), min = Math.floor(sum.s / 60) % 60;
   const box = (v, k) => `<div><b>${v}</b><span>${t(k)}</span></div>`;
+  const won = garage().medals || {};
   const rows = Object.keys(LEVELS).map((lv) => {
     const L = LEVELS[lv]; let best = sum.best[lv] || 0, by = statCar || names.find((n) => cars[n].best[lv] === best) || "";
     // a best time from before the statistics: no car was kept with it
     const old = +store.get(BEST + lv, 0) || 0; if (!statCar && old && (!best || old < best - 1e-6)) { best = old; by = ""; }
-    return `<tr${best ? "" : ' class="none"'}><td>${SEASONS[L.season].icon} ${esc(L.name)}</td><td>${best ? fmt(best) : "–"}</td>${statCar ? "" : `<td>${esc(by)}</td>`}</tr>`;
+    return `<tr${best ? "" : ' class="none"'}><td>${SEASONS[L.season].icon} ${esc(L.name)}${typeof medalOf === "function" && won[lv] ? medalCoin(won[lv]) : ""}</td><td>${best ? fmt(best) : "–"}</td>${statCar ? "" : `<td>${esc(by)}</td>`}</tr>`;
   }).join("");
   $("statsBody").innerHTML =
     (names.length ? `<div class="seg3" id="statCars" role="group" aria-label="${esc(t("statByCar"))}">${["", ...names].map((n) => `<button data-car="${esc(n)}" aria-pressed="${n === statCar}"${n === statCar ? ' class="on"' : ""}>${n ? esc(n) : t("statAll")}</button>`).join("")}</div>` : `<p class="help">${t("statNone")}</p>`) +

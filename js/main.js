@@ -140,7 +140,7 @@ function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = ownMark(C) + tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
   $("spec").textContent = (C.year ? C.year + " · " : "") + t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "") + (townOf(C.name) ? " · " + FEUD_TOWNS[townOf(C.name)] : "");
-  lampsInfo(); walletInfo(); difficultyInfo();
+  lampsInfo(); walletInfo(); difficultyInfo(); if (typeof medalInfo === "function") medalInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
@@ -227,6 +227,7 @@ function levelInfo() {
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
   opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
   opt("lLen", (el) => (el.textContent = lenLine(L)));
+  if (typeof medalInfo === "function") medalInfo();
   if (typeof dareInfo === "function") dareInfo();
 }
 // the tracks to pick from: your own (own.js) only for a race on your own
@@ -755,6 +756,7 @@ function finish() {
   // before winLamps(), which builds the car again, whole and clean
   const beaten = RIVALS.length && !netOn() ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
   st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
+  if (typeof medalFinish === "function") medalFinish(best);
   if (typeof ghostFinish === "function") ghostFinish(total);
   if (typeof dareFinish === "function") dareFinish(total);
   st.feud = feudRace();
@@ -803,7 +805,7 @@ function showResult() {
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
-    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") + (typeof caravanLine === "function" ? caravanLine() : "") +
+    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof medalLine === "function" ? medalLine() : "") + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") + (typeof caravanLine === "function" ? caravanLine() : "") +
       (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
   opt("resultWatch", (b) => (b.hidden = !(netOn() && roomRace()))); // others still drive: watch them, as a spectator does
   if (typeof dareButton === "function") dareButton();

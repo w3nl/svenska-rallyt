@@ -112,6 +112,18 @@ body.tilt #padL, body.tilt #gas { display: none; }
 .pick.lv :is(#lWind, #lLen) { height: 1.3em; white-space: nowrap; }
 .pick.lv small#lWind { display: block; color: #9fd6f2; }
 .pick.lv small#lLen { display: block; color: #ffe08a; }
+.pick.lv small#lMedals { display: flex; gap: 14px; height: 18px; align-items: center; opacity: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#lMedals span { display: inline-flex; gap: 5px; align-items: center; opacity: .62; }
+#lMedals span.have { opacity: 1; font-weight: 700; }
+/* a medal: a coin drawn here, not an emoji, so it never looks like the 🥇 of a first place */
+.medal { display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--mc); background: transparent; }
+.medal.gold { --mc: #ffcf3f; } .medal.silver { --mc: #d5dde4; } .medal.bronze { --mc: #d58a4e; }
+#lMedals .have .medal, #result .medal, .stattable .medal { background: radial-gradient(circle at 35% 30%, #fff9, transparent 45%), var(--mc); }
+#result .medals { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: left; }
+#result .medals .medal { width: 34px; height: 34px; border-width: 4px; border-color: color-mix(in srgb, var(--mc) 75%, #000); }
+#result .medals b, #result .medals small { display: block; }
+#result .medals.won b { color: var(--yellow); }
+.stattable td .medal { margin-left: 6px; vertical-align: -1px; }
 #spec { margin: 8px 0 0; font-weight: 800; font-size: 13px; line-height: 1.4; height: 2.8em; overflow: hidden; color: var(--yellow); }
 #stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; margin: 10px 0 4px; }
 #stats i { display: block; height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; }
