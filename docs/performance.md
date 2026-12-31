@@ -74,7 +74,7 @@ What stands out:
 Measured so far, on the owner's laptop (Dell XPS 15 9530, Intel Iris Xe, its faster card not in use), high quality in Småland:
 
 - Before release 157: some 30 pictures a second at 1280×720 ([ideas.md](ideas.md#repeating-the-comparison)).
-- Release 157 (31 December 2026): 56 to 60 while driving, 57 on average over the race, in a window some 1,900 pixels wide. With *Keep it smooth* on, so the game may have drawn with fewer pixels meanwhile; the two are not the same test.
+- Release 157 (31 December 2026), a window some 1,900 pixels wide, average over a race: 57 and 60 with *Keep it smooth* on, **52 with it off**, so with all its pixels. The switch wins some 5 to 8 pictures a second here.
 
 To measure a device: FPS counter on, *Keep it smooth* off, the quality picked by hand, three opponents, a minute through Småland (wood) and one through Dalsland (water). Note the usual and the lowest number, off the charger and without battery saving.
 
