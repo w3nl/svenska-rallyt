@@ -50,7 +50,8 @@ function rivalRoad() {
 // how fast this opponent takes every piece of the road: the bend's speed, then braking in time before it
 function rivalPace(r) {
   const R = rivalWay, n = R.n, vb = r.vb = new Float64Array(n), dec = T.winter ? 4.5 : 7;
-  for (let i = 0; i < n; i++) vb[i] = Math.min(75, Math.sqrt(R.grip2[i] * r.grip * r.bend / Math.max(1e-4, Math.abs(R.kap[i]))));
+  const V = r.def.tow ? CARAVANS[r.def.tow.kind] : null, most = V ? TIP_G * (V.wid / 2 - 0.08) / V.hc * VAN_FIRM : Infinity; // (with a caravan: before that lifts a wheel, js/towrace.js)
+  for (let i = 0; i < n; i++) vb[i] = Math.min(75, Math.sqrt(Math.min(most, R.grip2[i] * r.grip * r.bend) / Math.max(1e-4, Math.abs(R.kap[i]))));
   for (let q = T.stage ? 1 : 0; q < 2; q++) for (let i = n - (T.stage ? 2 : 1); i >= 0; i--) {
     const j = (i + 1) % n; vb[i] = Math.min(vb[i], Math.sqrt(vb[j] * vb[j] + 2 * dec * (R.len[i + 1] - R.len[i])));
   }
@@ -67,13 +68,13 @@ function rivalLap(R) { return T.stage ? Infinity : R.lap; }
 function roadGap(a, b, lap) { let g = b - a; if (lap !== Infinity) { if (g > lap / 2) g -= lap; else if (g < -lap / 2) g += lap; } return g; }
 
 function clearRivals() {
-  for (const r of RIVALS) { scene.remove(r.mesh.group); disposeTree(r.mesh.group); }
+  for (const r of RIVALS) { scene.remove(r.mesh.group); disposeTree(r.mesh.group); if (r.van) clearVan(r); }
   RIVALS = [];
 }
 // How well one drives, by the difficulty: on the grid, and again when you change it in a paused race, so that it always
 // goes for them and for your own damage alike.
 function rivalSkill(r) {
-  const mine = CARS[r.like], skill = hardness(), own = carEngine(r.def), yours = carEngine(mine), pull = (c) => (c.awd ? T.max[0] + (1 - T.max[0]) * AWD_PULL : T.max[0]);
+  const mine = r.def.tow ? towDef(CARS[r.like]) : CARS[r.like], skill = hardness(), own = carEngine(r.def), yours = carEngine(mine), pull = (c) => (c.awd ? T.max[0] + (1 - T.max[0]) * AWD_PULL : T.max[0]);
   r.bend = skill.bend * r.edge * r.edge * r.char.bend; r.pull = skill.pull * r.edge * r.char.pull; r.slip = skill.slip * r.char.slip;
   // halfway between their own car and yours (without its bought parts, or they would tune along with you), so a race in the slowest car is as open as one in the fastest
   r.eng = { a: (own.a * pull(r.def) + yours.a * pull(mine)) / 2 * r.pull, b: (own.b + yours.b) / 2 }; r.grip = (r.def.grip + mine.grip) / 2;
@@ -82,10 +83,10 @@ function rivalSkill(r) {
 // The opponents of a new race, on the grid in front of you: cars that go about as well as yours, each another one,
 // the drivers picked at random, with as many different characters as there can be. You start at the back, so there is
 // something to overtake. like: the car they should be a match for (in a room not always yours).
-function pickRivals(n, like0 = carI) {
-  const own = CARS[like0]; // as it comes: what you bought for it (garage.js) is your advantage
+function pickRivals(n, like0 = carI, tow = false) {
+  const as = (c) => (tow ? towDef(c) : c), own0 = CARS[like0], own = as(own0); // (tow: by how they go with a caravan, js/towrace.js); as it comes: what you bought for it (garage.js) is your advantage
   const like = (c) => Math.abs(c.kmh - own.kmh) / 25 + Math.abs(c.t100 - own.t100) / 2 + Math.random() * 0.6;
-  const cars = CARS.filter((c) => c !== own && !c.own).map((c) => [like(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
+  const cars = CARS.filter((c) => c !== own0 && !c.own).map((c) => [like(as(c)), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
   const names = RIVAL_NAMES.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const seen = {}, turn = {}; names.forEach((x) => { const k = DRIVERS[x]; turn[x] = seen[k] = (seen[k] || 0) + 1; });
   names.sort((a, b) => turn[a] - turn[b]); // first one of each character, then the seconds
@@ -113,19 +114,19 @@ function placeRivals() {
   const ahead = !B && !st.cup && rivalNext && rivalNext.like === carI && rivalNext.n === n && rivalNext.cars === CARS.length ? rivalNext.foes : null;
   if (ahead) rivalNext = null; else dropRivalsAhead();
   if (!n) return;
-  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: CARS.find((c) => c.name === f.car), edge: f.edge, plate: f.plate })) : ahead || pickRivals(n); // the same ones all championship long
+  const foes = B ? botFoes(B) : st.cup ? cupFoes(st.cup).map((f) => ({ name: f.name, def: towRace() ? towDef(CARS.find((c) => c.name === f.car)) : CARS.find((c) => c.name === f.car), edge: f.edge, plate: f.plate })) : ahead || pickRivals(n); // the same ones all championship long
   const R = rivalRoad();
   for (let k = 0; k < foes.length; k++) {
     const slot = gridSlot(k, B ? NET.order.length : n + 1), { name, def, edge } = foes[k];
     const r = {
-      id: "rival" + k, name, car: CARS.indexOf(def), def, mesh: foes[k].mesh || raceCar(foes[k].plate ? { ...def, plate: foes[k].plate } : def, name),
+      id: "rival" + k, name, car: CARS.findIndex((c) => c.name === def.name), def, mesh: foes[k].mesh || raceCar(foes[k].plate ? { ...def, plate: foes[k].plate } : def, name),
       edge, char: driverChar(name), like: B ? B.like : carI, off: RIVAL_OFF, dmg: newDamage(), dents: [],
       s: R.len[slot.i], d: slot.side, i: slot.i, v: 0, vd: 0, yaw: 0, spin: 0, lane: (Math.random() - 0.5) * 1.6,
       lap: 1, back: 0, laps: [], lapAt: 0, done: false, total: 0, wait: 0.05 + Math.random() * 0.35 * driverChar(name).wait, skid: 0, skidTo: 0, vy: 0, y: null
     };
     rivalSkill(r); rivalAt(r); r.px = r.x; r.py = r.y; r.pz = r.z; r.ph = r.h;
     r.mesh.group.position.set(r.x, r.y, r.z); r.mesh.group.rotation.y = r.h;
-    scene.add(r.mesh.group); RIVALS.push(r);
+    scene.add(r.mesh.group); RIVALS.push(r); if (def.tow) placeVan(r, k);
   }
 }
 // your own place on the grid: behind them all
@@ -164,6 +165,7 @@ function roadUsers() {
     list.push({ s: R.len[st.idx] + (st.x - m.x) * m.tx + (st.z - m.z) * m.tz, d: off, v: st.vx * m.tx + st.vz * m.tz, side: side + 1.25 });
   }
   if (typeof caravanOnRoad === "function") { const c = caravanOnRoad(R); if (c) list.push(c); } // your caravan, behind you or lying there
+  for (const r of RIVALS) if (r.van) { const u = vanUser(r); if (u) list.push(u); } // and theirs (js/towrace.js)
   if (netOn()) for (const u of Object.values(NET.peers)) {
     const g = u.mesh && u.mesh.group; if (!g || !g.visible || !u.cur || u.cur.r !== NET.race) continue;
     const i = u.roadI = nearest(g.position.x, g.position.z, u.cur.i, 40), k = S[i], x = g.position.x - k.x, z = g.position.z - k.z, d = x * k.nx + z * k.nz, dh = g.rotation.y - R.ang[i], c = CARS[u.car];
@@ -195,6 +197,7 @@ function stepRivals(dt) {
     const back = g > 0 ? p : q, front = g > 0 ? q : p;
     if (back.v > front.v) back.v = Math.max(front.v, back.v - 12 * dt);
   }
+  if (RIVALS[0].van && !rivalsClear) partVans(lap, dt);
   for (const r of RIVALS) { const [, wall] = rivalRoom(r.i); r.d = Math.max(-wall, Math.min(wall, r.d)); rivalAt(r); rivalHeight(r, dt); }
 }
 
@@ -207,17 +210,18 @@ function driveRival(r, users, R, lap, dt) {
   let lane = r.lane * (1 - Math.min(1, Math.abs(R.kap[near]) * 90)) - Math.max(-2.2, Math.min(2.2, R.kap[near] * 130));
   if (r.done) {
     if (T.stage) { // to the side in the run-out behind the finish, one behind the other
-      const stop = R.len[n - 1] - 14 - 7 * Math.floor(r.place / 2);
+      const stop = R.len[n - 1] - 14 - (r.van ? 15 : 7) * Math.floor(r.place / 2);
       want = Math.min(want, Math.sqrt(Math.max(0, 9 * (stop - r.s)))); lane = r.place % 2 ? 3.4 : -3.4;
     } else want *= 0.7; // a lap of honour, out of nobody's way
   }
   // whoever is ahead and slower: past them on the side with room, else behind them
   const all = [], slows = T.winter ? 4.5 : 7; // how hard it brakes with something in the way
-  for (const o of users) all.push([roadGap(r.s, o.s, lap), o.d, o.v, o.side]);
+  const tail = r.van ? vanTail(r) : 0; // its own caravan has to come past them too
+  for (const o of users) if (o.own !== r) all.push([roadGap(r.s, o.s, lap), o.d, o.v, o.side]);
   for (const o of RIVALS) if (o !== r) all.push([roadGap(r.s, o.s, lap), o.d, o.v, RIVAL_SIDE]);
-  const block = all.filter(([g, , v]) => g > -RIVAL_LONG && g < (11 + Math.max(0, r.v - v) * 2.4) * (v > 3 ? ch.early : 1)); // (for what stands still they are all careful)
+  const block = all.filter(([g, , v]) => g > -RIVAL_LONG - tail && g < (11 + Math.max(0, r.v - v) * 2.4) * (v > 3 ? ch.early : 1)); // (for what stands still they are all careful)
   if (ch.guard && !r.done && !block.length) { // nothing in its own way: the nearest one coming up behind finds the door shut
-    const b = all.filter(([g, , v]) => g < -RIVAL_LONG - 1.5 && g > -18 && v > 5 && v > r.v - 2).sort((a, c) => c[0] - a[0])[0];
+    const b = all.filter(([g, , v]) => g < -RIVAL_LONG - tail - 1.5 && g > -18 - tail && v > 5 && v > r.v - 2).sort((a, c) => c[0] - a[0])[0];
     if (b) lane = Math.max(-ch.guard, Math.min(ch.guard, b[1]));
   }
   if (block.length) {
@@ -240,7 +244,7 @@ function driveRival(r, users, R, lap, dt) {
     r.shut = shut && Math.abs(r.v) < 1 ? (r.shut || 0) + dt : 0;
     if (r.shut > 0.6) { r.shut = 0; r.rev = 1.6; }
   }
-  if (r.rev > 0) { r.rev -= dt; want = all.some(([g, od, , side]) => g < 0 && g > -RIVAL_LONG - 2.5 && Math.abs(od - r.d) < side) ? 0 : -3; }
+  if (r.rev > 0) { r.rev -= dt; want = all.some(([g, od, , side]) => g < 0 && g > -RIVAL_LONG - tail - 2.5 && Math.abs(od - r.d) < side) ? 0 : -3; }
   // now and then a mistake: a slide that costs some speed
   if (r.skid > 0) { r.skid -= dt; want = Math.min(want, r.v * 0.99); r.v -= r.v * 0.22 * dt; }
   else { r.skidTo = 0; if (!r.done && r.v > 14 && Math.abs(R.kap[i]) > 0.004 && Math.random() < r.slip / 60 * dt * 4) { r.skid = 0.8 + Math.random() * 0.7; r.skidTo = Math.sign(R.kap[i]) * (0.3 + Math.random() * 0.25); } }
@@ -280,7 +284,7 @@ function rivalCross(r, s0) {
 }
 // over the finish at this time; in a room it joins the others' results, which stay when the cars are gone
 function rivalDone(r, t0) {
-  r.done = true; r.total = t0; r.place = RIVALS.filter((o) => o.done).length - 1;
+  r.done = true; r.total = t0; r.lost = !!(r.van && r.van.off); r.place = RIVALS.filter((o) => o.done).length - 1;
   if (netOn()) NET.results[r.id] = rivalRow(r);
   doneToast(r.name, r.total, (row) => row.id === r.id);
 }
@@ -333,11 +337,15 @@ function drawRivals(alpha, dt) {
       for (const side of [-1, 1]) if (Math.random() < 20 * dt) puff(r.x - sx * 1.7 + cz * side * 0.9, r.z - cz * 1.7 - sx * side * 0.9, 0.9, undefined, r.y);
     }
   }
+  if (RIVALS.length && RIVALS[0].van) drawVans(alpha, dt);
 }
 
 // for the HUD's place and the result: how many are ahead of you, and the rows of the result list
-function rivalsAhead(mine) { return RIVALS.filter((r) => progress(r.lap, r.i, r.done) > mine).length; }
-function rivalRow(r) { return { id: r.id, name: r.name, car: r.def.name, total: r.total, best: Math.min(...r.laps) }; }
+function rivalsAhead(mine) {
+  const tow = !!RIVALS.length && !!RIVALS[0].van, lost = tow && !towing(); // (without a caravan you are behind everyone who still has one: js/towrace.js)
+  return RIVALS.filter((r) => { const gone = tow && (r.done ? !!r.lost : r.van.off); return gone === lost ? progress(r.lap, r.i, r.done) > mine : lost; }).length;
+}
+function rivalRow(r) { return { id: r.id, name: r.name, car: r.def.name, total: r.total, best: Math.min(...r.laps), ...(r.lost ? { lost: true } : {}) }; }
 function rivalRows() { return netOn() ? [] : RIVALS.filter((r) => r.done).map(rivalRow); } // (in a room they are in NET.results)
 function rivalsDriving() { return RIVALS.filter((r) => !r.done).map((r) => ({ id: r.id, name: r.name, driving: true, lap: r.lap, i: r.i, prog: progress(r.lap, r.i, false) })); }
 

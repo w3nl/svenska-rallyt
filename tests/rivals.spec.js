@@ -67,7 +67,8 @@ test("they drive round a car that stands still on the road, and round a moose", 
   const r = await page.evaluate(() => {
     const road = rivalRoad(); place(150, 0); let near = 99, touched = 0;
     RIVALS.forEach((r, k) => { r.s = road.len[90 - k * 5]; r.d = 0; r.v = 18; });
-    for (let n = 0; n < 60 * 14; n++) { run(1); touched = Math.max(touched, Math.hypot(st.vx, st.vz)); }
+    for (let n = 0; n < 60 * 24; n++) { // (one race in forty a careful driver waits behind the others, and is past in some 20 s)
+      run(1); touched = Math.max(touched, Math.hypot(st.vx, st.vz)); }
     const past = RIVALS.map((r) => r.i > 155);
     // a moose in the middle of the road further on
     const a = life.animals.find((x) => x.cross), m = roadUsers().length;

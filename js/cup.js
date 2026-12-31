@@ -15,7 +15,9 @@ const CUPS = {
     old: [["smaland", "goteborg", "osterlen", "hogakusten", "arjeplog", "riksgransen"], ["smaland", "goteborg", "gotakanal", "osterlen", "faro", "falun", "hogakusten", "arjeplog", "haparanda", "riksgransen"]] },
   winter: { icon: "❄️", stages: ["stockholm", "torsby", "arjeplog", "haparanda", "kiruna"], old: [["torsby", "kiruna", "arjeplog"]] },
   coast: { icon: "🌊", stages: ["goteborg", "bohuslan", "oland", "faro", "roslagen"], old: [["bohuslan", "goteborg", "oland", "roslagen"]] },
-  mountain: { icon: "⛰️", stages: ["jamtland", "tannforsen", "stekenjokk", "abisko"], old: [["jamtland", "stekenjokk", "tannforsen"]] }
+  mountain: { icon: "⛰️", stages: ["jamtland", "tannforsen", "stekenjokk", "abisko"], old: [["jamtland", "stekenjokk", "tannforsen"]] },
+  // everyone pulls a caravan (js/towrace.js); two laps each
+  caravan: { icon: "🚐", tow: true, stages: ["smaland", "granna", "gotland", "dalarna"], old: [] }
 };
 // the two neighbours by town (names of DRIVERS in rivals.js, both stubborn) and their cars, one a stage, ever newer
 const DUEL = {
@@ -73,7 +75,7 @@ function cupRun(r) {
   if (foes.length !== CUP_FOES || !foes.every(fine)) return null;
   const all = cupIds().sort().join(), whole = (d) => Array.isArray(d) && d.slice().sort().join() === all;
   if (r.key === "duel" ? !own(DUEL, r.town) || foes[0].name !== DUEL[duelOther(r.town)].name : r.town) return null;
-  const roads = [CUPS[r.key].stages, ...CUPS[r.key].old].map((road) => cupRoad(r.key, r.town, road)), stages = r.stages === undefined ? roads[1] : r.stages;
+  const roads = [CUPS[r.key].stages, ...CUPS[r.key].old].map((road) => cupRoad(r.key, r.town, road)), stages = r.stages === undefined ? roads[1] || roads[0] : r.stages;
   const same = (road) => stages.slice().sort().join() === road.slice().sort().join();
   if (!Array.isArray(stages) || !roads.some(same)) return null;
   if (!Array.isArray(r.done) || r.done.length > stages.length || !r.done.every(whole)) return null;
@@ -122,7 +124,7 @@ function cupTable(run) {
 
 // ---------- the run ----------
 function cupBegin(key, town) {
-  const foes = pickRivals(CUP_FOES + (town ? 2 : 0)).filter((f) => !town || !Object.values(DUEL).some((n) => n.name === f.name)).slice(0, CUP_FOES), run = {
+  const foes = pickRivals(CUP_FOES + (town ? 2 : 0), carI, !!CUPS[key].tow).filter((f) => !town || !Object.values(DUEL).some((n) => n.name === f.name)).slice(0, CUP_FOES), run = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), key, car: CARS[carI].name, diff: SETTINGS.difficulty,
     foes: foes.map((f) => ({ name: f.name, car: f.def.name, edge: f.edge })), done: [], dmg: {}, dents: [], stages: cupRoad(key, town)
   };
@@ -250,7 +252,7 @@ function buildCup() {
     const button = (k, text, more = "", say = "") => `<button data-cup="${k}"${more} aria-label="${esc(t("cupPick") + ": " + t("cup_" + k) + say)}">${text}</button>`;
     body.innerHTML = row("duel", t("duelHelp"), `<div class="two">${Object.keys(DUEL).map((w) => button("duel", FEUD_TOWNS[w], ` data-town="${w}"`, ", " + FEUD_TOWNS[w])).join("")}</div>`) +
       `<p class="help">${t("cupHelp", { n: CUP_FOES })}</p>` +
-      Object.keys(CUPS).filter((k) => k !== "duel").map((k) => row(k, CUPS[k].stages.map((s) => esc(LEVELS[s].name)).join(" · "), button(k, t("cupPick")))).join("") +
+      Object.keys(CUPS).filter((k) => k !== "duel").map((k) => row(k, CUPS[k].stages.map((s) => esc(LEVELS[s].name)).join(" · ") + (CUPS[k].tow ? "<br>" + t("towHelp") + "<br>" + t("towStars", { car: esc(CARS[carI].name), stars: "★".repeat(towStars(CARS[carI])) + "☆".repeat(5 - towStars(CARS[carI])) }) : ""), button(k, t("cupPick")))).join("") +
       `<p class="help">${t("cupWith", { car: esc(CARS[carI].name), how: t("diff_" + SETTINGS.difficulty).toLowerCase() })}</p>`;
   } else {
     const k = run.done.length, over = cupOver(run), table = cupTable(run), place = table.findIndex((r) => r.me) + 1, have = garage().points;

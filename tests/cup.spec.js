@@ -22,7 +22,7 @@ test("a few stages: the same opponents, points per place, damage that goes along
   test.setTimeout(240_000); // it builds five levels
   await seed(page);
   await page.locator("#cupBtn").click();
-  await expect(page.locator("#cupPanel [data-cup]")).toHaveCount(5); // the neighbours' rally has a button for each of them
+  await expect(page.locator("#cupPanel [data-cup]")).toHaveCount(6); // the neighbours' rally has a button for each of them
   await page.locator('[data-cup="winter"]').click();
   await expect(page.locator("#cupGo")).toHaveText("Stage 1: Stockholm");
   await open(page);
@@ -93,7 +93,7 @@ test("the buttons drive it: a stage you leave does not count, the run is kept af
   await page.locator("#cupStop").click();
   await expect(page.locator("#cupStop")).toHaveText("Are you sure? Press again");
   await page.locator("#cupStop").click();
-  await expect(page.locator("#cupPanel [data-cup]")).toHaveCount(5);
+  await expect(page.locator("#cupPanel [data-cup]")).toHaveCount(6);
 });
 
 test("broken storage starts without a run, full storage still lets you drive one, and every stage exists", async ({ page }) => {

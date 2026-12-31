@@ -14,7 +14,7 @@ const POINTS_TOP = 300;    // km/h: an average above this is no driving
 
 // What there is to buy. price: per step; fast: it changes how the car drives (not in a room, where everyone's car is
 // as it comes, so the best driver wins and not the fullest wallet); look: you see it on the car, and can take it off;
-// solo: only on your own, although you see it; place: only one part at a time goes there (a roof rack or a roof box); fits: not on every car; tune(c, n) changes the car's own copy of its entry in CARS
+// solo: only on your own, although you see it; place: only one part at a time goes there (a roof rack or a roof box; a part may take several places: camping, on the car or behind it); fits: not on every car; tune(c, n) changes the car's own copy of its entry in CARS
 const hasExtra = (c, word) => c.extra.split(" ").includes(word);
 const addExtra = (c, word) => { if (!hasExtra(c, word)) c.extra = (c.extra + " " + word).trim(); };
 const UPGRADES = {
@@ -24,13 +24,14 @@ const UPGRADES = {
   springs: { price: [700, 1800], fast: true, tune: (c, n) => { c.roll = (c.roll || 1) * (1 - 0.2 * n); c.grip *= 1 + 0.02 * n; } }, // stiffer springs and dampers: it leans less and holds the road a little better
   studs: { price: [1500], fast: true, tune: (c, n, winter) => { if (winter) c.grip *= 1.15; } },
   armour: { price: [1000, 2500], fast: true, tune: (c, n) => { c.soft = (c.soft || 1) * (1 - 0.2 * n); } },
-  spoiler: { price: [1200], look: true, fits: (c) => !/wing/.test(c.extra), tune: (c) => { addExtra(c, c.shape.open ? "bootwing" : "wing"); } },
+  spoiler: { price: [1200], look: true, place: "tail", fits: (c) => !/wing/.test(c.extra), tune: (c) => { addExtra(c, c.shape.open ? "bootwing" : "wing"); } },
   rims: { price: [500], look: true, tune: (c) => { c.hub = GOLD; if (c.spokes) c.spokes = GOLD; } },
   rack: { price: [400], look: true, place: "roof", fits: (c) => !c.shape.open && !hasExtra(c, "rack") && !["brick", "van"].includes(c.shape.kit), tune: (c) => addExtra(c, "rack") },
   roofbox: { price: [600], look: true, place: "roof", fits: (c) => UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "roofbox") },
   tree: { price: [500], look: true, place: "roof", fits: (c) => c.shape.open || UPGRADES.rack.fits(c), tune: (c) => addExtra(c, "tree") },
   flaps: { price: [200], look: true, fits: (c) => !hasExtra(c, "flaps"), tune: (c) => addExtra(c, "flaps") },
-  caravan: { price: [7500], look: true, solo: true, tune: (c) => hitchUp(c) } // the last, because it goes by the engine as tuned (caravan.js)
+  camper: { price: [4500], look: true, solo: true, place: "roof tail camp", fits: (c) => camperFits(c), tune: (c) => camperOn(c) }, // (caravan.js)
+  caravan: { price: [7500], look: true, solo: true, place: "camp", tune: (c) => hitchUp(c) } // the last, because it goes by the engine as tuned (caravan.js)
 };
 const GOLD = 0xc79a35;
 const WING_GRIP = 0.08; // a spoiler: this much more grip at some 160 km/h, less when slower
@@ -47,8 +48,8 @@ const pts = (n) => n.toLocaleString({ nl: "nl-NL", en: "en-GB", sv: "sv-SE" }[LA
 const onCar = (p, id) => !!p[id] && !p.off.includes(id);
 // `id` goes on the car: what sat in the same place comes off
 function alone(p, id) {
-  const at = UPGRADES[id].place;
-  if (at) for (const x in UPGRADES) if (x !== id && UPGRADES[x].place === at && onCar(p, x)) p.off.push(x);
+  const at = (UPGRADES[id].place || "").split(" ").filter(Boolean);
+  if (at.length) for (const x in UPGRADES) if (x !== id && (UPGRADES[x].place || "").split(" ").some((q) => at.includes(q)) && onCar(p, x)) p.off.push(x);
 }
 // one car's record, with only what exists and fits: from the storage, or from another player
 function cleanParts(def, o) {
@@ -106,7 +107,7 @@ function tunedCar(def, p, fast, winter) {
   if (p.paint) c.col = c.roof = PAINTS[p.paint];
   return c;
 }
-function myTunedCar() { return Object.assign(tunedCar(CARS[carI], partsOf(CARS[carI]), !netOn(), !!SEASONS[LEVELS[level].season].winter), { plate: (typeof duelPlate === "function" && duelPlate(duelTown, CARS[carI].name)) || myPlate() }); }
+function myTunedCar() { return Object.assign(tunedCar(CARS[carI], towParts(partsOf(CARS[carI])), !netOn(), !!SEASONS[LEVELS[level].season].winter), { plate: (typeof duelPlate === "function" && duelPlate(duelTown, CARS[carI].name)) || myPlate() }); }
 // what stands on your number plates: a text of your own (for every car, localStorage["rallyt-plate"]), else the car's own number
 let ownPlate = null;
 function myPlate() { if (ownPlate == null) ownPlate = plateText(store.get("plate", ""), PLATE_OWN); return ownPlate || regNo(CARS[carI].name); }

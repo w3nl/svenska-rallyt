@@ -857,7 +857,7 @@ function postCars(u) {
   };
   add(me.group, C);
   if (typeof rig !== "undefined" && rig) add(caravanBox(), { wid: rig.V.wid, len: rig.V.len + 1, shape: { cab: [[0, rig.V.top]] } });
-  for (const r of RIVALS) add(r.mesh.group, r.def);
+  for (const r of RIVALS) { add(r.mesh.group, r.def); if (r.van && !r.van.gone) add(caravanBox(r.van), { wid: r.van.V.wid, len: r.van.V.len + 1, shape: { cab: [[0, r.van.V.top]] } }); }
   for (const p of Object.values(NET.peers)) if (p.mesh) add(p.mesh.group, CARS[p.car]);
   u.uCars.value = count;
 }
