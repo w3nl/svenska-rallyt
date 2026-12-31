@@ -316,6 +316,7 @@ function rivalSpeed(r) { const s = S[r.i]; return { x: s.tx * r.v + s.nx * r.vd,
 
 // draws them between the last two steps, with their wheels, lean, dust and, in the dark, their lamps
 function drawRivals(alpha, dt) {
+  if (typeof replaying === "function" && replaying()) return; // (introFrame() places them)
   const lamps = T.lamps || 0;
   for (const r of RIVALS) {
     const g = r.mesh.group, e = (a, b) => a + (b - a) * alpha, dh = Math.atan2(Math.sin(r.h - r.ph), Math.cos(r.h - r.ph));

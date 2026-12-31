@@ -812,8 +812,12 @@ function showResult() {
       (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
   opt("resultWatch", (b) => (b.hidden = !(netOn() && roomRace()))); // others still drive: watch them, as a spectator does
   if (typeof dareButton === "function") dareButton();
+  opt("replayBtn", (b) => (b.hidden = !(mine && typeof replayCan === "function" && replayCan())));
 }
 $("back").onclick = () => toMenu();
+if (typeof openReplay === "function") { // looking back at the race (replay.js)
+  opt("replayBtn", (b) => (b.onclick = openReplay)); opt("replayPrev", (b) => (b.onclick = () => replayGo(-1))); opt("replayNext", (b) => (b.onclick = () => replayGo(1)));
+}
 if (typeof dareShare === "function") { // a friend's challenge, and yours to a friend (dare.js)
   opt("dareGo", (b) => (b.onclick = dareGo)); opt("dareDrop", (b) => (b.onclick = dareDrop)); opt("dareBtn", (b) => (b.onclick = dareShare));
 }
@@ -847,6 +851,8 @@ function uiAction(a, from) {
   // while "Turn your screen" covers the game, keys and a controller do nothing behind it (no start, no resume):
   // turn the screen, or tap one of its buttons
   if (rotateShown()) return;
+  if (typeof replaying === "function" && replaying() && a !== "back" && a !== "pause" && a !== "ok") { if (a === "left" || a === "right") replayGo(a === "left" ? -1 : 1); return; } // looking back at your race: ← → another shot
+  if (mode === "intro" && a === "ok" && from === "keys" && document.activeElement && document.activeElement.closest("#replayBar")) return; // Enter or Space on a button of its bar is that button's
   if (mode === "intro") { if (typeof skipIntro === "function") skipIntro(); return; } // any key or button skips the intro
   if (mode === "menu") {
     const f = document.activeElement;
@@ -1333,7 +1339,7 @@ function frozen() {
 }
 
 function clock(real) {
-  if (frozen()) return;
+  if (frozen() || (typeof replaying === "function" && replaying())) return; // (the race waits while you look back at it)
   now += real;
   if (countdown > 0) {
     countdown -= real;
@@ -1351,6 +1357,7 @@ function clock(real) {
 // the settings or the controls open from the pause card. During a step that catches up it is that step's own moment (behind).
 let raceT0 = 0, behind = 0;
 function raceSec() {
+  if (typeof replaying === "function" && replaying()) return replaySec(); // looking back: the race's clock runs again
   const from = mode === "settings" ? settingsFrom : mode === "help" ? helpFrom : "";
   if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard" && !(mode === "watch" && NET.race)) return null; // (watching after your own finish: it runs on)
   if (st.running && !st.laps.length) raceT0 = st.lapStart;
@@ -1411,7 +1418,7 @@ function render(alpha, real) {
   me.group.position.set(cx, cy, cz); me.group.rotation.y = ch; tiltCar(me.group, st.idx, mode === "race" ? Math.min(1, dt * 14) : 1);
   // the intro (intro.js) places its own cars and camera and says where it looks; your car is not in it
   const film = mode === "intro" && typeof introFrame === "function" ? introFrame(dt, alpha) : null;
-  me.group.visible = !film && !(mode === "watch" ? !NET.race : mode === "menu" && spectator()); // a spectator has no car on the track; who finished and watches has
+  me.group.visible = film ? !!INTRO.replay : !(mode === "watch" ? !NET.race : mode === "menu" && spectator()); // a spectator has no car on the track; who finished and watches has
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
   if (typeof drawCaravan === "function") drawCaravan(alpha, dt);

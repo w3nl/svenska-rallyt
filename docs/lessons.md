@@ -557,3 +557,11 @@ The same went wrong once more, the other way round: a level built at once (not b
 as a spare, but left `TREE_PICS` pointing at its pictures, so `plantTrees()` emptied them, and back on that track the
 forest beyond 50 metres was gone. Whatever a build clears must first be let go of in `worldAside()`. The numbers of the
 world were all right; only a look at the pixels showed it, so that is what the test does.
+
+## Filming a race that was not planned
+
+The replay (`js/replay.js`) uses the intro's cameras, and they needed little: the ways written down for the ghost (six
+places a second, a smooth line through them) look as good as the real drive. What did go wrong was the camera: the intro's
+shots were chosen by hand, a race's are not. The first try had an estate car drive straight through the lens, and a
+trunk in front of your car. So each camera is tried on paper first (its way is planned before the shot anyway) and
+skipped when something stands between, which costs some 15 ms a shot.
