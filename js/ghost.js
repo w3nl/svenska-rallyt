@@ -81,7 +81,7 @@ function clearGhost() {
 }
 // from beginRace(), when the car stands on the grid
 function placeGhost() {
-  clearGhost(); ghostWay = []; st.ghostBy = null;
+  clearGhost(); ghostWay = []; st.ghostBy = null; if (typeof replayStart === "function") replayStart();
   const dare = typeof dareRun === "function" ? dareRun() : null; // a friend's race instead of your own (dare.js)
   const run = dare || (netOn() || !SETTINGS.ghost ? null : ghostRead()); if (!run) return;
   // the whole car as one shape in one pale colour. It is drawn twice: first only how near it is, so that you see its
@@ -112,7 +112,7 @@ function stepGhost() {
   const sec = raceSec(); if (sec == null) return;
   while (ghostWay.length / 4 <= sec * GHOST_HZ && ghostWay.length < GHOST_MAX * 4) {
     const k = Math.min(1, (sec - ghostWay.length / 4 / GHOST_HZ) / STEP), back = (a, b) => a - (a - b) * k; // that moment lay a part of a step back
-    ghostWay.push(back(st.x, st.px), back(st.z, st.pz), back(st.y, st.py), back(st.h, st.ph));
+    ghostWay.push(back(st.x, st.px), back(st.z, st.pz), back(st.y, st.py), back(st.h, st.ph)); if (typeof replayNote === "function") replayNote(k); // (and the opponents, to look back at the race)
   }
 }
 // where the ghost is at sec seconds into the race: a smooth line through the places; past its finish it rolls on for a moment
@@ -134,7 +134,7 @@ function ghostGap(sec) {
 // from render(), between two steps
 function drawGhost(alpha, dt) {
   if (!ghostCar) return;
-  const now0 = raceSec(), g = ghostCar.group, on = now0 != null && (SETTINGS.ghost || ghostCar.dare); g.visible = on;
+  const now0 = raceSec(), g = ghostCar.group, on = now0 != null && mode !== "intro" && (SETTINGS.ghost || ghostCar.dare); g.visible = on;
   let gap = null;
   if (on) {
     const p = ghostAt(ghostCar.run.way, now0 - (st.running ? (1 - alpha) * STEP : 0));

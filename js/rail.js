@@ -175,7 +175,7 @@ function* placeRail(add) {
 // which second of its timetable the train is at: the race clock in a race, else the time of day; below 0: not there yet
 // in a film (the intro, the loading picture) its locomotives keep up with the car at (x, z)
 function trainTime(x, z) {
-  if (typeof mode === "string" && mode === "intro" && RAIL && railD(x, z) < 60) return (railS + 26) / TRAIN_MS;
+  if (typeof mode === "string" && mode === "intro" && !replaying() && RAIL && railD(x, z) < 60) return (railS + 26) / TRAIN_MS;
   const race = typeof raceSec === "function" ? raceSec() : null;
   if (race != null) { const v = race - (T.rail.start || 0); return v < 0 ? v : v % TRAIN_PERIOD; }
   return (Date.now() / 1000) % TRAIN_PERIOD;

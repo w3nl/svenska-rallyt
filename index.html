@@ -55,6 +55,7 @@
   <div id="introCap"></div>
   <div id="introFade"></div>
   <button id="introSkip" data-i18n="introSkip">Overslaan ⏭</button>
+  <div id="replayBar" hidden><button id="replayPrev" data-i18n-aria="replayPrev" aria-label="Vorig shot">⏮</button><span id="replayAt"></span><button id="replayNext" data-i18n-aria="replayNext" aria-label="Volgend shot">⏭</button></div>
 </div>
 
 <div id="menu">
@@ -164,6 +165,7 @@
     <h1 id="resultTitle">Finish!</h1>
     <button class="ghost wide" id="resultWatch" data-i18n="watch" hidden>👀 Meekijken</button>
     <div id="resultBody"></div>
+    <button class="ghost wide" id="replayBtn" data-i18n="replayBtn" hidden>🎬 Terugkijken</button>
     <button class="ghost wide" id="dareBtn" hidden>👻</button>
     <button class="start" id="back" data-i18n="resume">Verder</button>
   </div>
@@ -226,6 +228,7 @@
 <script src="js/cup.js"></script>
 <script src="js/trip.js"></script>
 <script src="js/ghost.js"></script>
+<script src="js/replay.js"></script>
 <script src="js/dare.js"></script>
 <script src="js/codriver.js"></script>
 <script src="js/own.js"></script>

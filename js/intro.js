@@ -70,10 +70,10 @@ function wantIntro() {
   try { return !localStorage.getItem("rallyt-intro"); } catch (_) { return false; }
 }
 
-// shots: another list of shots to play (the promo video films its own); INTRO_SHOTS by default
-function openIntro(then, shots) {
+// shots: another list of shots to play (the promo video films its own); INTRO_SHOTS by default. replay: your own race (replay.js)
+function openIntro(then, shots, replay) {
   if (INTRO || (typeof netOn === "function" && netOn())) return;
-  INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], shots: shots || INTRO_SHOTS, pool: {}, plans: {}, tries: null, frames: 0, time: 0, pixels: typeof paceScale === "number" ? paceScale : 1, mood: (shots && shots.mood) || "saga" };
+  INTRO = { i: -1, n: 0, at: performance.now(), then: then || null, back: level, cars: [], shots: shots || INTRO_SHOTS, pool: {}, plans: {}, tries: null, frames: 0, time: 0, pixels: typeof paceScale === "number" ? paceScale : 1, mood: (shots && shots.mood) || "saga", replay: !!replay };
   clearTimeout(pickT); pickT = covered = 0; hideLoading();
   mode = "intro";
   if (typeof voiceReady === "function" && SETTINGS.narrator) voiceReady("story"); // the narrator's recordings, decoded before the first caption
@@ -146,17 +146,19 @@ function introNext() {
 }
 // this shot and the ones after it on the same level
 function introSame() {
+  if (INTRO.replay) return [INTRO.i]; // (dozens of shots: each when its turn comes)
   const out = []; for (let i = INTRO.i; i < INTRO.shots.length && INTRO.shots[i].lv === INTRO.shots[INTRO.i].lv; i++) out.push(i);
   return out;
 }
 // the cars of shot i (each made once per level) and their whole way: tenths of a second of work, so under the photo
 function introMake(i) {
   const sh = INTRO.shots[i];
-  if (!INTRO.plans[i]) INTRO.plans[i] = filmPlan(sh);
+  if (INTRO.replay) for (const k in INTRO.plans) if (+k !== i) delete INTRO.plans[k];
+  if (!INTRO.plans[i]) INTRO.plans[i] = sh.plan ? sh.plan(sh) : filmPlan(sh);
   return sh.cars.map((name) => {
     if (!INTRO.pool[name]) {
-      const def = CARS.find((c) => c.name === name) || CARS[0], mesh = raceCar(def);
-      scene.add(mesh.group); INTRO.pool[name] = { def, mesh, gr: gearing(def), rpm: 0, gear: 1 };
+      const who = sh.who && sh.who[name], def = who ? who.def : CARS.find((c) => c.name === name) || CARS[0], mesh = who ? who.mesh : raceCar(def); // (your own race: the cars that drove it)
+      if (!who) scene.add(mesh.group); INTRO.pool[name] = { def, mesh, lent: !!who, gr: gearing(def), rpm: 0, gear: 1 };
     }
     return INTRO.pool[name];
   });
@@ -201,7 +203,7 @@ function introClear(keep) {
   if (INTRO.undo) INTRO.undo(); INTRO.undo = null;
   INTRO.cars = [];
   if (keep) return;
-  for (const c of Object.values(INTRO.pool)) { scene.remove(c.mesh.group); disposeTree(c.mesh.group); }
+  for (const c of Object.values(INTRO.pool)) if (!c.lent) { scene.remove(c.mesh.group); disposeTree(c.mesh.group); }
   INTRO.pool = {}; INTRO.plans = {};
 }
 
@@ -338,12 +340,13 @@ function introFrame(dt, alpha) {
   const next = INTRO.shots[INTRO.i + 1], melt = (next ? next.lv : INTRO.back) !== sh.lv, to = next ? shotPic(next) : scenePic(INTRO.back), left = sh.secs - time;
   const into = INTRO.photo ? 1 - time / INTRO_MELT : 0, out = melt ? 1 - left / INTRO_MELT : 0;
   introPhoto(time > INTRO_MELT ? (melt ? to : "") : INTRO.photo ? shotPic(sh) : "", Math.max(into, out)); // (the next photo is fetched early)
-  const edge = Math.min(INTRO.photo ? 9 : time, melt ? 9 : left);
+  const edge = INTRO.replay ? 9 : Math.min(INTRO.photo ? 9 : time, melt ? 9 : left); // (your own race: straight from one camera to the next)
   opt("introFade", (el) => (el.style.opacity = String(Math.max(0, 1 - edge / INTRO_FADE))));
   const capOn = Math.max(0, Math.min(1, INTRO.photo ? 1 : (time - 0.5) / 0.4, (sh.secs - 0.6 - time) / 0.4));
   opt("introCap", (el) => { el.style.opacity = String(sh.cap ? capOn : 0); });
   if (sh.title) opt("introTitle", (el) => (el.style.opacity = String(Math.max(0, Math.min(1, (time - 1.4) / 0.8, (sh.secs - 0.3 - time) / 0.3)))));
   }
+  if (INTRO.replay) replayShow();
   // the engine you hear: the car nearest the camera, with its revs (gear picked like a driver would) and Doppler
   let near = 0, best = Infinity;
   pose.forEach((p, k) => { const d = Math.hypot(p.x - camera.position.x, p.y - camera.position.y, p.z - camera.position.z); if (d < best) { best = d; near = k; } });
@@ -496,10 +499,12 @@ function filmPlays() {
 
 function skipIntro() {
   if (!INTRO || performance.now() - INTRO.at < 400) return; // the press that started it is not the one that skips it
+  if (INTRO.replay) { replayEnd(); return; }
   endIntro();
 }
 function endIntro() {
   if (!INTRO) return;
+  if (INTRO.replay) { replayEnd(); return; }
   const then = INTRO.then, back = INTRO.back, pixels = INTRO.pixels, own = INTRO.shots !== INTRO_SHOTS;
   introClear();
   INTRO = null;
@@ -519,6 +524,6 @@ function endIntro() {
 }
 
 // a tap or click anywhere skips it too (keys and the controller come through uiAction() in main.js)
-addEventListener("pointerdown", () => { if (mode === "intro") skipIntro(); }, { capture: true });
+addEventListener("pointerdown", () => { if (mode === "intro" && !(INTRO && INTRO.replay)) skipIntro(); }, { capture: true });
 { const b = document.getElementById("introSkip"); if (b) b.onclick = skipIntro; } // and the button itself, with Enter or Space too
 // @license-end
