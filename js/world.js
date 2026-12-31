@@ -1983,6 +1983,9 @@ function* worldSteps(key, side) {
   obstacles.push(...snowWalls); // after all others, so theirs keep the numbers they had (a knock is shared by number)
   if (T.swans || T.seals) yield* placeSwimmers(add);
   if (T.wild) yield* placeWild({ sm, wet, corr: shut, dam, free });
+  yield* placeBends({ poleRow, skip: (i, k) => wet[i] || shut[i] || iceK[i] || tunnelK[i] || cityK[i] || crowdAt(i, k) || (T.stage && i < sm(60)) || // the boards and rails of sharp bends (js/bends.js)
+    (T.crossAt || []).some((c) => Math.abs(c - i) < sm(9)) || (T.jumps || []).some((u) => Math.abs(u * M - i) < sm(25)) ||
+    homes.some((h) => h.drive && h.r === k && Math.abs(i - h.i) < sm(7)) || life.farms.some((f) => Math.hypot(S[i].x - S[f.i].x, S[i].z - S[f.i].z) < 14) }, add);
   if (FAIRWAY) { FAIRWAY.set = true; stepChannel(chanTime(), 1e9, 1e9); } // from here on only what the ship has cut is water
   if (aoLook) yield* groundAO(aoLook, bx + EDGE_BACK + 16, bz + EDGE_BACK + 16, trees);
   thinWorld(); // last: sight.js takes over the instances

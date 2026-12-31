@@ -20,6 +20,7 @@ const MATERIAL = {
   water: { e: 0, mu: 0.95, m: Infinity, fx: "splash", dmg: 0 },
   straw: { e: 0.02, mu: 0.9, m: Infinity, fx: "hay", dmg: 0.15 }, // the square straw bales in front of the spectators
   rail: { e: 0.15, mu: 0.5, m: Infinity, fx: "wood", dmg: 0.6 }, // the rail fence behind the spectators
+  guard: { e: 0.1, mu: 0.18, m: Infinity, fx: "metal", dmg: 0.5 }, // a steel guard rail (js/bends.js): you scrape along it
   snowman: { e: 0.05, mu: 0.4, m: 90, fx: "snow", dmg: 0.15 },
   hay: { e: 0.1, mu: 0.5, m: 260, fx: "hay", dmg: 0.2 },
   pole: { e: 0.1, mu: 0.3, m: 18, fx: "wood", dmg: 0.3 }, // road posts and snow poles: they fall over (bridge railings are "post")

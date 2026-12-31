@@ -18,16 +18,21 @@ const CO_INTO = 40;         // metres: a note this close behind the last is call
 let coRoad = null, coNotes = [], coSaid = -1, coShown = "", coVoice = null, coTalk = null;
 
 // the notes of the road that is built, in order: { kind, dir (1 left, -1 right), grade, long, from, to } in metres from sample 0
-function coRead() {
-  const R = coRoad = filmRoad(), { n, len, kap } = R, out = [], end = T.stage ? T.fin : n, deg = 180 / Math.PI;
+// the bends of a road (filmRoad()): their samples i0 … i1, way (dir > 0: to the left) and grade, also for the boards beside them (bends.js)
+function roadBends({ n, len, kap }) {
+  const out = [], end = T.stage ? T.fin : n, deg = 180 / Math.PI;
   for (let i = 0; i < end; i++) {
     if (Math.abs(kap[i]) < CO_CURVE) continue;
     const dir = Math.sign(kap[i]), i0 = i; let turn = 0, tight = 0;
     for (; i < end && kap[i] * dir >= CO_CURVE; i++) { turn += Math.abs(kap[i]) * (len[i + 1] - len[i]) * deg; tight = Math.max(tight, Math.abs(kap[i])); }
     const r = 1 / tight, hair = turn > 130 && r < 32, k = CO_GRADE.findIndex((m) => r <= m);
-    if (turn >= CO_TURN) out.push({ kind: "bend", dir, grade: hair ? 0 : k < 0 ? 6 : k + 1, long: !hair && turn > 115, from: len[i0], to: len[i] });
+    if (turn >= CO_TURN) out.push({ kind: "bend", dir, grade: hair ? 0 : k < 0 ? 6 : k + 1, long: !hair && turn > 115, from: len[i0], to: len[i], i0, i1: i });
     i--;
   }
+  return out;
+}
+function coRead() {
+  const R = coRoad = filmRoad(), { n, len } = R, out = roadBends(R), end = T.stage ? T.fin : n;
   const mark = (kind, a, b) => { a = Math.round(a); b = Math.round(b); if (a >= 0 && a < end) out.push({ kind, from: len[a], to: len[Math.min(n, Math.max(a, b))] }); };
   // stretches where a per-sample list is set; two with less than 30 m between them are one
   const spans = (kind, K) => {
