@@ -192,3 +192,24 @@ test("a camper top fits only Trollhättan's hatchbacks: bought it takes the plac
   for (const s of r.shapes) { expect(s.high).toBeGreaterThan(2); expect(s.high).toBeLessThan(2.4); expect(s.low).toBeGreaterThan(0.9); expect(s.wide).toBeLessThan(0.05); expect(s.back).toBeGreaterThan(-0.05); expect(s.front).toBeLessThan(0.8); }
   expect(r.drives.kmh).toBeGreaterThan(90); expect(r.drives.camper).toBe(true); expect(r.other).toBe(false); expect(r.room.camper).toBe(false); expect(r.room.up).toBeUndefined();
 });
+
+test("a hatchback that owns both has the caravan behind it or the camper top on it, as you choose; in the caravan race always the caravan", async ({ page }) => {
+  await open(page, { cars: ["Varg"], bought: false, points: 20000 });
+  const r = await page.evaluate(() => {
+    openGarage(); garageTab = "look"; const now = () => ({ caravan: !!rig, camper: !!C.camper }), press = (sel) => { buildGarage(); document.querySelector(sel).click(); return now(); };
+    const both = [press('[data-buy="caravan"]'), press('[data-buy="camper"]'), press('[data-toggle="caravan"]'), press('[data-toggle="camper"]')], owns = partsOf(CARS[carI]); closeGarage();
+    cupBegin("caravan"); cupNext = cupRead().run; beginRace(cupNext.stages[0], ["me"], ""); const race = now(); toMenu();
+    return { both, owns: [!!owns.caravan, !!owns.camper], race, after: now() };
+  });
+  const van = { caravan: true, camper: false }, top = { caravan: false, camper: true };
+  expect(r).toEqual({ both: [van, top, van, top], owns: [true, true], race: van, after: top });
+});
+
+for (const half of [0, 1]) test(`the tow bar sits behind the bumper of every car (${half + 1} of 2)`, async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate((half) => CARS.filter((c, i) => i % 2 === half).map((c) => {
+    const car = makeCar(towDef(c)); car.group.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(car.group); disposeTree(car.group);
+    return { name: c.name, len: c.len, front: b.max.z, rear: -b.min.z };
+  }), half);
+  for (const c of r) { expect(c.front, c.name).toBeLessThan(c.len / 2 + 0.6); expect(c.rear, c.name).toBeLessThan(c.len / 2 + 0.6); expect(c.rear, c.name).toBeGreaterThan(c.len / 2); }
+});
