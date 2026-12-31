@@ -48,7 +48,9 @@ for (const [name, width, height] of [["a computer", 1280, 720], ["a phone held s
 
 test("the order tells the neighbours' story: from home in Småland to the far north, the two towns' cars by turns and ever newer", async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem("rallyt-car")); await page.reload(); await inMenu(page);
-  await expect(page.locator("#cName")).toHaveText("Igelkott"); // a new player starts where the story does
+  // a new player starts where the story does, in the oldest car of either town by chance, and keeps it: the game takes no side
+  expect(await page.evaluate(() => [firstCar(0.49), firstCar(0.5)].map((i) => [CARS[i].name, townOf(CARS[i].name)]))).toEqual([["Igelkott", "goteborg"], ["Groda", "trollhattan"]]);
+  const mine = await page.locator("#cName").textContent(); expect(["Igelkott", "Groda"]).toContain(mine); await page.reload(); await inMenu(page); await expect(page.locator("#cName")).toHaveText(mine);
   const r = await page.evaluate(() => {
     const by = (town) => CARS.filter((c) => townOf(c.name) === town), keys = Object.keys(LEVELS), at = keys.map((k) => (LEVELS[k].feud ? LEVELS[k].feud.slice(2) : (LEVELS[k].tale || []).slice(3))).filter((l) => l.length);
     const shown = (town) => at.map((l) => CARS.find((c) => l.includes(c.name) && townOf(c.name) === town).year), film = INTRO_SHOTS.flatMap((x) => (x.cam === "still" ? [] : [Math.max(...x.cars.map((n) => CARS.find((c) => c.name === n).year))]));

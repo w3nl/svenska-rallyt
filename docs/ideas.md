@@ -257,6 +257,7 @@ Each completed comparison replaces `benchmark-results/races.json` locally. It re
 - **The Android app**: `android/`, `docs/android.md`.
 - **The Linux app**: an AppImage, a Flatpak and a snap: `linux/`, `docs/linux.md`. *(from Timmy)*
 - **A co-driver with pace notes** (`js/codriver.js`): bends from 1 to 6, hairpins, jumps, tunnels, bridges, ice, waves and animals, read from the road itself, on a card and by voice in three languages.
+- **Both towns alike**: a new player starts with a car from either town, by chance (`firstCar()`), and on the loading pictures each town is in front half of the time (`swap`, `tools/scenes.js`).
 - **Statistics** (`js/stats.js`): kilometres, time, races, top speed, and the best time per track and car. On the device only.
 
 ### Lessons from Timmy, in use

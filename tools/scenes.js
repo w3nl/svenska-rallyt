@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "icons", "scenes"
 // (scenePic() in js/loading.js). The ones in icons/rally/ only in that size: the game shows them before each stage of the neighbours' rally (trip.js).
 const DRAW = 4.8, BIG = 2.4;
 // in the page: the picture as it is drawn now, `size` times as large as the page
-function photo(size, quality) {
+function scenePhoto(size, quality) {
   const from = renderer.domElement, to = document.createElement("canvas"), x = to.getContext("2d");
   to.width = Math.round(innerWidth * size); to.height = Math.round(innerHeight * size);
   x.imageSmoothingQuality = "high"; x.drawImage(from, 0, 0, to.width, to.height); return to.toDataURL("image/webp", quality);
@@ -28,31 +28,33 @@ function write(dir, name, [small, big]) {
 // story and with docs/neighbours-rally.md. In the two towns only cars of that town drive on the loading picture: that is why
 // they have no part in it here.
 // (the other cars get newer along TOUR, js/data.js)
+// Neither town comes first: the car nearest the camera is from Göteborg on half of the pictures and from Trollhättan on the
+// other half (swap: the two change places; cars, and the pair of a stage, are written Göteborg first).
 // per level a shot as in INTRO_SHOTS, and the moment of it (when, a share of its length)
 const SHOTS = {
   smaland: { at: 0.31, cam: "front", when: 0.45 },
   varmland: { at: "bridge", lead: 2.4, cam: "front", cars: ["Svan", "Björn"], when: 0.45 },
-  jamtland: { at: 0.5, cam: "chase", cars: ["Bäver", "Järv"], when: 0.5 },
+  jamtland: { at: 0.5, cam: "chase", cars: ["Bäver", "Järv"], when: 0.5, swap: true },
   dalarna: { at: "bridge", lead: 2.2, cam: "front", cars: ["Svan", "Björn"], when: 0.5 },
   abisko: { at: 0.1, cam: "front", cars: ["Falk", "Hermelin"], when: 0.45 },
   hogakusten: { at: "tunnel", lead: 3, cam: "portal", when: 0.45 },
-  gotland: { at: 0.218, cam: "chase", cars: ["Älg", "Varg"], when: 0.5 },
+  gotland: { at: 0.218, cam: "chase", cars: ["Älg", "Varg"], when: 0.5, swap: true },
   stekenjokk: { at: 0.774, cam: "chase", cars: ["Grönfink", "Rödhake"], when: 0.5 },
   trollhattan: { at: 0.0, cam: "side", camAt: 0.5, camOff: 7, cars: ["Hjort", "Mård"], when: 0.5 },
   goteborg: { at: 0.696, cam: "front", cars: ["Räv", "Uggla"], when: 0.5 },
   stockholm: { at: 0.004, cam: "chase", when: 0.4 },
-  osterlen: { at: 0.0075, cam: "chase", when: 0.4 },
+  osterlen: { at: 0.0075, cam: "chase", when: 0.4, swap: true },
   tannforsen: { at: 0.192, cam: "chase", cars: ["Bäver", "Järv"], when: 0.6 },
   dalsland: { at: 0.234, cam: "chase", cars: ["Grävling", "Lodjur"], when: 0.6 },
-  falun: { at: 0.551, cam: "chase", when: 0.6 },
+  falun: { at: 0.551, cam: "chase", when: 0.6, swap: true },
   torsby: { at: 0.405, cam: "side", camAt: 0.4, camOff: -8, camUp: 2.6, cars: ["Gulsparv", "Säl"], when: 0.6 },
   bohuslan: { at: 0.384, cam: "side", camAt: 0.4, camOff: -7, camUp: 3, cars: ["Grävling", "Lodjur"], when: 0.6, wave: 1 },
   kiruna: { at: 0.2, cam: "side", camAt: 0.4, camOff: -8, camUp: 3.4, cars: ["Falk", "Hermelin"], when: 0.6 },
   oland: { at: 0.17, cam: "side", camAt: 0.45, camOff: 34, camUp: 2.5, cars: ["Älg", "Varg"], when: 0.72 },
-  roslagen: { at: 0.012, cam: "chase", cars: ["Örn", "Svala"], when: 0.5 },
-  gotakanal: { at: 0.533, cam: "chase", when: 0.5, boat: 59 },
+  roslagen: { at: 0.012, cam: "chase", cars: ["Örn", "Svala"], when: 0.5, swap: true },
+  gotakanal: { at: 0.533, cam: "chase", when: 0.5, boat: 59, swap: true },
   faro: { at: 0.553, cam: "chase", when: 0.5 },
-  haparanda: { at: 0.424, cam: "chase", when: 0.5, ship: 232 },
+  haparanda: { at: 0.424, cam: "chase", when: 0.5, ship: 232, swap: true },
   riksgransen: { at: 0.522, cam: "chase", when: 0.5 },
   granna: { at: 0.639, cam: "front", when: 0.5 },
   arjeplog: { at: 0.27, cam: "chase", when: 0.5 } // the ice road over the lake (from the side over a jump the kicker was out of sight and the car seemed to float)
@@ -99,7 +101,7 @@ async function vans([lv, { at = 0, seed, secs, ahead, side, up, tip, hit, car }]
     const i = f.i, s = S[(i + Math.round(ahead / Math.hypot(S[i + 1].x - S[i].x, S[i + 1].z - S[i].z))) % M], X = s.x + s.nx * side, Z = s.z + s.nz * side;
     camera.position.set(X, heightAt(X, Z, i) + up, Z); camera.fov = 36; camera.updateProjectionMatrix(); camera.lookAt((f.x + m.x) / 2, f.y + 1.2, (f.z + m.z) / 2); camera.updateMatrixWorld(true);
     sky.position.copy(camera.position); stepTreePics(); stepSight(); renderer.render(scene, camera); renderer.render(scene, camera);
-    const urls = [photo(1, 0.72)]; finest(false); toMenu(); return urls;
+    const urls = [scenePhoto(1, 0.72)]; finest(false); toMenu(); return urls;
   } finally { Math.random = chance; }
 }
 // in the page, once the shot stands still: the two cars and the camera in their places
@@ -188,14 +190,14 @@ const filmShots = () => {
       await page.goto(`http://127.0.0.1:${PORT}/?lang=en`);
       await page.waitForFunction(() => mode === "menu" && figures && beasts, null, { timeout: 60000 });
       await page.evaluate(() => { requestAnimationFrame = () => 0; SETTINGS.quality = "high"; applyQuality(true); Object.keys(SURFACES).forEach(surface); });
-      await page.evaluate(`DRAW = ${DRAW}; ${photo}; ${finest}`);
+      await page.evaluate(`DRAW = ${DRAW}; ${scenePhoto}; ${finest}`);
       for (let job; (job = keys.shift());) {
         if (job === "feud") {
           await page.setViewportSize(FEUD_PAGE); await page.evaluate(() => resize());
           await page.evaluate(`(${feudBuild})(${JSON.stringify([FEUD_U, FEUD_CARS])})`);
           const urls = await page.evaluate(async ([look, big]) => {
             openIntro(null, [{ lv: "smaland", at: feudSet.u, cam: "chase", secs: 4, cap: "intro1", cars: ["Älg", "Varg"] }]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
-            finest(true); render(0, 0); (0, eval)(look)(); const urls = [photo(1, 0.76), photo(big, 0.7)]; finest(false); endIntro(); worldOk = false; return urls;
+            finest(true); render(0, 0); (0, eval)(look)(); const urls = [scenePhoto(1, 0.76), scenePhoto(big, 0.7)]; finest(false); endIntro(); worldOk = false; return urls;
           }, [`(${feudLook})`, 2]);
           console.log(job, write(OUT, job, urls)); await page.setViewportSize({ width: 1200, height: 600 }); await page.evaluate(() => resize()); continue;
         }
@@ -203,6 +205,7 @@ const filmShots = () => {
         const rally = job.startsWith("rally/"), key = job.replace("rally/", "");
         const urls = await page.evaluate(async ([key, shot, pose, big]) => {
           if (!shot.cars) { const k = CUPS.duel.stages.indexOf(key === "trollhattan" ? "goteborg" : key); shot.cars = [DUEL.goteborg.cars[k], DUEL.trollhattan.cars[k]]; ["goteborg", "trollhattan"].forEach((town, n) => { CARS.find((c) => c.name === shot.cars[n]).plate = duelPlate(town, shot.cars[n]); }); }
+          if (shot.swap) shot.cars.reverse();
           openIntro(null, [Object.assign({ lv: key, secs: 4, cap: "intro1" }, shot)]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
           if (shot.wave) { const u = (shot.at + 0.012) * M, w = surfSpots.reduce((b, w) => (Math.abs(w.i - u) < Math.abs(b.i - u) ? w : b)); surfTime = () => shot.wave - w.ph; } // a wave ahead, so many seconds old
           if (shot.ship) chanTime = () => shot.ship; // the icebreaker beside the road
@@ -212,7 +215,7 @@ const filmShots = () => {
           for (let i = 0; i < shot.when * 240; i++) { stepIntro(); render(1, 1 / 60); }
           renderer.render = draw; finest(true); render(1, 1 / 60); render(1, 0); // twice: lamps that went on (pop-ups) show from the next frame
           if (pose) (0, eval)(pose)(shot);
-          const urls = [photo(1, 0.72)]; if (!pose) urls.push(photo(big, 0.72)); finest(false); endIntro(); return urls;
+          const urls = [scenePhoto(1, 0.72)]; if (!pose) urls.push(scenePhoto(big, 0.72)); finest(false); endIntro(); return urls;
         }, [key, rally ? { cam: "chase", when: 0.02, ...STAGES[key] } : SHOTS[key], rally ? `(${pose})` : "", BIG]);
         console.log(job, write(rally ? RALLY : OUT, key, urls));
       }
@@ -224,7 +227,7 @@ const filmShots = () => {
           const urls = await page.evaluate(async ([shot, big]) => {
             openIntro(null, [shot]); introReady(); await arrived(20000); await new Promise((r) => setTimeout(r, 300));
             finest(true); render(0, 0); render(0, 0);
-            const urls = [photo(1, 0.66), photo(big, 0.66)]; finest(false); endIntro(); return urls;
+            const urls = [scenePhoto(1, 0.66), scenePhoto(big, 0.66)]; finest(false); endIntro(); return urls;
           }, [shots[pic], BIG]);
           console.log("film", pic, write(FILM, pic, urls));
         }
