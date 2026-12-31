@@ -40,8 +40,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.shares != '[]'
     runs-on: ubuntu-latest
-    # Split the software WebGL load across runners. tools/test-shard.js deals the tests out evenly: with Playwright's own
-    # --shard one of four had half as much work again as another (December 2026).
+    # Split the software WebGL load across runners. tools/test-shard.js deals the tests out by how long they take
+    # (tools/test-times.json): with Playwright's own --shard one of four had half as much work again as another (December 2026).
     timeout-minutes: 45
     strategy:
       fail-fast: false
