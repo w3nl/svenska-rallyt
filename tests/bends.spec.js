@@ -14,7 +14,7 @@ for (const part of [0, 1]) test(`every level (${part + 1} of 2): boards stand al
       for (const dir of [1, -1]) for (const [x, z, y, rot] of B.boards[dir]) {
         const [i, d] = spot(x, z), s = S[i], b = bends.find((b) => i >= b.i0 - 2 && i <= b.i1 + 2 && b.dir === dir);
         const left = [Math.cos(Math.atan2(s.tx, s.tz)), -Math.sin(Math.atan2(s.tx, s.tz))], out = ((x - s.x) * left[0] + (z - s.z) * left[1]) * dir < 0; // dir > 0: to the left, so the outside is on the right
-        if (!b || d < W / 2 + 2 || !out || Math.sin(rot) * s.tx + Math.cos(rot) * s.tz > -0.8 || Math.abs(y - groundY(x, z)) > 1.5) bad.push([lv, i, d, out]);
+        if (!b || d < W / 2 + 2 || !out || Math.sin(rot) * s.tx + Math.cos(rot) * s.tz > -0.8 || Math.abs(y - heightAt(x, z, i)) > 0.05) bad.push([lv, i, d, out]);
       }
       const guard = obstacles.filter((o) => o.kind === "guard"); for (const o of guard) if (trackDist2(o.x, o.z) < W / 2 + 1.5) bad.push([lv, "rail", o.x, o.z]);
       function trackDist2(x, z) { return spot(x, z)[1]; }

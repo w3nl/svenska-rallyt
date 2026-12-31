@@ -43,7 +43,7 @@ function* placeBends({ skip, poleRow }, add) {
       if ((b.grade <= RAIL_GRADE || s.y - Math.min(groundY(fx, fz), groundY(nx, nz)) > RAIL_DROP || waterAt(fx, fz) != null) && room(rx, rz, 0.7)) run.push([rx, rz, s.y, i, k]); else close();
       if (R.len[i] < next || !room(x, z, 0.5)) continue;
       next = R.len[i] + BEND_GAP; // facing who comes, turned a little to the road; dir > 0 bends to the driver's left
-      boards[b.dir].push([x, z, Math.max(groundY(x, z), s.y - 0.5), Math.atan2(-s.tx - s.nx * k * 0.35, -s.tz - s.nz * k * 0.35)]);
+      boards[b.dir].push([x, z, heightAt(x, z, i), Math.atan2(-s.tx - s.nx * k * 0.35, -s.tz - s.nz * k * 0.35)]);
     }
     close();
   }
