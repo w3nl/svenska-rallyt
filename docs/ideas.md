@@ -185,6 +185,7 @@ Each completed comparison replaces `benchmark-results/races.json` locally. It re
 
 - **Points per race, and a garage to spend them in**: tyres, engine, brakes, spoiler, roof box, a Christmas tree with lights, paint and more for every car, and every car stays free: `js/garage.js`.
 - **The caravan race** (the owner's idea, December 2026): a championship in which everyone pulls a painted caravan, knocks and wrecks and all (`js/towrace.js`).
+- **Service teams at the start and the finish** (the owner's ideas): tents, a breakdown lorry and a van made from our own cars, a round trailer, officials in vests: `js/rallyday.js`.
 - **A caravan that goes with the car, and a camper top** for *Varg*, *Hjort* and *Fiskgjuse* that sits on the tail and reaches over the roof (the owner's ideas): `caravanKind()` and `camperTop()` in `js/caravan.js`.
 - **A caravan behind your car**, the dearest upgrade: heavy, slow in bends, and swaying until it turns over when you drive too fast: `js/caravan.js`. What could still follow: extra points for a race finished with it whole, opponents who tow one, and one behind the other players' cars in a room.
 - **More points for a better place and for driving on hard**: `beat` and `extra` in `DIFFICULTY`, `racePoints()` in `js/garage.js`.
