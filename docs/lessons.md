@@ -347,6 +347,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   picked with `trackBuilt()`. A race started from the menu comes after its loading card, so wait for `mode === "race"`.
 - **A quiet moment may never come.** On a slow device the browser is never idle, so work for the background needs a time
   limit (`requestIdleCallback` with `timeout`), and Start may not wait for all of it.
+  Then it gets round to about one chore a second: asking for the tracks' pictures one by one took a minute, a little
+  longer with each new track, until a test failed on it. Small things go several to a chore, what a player sees first in front.
 - **Fewer pixels only help when pixels are the problem.** When the frame rate does not improve, `paceFps()` gives the
   sharp picture back and lowers the quality instead. A steady 30 is a screen or a battery saver, not a slow game.
 - **A car is recognised by its lamps, openings and windows, not by its bulk.** The modern cars looked like toys while

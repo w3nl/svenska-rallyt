@@ -1861,9 +1861,12 @@ async function startGame() {
   if (mode !== "intro" && !starting && !covered && !pickT) hideLoading(); // unless a click meanwhile has its own picture up
   if (typeof loadModels === "function") loadModels();
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
+  // the other tracks' pictures and the film's, some at a time: asking for one is no work, and a slow device gets round to
+  // about one chore a second, so one by one the last came only after a minute
+  const pics = Object.keys(LEVELS).filter((k) => !LEVELS[k].own).map((k) => scenePic(k));
+  if (typeof shotPic === "function") for (const s of INTRO_SHOTS) if (s.pic) pics.push(shotPic(s));
+  for (let i = 0; i < pics.length; i += 6) chore(() => { for (const p of pics.slice(i, i + 6)) new Image().src = p; });
   for (const k of Object.keys(SURFACES)) chore(() => surface(k));
-  for (const k in LEVELS) if (!LEVELS[k].own) chore(() => { new Image().src = scenePic(k); });
-  if (typeof shotPic === "function") for (const s of INTRO_SHOTS) if (s.pic) chore(() => { new Image().src = shotPic(s); });
   if (updateReady) newVersionReady(); // a new release came in while this one was starting
 }
 function versionMismatch(theirs) {
