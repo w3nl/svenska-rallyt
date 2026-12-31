@@ -34,7 +34,6 @@ test("the first Start plays the intro, a key skips it and the race starts", asyn
 });
 
 test("the intro plays all its shots by itself and gives back the track and car you had", async ({ page }) => {
-  test.setTimeout(150000); // it builds a level for every shot, the big stages too, and CI draws in software
   await seed(page);
   await page.evaluate(() => { setLevel("jamtland", true); setCar(CARS.findIndex((c) => c.name === "Örn")); });
   await page.evaluate(installFrameStepper);
@@ -107,7 +106,6 @@ test("between two levels their photo is there while the next one is built, never
 });
 
 test("the film runs smoothly: the camera glides, and no level, car or whole plan is made while it runs", async ({ page }) => {
-  test.setTimeout(240_000); // it builds three levels
   await seed(page);
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0; const out = { jolt: [], made: 0 };
@@ -150,7 +148,6 @@ test("before every shot on a new level, in the intro and the outro, stands a pho
 });
 
 test("the film tells of the two neighbours: at home, over coffee and with a tow rope, the camera on them and no car in the way", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0;
@@ -202,7 +199,6 @@ test("with an older cached intro.js, Start just races", async ({ page }) => {
 
 // The films recorded beforehand (npm run film): vendor/film/, played by filmVideo() instead of making them live
 test("the recorded intro plays as a video, with the captions, title and narrator by its clock, and a skip ends it", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page, { films: true });
   await page.waitForFunction(() => filmBook && filmBook.films.intro);
   await page.keyboard.press("Shift"); // (sound may start after a key)
@@ -223,7 +219,6 @@ test("the recorded intro plays as a video, with the captions, title and narrator
 });
 
 test("a recorded film that does not fit its shots or does not come gives way to the film made live", async ({ page }) => {
-  test.setTimeout(120_000);
   await page.route("**/vendor/film/outro-*", (r) => r.fulfill({ status: 404, body: "" }));
   await seed(page, { films: true });
   await page.waitForFunction(() => filmBook && filmBook.films.intro);

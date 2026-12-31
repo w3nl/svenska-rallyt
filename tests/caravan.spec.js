@@ -146,7 +146,6 @@ test("the result says whether it came along to the finish, in three languages", 
 });
 
 test("on every level it stands clear on the grid and lasts a first stretch, over jumps and ice as well", async ({ page }) => {
-  test.setTimeout(240_000);
   await open(page, { cars: ["Gulsparv"] });
   const levels = await page.evaluate(() => Object.keys(LEVELS));
   for (const lv of levels) {

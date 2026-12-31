@@ -282,6 +282,9 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
 - **A stand-in that goes stale fails on a slow machine only.** The game forgets a racer after `RACE_STALE` (5 s), and a
   notice goes after a few seconds: two room tests took longer than that on GitHub and failed there alone. A stand-in player
   is now always just heard from. Put a pause of six seconds in such a test to see here what happens there.
+- **Look at what failed once and passed the second time.** Over nineteen runs a few tests kept failing now and then, all for
+  one reason: a slow runner. Four times a time limit of two minutes, for tests that take one on a usual runner. There is one
+  limit now for all, five minutes (`playwright.config.js`): do not give a test a tighter one of its own.
 - **Tests that hang on fixed numbers break when a level changes.** Tests that placed the car at a sample number,
   expected an exact distance or drove a fixed number of seconds all needed fixing when the laps got longer. Write them
   against what the level says (its fractions, its length, `W`) and with honest margins.

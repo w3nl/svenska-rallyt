@@ -35,7 +35,6 @@ const tools = () => {
 
 // a third of the levels each, so that they are built side by side
 for (const part of [0, 1, 2]) test(`every level has notes that fit its road: bends to the right side, and its jumps, tunnels, ice and finish (${part + 1} of 3)`, async ({ page }) => {
-  test.setTimeout(150_000);
   await seed(page);
   const levels = await page.evaluate(() => { requestAnimationFrame = () => 0; renderer.render = () => {}; return Object.keys(LEVELS); });
   expect(levels.length).toBeGreaterThan(20);

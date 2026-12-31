@@ -282,7 +282,6 @@ test("trees in the distance are pictures of the full tree, and less in full when
 });
 
 test("everything in the picture is drawn, on every level and every quality: what is left out is out of sight", async ({ page }) => {
-  test.setTimeout(150_000); // it builds every level, and CI draws in software
   await open(page, "mid");
   const r = await page.evaluate((src) => {
     requestAnimationFrame = () => 0; const at = eval(src), out = {}, v = new V3(), keys = Object.keys(LEVELS), Qs = Object.keys(QUALITY);
@@ -679,7 +678,6 @@ test("no pattern over a painted front, and brick has courses", async ({ page }) 
 });
 
 test("shadows nobody sees are not drawn: less work, the very same picture, also on a steep slope and with a low sun", async ({ page }) => {
-  test.setTimeout(240000); // (it draws with shadows, in software)
   await seed(page, { settings: { quality: "mid", autoQuality: false, smooth: false, rivalCount: 0, sound: false } });
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0; renderer.setSize(480, 270, false); const out = [];

@@ -28,7 +28,6 @@ test.describe("the spare world", () => {
   test.afterEach(async ({ page }) => noErrors(page));
 
   test("a level built beside another is the very level built at once, and the one in use stays as it was", async ({ page }) => {
-    test.setTimeout(300_000);
     await seed(page, { settings: { quality: "mid", autoQuality: false } });
     // levels with something of every kind: towns and a harbour, the canal, the frozen sea and its ship, the railway, the snow cuts, the fog
     for (const [use, next] of [["smaland", "goteborg"], ["gotakanal", "haparanda"], ["kiruna", "riksgransen"], ["faro", "gotakanal"]]) {
@@ -54,7 +53,6 @@ test.describe("the spare world", () => {
   });
 
   test("in the menu the tracks on both sides are built ahead: back and forth comes at once; not at low quality", async ({ page }) => {
-    test.setTimeout(300_000);
     await seed(page, { settings: { quality: "mid", autoQuality: false } });
     await trackBuilt(page);
     const [first, next, prev] = await page.evaluate(() => { const k = pickLevels(), i = k.indexOf(level); return [level, k[(i + 1) % k.length], k[(i - 1 + k.length) % k.length]]; });
@@ -89,7 +87,6 @@ test.describe("the spare world", () => {
   });
 
   test("the trees in the distance are still there when you come back to a track", async ({ page }) => {
-    test.setTimeout(240_000);
     await seed(page, { settings: { quality: "mid", autoQuality: false } });
     await trackBuilt(page);
     const got = await page.evaluate(() => {
@@ -109,7 +106,6 @@ test.describe("the spare world", () => {
   });
 
   test("a film builds the next shot's level while a shot plays, and a championship its next stage", async ({ page }) => {
-    test.setTimeout(240_000);
     await seed(page, { settings: { quality: "mid", autoQuality: false } });
     await trackBuilt(page);
     const film = await page.evaluate(() => {

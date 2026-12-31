@@ -155,7 +155,6 @@ test.describe("in the game", () => {
   // the game's own tracks and cars as files (examples/, made by npm run examples), opened as a player would
   const dir = path.join(__dirname, "..", "examples"), read = (d) => fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith(".json")).map((f) => fs.readFileSync(path.join(dir, d, f), "utf8"));
   for (let part = 0; part < 3; part++) test(`every example track opens in the game (part ${part + 1} of 3)`, async ({ page }) => {
-    test.setTimeout(240000);
     const mine = read("levels/").filter((_, i) => i % 3 === part), bad = [];
     for (const f of mine) if (!(await page.evaluate((s) => ownImport(s), f))) bad.push(await page.evaluate(() => ownSay.errors.join("; ")));
     expect(bad).toEqual([]);

@@ -5,7 +5,6 @@ const { test, expect } = require("@playwright/test");
 const { seed, inMenu, trackBuilt, noErrors } = require("./helpers");
 
 test("the picture of the two neighbours shows while the game starts, then the menu; the rest comes later, in quiet moments", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   await page.evaluate(() => localStorage.setItem("rallyt-level", "dalarna"));
   const asked = []; page.on("request", (r) => asked.push(new URL(r.url()).pathname));
@@ -65,7 +64,6 @@ test("the buttons keep working while a track is built: another pick drops it, an
 });
 
 test("a picked track's photo stays until the graphics card has done its work, and the page keeps answering meanwhile", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   const r = await page.evaluate(async () => {
     const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -111,7 +109,6 @@ test("a race that starts by itself (a room) never waits for the picture", async 
 });
 
 test("a car or track seen before builds no shader again and sends no shared picture again; the next car is built ahead, as far as memory allows", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page);
   const r = await page.evaluate(() => {
     const gl = renderer.getContext(), link = gl.linkProgram, up = gl.texImage2D; window.links = 0; window.ups = 0;
@@ -145,7 +142,6 @@ test("a car or track seen before builds no shader again and sends no shared pict
 });
 
 test("Start does not build the opponents' cars: they are picked and built ahead in the menu, and dropped when they no longer fit", async ({ page }) => {
-  test.setTimeout(120_000);
   await seed(page, { settings: { rivalCount: 3 } });
   const r = await page.evaluate(() => {
     const ahead = () => { buildRivalsAhead(); while (CHORES.includes(buildRivalsAhead) || aheadJob) { if (aheadJob) aheadDone(); else { CHORES.splice(CHORES.indexOf(buildRivalsAhead), 1); buildRivalsAhead(); } } };

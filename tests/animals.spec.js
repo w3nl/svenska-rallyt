@@ -136,7 +136,6 @@ test("what lives keeps moving: the tram on its track, the ferry, the boats, the 
 });
 
 for (const part of [0, 1]) test(`dogs stand among the spectators and by the farmers, in the pens, and are glad when a car comes by (levels, part ${part + 1} of 2)`, async ({ page }) => {
-  test.setTimeout(150_000);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 2 === part).map((k) => {
     setLevel(k, true); const D = life.dogs, gap = (o, x, z) => { const c = Math.cos(o.rot), s = Math.sin(o.rot), dx = x - o.x, dz = z - o.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - o.hx), Math.max(0, Math.abs(dx * s + dz * c) - o.hz)); };
     const walls = obstacles.filter((o) => ["straw", "rail", "house", "rock"].includes(o.kind) && o.hx), d = D[0];

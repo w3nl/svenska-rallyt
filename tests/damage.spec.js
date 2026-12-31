@@ -130,7 +130,6 @@ test("driving the wrong way shows a warning, and it goes once you turn round", a
 // On every level, drive flat out from the road at every spectator, straight and at an angle from either end of the
 // pen: the straw bales and the rail fence keep every car away from every person.
 for (const part of [0, 1, 2, 3]) test(`nobody in the crowd can be reached: every spectator stands in a pen of straw bales and a fence (levels, part ${part + 1} of 4)`, async ({ page }) => {
-  test.setTimeout(180_000);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 4 === part).map((k) => {
     setLevel(k, true); T.wind = [0, 0];
     const people = obstacles.filter((o) => o.kind === "person"), b = carBody(C), out = { k, people: people.length, reached: 0, tries: 0, straw: obstacles.filter((o) => o.kind === "straw").length };

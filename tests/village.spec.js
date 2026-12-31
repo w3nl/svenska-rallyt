@@ -6,7 +6,6 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 for (const part of [0, 1, 2]) test(`what makes towns, villages and farms lived in stands clear of the road, the water and all else (levels, part ${part + 1} of 3)`, async ({ page }) => {
-  test.setTimeout(120000);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 3 === part).map((k) => {
     const kinds = {}, draw = finishLived;
     finishLived = (add, signs) => { for (const v of Object.values(life.props)) kinds[v.kind] = (kinds[v.kind] || 0) + v.at.length; if (signs.length) kinds.signs = signs.length; draw(add, signs); };

@@ -6,7 +6,6 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 for (const part of [0, 1, 2]) test(`the service teams stand clear of the road, the water and all else, and nobody there can be reached (levels, part ${part + 1} of 3)`, async ({ page }) => {
-  test.setTimeout(120000);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 3 === part).map((k) => {
     setLevel(k, true);
     const corners = (o) => [[-1, -1], [0, -1], [1, -1], [1, 1], [0, 1], [-1, 1], [0, 0]].map(([a, b]) => [o.x + a * o.hx * Math.cos(o.rot) + b * o.hz * Math.sin(o.rot), o.z - a * o.hx * Math.sin(o.rot) + b * o.hz * Math.cos(o.rot)]);

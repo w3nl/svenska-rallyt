@@ -6,7 +6,6 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 for (const part of [0, 1, 2]) test(`people at home stay out of every car's reach, and a tractor in its field (levels, part ${part + 1} of 3)`, async ({ page }) => {
-  test.setTimeout(120000);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 3 === part).map((k) => {
     setLevel(k, true);
     const out = { k, homes: life.homes.length, want: (T.work || []).length, work: life.work.length, greet: 0, busy: 0, cats: 0, loose: [], out: [], hit: [], road: 1e9, wet: 0, jump: 0, back: 0 };

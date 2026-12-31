@@ -12,7 +12,6 @@ async function backTo(page, name) {
 }
 
 test("↑ ↓ and ◀ ▶ go round all levels, each with its own name, season and track", async ({ page }) => {
-  test.setTimeout(150000); // it builds every level twice, and CI draws in software
   const keys = await page.evaluate(() => Object.keys(LEVELS));
   expect(keys.length).toBeGreaterThanOrEqual(5);
   const seen = await page.evaluate(() => Object.keys(LEVELS).map(() => {
@@ -369,7 +368,6 @@ test("Tännforsen: the whole river falls over a cliff in front of the road, with
 });
 
 test("Falun: a night lap down a spiral into the copper mine and up another", async ({ page }) => {
-  test.setTimeout(120000);
   await backTo(page, "Falun");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -426,7 +424,6 @@ test("Falun: a night lap down a spiral into the copper mine and up another", asy
 });
 
 test("Öland: a stage over the long, high bridge to the island of windmills and its tall lighthouse", async ({ page }) => {
-  test.setTimeout(120000);
   await backTo(page, "Öland");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -524,7 +521,6 @@ test("Kiruna's train keeps to the race clock on every screen, and hits a car als
 });
 
 test("the land beside a jump comes up with the road, on every level with jumps", async ({ page }) => {
-  test.setTimeout(120000);
   const gaps = await page.evaluate(() => Object.keys(LEVELS).filter((k) => LEVELS[k].jumps).flatMap((k) => {
     setLevel(k, true);
     return T.jumps.map((u) => Math.round(u * M)).filter((i) => !bridgeK[i]).map((i) => { const s = S[i], d = W / 2 + 3.6; return [k, Math.max(...[-d, d].map((o) => Math.abs(s.y - groundY(s.x + s.nx * o, s.z + s.nz * o))))]; });
@@ -554,7 +550,6 @@ test("the sea shows from the road on Höga Kusten and Roslagen: between groups o
 });
 
 test("Torsby: a night stage between snowbanks, past bonfires and torches, over the ice and three jumps", async ({ page }) => {
-  test.setTimeout(120000);
   await backTo(page, "Torsby");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -607,7 +602,6 @@ test("Torsby: a night stage between snowbanks, past bonfires and torches, over t
 });
 
 test("Bohuslän: a stage in an autumn storm, waves over the causeway, the drawbridge and the fishing villages", async ({ page }) => {
-  test.setTimeout(120000);
   await backTo(page, "Bohuslän");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -673,7 +667,6 @@ test("Bohuslän: a stage in an autumn storm, waves over the causeway, the drawbr
 });
 
 test("Kiruna: a winter stage in full sun beside the ore train, over the railway and past the iron mountain", async ({ page }) => {
-  test.setTimeout(120000);
   await backTo(page, "Kiruna");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -745,7 +738,6 @@ test("Kiruna: a winter stage in full sun beside the ore train, over the railway 
 });
 
 test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake", async ({ page }) => {
-  test.setTimeout(120000);
   await backTo(page, "Dalsland");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -808,7 +800,6 @@ test("Dalsland: an 11 km midsummer night stage on a causeway across an open lake
 });
 
 test("Riksgränsen: a stage under the midnight sun, between walls of snow, through snow galleries and meltwater to the border", async ({ page }) => {
-  test.setTimeout(150000);
   await backTo(page, "Riksgränsen");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -880,7 +871,6 @@ test("Riksgränsen: a stage under the midnight sun, between walls of snow, throu
 });
 
 test("Göta kanal: a lap beside a staircase of locks, over lifting bridges and under an aqueduct", async ({ page }) => {
-  test.setTimeout(150000);
   await backTo(page, "Göta kanal");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -952,7 +942,6 @@ test("Göta kanal: a lap beside a staircase of locks, over lifting bridges and u
 });
 
 test("Gränna: a summer morning stage from a castle on the hill down to lake Vättern, with balloons and a town of candy canes", async ({ page }) => {
-  test.setTimeout(150000);
   await backTo(page, "Gränna");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -1038,7 +1027,6 @@ test("Gränna: a summer morning stage from a castle on the hill down to lake Vä
 });
 
 test("Haparanda: a 9 km winter stage over the frozen sea, from island to island, over pressure ridges and beside an icebreaker", async ({ page }) => {
-  test.setTimeout(120000);
   await page.evaluate(() => setLevel("haparanda", true));
   for (const [lang, text] of [
     ["nl", "Over de bevroren zee, naast een ijsbreker"],
@@ -1101,7 +1089,6 @@ test("Haparanda: a 9 km winter stage over the frozen sea, from island to island,
   expect(step).toBeLessThan(0.4);
 });
 test("Fårö: a stage in the mist, by the co-driver's notes, among limestone stacks to the lighthouse where the fog lifts", async ({ page }) => {
-  test.setTimeout(120000);
   await page.evaluate(() => { SETTINGS.rivalCount = 3; setLevel("faro", true); });
   for (const [lang, text, fog] of [["nl", "Rijd in de mist op je bijrijder", "dichte mist"], ["sv", "Lita på kartläsaren i dimman", "tät dimma"], ["en", "Trust your co-driver in the mist", "thick fog"]]) {
     await page.evaluate((lang) => setLang(lang), lang);
@@ -1141,7 +1128,6 @@ test("Fårö: a stage in the mist, by the co-driver's notes, among limestone sta
 });
 
 test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jumps to fly over and a frozen waterfall", async ({ page }) => {
-  test.setTimeout(120000);
   await backTo(page, "Arjeplog");
   await trackBuilt(page);
   for (const [lang, text] of [
@@ -1215,7 +1201,6 @@ test("Arjeplog: a 10 km winter stage over a frozen lake on an ice road, with jum
 // Every road: a long lap with many bends (drawn as corner points with bends: routePath() in data.js), bends that fit
 // on their straights, stretches of road that keep apart, a straight at the start, bridges and tunnels in good places.
 test("every road is long and winding, its bends fit, its stretches keep apart, and it starts on a straight", async ({ page }) => {
-  test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
     // a stage (T.stage) has two ends: nothing joins its last sample to the first, and it is not a loop
@@ -1245,7 +1230,6 @@ test("every road is long and winding, its bends fit, its stretches keep apart, a
 });
 
 test("bridges lie on straight stretches away from the start and never in a tunnel; the river flows downhill through a valley", async ({ page }) => {
-  test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((k) => {
     setLevel(k, true);
     let len = 0; for (let i = 0; i < (T.stage ? M - 1 : M); i++) len += // (nothing joins a stage's two ends)
@@ -1291,7 +1275,6 @@ test("bridges lie on straight stretches away from the start and never in a tunne
 });
 
 test("the land never rises over the road or its verges, also on steep stretches and between a hairpin's legs", async ({ page }) => {
-  test.setTimeout(150000); // it builds every level, and CI draws in software
   const r = await page.evaluate(() => Object.keys(LEVELS).map((lv) => {
     setLevel(lv, true);
     let worst = -1, at = -1;
@@ -1316,7 +1299,6 @@ test("the route map shows the river, the lakes and the bridges", async ({ page }
 });
 
 test("the land ends in rock, a fence or water: on every level, wherever you drive off the road, you never get past it", async ({ page }) => {
-  test.setTimeout(240000);
   await seed(page);
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0; windNow = () => ({ x: 0, z: 0, ms: 0 });
@@ -1509,7 +1491,6 @@ test("beeches also grow on a level without the open farmland, and are drawn ther
 });
 
 for (const part of [0, 1]) test(`a bridge has no verge: planks or slabs with a kerb up to the railing, on the road's slope, and they drive like the road (levels, part ${part + 1} of 2)`, async ({ page }) => {
-  test.setTimeout(120000);
   await seed(page);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 2 === part).map((k) => {
     setLevel(k, true);

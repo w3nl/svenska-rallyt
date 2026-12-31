@@ -6,7 +6,6 @@ test.beforeEach(async ({ page }) => { await seed(page); });
 test.afterEach(async ({ page }) => { noErrors(page); });
 
 for (const part of [0, 1, 2]) test(`the cottages are homes: clear of the road, of the water and of what else stands there (levels, part ${part + 1} of 3)`, async ({ page }) => {
-  test.setTimeout(120000);
   const r = await page.evaluate((part) => Object.keys(LEVELS).filter((k, i) => i % 3 === part).map((k) => {
     setLevel(k, true);
     const out = { k, homes: life.homes.length, yards: 0, cars: 0, near: 1e9, wet: 0, within: [], nan: 0, gap: -1, over: 0 };
@@ -51,7 +50,6 @@ test("a parked car stands firm, a letterbox falls and is back for the next race,
 });
 
 test("every region has houses of its own, no two neighbours alike, and a car bumps into what is built on to them", async ({ page }) => {
-  test.setTimeout(120000);
   const r = await page.evaluate(() => {
     const out = { kinds: {}, twins: [], odd: [], sheds: {}, inside: [] };
     for (const [k, L] of Object.entries(LEVELS)) for (const h of L.houses || []) if (!HOUSES[h]) out.odd.push([k, h]);
@@ -76,7 +74,6 @@ test("every region has houses of its own, no two neighbours alike, and a car bum
 });
 
 test("the parked and the new cars are the game's own: other ones per level, mostly everyday ones, the light ones as big as the real ones", async ({ page }) => {
-  test.setTimeout(180000);
   const r = await page.evaluate(() => {
     const out = { kinds: {}, size: [], heavy: 0, nan: 0 }, box = (g) => { g.computeBoundingBox(); return g.boundingBox.getSize(new THREE.Vector3()); };
     for (const k of ["smaland", "stockholm", "trollhattan"]) {
@@ -108,7 +105,6 @@ test("the parked and the new cars are the game's own: other ones per level, most
 });
 
 test("in winter a car on the drive is snowed over, but not one under a carport, nor any in summer", async ({ page }) => {
-  test.setTimeout(120000);
   const r = await page.evaluate(() => {
     const snowy = (o) => !!o && o.material.customProgramCacheKey().startsWith("snowyCar"), out = {};
     for (const k of ["varmland", "smaland"]) {
