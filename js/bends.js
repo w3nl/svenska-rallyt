@@ -1,6 +1,6 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: the marking of sharp bends, so that one reads at a glance: boards with a yellow arrow along the outside
-// and, in the very sharpest and where the land falls away or there is water, a steel guard rail. They follow the co-driver's own reading of the
+// and, in the very sharpest and where the land falls away or there is water, a steel guard rail (not in Falun's mine, which has its white stones along the drop). They follow the co-driver's own reading of the
 // road (roadBends() in codriver.js), so a new level has them by itself. Called last from buildWorld(), after everything
 // else has its place, so nothing else moves; it never uses rnd(), and no obstacle depends on a setting.
 
@@ -40,7 +40,7 @@ function* placeBends({ skip, poleRow }, add) {
       const s = S[i], at = (off) => [s.x + s.nx * k * (W / 2 + off), s.z + s.nz * k * (W / 2 + off)];
       if (skip(i, k)) { close(); continue; }
       const [fx, fz] = at(9), [nx, nz] = at(5), [rx, rz] = at(RAIL_OFF), [x, z] = at(BOARD_OFF);
-      if ((b.grade <= RAIL_GRADE || s.y - Math.min(groundY(fx, fz), groundY(nx, nz)) > RAIL_DROP || waterAt(fx, fz) != null) && room(rx, rz, 0.7)) run.push([rx, rz, s.y, i, k]); else close();
+      if ((b.grade <= RAIL_GRADE || s.y - Math.min(groundY(fx, fz), groundY(nx, nz)) > RAIL_DROP || waterAt(fx, fz) != null) && !inPit(rx, rz) && room(rx, rz, 0.7)) run.push([rx, rz, s.y, i, k]); else close();
       if (R.len[i] < next || !room(x, z, 0.5)) continue;
       next = R.len[i] + BEND_GAP; // facing who comes, turned a little to the road; dir > 0 bends to the driver's left
       boards[b.dir].push([x, z, heightAt(x, z, i), Math.atan2(-s.tx - s.nx * k * 0.35, -s.tz - s.nz * k * 0.35)]);
