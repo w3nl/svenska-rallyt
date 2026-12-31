@@ -29,7 +29,7 @@ The [twelve graphics upgrades](ideas.md#a-more-believable-rally-picture) went fr
 | Step | What | Size |
 |---|---|---|
 | 5 | **Beside the road**: direction signs, kilometre posts, bus shelters, power lines on poles, side roads that lead somewhere | M |
-| 6 | **Rally day**: service tents, marshals in vests, parked cars and camper vans at the crowds, tape and boards at the stage's start and finish | M |
+| 6 ✓ | **Rally day**: service tents, a breakdown lorry, a van and a trailer, marshals in vests, tape and boards at the start and the finish, and more people there (`js/rallyday.js`). Still open: parked cars and camper vans at the crowds further on | M |
 | 7 | **Puddles and wet roads** that splash and pull at the wheel, tyre tracks that stay in snow and gravel | M |
 
 ## Round 3: driving

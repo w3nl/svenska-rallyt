@@ -432,7 +432,7 @@ function* worldSteps(key, side) {
   seed = T.seed; obstacles = []; lakes = [];
   const snowWalls = []; // round the ice fishers
   clearSight();
-  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], work: [], far: [], props: {}, nets: [] };
+  life = { wheel: null, flags: [], people: null, animals: [], birds: [], clouds: [], mills: [], falls: null, boats: [], beacon: null, smoke: [], ferry: null, tram: null, mist: [], train: null, folk: [], swim: [], seals: [], dogs: [], homes: [], fronts: [], huts: [], farms: [], pastures: [], lived: [], work: [], far: [], props: {}, nets: [], rally: [] };
   RAIL = null; surfSpots = []; meltSpots = []; CANAL = null; FAIRWAY = null;
   const add = (o) => { world.add(o); return o; };
 
@@ -1348,6 +1348,7 @@ function* worldSteps(key, side) {
   if (T.work) placeWork({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // a tractor that ploughs (js/people.js)
   if ((T.feud || T.tale) && SETTINGS.quality !== "low") for (const name of T.feud ? T.feud.slice(2, 4) : T.tale.slice(3, 5)) yield* parkedSteps(name); // their cars a piece at a time, before feudCar() wants them
   if (T.feud || T.tale) (T.feud ? placeFeud : placeTale)({ clear, keep, sm, crowdAt, wet, corr: shut, dam }, add); // the two neighbours, at home or on their rally (js/feud.js)
+  yield* placeRallyDay({ clear, keep, sm, step, crowdAt, wet, corr: shut, dam, pen: 11.2, inPen: (i, side) => spots.some(([at, k]) => (!k || k === side) && (i - at + 2 + M) % M <= span + 3) }, add); // the service teams at the start and the finish (js/rallyday.js)
   if (T.ruin) placeRuin(keep, add);
   if (T.lighthouse === "tall") placeTallLight(keep, add);
 
@@ -1359,7 +1360,7 @@ function* worldSteps(key, side) {
     (T.walls || [[0.11, 0.19, 1], [0.5, 0.56, -1], [0.76, 0.84, 1]]).forEach(([a, b, side]) => {
       for (let i = Math.round(a * M); i < Math.round(b * M); i++) {
         const s = S[i], off = (W / 2 + 6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-        if ((!river || riverAt(x, z) > river.w + 6) && !shut[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8) && !(life.feud && Math.hypot(x - life.feud.box.x, z - life.feud.box.z) < life.feud.box.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
+        if ((!river || riverAt(x, z) > river.w + 6) && !shut[i] && !cityK[i] && !dam[i] && !inPit(x, z) && !(over && wet[i]) && !homes.some((h) => inYard(h, x, z)) && !life.farms.some((f) => Math.hypot(x - S[f.i].x, z - S[f.i].z) < 12) && !life.lived.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1.8) && !(life.feud && Math.hypot(x - life.feud.box.x, z - life.feud.box.z) < life.feud.box.r + 1.8) && !life.rally.some((y) => Math.hypot(x - y.box.x, z - y.box.z) < y.box.r + 1.8)) sticks.push([x, z, Math.atan2(s.tx, s.tz), groundY(x, z)]);
       }
     });
     // on Gotland (stonewall) a low wall of grey limestone instead: the same places, so the same pieces to hit
@@ -1742,6 +1743,7 @@ function* worldSteps(key, side) {
     // the dancers round the midsummer pole, in a pen of their own (placeParty()); the farmers, and the people on the Christmas market
     // and the ice rink (life.folk), behind fences of their own
     for (const p of [...(party || []), ...life.folk]) { people.push(p); obstacles.push(p.o = { x: p.x, z: p.z, r: 0.4, kind: "person" }); }
+    placeOnlookers(people, T.stage ? [sm(3), T.fin - sm(32)] : [M - sm(35)], span, at2, (x, z) => dry(x, z) && free(x, z, 0) && waterAt(x, z) == null); // busier at the start and the finish (js/rallyday.js)
     // the straw bales: small square ones, end to end along each piece, a little uneven
     {
       const n = bales.reduce((c, b) => c + Math.max(1, Math.round(b[3] / 1.05)), 0);
@@ -5273,6 +5275,7 @@ function stepLife(dt, t, cx, cz) {
   if (life.dogs.length) stepDogs(t, cx, cz);
   if (life.homes.length) { stepHomes(); stepPeople(dt, t, cx, cz); }
   if (life.feud) stepFeud(t);
+  if (life.rally.length) stepRallyDay();
   if (life.work.length) stepWork(); // (js/people.js)
   if (life.far.length) stepLived();
   if (life.swim.length) stepSwimmers(Date.now() / 1000);
