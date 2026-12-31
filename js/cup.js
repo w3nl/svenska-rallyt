@@ -103,13 +103,13 @@ function duelOther(town) { return town === "goteborg" ? "trollhattan" : "gotebor
 // your car on the stage that comes now
 function cupCar(run) { return run.town ? DUEL[run.town].cars[duelK(run)] : run.car; }
 // The opponents on that stage. Between the neighbours everyone's car gets newer: the other one's is of his town, the
-// others have those most like yours of about its age, always the same ones for the same stage.
+// others have those most like yours of about its age, as many of each town, always the same ones for the same stage.
 function cupFoes(run) {
   if (!run.town) return run.foes;
   const mine = CARS.find((c) => c.name === cupCar(run)), his = DUEL[duelOther(run.town)].cars[duelK(run)];
   const like = (c) => Math.abs(c.kmh - mine.kmh) / 25 + Math.abs(c.t100 - mine.t100) / 2 + Math.abs(c.year - mine.year) / 8;
-  const near = CARS.filter((c) => c !== mine && c.name !== his && !c.own).sort((a, b) => like(a) - like(b));
-  return run.foes.map((f, i) => ({ ...f, car: i ? near[i - 1].name : his, ...(i ? {} : { plate: duelPlate(duelOther(run.town), his) }) }));
+  const near = CARS.filter((c) => c !== mine && c.name !== his && !c.own).sort((a, b) => like(a) - like(b)), rest = evenTowns(near, run.foes.length - 1, [mine, CARS.find((c) => c.name === his)]);
+  return run.foes.map((f, i) => ({ ...f, car: i ? rest[i - 1].name : his, ...(i ? {} : { plate: duelPlate(duelOther(run.town), his) }) }));
 }
 // is the first ahead of the second in this order of ids: you against the neighbour
 const duelAhead = (order) => order.indexOf("me") < order.indexOf("rival0");

@@ -80,13 +80,25 @@ function rivalSkill(r) {
   r.eng = { a: (own.a * pull(r.def) + yours.a * pull(mine)) / 2 * r.pull, b: (own.b + yours.b) / 2 }; r.grip = (r.def.grip + mine.grip) / 2;
   rivalPace(r);
 }
+// The first n of these cars (best match first) with which Göteborg and Trollhättan have as many cars in the race. Only
+// when that cannot come out even one of them has one more, or a car from neither town makes up the number. field: the cars that are in the race already.
+function evenTowns(cars, n, field) {
+  const total = n + field.length, half = Math.ceil(total / 2), other = total % 2, count = {}, out = [];
+  for (const c of field) { const k = townOf(c.name); count[k] = (count[k] || 0) + 1; }
+  for (const c of cars) {
+    const k = townOf(c.name); if (out.length >= n || (count[k] || 0) >= (k ? half : other)) continue;
+    count[k] = (count[k] || 0) + 1; out.push(c);
+  }
+  return out;
+}
 // The opponents of a new race, on the grid in front of you: cars that go about as well as yours, each another one,
 // the drivers picked at random, with as many different characters as there can be. You start at the back, so there is
 // something to overtake. like: the car they should be a match for (in a room not always yours).
-function pickRivals(n, like0 = carI, tow = false) {
+// field: the cars of the players in the race; with them both towns get as many cars (evenTowns()).
+function pickRivals(n, like0 = carI, tow = false, field = [CARS[like0]]) {
   const as = (c) => (tow ? towDef(c) : c), own0 = CARS[like0], own = as(own0); // (tow: by how they go with a caravan, js/towrace.js); as it comes: what you bought for it (garage.js) is your advantage
   const like = (c) => Math.abs(c.kmh - own.kmh) / 25 + Math.abs(c.t100 - own.t100) / 2 + Math.random() * 0.6;
-  const cars = CARS.filter((c) => c !== own0 && !c.own).map((c) => [like(as(c)), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((c) => c[1]);
+  const near = CARS.filter((c) => c !== own0 && !field.includes(c) && !c.own).map((c) => [like(as(c)), c]).sort((a, b) => a[0] - b[0]).map((c) => c[1]), cars = evenTowns(near, n, field);
   const names = RIVAL_NAMES.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const seen = {}, turn = {}; names.forEach((x) => { const k = DRIVERS[x]; turn[x] = seen[k] = (seen[k] || 0) + 1; });
   names.sort((a, b) => turn[a] - turn[b]); // first one of each character, then the seconds
