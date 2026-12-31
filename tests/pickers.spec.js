@@ -8,12 +8,12 @@ test("the track and the car each have a box of their own with a heading, and not
     await page.evaluate((l) => setLang(l), lang);
     await expect(page.locator("#lKind")).toContainText(road); await expect(page.locator("#cKind")).toContainText(car);
     const a = await page.evaluate(() => {
-      const box = (id) => $(id).getBoundingClientRect(), L = box("levels"), K = box("carPick"), holds = (o, id) => { const q = box(id); return q.top >= o.top && q.bottom <= o.bottom && q.left >= o.left && q.right <= o.right; };
+      const box = (id) => $(id.replace("#", "")).getBoundingClientRect(), L = box("#levels"), K = box("carPick"), holds = (o, id) => { const q = box(id); return q.top >= o.top && q.bottom <= o.bottom && q.left >= o.left && q.right <= o.right; };
       const cut = [], fits = (id, what) => { const el = $(id); if (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) cut.push(what + ": " + el.textContent); };
       const line = $("lDesc").textContent, desc = $("cDesc").textContent, spec = $("spec").textContent;
       for (const c of CARS) { $("cDesc").textContent = tx(c.desc); fits("cDesc", c.name); }
       for (const k in LEVELS) { const v = LEVELS[k]; $("lDesc").textContent = SEASONS[v.season].icon + " " + t(v.season) + (v.time && v.time !== "dag" ? " · " + t(v.time) : "") + " · " + tx(v.desc); fits("lDesc", k); }
-      const jump = [box("levels").height === L.height, box("carPick").height === K.height];
+      const jump = [box("#levels").height === L.height, box("carPick").height === K.height];
       $("lDesc").textContent = line; $("cDesc").textContent = desc; $("spec").textContent = spec;
       return { apart: K.top > L.bottom, road: ["lKind", "lName", "lDesc", "lLen", "lMedals", "lWind", "lPrev", "lNext"].every((id) => holds(L, id)), car: ["cKind", "cName", "cDesc", "spec", "prev", "next"].every((id) => holds(K, id)), jump, cut };
     });
