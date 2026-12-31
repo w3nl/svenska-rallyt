@@ -13,6 +13,7 @@ The foundations:
 - **Together without a server.** Rooms with a code; the cars go straight from browser to browser over WebRTC, or, on a network that does not allow that, encrypted through a TURN server (`docs/turn.md`). A race that has started is not joined halfway: newcomers watch it and race the next one.
 - **Our own work.** The cars are our own designs in the spirit of classic Swedish cars, recognisable by the real models' characteristic features, as closely as we can, but with names of their own and no real brand names, badges or logos. Textures and models for the land, trees, animals and people may come from others when their licence is free (CC0 where possible); we keep the licence and source with them.
 - **Beautiful, and still quick.** Smooth shapes, procedural ground and foliage, water and lacquer in real light. Scenery tiles are smaller on touch-first devices, and 3D spectator and animal models still come in while you play. Picture quality never changes the race itself.
+- **We take no side.** Göteborg and Trollhättan get as much of everything: cars, opponents, places in the story, pictures, films and posts, and as often the car nearest the camera. Only the player chooses a town. A new player starts in the oldest car of either town, by chance.
 - **Three languages:** Dutch (nl-NL), English (en-GB) and Swedish (sv-SE).
 
 ## Technical basics

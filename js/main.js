@@ -10,8 +10,10 @@ const fmt = (v) => { if (v == null || !isFinite(v)) return "–"; const m = Math
 
 // mode: "menu" (car turns round), "race", "pause", "result"
 let mode = "load", level = store.get("level", OLD_LEVEL[store.get("theme", "")] || "smaland"), carI = 0;
+// a new player starts in the oldest car of one of the two towns, by chance: the game takes no side, the player does
+function firstCar(chance = Math.random()) { return chance < 0.5 ? 0 : 1; }
 // the car is saved by its name, so new cars in the list never change a saved choice; a number is from before
-{ const c = store.get("car", ""), name = /^\d+$/.test(c) ? OLD_CARS[+c] : c; carI = Math.max(0, CARS.findIndex((d) => d.name === name)); }
+{ const c = store.get("car", ""), name = /^\d+$/.test(c) ? OLD_CARS[+c] : c; carI = Math.max(0, CARS.findIndex((d) => d.name === name)); if (!c) { carI = firstCar(); store.set("car", CARS[carI].name); } }
 if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = "smaland";
 // Best laps are stored as "lap-" + the level. The roads became twice as long (routes in data.js), so a best lap from
 // before ("best-" + the level or an old season) is of another road and could never be beaten: those go.
