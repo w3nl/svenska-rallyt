@@ -492,6 +492,8 @@ const STR = {
   photoHint_keys: { nl: "W A S D vliegen · Q E omlaag en omhoog · slepen om te kijken · Enter maakt de foto", en: "W A S D to fly · Q E down and up · drag to look · Enter takes the photo", sv: "W A S D för att flyga · Q E ner och upp · dra för att titta · Enter tar fotot" },
   photoHint_pad: { nl: "🕹 L draaien · RT LT vooruit en achteruit · 🕹 R kijken · Y maakt de foto", en: "🕹 L to turn · RT LT forward and back · 🕹 R to look · Y takes the photo", sv: "🕹 L svänger · RT LT framåt och bakåt · 🕹 R tittar · Y tar fotot" },
   photoHint_touch: { nl: "◀ ▶ GAS REM vliegen · HAND omhoog · vegen om te kijken", en: "◀ ▶ GAS BRAKE to fly · HAND up · swipe to look", sv: "◀ ▶ GAS BROMS flyger · HAND upp · svep för att titta" },
+  pickLevel: { nl: "📍 Baan", en: "📍 Track", sv: "📍 Bana" },
+  pickCar: { nl: "🚗 Auto", en: "🚗 Car", sv: "🚗 Bil" },
   replayNext: { nl: "Volgende camera", en: "Next camera", sv: "Nästa kamera" },
   introSkip: { nl: "Overslaan ⏭", en: "Skip ⏭", sv: "Hoppa över ⏭" },
   outroBtn: { nl: "🎬 Outro", en: "🎬 Outro", sv: "🎬 Outro" },

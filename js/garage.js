@@ -179,7 +179,7 @@ let garageTab = "fast";
 function buildGarage() {
   const def = CARS[carI], p = partsOf(def), have = garage().points;
   $("garageHead").innerHTML =
-    `<div class="pick"><button id="gPrev" aria-label="${esc(t("prevCar"))}">◀</button><div><b>${esc(def.name)}</b><small>${$("spec").textContent}</small></div><button id="gNext" aria-label="${esc(t("nextCar"))}">▶</button></div>` +
+    `<div class="pick boxed"><button id="gPrev" aria-label="${esc(t("prevCar"))}">◀</button><div><em>${esc(t("pickCar"))}</em><b>${esc(def.name)}</b><small>${$("spec").textContent}</small></div><button id="gNext" aria-label="${esc(t("nextCar"))}">▶</button></div>` +
     `<p id="wallet">⭐ ${t("wallet", { n: pts(have) })}</p>` +
     `<div class="seg3" id="garageTabs" role="group" aria-label="${esc(t("garageTitle"))}">${GARAGE_TABS.map((g) => `<button data-tab="${g}" aria-pressed="${g === garageTab}"${g === garageTab ? ' class="on"' : ""}>${t("garage_" + g)}</button>`).join("")}</div>`;
   $("stats").hidden = garageTab !== "fast"; $("lampsBtn").hidden = garageTab !== "look";

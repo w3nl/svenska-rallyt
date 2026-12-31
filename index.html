@@ -65,9 +65,8 @@
     <div class="head"><h1>Svenska Rallyt</h1><div id="langs" role="group" data-i18n-aria="language" aria-label="Taal"><button data-lang="nl" lang="nl">NL</button><button data-lang="en" lang="en">EN</button><button data-lang="sv" lang="sv">SV</button></div></div>
     <div id="updateBox" hidden><p data-i18n="updateReady">Er is een nieuwe versie van het spel.</p><button id="updateBtn" class="start" data-i18n="reloadNow">🔄 Nu herladen</button></div>
     <div id="dareBox" hidden><p id="dareMsg"></p><button id="dareGo" class="ghost" data-i18n="dareGo">Naar de baan</button><button id="dareDrop" class="ghost" data-i18n-aria="dareDrop" aria-label="Uitdaging wegleggen">✕</button></div>
-    <div class="pick lv" id="levels"><button id="lPrev" data-i18n-aria="prevLevel" aria-label="Vorige baan">◀</button><div><b><span id="lName">–</span> <i id="lNum"></i></b><small id="lDesc"></small><small id="lLen"></small><small id="lMedals"></small><small id="lWind"></small></div><button id="lNext" data-i18n-aria="nextLevel" aria-label="Volgende baan">▶</button></div>
-    <div class="pick" id="carPick"><button id="prev" data-i18n-aria="prevCar" aria-label="Vorige auto">◀</button><div><b id="cName">–</b><small id="cDesc"></small></div><button id="next" data-i18n-aria="nextCar" aria-label="Volgende auto">▶</button></div>
-    <p id="spec"></p>
+    <div class="pick boxed lv" id="levels" role="group" aria-labelledby="lKind"><button id="lPrev" data-i18n-aria="prevLevel" aria-label="Vorige baan">◀</button><div><em id="lKind" data-i18n="pickLevel">📍 Baan</em><b><span id="lName">–</span> <i id="lNum"></i></b><small id="lDesc"></small><small id="lLen"></small><small id="lMedals"></small><small id="lWind"></small></div><button id="lNext" data-i18n-aria="nextLevel" aria-label="Volgende baan">▶</button></div>
+    <div class="pick boxed" id="carPick" role="group" aria-labelledby="cKind"><button id="prev" data-i18n-aria="prevCar" aria-label="Vorige auto">◀</button><div><em id="cKind" data-i18n="pickCar">🚗 Auto</em><b id="cName">–</b><small id="cDesc"></small><p id="spec"></p></div><button id="next" data-i18n-aria="nextCar" aria-label="Volgende auto">▶</button></div>
     <button class="start" id="go">Start</button>
     <div id="raceRow">
       <button id="diffBtn" class="ghost">🏁</button>
