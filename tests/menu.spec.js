@@ -367,3 +367,12 @@ test("big spotlights on the bumper are a prize for finishing a race, then switch
   // another player's car with them, from their hello
   expect(await page.evaluate(() => { const p = { car: 0, name: "Ann", xl: true }; ghostMesh(p); let n = 0; p.mesh.group.traverse((o) => { if (o.name === "extraljus") n++; }); return n; })).toBe(1);
 });
+
+test("the FPS counter names the quality that automatic chose, and follows it; a quality of your own is not named", async ({ page }) => {
+  await seed(page, { settings: { quality: "low", autoQuality: true, fps: true }, lang: "nl" }); await inMenu(page);
+  const shown = (quality, autoQuality) => page.evaluate(([q, auto]) => { SETTINGS.quality = q; SETTINGS.autoQuality = auto; setLang("nl"); countFps(1); const s = $("fps").textContent; SETTINGS.quality = "low"; return s; }, [quality, autoQuality]);
+  await expect(page.locator("#fps")).toBeVisible();
+  expect(await shown("high", true)).toMatch(/^\d+ FPS · Hoog$/);
+  expect(await shown("mid", true)).toMatch(/^\d+ FPS · Midden$/);
+  expect(await shown("high", false)).toMatch(/^\d+ FPS$/);
+});
