@@ -80,7 +80,7 @@ In the order we would build them:
 1. **Text on the number plates** *(built, version 117)*: a word of your own (garage, *Looks*), an opponent's name, else a number each car has from itself.
 2. **Medals per track** *(built, version 160)*: bronze, silver, gold for the car you drive (`js/medals.js`).
 3. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
-4. **Looking back at the race**: a replay with the intro's cameras *(built, version 164)*, and a photo mode: the free camera flies already.
+4. **Looking back at the race**: a replay with the intro's cameras *(built, version 164)*, and a photo mode *(built, version 165)*.
 5. **The driver's seat** as a camera: dashboard, hands on the wheel, mirror, wipers. The biggest one: our cabins are made to be seen from outside.
 6. **Races by year**: only cars of one time against each other. The cars already have their `year`. Also small events round one moment in a car's life (its first winter, its first turbo), told in a line or two.
 7. **Worn cars**: the faults a model is known for (rust, a warning lamp, a smoking turbo), as a wink.
@@ -195,6 +195,7 @@ Each completed comparison replaces `benchmark-results/races.json` locally. It re
 - **The neighbours' rally**: the intro's story as a championship right through Sweden, as one neighbour against the other, both in a newer car every time: `DUEL` in `js/cup.js`, with an outro that shows how it ended: `outroShots()` in `js/intro.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.
 - **Göteborg against Trollhättan**: two neighbours who argue about their cars, whose rally the intro tells and whom you meet beside most tracks, and a score of which town's car wins: `js/feud.js`, `js/intro.js`.
+- **Photo mode**, from the pause card and the replay: `js/photo.js`.
 - **Watch your race again**, with the intro's cameras: `js/replay.js`.
 - **A ghost car of your best race**, with the seconds ahead or behind in the HUD: `js/ghost.js`. *(from Timmy)*
 - **Dare a friend**: your best race as a link with the whole race in it, no server needed, and the race against it: `js/dare.js`.

@@ -17,7 +17,7 @@ function replayNote(k) {
 }
 // (not in a room, where nothing is written down, nor with a caravan, whose way is not)
 const replayCan = () => !netOn() && st.finished && !(typeof rig !== "undefined" && rig) && !towRace() && ghostWay.length > 8 * GHOST_HZ * 4 && ghostWay.length < GHOST_MAX * 4 && worldReady(level);
-const replaying = () => mode === "intro" && !!INTRO && !!INTRO.replay;
+const replaying = () => (mode === "intro" || mode === "photo") && !!INTRO && !!INTRO.replay;
 function replaySec() { const sh = INTRO.shots[INTRO.i]; return sh ? sh.from + INTRO.n / 60 : 0; }
 
 // the race cut into shots; a jump comes in the middle of one, seen from beside the road

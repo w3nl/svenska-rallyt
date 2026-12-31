@@ -55,8 +55,10 @@
   <div id="introCap"></div>
   <div id="introFade"></div>
   <button id="introSkip" data-i18n="introSkip">Overslaan ⏭</button>
-  <div id="replayBar" hidden><button id="replayPrev" data-i18n-aria="replayPrev" aria-label="Vorig shot">⏮</button><span id="replayAt"></span><button id="replayNext" data-i18n-aria="replayNext" aria-label="Volgend shot">⏭</button></div>
+  <div id="replayBar" hidden><button id="replayPrev" data-i18n-aria="replayPrev" aria-label="Vorig shot">⏮</button><span id="replayAt"></span><button id="replayNext" data-i18n-aria="replayNext" aria-label="Volgend shot">⏭</button><button id="replayPhoto" data-i18n-aria="photoBtn" aria-label="Foto maken">📷</button></div>
 </div>
+
+<div id="photoBar" hidden><div><button id="photoTake" data-i18n="photoTake">📷 Maak foto</button><label><span data-i18n="photoZoom">Zoom</span> <input type="range" id="photoZoom" min="0" max="100"></label><button id="photoClose" data-i18n="back">Terug</button></div><small id="photoNote" role="status"></small></div>
 
 <div id="menu">
   <div class="panel" id="choose">
@@ -119,6 +121,7 @@
     <p id="pauseLevel"></p>
     <p class="help" id="pauseNote" data-i18n="pauseNote" hidden>Bij samen racen loopt de race gewoon door.</p>
     <button class="start" id="resume" data-i18n="resume">Verder</button>
+    <button class="ghost wide" id="photoBtn" data-i18n="photoBtn">📷 Foto maken</button>
     <div class="row2"><button id="pSettings" class="ghost" data-i18n="settings">⚙ Instellingen</button><button id="pHelp" class="ghost" data-i18n="controls">🎮 Besturing</button></div>
     <button class="ghost wide" id="quit" data-i18n="toMenu">Naar het menu</button>
   </div>
@@ -229,6 +232,7 @@
 <script src="js/trip.js"></script>
 <script src="js/ghost.js"></script>
 <script src="js/replay.js"></script>
+<script src="js/photo.js"></script>
 <script src="js/dare.js"></script>
 <script src="js/codriver.js"></script>
 <script src="js/own.js"></script>
