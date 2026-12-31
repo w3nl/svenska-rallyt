@@ -14,9 +14,22 @@ Before keeping a speed-up, lay two pictures of the same moment over each other, 
 
 Measured with `npm run quality` for release 158 (December 2026): your car driving with three opponents, 960×540 (ultra draws 1.5 times as wide and as high). **Milliseconds are software drawing: use them only to compare the columns, never as the speed of a device.** Draw calls and triangles are the same everywhere.
 
-@@TABLE@@
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| **Dalsland, water** | 73 ms · 209 calls · 322k | 284 ms · 263 calls · 580k | 419 ms · 348 calls · 787k | 854 ms · 359 calls · 1013k |
+| **Småland, wood** | 117 ms · 411 calls · 452k | 410 ms · 487 calls · 724k | 653 ms · 498 calls · 809k | 1864 ms · 527 calls · 1095k |
+| **Göteborg, town** | 104 ms · 195 calls · 468k | 413 ms · 292 calls · 795k | 627 ms · 314 calls · 865k | 1562 ms · 344 calls · 1175k |
+| **Torsby, night and snow** | 84 ms · 236 calls · 385k | 258 ms · 268 calls · 653k | 339 ms · 279 calls · 672k | 637 ms · 281 calls · 809k |
+| with half the pixels | 16 to 22% less time | 40 to 42% less time | 28 to 45% less time | 33 to 47% less time |
+| of which shadows | none | 3 to 14% | 3 to 29% | 3 to 38% |
 
-@@READ@@
+The three figures are milliseconds, draw calls and triangles per picture. (Low, Dalsland and Torsby were measured just before the leaves' shadows got cheaper; there are none at low and few trees near the road in the other two.)
+
+What stands out:
+
+- **Low to medium is the largest step**, some three to four times the work: relief, real light and shadows come on together.
+- **Woods and towns cost twice what open land does** at high, by the trees and their shadows. Glow, blur, the reflection and people cost little after what was done to them.
+- **In software the number of draw calls hardly shows**; on a real device, above all a phone, it does. Some 500 in a wood is the most we have: do not let it grow.
 
 ## What to change at each quality
 
@@ -37,6 +50,7 @@ Measured with `npm run quality` for release 158 (December 2026): your car drivin
 - **Find the dear part by leaving parts out one by one**, not by guessing. Differences of some 20 ms in software are noise, and more when something else runs on the computer: measure one thing at a time.
 - **A small thing costs as much as a large one.** A bucket 300 m away is a draw call, just like a house. `stepTiny()` leaves out what is a few points large, `farSets()` does so for the parts of a car far away, `mirrorCull()` for the reflection. Birds against the sky and lamps in the dark are seen when they are tiny: mark them `userData.afar`.
 - **Ask for whom something is drawn.** Shadows of trees behind the camera were drawn into the shadow map though their shadow never came into the picture. Leaving them out changed no point. The same question found the reflection's animals. So for every pass (shadow, reflection, glow): what of it can end up on the screen?
+- **A picture that is only used for a shadow may be plain.** The leaves in the shadow map were read as sharply as the leaves you see (anisotropy 8 at high, 16 at ultra). `leafShadow()` now has a picture of its own, half as large and read plainly: at high quality Småland's wood went from 888 to 667 ms (25%), at medium from 442 to 387, with no difference you can see. Look at every texture of every extra pass this way.
 - **Pixels are dear at medium and up, things at low.** With half the pixels a picture took some 40% less time at medium and high, and only some 20% less at low. So sharpness helps a fast setting, and fewer draw calls help a slow device.
 - **Many of a kind go in one mesh.** 24 or more: instances through `sight.js`, which draws only those in the picture. Still things made of boxes: `fuse()`. A car: `raceCar()`.
 - **Never a new light of three.js**: it makes every material dearer. Draw the glow of a fire or lamp instead.

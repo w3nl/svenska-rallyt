@@ -1212,8 +1212,23 @@ function leafMat(k, c, { arg, sway = 0.1, near = 0, rough = 0.85 } = {}) {
   const def = ["LK_LEAF"]; if (sway) def.push("LK_SWAY"); if (near) def.push("LK_NEAR");
   return mat(c, { map: foliage(k, arg), alphaTest: 0.42, side: THREE.DoubleSide, roughness: rough, def, look: { uSway: { value: sway }, uNear: near.value ? near : { value: near || 1e6 } } });
 }
-// the shadow of leaves is cut out too
-const leafShadow = (k, arg) => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: foliage(k, arg), alphaTest: 0.42, side: THREE.DoubleSide });
+// The shadow of leaves is cut out too, from a picture of its own: half as large and read in the plainest way. A shadow is
+// soft and some 5 cm a point, so nobody sees the difference, and in a wood the leaves' shadows were half of all the work
+// at high quality, half of that for reading the picture sharply at a slant (docs/performance.md).
+const leafDark = {};
+function leafShadow(k, arg) {
+  const key = k + (arg || "");
+  if (!leafDark[key]) {
+    const { data, width: w, height: h } = foliage(k, arg).image, n = Math.min(w, h) > 128 ? 2 : 1, W = w / n, H = h / n, out = new Uint8Array(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let a = 0; for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) a += data[((y * n + v) * w + x * n + u) * 4 + 3];
+      out[(y * W + x) * 4 + 3] = a / (n * n);
+    }
+    const t = (leafDark[key] = new THREE.DataTexture(out, W, H, THREE.RGBAFormat));
+    t.wrapS = foliage(k, arg).wrapS; t.wrapT = foliage(k, arg).wrapT; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  }
+  return new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafDark[key], alphaTest: 0.42, side: THREE.DoubleSide });
+}
 
 // ---------- shapes ----------
 // several geometries as one (position, normal, uv and, when given, a colour each)
