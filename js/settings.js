@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 158;
+const GAME_VERSION = 159;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -391,11 +391,12 @@ let fpsFrames = 0, fpsTime = 0;
 // Anything new that shakes, blinks or flashes asks SETTINGS.calm too; in the CSS it is body.calm.
 function applyCalm() { document.body.classList.toggle("calm", SETTINGS.calm); }
 applyCalm();
+// the counter; with automatic quality the one it chose beside it, so you see it when it changes
 function applyFps() { $("fps").hidden = !SETTINGS.fps; }
 function countFps(real) {
   if (!SETTINGS.fps) return;
   fpsFrames++; fpsTime += real;
-  if (fpsTime >= 0.5) { $("fps").textContent = Math.round(fpsFrames / fpsTime) + " FPS"; fpsFrames = 0; fpsTime = 0; }
+  if (fpsTime >= 0.5) { $("fps").textContent = Math.round(fpsFrames / fpsTime) + " FPS" + (SETTINGS.autoQuality ? " · " + t("q_" + SETTINGS.quality) : ""); fpsFrames = 0; fpsTime = 0; }
 }
 
 // ---------- installing: as a web app, or as the app from a store ----------
