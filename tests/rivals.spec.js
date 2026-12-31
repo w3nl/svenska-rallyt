@@ -254,6 +254,29 @@ test("what you bought in the garage is your advantage: the opponents do not get 
   expect(r.after).toEqual(r.before); expect(r.own).toBe(false);
 });
 
+test("Göteborg and Trollhättan have as many cars in every race, whatever you drive", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const bad = [], fair = (what, names) => {
+      const n = (k) => names.filter((c) => townOf(c) === k).length, g = n("goteborg"), o = n("trollhattan"), odd = names.length % 2 || !townOf(names[0]); // your own car may be from neither town
+      if (Math.abs(g - o) > (odd ? 1 : 0) || names.length - g - o > (odd ? 1 : 0) || new Set(names).size < names.length) bad.push([what, ...names].join(" "));
+    };
+    for (let i = 0; i < STOCK_CARS; i++) for (const n of [1, 3, 5, 7]) for (const tow of [false, true]) {
+      const foes = pickRivals(n, i, tow).map((f) => f.def.name); if (foes.length !== n) bad.push(CARS[i].name + " " + foes.length);
+      fair(tow ? "caravan" : "race", [CARS[i].name, ...foes]);
+    }
+    for (const town of Object.keys(DUEL)) { // the neighbours' rally, on every stage
+      cupBegin("duel", town); const run = cupRead().run;
+      for (let k = 0; k < run.stages.length; k++) { run.done = Array(k).fill(cupIds()); fair("duel " + k, [cupCar(run), ...cupFoes(run).map((f) => f.car)]); }
+    }
+    // a room where three of the four drive for the same town: the ones that fill it up make it even
+    const [a, b, c] = CARS.map((x, i) => i).filter((i) => townOf(CARS[i].name) === "goteborg"), d = CARS.findIndex((x) => townOf(x.name) === "trollhattan");
+    const field = [a, b, c, d].map((i) => CARS[i]); fair("room", [...field, ...pickRivals(4, b, false, field).map((f) => f.def)].map((x) => x.name));
+    return bad;
+  });
+  expect(r).toEqual([]);
+});
+
 test("every driver has a character of their own, always the same, and a race gets as many kinds as it can", async ({ page }) => {
   await seed(page, { settings: on("normal", 7) });
   const r = await page.evaluate(() => {

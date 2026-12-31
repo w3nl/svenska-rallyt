@@ -26,7 +26,7 @@ function botFoes(b) { return b.l.map(([who, car, edge]) => ({ name: RIVAL_NAMES[
 function makeBots(racers) {
   const n = Math.min(BOT_MAX, SETTINGS.roomFill - racers.length); if (n < 1) return null;
   const cars = racers.map((id) => (id === NET.selfId ? carI : NET.peers[id].car)).sort((a, b) => CARS[a].kmh - CARS[b].kmh), like = cars[cars.length >> 1];
-  return { by: racers.includes(NET.selfId) ? NET.selfId : racers[0], like, l: pickRivals(n, like).map((f) => [RIVAL_NAMES.indexOf(f.name), CARS.indexOf(f.def), Math.round(f.edge * 1000) / 1000]) };
+  return { by: racers.includes(NET.selfId) ? NET.selfId : racers[0], like, l: pickRivals(n, like, false, cars.map((i) => CARS[i])).map((f) => [RIVAL_NAMES.indexOf(f.name), CARS.indexOf(f.def), Math.round(f.edge * 1000) / 1000]) };
 }
 // what came in with a start or a hello, checked against its grid; null when it makes no sense
 function readBots(b, order) {
