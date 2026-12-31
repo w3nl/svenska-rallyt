@@ -71,7 +71,10 @@ What stands out:
 | Phones | Fairphone 4 and 5, Galaxy A16, A26, A35 and A54, iPhone 11 | Fairphone 6, Galaxy A57, S23 and S24, Pixel 9, iPhone 13 to 16 | Galaxy S25 and S26, iPhone 17 and newer | not advised |
 | Tablets | Galaxy Tab A9 and A11 | iPad (A16), iPad mini (A17 Pro), Galaxy Tab S9 | Lenovo Legion Tab, iPad Air and Pro (M chips), Galaxy Tab S11 | at most an iPad Pro (M4 or newer) |
 
-Measured so far: an Intel Iris Xe, some 30 pictures a second at 1280×720 ([ideas.md](ideas.md#repeating-the-comparison)).
+Measured so far, on the owner's laptop (Dell XPS 15 9530, Intel Iris Xe, its faster card not in use), high quality in Småland:
+
+- Before release 157: some 30 pictures a second at 1280×720 ([ideas.md](ideas.md#repeating-the-comparison)).
+- Release 157 (31 December 2026): 56 to 60 while driving, 57 on average over the race, in a window some 1,900 pixels wide. With *Keep it smooth* on, so the game may have drawn with fewer pixels meanwhile; the two are not the same test.
 
 To measure a device: FPS counter on, *Keep it smooth* off, the quality picked by hand, three opponents, a minute through Småland (wood) and one through Dalsland (water). Note the usual and the lowest number, off the charger and without battery saving.
 
