@@ -77,6 +77,8 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   on every level from the road and at an angle, and fails if any car touches one (it found 15 of 36 runs reaching
   someone without the straw bales).
 
+- **Speed and picture quality have a page of their own**, with what each quality costs and what to change at it:
+  [performance.md](performance.md).
 - **Measure speed with a car that drives and every effect on.** With a car standing still the game seemed to have become
   lighter since version 104. Driving at high quality through Dalsland, versions 129 to 142 cost about the same per picture
   and 143 far more: the water's reflection is only drawn while you race near water, and it drew the whole world a second

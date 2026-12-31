@@ -109,6 +109,13 @@ function stepSight() {
       if (d > far + r + SIGHT_MOVE || !f.far && d > k * Math.sqrt(r)) continue;
       let shade = false;
       if (cast) { const ax = x - aim.x, ay = y - aim.y, az = z - aim.z, h = half + r; shade = Math.abs(ax * sightR.x + ay * sightR.y + az * sightR.z) < h && Math.abs(ax * sightU.x + ay * sightU.y + az * sightU.z) < h && Math.abs(ax * sightL.x + ay * sightL.y + az * sightL.z) < 150; }
+      // It may throw a shadow, but where nobody sees it, such as behind the camera: neither the thing nor the place where its
+      // shadow falls (down along the light, with room for land that lies lower) is in the picture. Half a forest's shadows are.
+      if (shade && !wide && !sight.all) { // (all: a test compares with and without)
+        const fall = Math.min((2 * r + 12) / Math.max(0.1, sightL.y), 2 * half), sx = x - sightL.x * fall, sy = y - sightL.y * fall, sz = z - sightL.z * fall;
+        const room = -(r + SIGHT_MOVE + 2 + Math.max(d, Math.hypot(sx - p.x, sy - p.y, sz - p.z)) * SIGHT_TURN * 1.2);
+        for (let a = 0; a < 4 && shade; a++) { const n = P[a].normal, w = P[a].constant; if (n.x * x + n.y * y + n.z * z + w < room && n.x * sx + n.y * sy + n.z * sz + w < room) shade = false; }
+      }
       if (!shade) { // out of the picture, to a side
         // Only keep extra trees near the sides of the view when refreshing distant shadows.
         shade = wide && d < SUN_WIDE + 55 + r;

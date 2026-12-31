@@ -191,6 +191,21 @@ test("a sharp picture on a big screen, the small one on a small screen or with d
   expect(r).toEqual({ src: "icons/scenes/big/oland.webp", size: [2880, 1440], film: "icons/film/big/home.webp", feud: "icons/scenes/big/feud.webp", saving: false, slow: false, big: true, small: false });
 });
 
+test("an iPhone or iPad starts at medium, however few cores it owns up to; a small Android phone at low", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    NO_GPU.test = () => false; const set = (o) => { for (const [k, v] of Object.entries(o)) Object.defineProperty(navigator, k, { configurable: true, value: v }); return guessQuality(); };
+    window.matchMedia = (q) => ({ matches: /coarse/.test(q) });
+    return [
+      set({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", platform: "iPhone", maxTouchPoints: 5, hardwareConcurrency: 2, deviceMemory: undefined }),
+      set({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel", maxTouchPoints: 5, hardwareConcurrency: 4 }), // an iPad says it is a Mac
+      set({ userAgent: "Mozilla/5.0 (Linux; Android 14)", platform: "Linux armv8l", hardwareConcurrency: 4, deviceMemory: 4 }),
+      set({ hardwareConcurrency: 8, deviceMemory: 8 })
+    ];
+  });
+  expect(r).toEqual(["mid", "mid", "low", "mid"]);
+});
+
 test("the quality suits the device by itself, and a choice of your own stays", async ({ page }) => {
   await seed(page);
   expect(await page.evaluate(() => [SETTINGS.quality, SETTINGS.autoQuality])).toEqual(["low", false]); // kept from before
