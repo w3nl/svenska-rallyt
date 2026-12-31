@@ -1,6 +1,6 @@
 // The co-driver (js/codriver.js): pace notes read from the road, called in time, on a card and by voice.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors } = require("./helpers");
+const { seed, noErrors, settingsTo } = require("./helpers");
 
 test.afterEach(async ({ page }) => { noErrors(page); });
 
@@ -146,6 +146,7 @@ test("the setting: arrow and voice, arrow only or off, kept, with a word to hear
   await page.addInitScript(fakeSpeech, ["en-GB"]);
   await seed(page);
   await page.locator("#settingsBtn").click();
+  await settingsTo(page, "race");
   await expect(page.locator('#setCodriver [data-co="voice"]')).toHaveClass(/on/);
   await page.locator('#setCodriver [data-co="off"]').click();
   await expect(page.locator('#setCodriver [data-co="off"]')).toHaveClass(/on/);
@@ -263,6 +264,7 @@ test("you pick who talks: the game's voices or the device's, and with the game's
   const names = await page.evaluate(() => voiceNames().map((v) => v.name));
   expect(names.length).toBeGreaterThan(2);
   await page.locator("#settingsBtn").click();
+  await settingsTo(page, "race");
   await expect(page.locator('#setVoice [data-vo="game"]')).toHaveClass(/on/);
   await expect(page.locator("#voiceName")).toHaveText(names[0]);
   await page.locator("#voiceNext").click();

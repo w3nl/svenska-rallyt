@@ -210,6 +210,17 @@ input[type="range"] { width: min(160px, 40vw); min-height: 32px; accent-color: v
 #checkUpdate { margin-top: 8px; }
 #installInfo, #checkInfo { background: #ffffff14; border-radius: 10px; padding: 10px 12px; opacity: 1; }
 #ownPanel a, #settings a, #help a { color: var(--yellow); }
+#settings { align-self: flex-start; } /* the tabs stay in the same place, however long a tab is */
+#settings .setgroup > h2:first-child { margin-top: 6px; }
+#settingsTabs { margin-bottom: 6px; flex-wrap: nowrap; }
+#settingsTabs button { flex: 1 1 auto; padding: 0 6px; }
+/* on a big screen a tab of the settings stands in two columns, so there is nothing to scroll */
+@media (min-width: 820px) and (min-height: 560px) {
+  #settings { width: 760px; }
+  .setgroup { columns: 2; column-gap: 32px; margin: 12px 0 6px; }
+  .setgroup > * { break-inside: avoid; }
+  .setgroup > :is(h2, .setrow:has(+ .help), .stack:has(+ .setrow input), .ghost:has(+ .help)) { break-after: avoid; }
+}
 #tiltBox { margin-bottom: 6px; }
 #helpBody dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; }
 #helpBody dt { font-weight: 800; white-space: nowrap; }

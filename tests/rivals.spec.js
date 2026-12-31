@@ -1,6 +1,6 @@
 // The opponents you race against on your own (js/rivals.js).
 const { test, expect } = require("@playwright/test");
-const { seed, startAndGo, installFrameStepper, noErrors } = require("./helpers");
+const { seed, startAndGo, installFrameStepper, noErrors, settingsTo } = require("./helpers");
 
 const on = (difficulty = "normal", rivalCount = 3) => ({ quality: "low", difficulty, rivalCount });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -170,7 +170,7 @@ test("the menu button and the settings choose the difficulty and how many, and n
   await expect(btn).toHaveText("🏁 Normal · no opponents");
   await btn.click(); await expect(btn).toHaveText("🏁 Hard · no opponents");
   expect(await page.evaluate(() => { startRace(true); render(1, 1 / 60); const r = [RIVALS.length, $("posBox").hidden, gridSlot(0, 1).i === st.idx]; toMenu(); return r; })).toEqual([0, true, true]);
-  await page.click("#settingsBtn"); await page.click('#setRivalCount [data-rn="7"]'); await page.click('#setDiff [data-diff="easy"]');
+  await page.click("#settingsBtn"); await settingsTo(page, "race"); await page.click('#setRivalCount [data-rn="7"]'); await page.click('#setDiff [data-diff="easy"]');
   await expect(page.locator('#setDiff [data-diff="easy"]')).toBeFocused();
   await page.click("#settingsBack"); await expect(btn).toHaveText("🏁 Easy · 7 opponents");
   expect(await page.evaluate(() => { startRace(true); return RIVALS.length; })).toBe(7);

@@ -1,7 +1,7 @@
 // The web app: the manifest, its icons, the offline list and the versions.
 const { test, expect } = require("@playwright/test");
 const http = require("http");
-const { inMenu, noErrors, seed } = require("./helpers");
+const { inMenu, noErrors, seed, settingsTo } = require("./helpers");
 
 test("the manifest and its icons load", async ({ request }) => {
   const m = await (await request.get("/manifest.webmanifest")).json();
@@ -98,6 +98,7 @@ test("the settings check for a new version: the newest, no connection, and a new
     version = await page.evaluate(() => GAME_VERSION);
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 60_000 }).toBe(true); // this first visit installed it
     await page.evaluate(() => { window.stay = 1; openSettings("choose"); });
+    await settingsTo(page, "general");
     const btn = page.locator("#checkUpdate"), info = page.locator("#checkInfo");
     await expect(btn).toHaveText("🔄 Check for updates");
     await expect(info).toBeHidden();
@@ -120,6 +121,7 @@ test("the settings check for a new version: the newest, no connection, and a new
 test("the update check speaks the player's language", async ({ page }) => {
   await seed(page, { lang: "nl" });
   await page.evaluate(() => { openSettings("choose"); updateState = "latest"; showUpdate(); });
+  await settingsTo(page, "general");
   await expect(page.locator("#checkUpdate")).toHaveText("🔄 Controleren op updates");
   await expect(page.locator("#checkInfo")).toContainText("Je hebt de nieuwste versie");
   await page.click('[data-setlang="sv"]');

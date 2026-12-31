@@ -2,7 +2,7 @@
 // Starting up (js/loading.js, startGame() in js/main.js), picking a track, the picture before a race, and the picture
 // quality that suits the device.
 const { test, expect } = require("@playwright/test");
-const { seed, inMenu, trackBuilt, noErrors } = require("./helpers");
+const { seed, inMenu, trackBuilt, noErrors, settingsTo } = require("./helpers");
 
 test("the picture of the two neighbours shows while the game starts, then the menu; the rest comes later, in quiet moments", async ({ page }) => {
   await seed(page);
@@ -209,6 +209,7 @@ test("the quality suits the device by itself, and a choice of your own stays", a
   await page.reload(); await inMenu(page);
   expect(await page.evaluate(() => [SETTINGS.quality, SETTINGS.autoQuality])).toEqual(["low", true]); // no graphics card here
   await page.click("#settingsBtn");
+  await settingsTo(page, "picture");
   await expect(page.locator('#setQuality [data-q="auto"]')).toHaveClass(/on/);
   await page.click('#setQuality [data-q="mid"]');
   await expect(page.locator('#setQuality [data-q="mid"]')).toHaveClass(/on/);
@@ -288,6 +289,6 @@ test("the settings name the graphics card, say how smooth the last race was and 
   });
   expect(r).toMatchObject({ intel: "Intel Iris Xe Graphics (RPL-P)", hint: 2, nvidia: "NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2", fast: 1 });
   expect(r.none).toHaveLength(2); expect(r.odd).toContain("<img"); expect(r.fps).toMatch(/Apple GPU\D+48 /);
-  await page.click("#settingsBtn"); await expect(page.locator("#gpuLine")).not.toBeEmpty(); await expect(page.locator("#gpuHint")).toBeVisible(); // (no graphics card here)
+  await page.click("#settingsBtn"); await settingsTo(page, "picture"); await expect(page.locator("#gpuLine")).not.toBeEmpty(); await expect(page.locator("#gpuHint")).toBeVisible(); // (no graphics card here)
   noErrors(page);
 });

@@ -1,12 +1,13 @@
 // Less shaking and flashing (SETTINGS.calm): the camera, the warning, the lamps, the fires.
 const { test, expect } = require("@playwright/test");
-const { seed, startAndGo, noErrors } = require("./helpers");
+const { seed, startAndGo, noErrors, settingsTo } = require("./helpers");
 
 test.afterEach(async ({ page }) => { await noErrors(page); });
 
 test("less shaking and flashing: off by default, switched in the settings and kept after a reload", async ({ page }) => {
   await seed(page);
   await page.click("#settingsBtn");
+  await settingsTo(page, "picture");
   await expect(page.locator("#setCalm")).toHaveAttribute("aria-checked", "false");
   await page.click("#setCalm");
   await expect(page.locator("#setCalm")).toHaveAttribute("aria-checked", "true");
@@ -20,7 +21,7 @@ test("a device that asks for less motion gets it by itself, and the player can s
   await page.emulateMedia({ reducedMotion: "reduce" });
   await seed(page);
   expect(await page.evaluate(() => SETTINGS.calm)).toBe(true);
-  await page.click("#settingsBtn"); await page.click("#setCalm");
+  await page.click("#settingsBtn"); await settingsTo(page, "picture"); await page.click("#setCalm");
   expect(await page.evaluate(() => [SETTINGS.calm, JSON.parse(localStorage.getItem("rallyt-settings")).calm])).toEqual([false, false]);
 });
 

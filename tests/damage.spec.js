@@ -1,7 +1,7 @@
 // Damage, the wrong way, and the spectators' pens: a hit bends the car (and you see and feel it), a moose is heavy
 // but gives, driving against the lap shows a warning, and nobody in the crowd can be reached by a car.
 const { test, expect } = require("@playwright/test");
-const { seed, noErrors, startAndGo } = require("./helpers");
+const { seed, noErrors, startAndGo, settingsTo } = require("./helpers");
 
 test.beforeEach(async ({ page }) => {
   await seed(page);
@@ -261,6 +261,7 @@ test("the damage bar shows for a few seconds after a hit, always, or never, as s
   expect(r).toEqual({ hit: [true, false], always: [true, true], off: [false, false] });
   // the setting itself, in the settings screen
   await page.evaluate(() => { toMenu(); openSettings("choose"); });
+  await settingsTo(page, "picture");
   await page.locator('#setDamage [data-dmg="off"]').click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).damage)).toBe("off");
   await expect(page.locator('#setDamage [data-dmg="off"]')).toHaveClass(/on/);
@@ -272,6 +273,7 @@ test("the wind in the HUD is off for a new player, and can be switched on and of
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("rallyt-settings")).wind);
   expect(await shown()).toBe(false);
   await page.evaluate(() => { pause(); openSettings("pauseCard"); });
+  await settingsTo(page, "picture");
   for (const on of [true, false]) {
     await page.locator("#setWind").click();
     await expect(page.locator("#setWind")).toHaveAttribute("aria-checked", String(on));
