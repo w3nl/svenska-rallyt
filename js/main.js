@@ -1501,6 +1501,7 @@ function render(alpha, real) {
     rallyLight.position.set(p.x + sx * 2, p.y + 0.8, p.z + cz2 * 2);
     rallyLight.target.position.set(p.x + sx * 60, p.y - 0.5, p.z + cz2 * 60);
   }
+  if (typeof signLight === "function") signLight(); // road signs throw it back (look.js)
   // at night the lamps themselves glow brighter on the car you follow
   if (me && me.lampM) for (const m of [me.lampM, me.rallyM]) if (m) m.emissiveIntensity = lit === me.group && lampsOn ? 1 + 2.2 * lampsOn : 0.12;
   if (me && me.grime) grimeCar(me, st.dirt || 0);

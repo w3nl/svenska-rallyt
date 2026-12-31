@@ -697,6 +697,29 @@ function mat(c, o = {}) {
   if (low) m.userData.look = Object.assign({ uGloss: { value: shine || m.roughness < 0.6 ? 1 : 0 }, uAlong: { value: along ? 1 : 0 } }, m.userData.look);
   return shine ? shiny(m) : m;
 }
+// A road sign: its face throws light straight back to where it came from, so in the dark it lights up bright in the
+// headlights of the car you follow, long before they light the road there (signLight(), from render()).
+const SIGN_LAMP = { uSignAt: { value: new THREE.Vector3() }, uSignTo: { value: new THREE.Vector3(0, 0, 1) }, uSignK: { value: 0 } };
+function signMat(map, o = {}) {
+  const m = mat(0xffffff, Object.assign({ map, roughness: 0.55, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: T.lamps ? 0.02 : 0.22 }, o)), look = m.onBeforeCompile;
+  m.onBeforeCompile = (sh) => {
+    look.call(m, sh); Object.assign(sh.uniforms, SIGN_LAMP);
+    sh.vertexShader = "varying vec3 vSignW;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+  vec4 signW = vec4(position, 1.0);
+  #ifdef USE_INSTANCING
+    signW = instanceMatrix * signW;
+  #endif
+  vSignW = (modelMatrix * signW).xyz;`);
+    sh.fragmentShader = "uniform vec3 uSignAt; uniform vec3 uSignTo; uniform float uSignK; varying vec3 vSignW;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+  vec3 signD = vSignW - uSignAt; float signL = length(signD);
+  if (gl_FrontFacing) totalEmissiveRadiance += diffuseColor.rgb * uSignK * smoothstep(0.72, 0.95, dot(signD / max(signL, 0.1), uSignTo)) * smoothstep(170.0, 25.0, signL);`);
+  };
+  return m;
+}
+function signLight() {
+  SIGN_LAMP.uSignK.value = Math.min(1, headLight.intensity / 2.6) * 0.8; SIGN_LAMP.uSignAt.value.copy(headLight.position);
+  SIGN_LAMP.uSignTo.value.copy(headLight.target.position).sub(headLight.position).setY(0).normalize();
+}
 let blankTex = null;
 const blankTile = () => blankTex || (blankTex = dataTex(new Uint8Array(16).fill(128), 2, 2, true));
 // open water: ripples that run over it, the sky mirrored in it

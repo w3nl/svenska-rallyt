@@ -13,7 +13,8 @@ test("the picture of the two neighbours shows while the game starts, then the me
   await expect(page.locator("#loadPic")).toHaveAttribute("src", "icons/scenes/feud.webp");
   await expect(page.locator("#loadTitle")).toHaveText("Svenska Rallyt");
   await inMenu(page);
-  await expect(page.locator("#loading")).toBeHidden();
+  // it goes once the menu's first pictures are really drawn: without a graphics card that takes a busy computer half a minute
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 60_000 });
   expect(await page.evaluate(() => [level, T.key])).toEqual(["dalarna", "dalarna"]);
   // the picture comes before the big files, and the spectators only after the menu is there
   const at = (n) => asked.findIndex((u) => u.endsWith(n));

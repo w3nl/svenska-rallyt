@@ -75,7 +75,7 @@ test("a host who watches lets a racer drive them, and sees them drive", async ({
   await anna.evaluate(() => { SETTINGS.roomFill = 4; setRole("watch"); });
   await bo.waitForFunction(() => NET.peers.anna.role === "watch");
   await anna.evaluate(() => startRace(true));
-  await bo.waitForFunction(() => mode === "race" && NET.bots.mine && RIVALS.length === 3 && RIVALS.every((r) => r.v > 8), null, { timeout: 30_000 });
+  await bo.waitForFunction(() => mode === "race" && NET.bots.mine && RIVALS.length === 3 && RIVALS.every((r) => r.v > 8), null, { timeout: 90_000 }); // (two games drawn in software on one computer)
   await anna.waitForFunction(() => mode === "watch" && !botsMine() && RIVALS.length === 3 && RIVALS.every((r) => r.v > 8 && r.mesh.group.visible));
   await close();
 });

@@ -92,7 +92,6 @@ More seen in other driving games, in December 2026: in the garage each car's own
 ### Roads and ways to play
 
 - **Real roads with real heights.** A road's line and height taken from map data, with what stands beside it made up: for us a road from OpenStreetMap (with its credit in the game) and the height from Lantmäteriet's open elevation data, turned into a level's `route` and `rise(u)`.
-- **Chevron signs in sharp bends**, yellow arrows on the outside, with guard rails: a bend reads at a glance. The co-driver already knows how sharp each bend is (`CO_GRADE` in `js/codriver.js`), so they can be placed by themselves.
 - **Postcards**: fixed views along a road, each with its distance (the waterfall, the lighthouse, the balloons, the drawbridge), where you stop and keep a picture. Goes with the photo mode above.
 - **A daily trial**: one short stretch a day, the same for everyone, in an ordinary car, with a time to share that friends can beat for a week. The dare links (`js/dare.js`) already carry a whole race.
 - **A wet road that mirrors the low sun**: see *Puddles* under *Tracks* and step 7 of `docs/roadmap.md`.
@@ -189,6 +188,7 @@ Each completed comparison replaces `benchmark-results/races.json` locally. It re
 - **A caravan that goes with the car, and a camper top** for *Varg*, *Hjort* and *Fiskgjuse* that sits on the tail and reaches over the roof (the owner's ideas): `caravanKind()` and `camperTop()` in `js/caravan.js`.
 - **A caravan behind your car**, the dearest upgrade: heavy, slow in bends, and swaying until it turns over when you drive too fast: `js/caravan.js`. What could still follow: extra points for a race finished with it whole, opponents who tow one, and one behind the other players' cars in a room.
 - **More points for a better place and for driving on hard**: `beat` and `extra` in `DIFFICULTY`, `racePoints()` in `js/garage.js`.
+- **Boards and guard rails in sharp bends**, by themselves from the co-driver's notes: `js/bends.js`.
 - **Medals per track**: bronze, silver and gold, with times worked out for the car you drive and points the first time: `js/medals.js`.
 - **A championship**: three or four stages against the same opponents, points per place, damage that stays and a service in between: `js/cup.js`.
 - **The neighbours' rally**: the intro's story as a championship right through Sweden, as one neighbour against the other, both in a newer car every time: `DUEL` in `js/cup.js`, with an outro that shows how it ended: `outroShots()` in `js/intro.js`.
