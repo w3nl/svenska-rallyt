@@ -10,7 +10,7 @@ on:
       what:
         description: Which videos
         type: choice
-        options: [both, video, short]
+        options: [both, video, short, caravan]
         default: both
       langs:
         description: Languages (comma-separated, of en, nl, sv)
@@ -46,8 +46,8 @@ jobs:
         run: |
           case "$WHAT" in
             both) kinds='["video","short"]' ;;
-            video|short) kinds="[\"$WHAT\"]" ;;
-            *) echo "::error::what must be both, video or short"; exit 1 ;;
+            video|short|caravan) kinds="[\"$WHAT\"]" ;;
+            *) echo "::error::what must be both, video, short or caravan"; exit 1 ;;
           esac
           langs=""
           for l in $(echo "$LANGS" | tr ',' ' '); do
@@ -60,7 +60,8 @@ jobs:
           # GitHub gives this account 20 runners at a time: share about 18 between the videos, and no more parts than
           # there are scenes (14 in the Short)
           videos=$(( $(echo "$kinds" | jq length) * $(echo "[$langs]" | jq length) ))
-          count=$(( 18 / videos )); [ "$count" -le 14 ] || count=14; [ "$count" -ge 1 ] || count=1
+          count=$(( 18 / videos )); [ "$count" -le 14 ] || count=14; [ "$WHAT" != caravan ] || [ "$count" -le 8 ] || count=8 # (the Caravan Race has 8)
+          [ "$count" -ge 1 ] || count=1
           echo "kinds=$kinds" >> "$GITHUB_OUTPUT"
           echo "langs=[$langs]" >> "$GITHUB_OUTPUT"
           echo "count=$count" >> "$GITHUB_OUTPUT"
@@ -141,7 +142,7 @@ jobs:
         run: npm run ${{ matrix.kind }}
       - uses: actions/upload-artifact@v7
         with:
-          name: rallyt-${{ matrix.kind == 'video' && 'promo' || 'short' }}-${{ matrix.lang }}
+          name: rallyt-${{ matrix.kind == 'video' && 'promo' || matrix.kind }}-${{ matrix.lang }}
           path: docs/store-assets/video/*.mp4
           if-no-files-found: error
           retention-days: 90
