@@ -13,7 +13,7 @@ for (const part of [0, 1, 2]) test(`people at home stay out of every car's reach
     const local = (P, x, z) => { const c = Math.cos(P.rot), q = Math.sin(P.rot), dx = x - P.x, dz = z - P.z; return [(dx * c - dz * q) * P.r, dx * q + dz * c]; };
     for (const h of life.homes) if (h.cat) out.cats++;
     for (const p of life.people.list) {
-      if (p.greet) { // inside a box that a car bumps into
+      if (p.greet && !p.crew) { // inside a box that a car bumps into (the rally day's crew: rallyday.spec.js)
         out.greet++; const o = obstacles.find((q) => q.kind === "rail" && q.hx === VERANDA.hp && Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 1); if (!o) out.loose.push([p.x, p.z]); else if (roadDist(o.x, o.z) < W / 2 + 6) out.loose.push("road");
       }
       if (p.tool) { // the whole round behind the fence, and through nothing that stands there
