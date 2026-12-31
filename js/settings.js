@@ -2,7 +2,7 @@
 // Svenska Rallyt: the version, the player's settings (sound and picture), the settings screen and installing
 // as a web app. Raise GAME_VERSION together with CACHE in sw.js on every change to the game.
 
-const GAME_VERSION = 156;
+const GAME_VERSION = 157;
 
 // in a frame on another site (or the Claude preview): no service worker and no install
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
@@ -54,6 +54,7 @@ const QUALITY = {
 };
 // "Automatic" (autoQuality): a first guess from the device, and a step down when it turns out too slow (paceFps()).
 // Ultra is only ever chosen by the player.
+const NO_GPU = /swiftshader|llvmpipe|softpipe|software|basic render/i; // no graphics card at all
 function guessQuality() {
   let gpu = "";
   try {
@@ -62,7 +63,7 @@ function guessQuality() {
     const lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
   } catch (_) { /* no idea, then */ }
   const cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8;
-  if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu)) return "low"; // no graphics card at all
+  if (NO_GPU.test(gpu)) return "low"; // no graphics card at all
   if (matchMedia("(pointer: coarse)").matches) return cores <= 4 || mem <= 3 ? "low" : "mid";
   return cores <= 4 || mem <= 4 ? "mid" : "high";
 }
@@ -81,7 +82,15 @@ const fine = () => SETTINGS.quality === "high" || SETTINGS.quality === "ultra"; 
 // how many pixels per CSS pixel a quality starts with, and how many times that a device with time to spare may get
 // (paceFps()): all that the screen shows, but no more than two
 const baseRatio = () => Math.min(devicePixelRatio * Q().over, Q().ratio);
-const sharpest = () => Math.max(1, Math.min(devicePixelRatio, 2) / baseRatio());
+const sharpest = () => Math.max(1, Math.min(devicePixelRatio, climbing() ? QUALITY.mid.ratio : 2) / baseRatio());
+// The best the automatic quality goes to here, and whether it went down a short while ago: then it does not try a step up
+// yet, so it never goes to and fro. Not for good: the computer may only have been busy with something else that day.
+let autoTop = "";
+const LOWERED_FOR = 20 * 3600e3, bestAuto = () => autoTop || (autoTop = guessQuality());
+const heldDown = () => SETTINGS.lowered === GAME_VERSION && Date.now() - SETTINGS.loweredAt < LOWERED_FOR;
+// on low by itself, while it may go up: first the better picture of medium, then more sharpness. A low picture as sharp
+// as the screen can cost more than a medium one, and then the device never got away from low.
+function climbing() { return SETTINGS.autoQuality && SETTINGS.quality === "low" && !heldDown() && bestAuto() !== "low"; }
 // what this device has shown to keep up with at this quality (SETTINGS.sharp), so a race starts that sharp
 const sharpKept = () => { const k = SETTINGS.smooth && SETTINGS.sharp ? +SETTINGS.sharp[SETTINGS.quality] : 1; return k > 1 ? Math.min(k, sharpest()) : 1; };
 let paceScale = sharpKept(); // the share of baseRatio() that is drawn: less when the game is too slow, more when it is easy
@@ -187,7 +196,7 @@ function buildSettings() {
     voiceRow()) +
     `<h2>${t("picture")}</h2>` +
     `<div class="setrow stack"><span>${t("quality")}</span><div class="seg3" id="setQuality">${q}</div></div>` +
-    `<p class="help">${t("qualityHelp")}</p>` +
+    `<p class="help">${t("qualityHelp")}</p>` + gpuLine() +
     sw("setSmooth", "smooth", "smooth") +
     `<p class="help">${t("smoothHelp")}</p>` +
     sw("setCap60", "cap60", "cap60") +
@@ -275,6 +284,21 @@ function closeSettings() {
 }
 
 // ---------- picture ----------
+// Under the quality: which graphics card draws the game, as the browser names it, and how smooth the last race was. When a
+// computer is slower than you expect, this is nearly always why: the browser draws without the card, or uses the slow one
+// of two. Only shown here, never sent.
+function gpuName() {
+  const gl = renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"), all = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+  const m = /^ANGLE \([^,]+, (.*)\)$/.exec(all);
+  return (m ? m[1] : all).replace(/, (OpenGL|Vulkan|D3D|Direct3D|Metal|Version|Unspecified|or similar).*$/i, "").replace(/ Direct3D.*$| \(0x[0-9a-f]+\)|\((R|TM)\)|^Mesa |^ANGLE Metal Renderer: /gi, "").trim();
+}
+function gpuLine() {
+  const name = gpuName(), none = NO_GPU.test(name), agent = navigator.userAgent, touch = matchMedia("(pointer: coarse)").matches;
+  const second = !none && !touch && /intel/i.test(name) && !/\barc\b/i.test(name) && (/Windows/.test(agent) ? "gpuWindows" : /Linux/.test(agent) ? "gpuLinux" : "");
+  const safe = name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<p class="help" id="gpuLine">${name ? t("gpuName", { name: safe }) : ""}${raceMs ? " " + t("gpuFps", { n: Math.round(1000 / raceMs) }) : ""}</p>` +
+    (none ? `<p class="help warn" id="gpuHint">${t(IN_APP ? "gpuNoneApp" : "gpuNone")}</p>` : second ? `<p class="help" id="gpuHint">${t(second)}</p>` : "");
+}
 function applyQuality(rebuild) {
   const q = Q();
   renderer.setPixelRatio(screenRatio());
@@ -305,7 +329,9 @@ const pace = { n: 0, time: 0, good: 0, before: 0, up: 0, from: 1, top: Infinity,
 function keepSharp() { SETTINGS.sharp = Object.assign({}, SETTINGS.sharp, { [SETTINGS.quality]: Math.max(1, paceScale) }); saveSettings(); }
 function setPace(k) { paceScale = k; Object.assign(pace, { n: 0, time: 0, good: 0, before: 0, up: 0, hitch: 0 }); if (k >= 1) { Object.assign(pace, { top: Infinity, rest: 0, restFor: PACE_REST, lower: false, higher: false, full: false, tried: false }); setThrift(0); } applyPixels(); }
 function applyPixels() { if (Math.abs(renderer.getPixelRatio() - screenRatio()) > 0.01) renderer.setPixelRatio(screenRatio()); }
+let raceMs = 0; // how long a picture takes in a race lately: the settings say how many a second that is
 function paceFps(real) {
+  if (real <= 1 && !document.hidden && mode === "race") raceMs = raceMs ? raceMs + (real * 1000 - raceMs) * 0.01 : real * 1000;
   if (!SETTINGS.smooth || real > 1 || document.hidden || (mode !== "race" && mode !== "watch")) { pace.n = pace.time = pace.hitch = 0; return; }
   if (pace.rest > 0) { pace.rest -= real; pace.n = pace.time = pace.hitch = 0; return; } // (then it tries again: the load may have gone, or come back)
   // a picture far later than usual is a stutter, even when the average looks fine (another program wanted the computer)
@@ -341,18 +367,18 @@ function paceFps(real) {
   } else if (fps > 57 && paceScale < pace.top - 0.05) { if (++pace.good >= 4) { pace.good = 0; paceScale = Math.min(pace.top - 0.05, paceScale + 0.1); applyPixels(); } }
   else pace.good = 0;
 }
-// back in the menu: a step that the automatic quality needs. After a step down it only tries a step up again in a later
-// version of the game, which may be quicker, so it never goes to and fro
+// back in the menu: a step that the automatic quality needs. After a step down it only tries a step up again the next day,
+// or in a later version of the game, which may be quicker (heldDown())
 function paceMenu() {
   if (!SETTINGS.autoQuality || !pace.lower && !pace.higher) return;
   if (!pace.lower) {
     const all = Object.keys(QUALITY), i = all.indexOf(SETTINGS.quality); pace.higher = false;
-    if (SETTINGS.lowered === GAME_VERSION || i >= all.indexOf(guessQuality())) return;
+    if (heldDown() || i >= all.indexOf(bestAuto())) return;
     SETTINGS.quality = all[i + 1]; saveSettings(); setPace(sharpKept()); applyQuality(true); return;
   }
   const steps = Object.keys(QUALITY), i = steps.indexOf(SETTINGS.quality); pace.lower = false;
   if (i < 1) return;
-  SETTINGS.quality = steps[i - 1]; SETTINGS.lowered = GAME_VERSION; saveSettings(); setPace(sharpKept());
+  SETTINGS.quality = steps[i - 1]; SETTINGS.lowered = GAME_VERSION; SETTINGS.loweredAt = Date.now(); saveSettings(); setPace(sharpKept());
   applyQuality(true);
 }
 

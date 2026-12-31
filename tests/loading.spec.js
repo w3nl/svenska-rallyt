@@ -248,16 +248,35 @@ test("time to spare: sharper step by step, back when a step costs pictures, reme
   await seed(page);
   const r = await page.evaluate(() => {
     requestAnimationFrame = () => 0; mode = "race"; Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 2.75 });
-    guessQuality = () => "mid"; SETTINGS.quality = "low"; SETTINGS.autoQuality = true; setPace(1);
+    autoTop = "mid"; SETTINGS.quality = "low"; SETTINGS.autoQuality = true; const held = () => Object.assign(SETTINGS, { lowered: GAME_VERSION, loweredAt: Date.now() }); held(); setPace(1); // (it went down just now)
     const at = (fps, secs) => { for (let i = 0; i < fps * secs + 1; i++) paceFps(1 / fps); return +paceScale.toFixed(2); }, out = {};
     out.first = at(90, 4.1); out.top = at(90, 40); out.pixels = pixelRatio(); out.kept = JSON.parse(localStorage["rallyt-settings"]).sharp; out.again = sharpKept();
     out.hot = at(50, 2.1); out.cooled = at(90, 30); out.keptHot = SETTINGS.sharp.low; // too much after all: it does not go to and fro
     delete SETTINGS.sharp; setPace(1); at(90, 4.1); out.dear = at(70, 2.1); out.stays = at(90, 30); // a step that costs pictures
     SETTINGS.smooth = false; out.off = sharpKept(); SETTINGS.smooth = true;
-    applyQuality = () => {}; setPace(1); at(90, 70); out.higher = pace.higher; mode = "menu"; paceMenu(); out.up = SETTINGS.quality;
+    applyQuality = () => {}; delete SETTINGS.lowered; delete SETTINGS.sharp; setPace(1); /* on its way up: no sharper than medium is */ out.climb = at(90, 70); out.higher = pace.higher; mode = "menu"; paceMenu(); out.up = SETTINGS.quality;
     pace.lower = true; paceMenu(); out.down = SETTINGS.quality; mode = "race"; at(90, 70); mode = "menu"; paceMenu(); out.once = SETTINGS.quality; // not to and fro
     SETTINGS.lowered = GAME_VERSION - 1; mode = "race"; setPace(1); at(90, 70); mode = "menu"; paceMenu(); out.later = SETTINGS.quality;
+    SETTINGS.quality = "low"; held(); SETTINGS.loweredAt -= LOWERED_FOR + 1; mode = "race"; setPace(1); at(90, 70); mode = "menu"; paceMenu(); out.nextDay = SETTINGS.quality;
     Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1 }); SETTINGS.quality = "low"; mode = "race"; setPace(1); out.plain = at(60, 40); return out;
   });
-  expect(r).toMatchObject({ first: 1.25, top: 2, pixels: 2, kept: { low: 2 }, again: 2, hot: 1.7, cooled: 1.7, keptHot: 1.7, dear: 1, stays: 1, off: 1, higher: true, up: "mid", down: "low", once: "low", later: "mid", plain: 1 });
+  expect(r).toMatchObject({ first: 1.25, top: 2, pixels: 2, kept: { low: 2 }, again: 2, hot: 1.7, cooled: 1.7, keptHot: 1.7, dear: 1, stays: 1, off: 1, climb: 1.5, higher: true, up: "mid", down: "low", once: "low", later: "mid", nextDay: "mid", plain: 1 });
+});
+
+test("the settings name the graphics card, say how smooth the last race was and what to do when the browser does not use it", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const gl = renderer.getContext(), real = gl.getParameter.bind(gl), out = {}; let name = "";
+    gl.getParameter = (k) => (k === 0x9246 || k === gl.RENDERER ? name : real(k));
+    const line = (n) => { name = n; const d = document.createElement("div"); d.innerHTML = gpuLine(); return [...d.children].map((p) => p.textContent); };
+    out.none = line("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)");
+    out.intel = gpuName(line("ANGLE (Intel, Mesa Intel(R) Iris(R) Xe Graphics (RPL-P), OpenGL 4.6 (Core Profile) Mesa 25.2)")); out.hint = line(name).length;
+    line("ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)"); out.nvidia = gpuName(); out.fast = line(name).length;
+    out.odd = line("<img src=x onerror=alert(1)>")[0];
+    mode = "race"; for (let i = 0; i < 600; i++) paceFps(1 / 48); mode = "menu"; out.fps = line("Apple GPU")[0]; delete gl.getParameter; return out;
+  });
+  expect(r).toMatchObject({ intel: "Intel Iris Xe Graphics (RPL-P)", hint: 2, nvidia: "NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2", fast: 1 });
+  expect(r.none).toHaveLength(2); expect(r.odd).toContain("<img"); expect(r.fps).toMatch(/Apple GPU\D+48 /);
+  await page.click("#settingsBtn"); await expect(page.locator("#gpuLine")).not.toBeEmpty(); await expect(page.locator("#gpuHint")).toBeVisible(); // (no graphics card here)
+  noErrors(page);
 });

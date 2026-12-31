@@ -20,7 +20,11 @@ test.beforeEach(async ({ page }) => {
     Object.assign(NET, { room: { leave() {} }, code: "ABCDE", selfId: "me", joinedAt: -1e9, peerAt: -1e9, host: false });
     NET.send = { hello: (d) => sent.push(["hello", d]), start: (d) => sent.push(["start", d]), pos: () => {}, done: () => {} };
     // a player says hello, as getHello() in net.js would take it
-    window.peer = (id, o) => { NET.peers[id] = Object.assign({ id, hello: true, car: 2, name: id, level, cur: null, seenAt: performance.now(), v: GAME_VERSION }, o); ghostMesh(NET.peers[id]); onNetChange(); };
+    window.peer = (id, o) => { NET.peers[id] = Object.assign({ id, hello: true, car: 2, name: id, level, cur: null, v: GAME_VERSION }, o);
+      // heard from just now, however long a slow machine takes over the test (the game forgets a racer after RACE_STALE)
+      Object.defineProperty(NET.peers[id], "seenAt", { get: () => performance.now(), set() {}, enumerable: true, configurable: true });
+      ghostMesh(NET.peers[id]); onNetChange();
+    };
   });
 });
 test.afterEach(async ({ page }) => { noErrors(page); });
@@ -79,17 +83,18 @@ test("the room says each step: searching with the seconds, a player found and co
   // read at once: the room redraws every second, and on a slow machine a second can pass before a check
   const note = await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 } }); NET.joinedAt = performance.now() - 7500; return searchNote(); });
   expect(note).toBe("Connected to 1 of 1 servers · looking for players… (7 s)");
+  // (the notes stay up for two minutes here, so a slow machine still sees them; the test takes them away itself)
   // Trystero has a connection, the hello has not come yet
   await page.evaluate(() => { NET.peers.x = { id: "x", cur: null }; onNetChange(); });
   await expect(st).toHaveText("Player found, connecting…");
-  await page.evaluate(() => { delete NET.peers.x; NET.note = { key: "peerFailed", until: performance.now() + 5000 }; onNetChange(); });
+  await page.evaluate(() => { delete NET.peers.x; NET.note = { key: "peerFailed", until: performance.now() + 120000 }; onNetChange(); });
   await expect(st).toContainText("a direct connection failed");
   await expect(st).toContainText("looking for players");
-  await page.evaluate(() => { NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 5000 }; peer("h", { name: "Anna" }); });
+  await page.evaluate(() => { NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 120000 }; peer("h", { name: "Anna" }); });
   await expect(st).toHaveText("Bo left the room");
   await page.evaluate(() => { NET.note.until = 0; onNetChange(); });
   await expect(st).toHaveText("");
-  await page.evaluate(() => { setLang("sv"); onNetChange(); NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 5000 }; onNetChange(); });
+  await page.evaluate(() => { setLang("sv"); onNetChange(); NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 120000 }; onNetChange(); });
   await expect(st).toHaveText("Bo lämnade rummet");
   // alone again: the search's seconds start afresh
   const again = await page.evaluate(() => { setLang("en"); NET.note = null; delete NET.peers.h; NET.aloneAt = performance.now() - 2500; return searchNote(); });
@@ -331,7 +336,7 @@ test("watching the race you just finished, or watching it again, keeps the resul
     const id = NET.race;
     st.laps = [40, 41, 39]; NET.results.a = { name: "Al", total: 110, best: 36 };
     finish(); toMenu();
-    NET.peers.b.racing = id; NET.peers.b.seenAt = performance.now();
+    NET.peers.b.racing = id;
     startWatch();                                 // Bo is still on the track: watch him
     const watching = [mode, NET.watch === id, resultRows().map((x) => x.total), NET.order.join()];
     stopWatch(); startWatch();                    // and once more
@@ -343,7 +348,7 @@ test("watching the race you just finished, or watching it again, keeps the resul
 
 test("who finished can watch the others from the result, and comes back to it", async ({ page }) => {
   const drive = () => page.evaluate(() => {
-    const s = S[200], b = NET.peers.b; b.racing = NET.top; b.seenAt = performance.now();
+    const s = S[200], b = NET.peers.b; b.racing = NET.top;
     b.cur = { x: s.x, z: s.z, h: 0, v: 0, s: 0, l: 2, i: 200, f: false, r: NET.top, lv: level, t: performance.now() };
   });
   await page.evaluate(() => { NET.host = true; NET.send.pos = (d) => { window.lastPos = d; }; peer("b", { name: "Bo" }); startRace(true); });

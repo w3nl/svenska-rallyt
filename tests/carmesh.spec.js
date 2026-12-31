@@ -9,9 +9,9 @@ test("every car is drawn as a few meshes with all its parts in the same places, 
     // how far the drawn points lie from those of the parts, as they stand in the body now
     const off = () => { let e = 0; for (const q of w.parts) { if (q.off) continue; const m = new THREE.Matrix4(); for (let o = q.o; o !== car.body; o = o.parent) { o.updateMatrix(); m.premultiply(o.matrix); } const g = q.o.geometry.attributes, nm = new THREE.Matrix3().getNormalMatrix(m); for (let i = 0; i < q.n; i++) { e = Math.max(e, v.fromBufferAttribute(g.position, i).applyMatrix4(m).distanceTo(u.fromBufferAttribute(P, q.at + i))); e = Math.max(e, v.fromBufferAttribute(g.normal, i).applyNormalMatrix(nm).distanceTo(u.fromBufferAttribute(N, q.at + i))); } } return e; };
     const seen = () => { let n = 0; car.group.traverse((o) => { if (o.isMesh && o.visible && o.layers.test(camera.layers)) n++; }); return n; };
-    const tri = (k) => w.nets.reduce((a, o) => a + o.userData.nets[k].index.count / 3, 0);
+    const tri = (k) => w.nets.reduce((a, o) => a + (k && o.userData.nearOnly ? 0 : o.userData.nets[k].index.count / 3), 0);
     let all = 0, shown = 0; car.body.traverse((o) => { if (o.isMesh && !car.grime.includes(o) && !w.nets.includes(o)) all++; }); shown = w.parts.length + w.loose.length;
-    Object.assign(out, { all, shown, seen: seen(), off: off(), near: tri(0), far: tri(1) });
+    Object.assign(out, { all, shown, seen: seen(), off: off(), near: tri(0), far: tri(1), nearOnly: w.nets.filter((o) => o.userData.nearOnly).length });
     const loose = w.loose.length, dents = [{ lx: 0.6, lz: def.len / 2 - 0.2, nx: 0, nz: -1, d: 1.2 }, { lx: 0.9, lz: 0, nx: -1, nz: 0, d: 0.6 }];
     dentCar(car, dents, { glass: 0.4, tyre: [0, 1, 0, 0] });
     const broken = car.body.children.filter((o) => o.material === car.brokenM);
@@ -24,6 +24,7 @@ test("every car is drawn as a few meshes with all its parts in the same places, 
     expect(c.seen, c.name).toBeLessThan(32); expect(c.all, c.name).toBeGreaterThan(60);
     for (const k of ["off", "dented", "whole"]) expect(c[k], c.name + " " + k).toBeLessThan(1e-4);
     expect(c.far, c.name).toBeLessThan(c.near * 0.75);
+    expect(c.nearOnly, c.name).toBeGreaterThan(0); // the little pictures go in with the rest far away
     expect([c.stays, c.alone, c.back, c.again], c.name).toEqual([0, true, true, true]);
   }
   expect(r.filter((c) => c.broken > 0).length).toBeGreaterThan(20);
@@ -34,10 +35,11 @@ test("in a race a far car has the coarse net and a near one the fine, and a car 
   await seed(page, { settings: { quality: "mid", rivalCount: 3 } });
   const r = await page.evaluate(() => {
     window.requestAnimationFrame = () => 0; setPace(0.5); startRace(true); run(5); render(1, 1 / 60);
-    const car = RIVALS[0].mesh, g = car.group, calls = () => { renderer.render(scene, camera); return renderer.info.render.calls; }, at = (d) => { camera.position.set(g.position.x, g.position.y + 2, g.position.z + d); camera.lookAt(g.position); const n = calls(); return { far: car.whole.far, n, net: car.whole.nets.every((o) => o.geometry === o.userData.nets[car.whole.far ? 1 : 0]) }; };
+    const car = RIVALS[0].mesh, g = car.group, calls = () => { renderer.render(scene, camera); return renderer.info.render.calls; }, at = (d) => { camera.position.set(g.position.x, g.position.y + 2, g.position.z + d); camera.lookAt(g.position); const n = calls(); return { small: car.whole.nets.filter((o) => o.userData.nearOnly && o.visible).length, far: car.whole.far, n, net: car.whole.nets.every((o) => o.geometry === o.userData.nets[car.whole.far ? 1 : 0]) }; };
     const near = at(8), far = at(40), again = at(8), old = makeCar(RIVALS[0].def); g.visible = false; const without = calls(); old.group.position.copy(g.position); scene.add(old.group); const apart = calls() - without;
     return { near, far, again, one: again.n - without, apart };
   });
+  expect(r.near.small).toBeGreaterThan(0); expect([r.far.small, r.again.small]).toEqual([0, r.near.small]);
   expect(r.near.far).toBe(false); expect(r.far.far).toBe(true); expect(r.again.far).toBe(false);
   expect(r.near.net && r.far.net && r.again.net).toBe(true);
   expect(r.one).toBeLessThan(25); expect(r.apart).toBeGreaterThan(r.one * 3);

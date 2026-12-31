@@ -62,7 +62,30 @@ function thinWorld() {
 }
 
 // before every picture (render() in main.js), when the camera is where it will be
+// The other small things: a dog, a bucket, a garden chair, a sign, each a mesh of its own. Hundreds of them are in the
+// picture at a time, most only a few points large, and asking the graphics card for one costs as much as for a house. So
+// what is smaller than TINY of the picture's height (its radius; more when the game is too slow) is not drawn, nor its
+// shadow, until you come nearer. A share of the world is looked at per picture (TINY_PARTS), all of it when the camera jumps.
+// Not the birds, dark specks against the sky (`afar`), nor what shines by itself (a lamp or window in the dark is seen from afar), nor cars that drive: those are not in `world`.
+// A mesh left out has no layer at all (0): nothing else in the game does that.
+const TINY = [0.0026, 0.004, 0.0055], TINY_PARTS = 8, tinyBall = new THREE.Sphere(), tinyAt = new V3(1e9, 0, 0);
+let tinyPart = 0, tinyWorld = null, tinyK = 0;
+function tinyOne(o) {
+  if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || o.layers.mask > 1 || o.material.isMeshBasicMaterial || Array.isArray(o.material)) return;
+  if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  tinyBall.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+  const far = tinyBall.center.distanceTo(camera.position) * tinyK * (o.layers.mask ? 0.92 : 1); // (not to and fro)
+  o.layers.mask = tinyBall.radius < far ? 0 : 1;
+}
+function stepTiny() {
+  const jump = tinyWorld !== world || tinyAt.distanceToSquared(camera.position) > 12 ** 2, all = world.children;
+  if (tinyWorld !== world) world.updateMatrixWorld();
+  tinyK = 2 * Math.tan(camera.fov * Math.PI / 360) * (TINY[thrift] || TINY[0]);
+  for (let i = jump ? 0 : tinyPart; i < all.length; i += jump ? 1 : TINY_PARTS) if (!all[i].userData.afar) all[i].traverseVisible(tinyOne);
+  tinyPart = (tinyPart + 1) % TINY_PARTS; tinyWorld = world; tinyAt.copy(camera.position);
+}
 function stepSight() {
+  stepTiny();
   if (!FIELDS.length) return;
   const s = sight, p = camera.position, q = camera.quaternion, aim = sun.target.position;
   if (!s.dirty && p.distanceToSquared(s.pos) < SIGHT_MOVE ** 2 && aim.distanceToSquared(s.aim) < SIGHT_MOVE ** 2 && q.angleTo(s.quat) < SIGHT_TURN && Math.abs(camera.fov - s.fov) < 3 && camera.aspect === s.asp) return;

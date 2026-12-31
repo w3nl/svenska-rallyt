@@ -77,6 +77,19 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   on every level from the road and at an angle, and fails if any car touches one (it found 15 of 36 runs reaching
   someone without the straw bales).
 
+- **Measure speed with a car that drives and every effect on.** With a car standing still the game seemed to have become
+  lighter since version 104. Driving at high quality through Dalsland, versions 129 to 142 cost about the same per picture
+  and 143 far more: the water's reflection is only drawn while you race near water, and it drew the whole world a second
+  time, 750 draw calls, most of them animals and garden things too small to see in it. Leaving those out (`mirrorCull()`)
+  changed no point of the picture. So compare version by version, switch the effects off one by one, and count draw calls
+  as well as triangles. (Software drawing, so only to compare.)
+- **Small things cost as much as large ones.** A bucket 300 m away is a draw call, just like a house. `stepTiny()` leaves
+  out what is only a few points large, `farSets()` does the same for what is on a car far away. Check with two pictures of
+  the same moment, laid over each other: that is how we saw that birds against the sky must stay.
+- **Automatic quality must find its way back up.** Low spent its time to spare on four times the pixels first, so it never
+  got to medium. And a laptop with two graphics cards gives a browser on Linux the slow one, a browser without hardware
+  acceleration none: the settings say which one draws (`gpuLine()`).
+
 ## Levels and landscape
 
 - **Draw a route as corner points, not as a shape.** The levels were first a polar spline round the middle; however it
