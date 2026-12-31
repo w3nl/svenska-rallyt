@@ -6,7 +6,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.join(__dirname, ".."), SHARES = 6, PER_SHARE = 3; // shares for everything; test files per share for a part
+const ROOT = path.join(__dirname, ".."), SHARES = 12, PER_SHARE = 3; // shares for everything; test files per share for a part
 const ALL = "all";
 const RULES = [ // [which files, the tests that read or open them]
   [/^tests\/(\w+)\.spec\.js$/, (m) => [m[1]]],

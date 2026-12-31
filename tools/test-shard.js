@@ -1,4 +1,4 @@
-// Runs one of several equal shares of the tests: node tools/test-shard.js 2/6 [test files, more options for playwright test].
+// Runs one of several equal shares of the tests: node tools/test-shard.js 2/12 [test files, more options for playwright test].
 // With test files (tests/wind.spec.js) only those are shared out.
 // Playwright's own --shard cuts the list of tests into stretches of files, and the slow files (every level, look, menu)
 // then land together: one share took half as long again as another. Here the tests are dealt out by how long they take
@@ -33,7 +33,7 @@ if (require.main === module) main();
 function main() {
   const [share, total] = (process.argv[2] || "").split("/").map(Number);
   if (!Number.isInteger(share) || !Number.isInteger(total) || share < 1 || share > total) {
-    console.error("Which share? For example: node tools/test-shard.js 2/6");
+    console.error("Which share? For example: node tools/test-shard.js 2/12");
     process.exit(1);
   }
   const cli = path.join(path.dirname(require.resolve("@playwright/test/package.json")), "cli.js");
