@@ -121,6 +121,7 @@ test("the settings check for a new version: the newest, no connection, and a new
 test("the update check speaks the player's language", async ({ page }) => {
   await seed(page, { lang: "nl" });
   await page.evaluate(() => { openSettings("choose"); updateState = "latest"; showUpdate(); });
+  await settingsTo(page, "general");
   await expect(page.locator("#checkUpdate")).toHaveText("🔄 Controleren op updates");
   await expect(page.locator("#checkInfo")).toContainText("Je hebt de nieuwste versie");
   await page.click('[data-setlang="sv"]');
