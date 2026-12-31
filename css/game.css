@@ -85,6 +85,8 @@ body.tilt #padL, body.tilt #gas { display: none; }
 /* menus */
 #menu { position: fixed; inset: 0; display: flex; align-items: center; padding: max(12px, env(safe-area-inset-top)) 12px 12px max(12px, env(safe-area-inset-left)); pointer-events: none; }
 .panel { pointer-events: auto; width: min(360px, 94vw); max-height: calc(100dvh - 24px); overflow: auto; background: var(--panel); border-radius: 16px; padding: 16px 16px 14px; box-shadow: 0 10px 40px #0004; }
+#pauseLevel { margin: -4px 0 14px; font-size: 17px; }
+#pauseLevel b { color: var(--yellow); }
 .panel h1 { font-weight: 800; font-size: 32px; line-height: 1.05; margin: 0 0 12px; }
 #choose h1 { border-left: 8px solid var(--yellow); padding-left: 10px; margin: 0; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }

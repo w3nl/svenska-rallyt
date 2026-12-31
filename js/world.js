@@ -2262,12 +2262,13 @@ function* plantGrass(list, add, free, hilly) {
 
 // the Swedish warning sign for wild animals: a yellow triangle with a red rim and a black moose (or reindeer) walking
 function animalSign(deer) {
-  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
-  const g = cv.getContext("2d");
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+  const g = cv.getContext("2d"); g.scale(2, 2); // (drawn in 128 by 128)
   const tri = (inset) => { g.beginPath(); g.moveTo(64, 8 + inset * 1.6); g.lineTo(122 - inset * 1.4, 112 - inset * 0.8); g.lineTo(6 + inset * 1.4, 112 - inset * 0.8); g.closePath(); };
   g.lineJoin = "round"; g.fillStyle = "#d8322b"; tri(0); g.fill(); g.fillStyle = "#fecc02"; tri(12); g.fill();
   g.fillStyle = g.strokeStyle = "#1d1d22"; g.lineCap = "round";
-  // body, legs, neck and head, walking to the left
+  // body, legs, neck and head, walking to the left; small enough to stand inside the yellow, antlers and all
+  g.translate(67 - 58 * 0.7, 97 - 97 * 0.7); g.scale(0.7, 0.7);
   g.beginPath(); g.ellipse(68, 70, deer ? 16 : 19, deer ? 8 : 10, 0, 0, Math.PI * 2); g.fill();
   g.lineWidth = deer ? 3.5 : 4.5;
   for (const [x0, x1] of [[56, 50], [60, 62], [76, 72], [80, 84]]) { g.beginPath(); g.moveTo(x0, 74); g.lineTo(x1, 97); g.stroke(); }

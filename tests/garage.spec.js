@@ -56,11 +56,11 @@ test("a finished race pays, with the damage read before the car is built again, 
   await open(page);
   await startAndGo(page);
   await page.evaluate(() => { st.dmg.f = 0.5; st.laps = [100, 100, 100]; st.best = 100; finish(); });
-  const r = await page.evaluate(() => ({ p: st.points, stored: JSON.parse(localStorage["rallyt-garage"]).points, prize: st.prize }));
+  const r = await page.evaluate(() => ({ p: st.points, stored: JSON.parse(localStorage["rallyt-garage"]).points, prize: st.prize, medal: st.medal.pts }));
   expect(r.prize).toBe(true);
   expect(r.p.dmg).toBe(30);
   expect(r.p.got).toBeGreaterThan(200);
-  expect(r.stored).toBe(r.p.got);
+  expect(r.stored).toBe(r.p.got + r.medal); // and what the first medal on this track is worth (js/medals.js)
   await expect(page.locator("#result .points")).toBeVisible();
   await page.reload(); await inMenu(page);
   expect(await page.evaluate(() => garage().points)).toBe(r.stored);

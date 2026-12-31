@@ -723,10 +723,13 @@ function beginRace(lv, order, id, ago = 0, bots = null) {
 function pause() {
   if (mode !== "race") return;
   mode = "pause"; showPanel("pauseCard");
+  pauseInfo();
   $("pauseNote").hidden = !netOn();
   $("quit").textContent = t(netOn() ? "leave" : st.cup ? "cupLeave" : "toMenu");
   $("resume").focus();
 }
+// on the pause card: which track this is, and how far you are
+function pauseInfo() { opt("pauseLevel", (el) => { el.innerHTML = `<b>${esc(LEVELS[level].name)}</b> · ${T.stage ? "" : esc(t("lap")) + " "}${esc(lapText(st.lap, st.idx))}`; }); }
 function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
 // a race on your own pauses when the page is hidden (another tab, another app on the phone)
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "race" && !netOn()) pause(); });
@@ -1814,7 +1817,7 @@ if (STANDALONE) lockLandscape(); // the installed web app: already landscape by 
 // ---------- start ----------
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
-  carInfo(); levelInfo(); onNetChange();
+  carInfo(); levelInfo(); onNetChange(); pauseInfo();
   if (typeof buildNetOpts === "function") buildNetOpts();
   if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
