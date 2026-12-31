@@ -59,6 +59,23 @@ What stands out:
 - **What a device says of itself is only a hint.** A browser on Linux may use the slow one of two graphics cards; one without hardware acceleration uses none; an iPhone of any age says it has 2 or 4 cores. Start in the middle, measure in the race (`paceFps()`), and show the player which card draws (`gpuLine()`).
 - **Faster by building smarter, never by looking worse**, is for loading and switching tracks: build ahead, in quiet moments, and keep what is used again ([lessons.md](lessons.md)).
 
+### Which tracks are the heaviest
+
+At high quality, three opponents, the average of seven places along the road (31 December 2026; software drawing at 640×360, two tracks measured at a time, so only the order means something, and tracks within some 10% are equal):
+
+| Track | ms a picture | Draw calls | Triangles | Slowest place (ms, how far along) |
+|---|---|---|---|---|
+| Värmland | 458 | 349 | 689k | 549 at 0.9 |
+| Roslagen | 444 | 355 | 784k | 582 at 0.9 |
+| Arjeplog | 408 | 256 | 689k | 478 at 0.76 |
+| Dalsland | 405 | 313 | 797k | 484 at 0.34 |
+| Torsby | 390 | 213 | 736k | 523 at 0.9 |
+| Trollhättan | 381 | 365 | 693k | 524 at 0.48 |
+| Småland | 372 | 348 | 640k | 504 at 0.9 |
+| Göteborg | 372 | 358 | 1023k | 435 at 0.76 |
+
+The lightest: Kiruna, Stockholm, Österlen, Riksgränsen, Abisko. To test a device, drive **Värmland** or **Roslagen**: what runs smoothly there most likely does so everywhere.
+
 ## Which device for which quality
 
 **Estimates**, from what is known of each chip; only a race with the FPS counter tells. Replace a line by a measurement when there is one.
@@ -76,7 +93,7 @@ Measured so far, on the owner's laptop (Dell XPS 15 9530, Intel Iris Xe, its fas
 - Before release 157: some 30 pictures a second at 1280×720 ([ideas.md](ideas.md#repeating-the-comparison)).
 - Release 157 (31 December 2026), a window some 1,900 pixels wide, average over a race: 57 and 60 with *Keep it smooth* on, **52 with it off**, so with all its pixels. The switch wins some 5 to 8 pictures a second here.
 
-To measure a device: FPS counter on, *Keep it smooth* off, the quality picked by hand, three opponents, a minute through Småland (wood) and one through Dalsland (water). Note the usual and the lowest number, off the charger and without battery saving.
+To measure a device: FPS counter on, *Keep it smooth* off, the quality picked by hand, three opponents, a minute through Värmland (the heaviest) and one through Dalsland (water). Note the usual and the lowest number, off the charger and without battery saving.
 
 ## Measuring
 
