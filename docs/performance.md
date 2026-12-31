@@ -66,15 +66,15 @@ At high quality, three opponents, the average of seven places along the road (31
 | Track | ms a picture | Draw calls | Triangles | Slowest place (ms, how far along) |
 |---|---|---|---|---|
 | Värmland | 458 | 349 | 689k | 549 at 0.9 |
-| roslagen | 444 | 355 | 784k | 582 at 0.9 |
-| arjeplog | 408 | 256 | 689k | 478 at 0.76 |
-| dalsland | 405 | 313 | 797k | 484 at 0.34 |
-| torsby | 390 | 213 | 736k | 523 at 0.9 |
-| trollhattan | 381 | 365 | 693k | 524 at 0.48 |
+| Roslagen | 444 | 355 | 784k | 582 at 0.9 |
+| Arjeplog | 408 | 256 | 689k | 478 at 0.76 |
+| Dalsland | 405 | 313 | 797k | 484 at 0.34 |
+| Torsby | 390 | 213 | 736k | 523 at 0.9 |
+| Trollhättan | 381 | 365 | 693k | 524 at 0.48 |
 | Småland | 372 | 348 | 640k | 504 at 0.9 |
-| goteborg | 372 | 358 | 1023k | 435 at 0.76 |
+| Göteborg | 372 | 358 | 1023k | 435 at 0.76 |
 
-The lightest: kiruna, stockholm, osterlen, riksgransen, abisko. To test a device, drive **Värmland** or **Roslagen**: what runs smoothly there most likely does so everywhere.
+The lightest: Kiruna, Stockholm, Österlen, Riksgränsen, Abisko. To test a device, drive **Värmland** or **Roslagen**: what runs smoothly there most likely does so everywhere.
 
 ## Which device for which quality
 
