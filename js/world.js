@@ -836,7 +836,7 @@ function* worldSteps(key, side) {
       addFlag(arch, k * (W / 2 + 1.5), 8.95, 0, 2.4, 1.5, h);
     });
     const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1.4, 0.5), mat(chequer ? 0x006aa7 : 0xfecc02)); top.position.y = 6.6; top.castShadow = true; arch.add(top);
-    const yl = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 0.35, 0.55), mat(chequer ? 0xfecc02 : 0x006aa7)); yl.position.y = 6.6; arch.add(yl);
+    const yl = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 0.35, 0.55), mat(chequer ? 0xfecc02 : 0x006aa7)); yl.position.y = 6.6; arch.add(yl); (life.arches = life.arches || []).push({ x: s.x, y: s.y, z: s.z, tx: s.tx, tz: s.tz, beams: [top, yl] });
     arch.position.set(s.x, s.y, s.z); arch.rotation.y = h; add(arch);
     keep.push({ x: s.x, z: s.z, r: W });
   };
@@ -3711,12 +3711,12 @@ function* oldKit(q) {
     yield; { const W = N([[0.6, 0.4], [0.74, 0.4], [0.74, 0.335], [0.6, 0.335]]); yield; part("fog0", 0.2, swell(W, 0.01), black, { ...o, lift: 0.088, round: 0.1 }); yield; part("fog", 0.2, W, lampHouse("clear"), { ...o, lift: 0.095, round: 0.1 }); }
     yield; const y1 = 0.7, ym = 0.785, y2 = 0.875, smoke = mat(0x2c1114, { roughness: 0.1, shine: true }), T0 = T([[0.5, y1], [0.5, y2]]).concat([[c, E + 0.17, y2 - 0.01], [c, E + 0.17, y1]]), row = (n, u, v, m) => part(n, 2.62, T([[0.51, u], [0.51, v]]).concat([[c, E + 0.155, v], [c, E + 0.155, u]]), m, { ...o, lift: 0.024, round: 0.04 });
     yield; part("tail0", 2.62, swell(T0, 0.01), black, { ...o, lift: 0.01, round: 0.05 }); row("tail", y1 + 0.008, ym, tailM); row("tailA", ym + 0.005, y2 - 0.014, smoke);
-    yield; part("panel", Math.PI, mirrored(T([[0.49, y2 + 0.004], [0.49, y1 - 0.004]])), black, { neat: 1, lift: 0.01, round: 0.03 }); yield; part("band", Math.PI, mirrored(T([[0.482, ym], [0.482, y1 + 0.008]])), tailM, { neat: 1, lift: 0.02, round: 0.03 });
+    yield; part("panel", Math.PI, mirrored(T([[0.49, y2 + 0.004], [0.49, y1 - 0.004]])), black, { neat: 1, lift: 0.01, round: 0.03 }); yield; if (!def.camper) part("band", Math.PI, mirrored(T([[0.482, ym], [0.482, y1 + 0.008]])), tailM, { neat: 1, lift: 0.02, round: 0.03 });
     plate(0.625, rz(0.62) - 0.02, -1); plate(0.44, fz(0.44) + 0.085, 1);
     yield; part("lidS", Math.PI, T([[0.495, 0.57], [0.503, 0.57], [0.503, 0.69], [0.495, 0.69]]), black, { ...o, lift: 0.004, round: 0.02 });
     yield; gate(1.03, 1.375, 0.03, 1.34, black, false, 0.075);
-    { const y3 = profileTop(cab, -1.12) - 0.012, g = box(0.3, 0.03, 0.05, stopM, 0, y3 - 0.012, -1.27); g.rotation.x = -0.35; } // the third brake light over the window
-    yield; const zs = -1.98, yw = topAt(-2.05) + 0.03, W2 = 1.42, wing = panelGeo([[zs + 0.04, yw - 0.02], [zs - 0.02, yw + 0.035], [zs - 0.2, yw + 0.06], [zs - 0.32, yw + 0.075], [zs - 0.33, yw + 0.055], [zs - 0.2, yw + 0.025], [zs - 0.04, yw - 0.03]], W2, 0.01, 2, (x, yy, z) => { const u = Math.abs(x) / (W2 / 2); return [x, yy - 0.075 * u ** 6, z + 0.09 * u ** 4]; }, 0.12); own(wing, coat);
+    if (!def.camper) { const y3 = profileTop(cab, -1.12) - 0.012, g = box(0.3, 0.03, 0.05, stopM, 0, y3 - 0.012, -1.27); g.rotation.x = -0.35; } // the third brake light over the window
+    yield; if (!def.camper) { const zs = -1.98, yw = topAt(-2.05) + 0.03, W2 = 1.42, wing = panelGeo([[zs + 0.04, yw - 0.02], [zs - 0.02, yw + 0.035], [zs - 0.2, yw + 0.06], [zs - 0.32, yw + 0.075], [zs - 0.33, yw + 0.055], [zs - 0.2, yw + 0.025], [zs - 0.04, yw - 0.03]], W2, 0.01, 2, (x, yy, z) => { const u = Math.abs(x) / (W2 / 2); return [x, yy - 0.075 * u ** 6, z + 0.09 * u ** 4]; }, 0.12); own(wing, coat); }
   } else {
     // heavy bumpers: a bright one with a black band in it on the estate, black rubber on the other two, over a dark chin
     const sec = brick ? [[0, 0.565], [0.085, 0.56], [0.105, 0.54], [0.105, 0.43], [0.085, 0.41], [0, 0.405]] : [[0, 0.555], [0.06, 0.55], [0.085, 0.53], [0.09, 0.43], [0.07, 0.395], [0, 0.385]];
@@ -3794,7 +3794,7 @@ function* oldKit(q) {
       yield; part("panel", Math.PI, mirrored(T([[a2 - 0.02, y2], [a2 - 0.02, y1]])), hatch || wedge ? black : coat, { neat: 1, lift: 0.006, round: 0.03 }); plate((y1 + y2) / 2, rz(0.7) - 0.018, -1);
       // the tailgate: painted round its window, with a spoiler at the window's foot
       yield; if (wedge) gate(0.93, 1.23, 0.03, 1.21); else if (small) gate(0.985, 1.345, 0.05, 1.3, black, false, 0.085); else gate(1.02, 1.325, 0.08, 1.3);
-      yield; if (!wedge && !small) {
+      yield; if (!wedge && !small && !def.camper) { // (a camper top stands where the tailgate was)
       const zs = hatch ? -1.62 : -1.86, y = profileTop(cab, zs) + 0.02, W2 = hatch ? 1.36 : 1.24, len = hatch ? 0.36 : 0.24;
       yield; const wing = panelGeo([[zs + 0.1, y - 0.005], [zs, y + 0.03], [zs - len * 0.7, y + 0.05], [zs - len, y + 0.075], [zs - len - 0.012, y + 0.055], [zs - len * 0.7, y + 0.005], [zs, y - 0.03]], W2, 0.01, 2, (x, yy, z) => { const u = Math.abs(x) / (W2 / 2); return [x, yy - 0.05 * u ** 5, z + (hatch ? 0.2 : 0.09) * u ** 4]; }, 0.12); own(wing, hatch ? rib : coat);
       }
@@ -4377,6 +4377,7 @@ function* carSteps(def, label, extraljus = false) {
   // the number plates: a white board in a black frame with its text on it (plateTex()); lean: along a sloping tailgate
   const plateM = def.parked ? null : mat(0xffffff, { map: plateTex(def.plate || (label ? plateText(label) : "") || regNo(def.name)), roughness: 0.4 });
   const plate = (y, z, dir, lean = 0) => {
+    if (dir < 0 && def.camper) { y = 0.675; z = camperBack(P.body) - 0.022; } // on the camper top's door (caravan.js)
     for (const [w, h, d, x, m, o] of [[0.54, 0.13, 0.012, 0, black, 0.004], [0.52, 0.11, 0.02, 0, mat(0xf6f6f2, { roughness: 0.4 }), 0.008], ...(plateM ? [] : [[0.045, 0.11, 0.022, dir * 0.235, mat(0x1f4fa3), 0.008]])]) box(w, h, d, m, x, y, z + dir * o).rotation.x = lean;
     if (!plateM) return;
     const g = new THREE.PlaneGeometry(0.516, 0.106).translate(0, 0, 0.0195); if (dir < 0) g.rotateY(Math.PI);
@@ -4880,7 +4881,7 @@ function* carSteps(def, label, extraljus = false) {
     const L = Math.max(1.3, Math.min(1.95, front - rear)), zf = front - Math.max(0, front - rear - L) / 2;
     roofBox({ add, box, black, roof, half: gx(roofY) - 0.02, zs: [zf, zf - L], feet: [Math.min(roofF - 0.12, zf - L * 0.25), Math.max(roofR + 0.12, zf - L * 0.78)], up: ex2.includes("rails") ? 0.13 : 0.1 });
   }
-  if (ex2.includes("camper")) camperTop({ add, half: Wd / 2, cab, top: roofY + (neat ? 0.03 : roofUp), body: P.body }); // (caravan.js)
+  if (ex2.includes("camper")) camperTop({ add, name: def.name, half: Wd / 2, cab, top: roofY + (neat ? 0.03 : roofUp), body: P.body, gx }); // (caravan.js)
   let lit = null; // the lights of a Christmas tree on the roof
   yield; // (a piece of the car: carSteps())
   if (ex2.includes("tree") && open) lit = roofTree({ add, roof: () => 0, half: 0.5, zs: [0, -1.95], low: 0, at: [0.68, -0.54, 0.44] });
