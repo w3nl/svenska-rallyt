@@ -38,3 +38,13 @@ test("a guard rail holds a car that runs wide, a board falls and stands again in
   });
   expect(r).toEqual({ held: true, fell: true, back: true });
 });
+
+test("in the dark a road sign throws the headlights back, by day and with broken lamps it does not", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => {
+    const at = (lv) => { setLevel(lv, true); beginRace(level, ["me"], ""); countdown = 0; st.running = true; render(1, 1 / 60); const k = SIGN_LAMP.uSignK.value, d = SIGN_LAMP.uSignTo.value; const ahead = d.x * Math.sin(st.h) + d.z * Math.cos(st.h); return [k, ahead]; };
+    const night = at("falun"), I = headLight.intensity; headLight.intensity = 0; signLight(); const broken = SIGN_LAMP.uSignK.value; headLight.intensity = I; toMenu(); const day = at("smaland");
+    return { night: night[0] > 0.5, ahead: night[1] > 0.99, broken, day: day[0] };
+  });
+  expect(r).toEqual({ night: true, ahead: true, broken: 0, day: 0 });
+});

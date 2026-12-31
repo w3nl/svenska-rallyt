@@ -52,7 +52,7 @@ function* placeBends({ skip, poleRow }, add) {
     if (!boards[d].length) continue;
     const face = new THREE.PlaneGeometry(1.14, 1.14), uv = face.attributes.uv; if (d > 0) for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
     const back = new THREE.BoxGeometry(1.2, 1.2, 0.03); face.translate(0, 0, 0.02);
-    poleRow(boards[d], [[new THREE.CylinderGeometry(0.04, 0.04, 1.9, 6).translate(0, 0, -0.06), steel, 0.95], [back, steel, 1.5], [face, mat(0xffffff, { map: arrowTex(), roughness: 0.5, emissive: 0xffffff, emissiveMap: arrowTex(), emissiveIntensity: 0.3 }), 1.5]], 0.16); // (reflecting, so also clear in the shade)
+    poleRow(boards[d], [[new THREE.CylinderGeometry(0.04, 0.04, 1.9, 6).translate(0, 0, -0.06), steel, 0.95], [back, steel, 1.5], [face, signMat(arrowTex()), 1.5]], 0.16);
   }
   if (rails.length) placeRails(rails, add);
   life.bends = { boards, rails };

@@ -1421,7 +1421,7 @@ function* worldSteps(key, side) {
   // on one side, now and then it walks over the road to the other side and later back (crosser(), by the clock like
   // every animal), and a warning sign before it on the right, a crossing every few hundred metres of road
   {
-    const want = T.elk === false ? 0 : Math.round((T.crossing ?? 1) * 1.5 * fill), face = mat(0xffffff, { map: animalSign(!!T.reindeer), transparent: true, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide });
+    const want = T.elk === false ? 0 : Math.round((T.crossing ?? 1) * 1.5 * fill), face = signMat(animalSign(!!T.reindeer), { transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
     for (let n = 0, c = 0; n < want * 30 && c < want; n++) {
       const i = Math.floor(((c + 0.2 + rnd() * 0.6) / want) * M), s = S[i];
       if (i < sm(120) || i > M - sm(120) || (T.stage && i > T.fin - sm(60))) continue;
@@ -1816,7 +1816,7 @@ function* worldSteps(key, side) {
   // a warning sign before every jump, on the right: a red-rimmed yellow triangle with a crest on it
   yield;
   if (T.jumps) {
-    const face = mat(0xffffff, { map: crestSign(), transparent: true, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide });
+    const face = signMat(crestSign(), { transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
     for (const u of T.jumps) {
       const i = Math.round(u * M) - sm(110), s = S[(i + M) % M], o = -(W / 2 + 2.2), x = s.x + s.nx * o, z = s.z + s.nz * o, y = groundY(x, z);
       const g = new THREE.Group();
