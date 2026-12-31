@@ -178,6 +178,26 @@ test("road motion uses consecutive racing frames and resets on camera cuts or re
   noErrors(page);
 });
 
+test("things only a few points large are not drawn, are there again when you come near, and birds always are", async ({ page }) => {
+  await open(page, "high");
+  const r = await page.evaluate(() => {
+    requestAnimationFrame = () => 0; setLevel("smaland", true); needWorld(); startRace(true); setThrift(0);
+    const ball = new THREE.Sphere(), size = (o) => { ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); return ball.radius / ball.center.distanceTo(camera.position) / (2 * Math.tan(camera.fov * Math.PI / 360)); };
+    const look = () => { const out = [], seen = []; world.traverseVisible((o) => { if (o.isMesh && o.layers.mask === 0) out.push(o); else if (o.isMesh && o.layers.mask === 1) seen.push(o); }); return { out, seen }; };
+    const s = S[0]; camera.position.set(s.x, s.y + 3, s.z); camera.lookAt(S[20].x, s.y, S[20].z); camera.updateMatrixWorld(); stepSight();
+    const a = look(), biggest = Math.max(...a.out.map(size)), birds = life.birds.flatMap((f) => f.birds), one = a.out[0];
+    ball.copy(one.geometry.boundingSphere).applyMatrix4(one.matrixWorld); camera.position.copy(ball.center); camera.position.x += ball.radius * 4; camera.updateMatrixWorld(); stepSight();
+    const near = one.layers.mask;
+    // moving on a little at a time does the same as looking at everything at once
+    for (let k = 0; k < 24; k++) { camera.position.x += 1; camera.updateMatrixWorld(); stepSight(); }
+    for (let k = 0; k < TINY_PARTS; k++) stepSight();
+    const b = look(), late = b.seen.filter((o) => o.frustumCulled && !o.isInstancedMesh && !o.material.isMeshBasicMaterial && !Array.isArray(o.material) && o.geometry.boundingSphere && size(o) < TINY[0] * 0.9 && !birds.some((q) => o.parent === q.g)).length;
+    return { many: a.out.length > 100, biggest: biggest <= TINY[0] * 1.001, near, late, birds: birds.length > 0 && birds.every((q) => q.g.children.every((o) => o.layers.mask === 1)), car: me.group.children.length > 0 && me.whole.nets.some((o) => o.layers.mask === 1) };
+  });
+  expect(r).toEqual({ many: true, biggest: true, near: 1, late: 0, birds: true, car: true });
+  noErrors(page);
+});
+
 test("the lake reflects the shore from the causeway, but drops the extra pass when slow", async ({ page }) => {
   await open(page, "high");
   const r = await page.evaluate(() => {
@@ -196,10 +216,14 @@ test("the lake reflects the shore from the causeway, but drops the extra pass wh
     camera.position.x += 4; stepMirror();
     const refreshed = !first.equals(mirrorVP);
     const restored = renderer.getRenderTarget() === null && lit.every((m) => m.mesh.visible);
+    // what is too small or out of the mirrored view is not drawn in it, and is back afterwards
+    const masks = () => { let n = 0; scene.traverse((o) => { n += o.layers.mask; }); return n; }, I = renderer.info, auto = I.autoReset, cull = mirrorCull, was = masks(); I.autoReset = false;
+    const calls = () => { mirrorAge = 9; I.reset(); stepMirror(); return I.render.calls; }, less = calls(); mirrorCull = () => {}; const all = calls(); mirrorCull = cull; I.autoReset = auto;
+    const spared = less < all * 0.6 && less > 20, kept = masks() === was && !mirrorLeft.length;
     setThrift(1); stepMirror();
-    return { lit: lit.length, bounded, reused, refreshed, restored, skipped: world.userData.mirrors.every((m) => m.u.uMirrorK.value === 0) };
+    return { spared, kept, lit: lit.length, bounded, reused, refreshed, restored, skipped: world.userData.mirrors.every((m) => m.u.uMirrorK.value === 0) };
   });
-  expect(r).toEqual({ lit: 1, bounded: true, reused: true, refreshed: true, restored: true, skipped: true });
+  expect(r).toEqual({ spared: true, kept: true, lit: 1, bounded: true, reused: true, refreshed: true, restored: true, skipped: true });
   noErrors(page);
 });
 

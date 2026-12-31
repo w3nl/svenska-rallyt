@@ -160,7 +160,7 @@ function placeWork({ clear, keep, sm, crowdAt, wet, corr, dam }, add) {
     part("tractor", [0x2f6f9f, 0xb8372c][n % 2], 0, 0xf0ede5); const plough = part("plough", 0xc8501e, -3.35); unit.name = "workTractor";
     const o = { x: 0, z: 0, r: Math.hypot(1.15, 3.6), kind: "train", hx: 1.15, hz: 3.6, rot: 0, vx: 0, vz: 0 }; obstacles.push(o);
     const gulls = { x: at.x, z: at.z, y: 0, R: 4.5, w: 0.75, a: n, birds: [] }, w = { ...at, unit, plough, o, gulls, ph: n * 31 };
-    if (!T.stars) { const G = gullShapes(), gm = mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide }); for (let k = 0; k < 7; k++) { const b = new THREE.Group(), l = new THREE.Mesh(G.l, gm), q = new THREE.Mesh(G.r, gm); b.add(new THREE.Mesh(G.body, gm), l, q); b.name = "gull"; b.scale.setScalar(1.15); add(b); gulls.birds.push({ g: b, l, r: q, off: [(r() - 0.5) * 8, r() * 3 - 1, (r() - 0.5) * 8], ph: r() * 6.28 }); } life.birds.push(gulls); }
+    if (!T.stars) { const G = gullShapes(), gm = mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide }); for (let k = 0; k < 7; k++) { const b = new THREE.Group(), l = new THREE.Mesh(G.l, gm), q = new THREE.Mesh(G.r, gm); b.add(new THREE.Mesh(G.body, gm), l, q); b.name = "gull"; b.scale.setScalar(1.15); b.userData.afar = true; add(b); gulls.birds.push({ g: b, l, r: q, off: [(r() - 0.5) * 8, r() * 3 - 1, (r() - 0.5) * 8], ph: r() * 6.28 }); } life.birds.push(gulls); }
     life.work.push(w);
   }
   stepWork(0);

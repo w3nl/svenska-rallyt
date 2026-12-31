@@ -342,7 +342,7 @@ function warmLeft() {
   if (warmWorld !== world) {
     warmWorld = world; warmList = []; const seen = new Set();
     scene.traverse((o) => {
-      if (!o.material || Array.isArray(o.material) || !o.layers.test(camera.layers)) return;
+      if (!o.material || Array.isArray(o.material) || o.layers.mask && !o.layers.test(camera.layers)) return; // (0: too small to draw from here, stepTiny())
       const k = o.material.uuid + !!o.isInstancedMesh + !!o.instanceColor + !!o.receiveShadow; if (!seen.has(k)) { seen.add(k); warmList.push(o); }
     });
   }

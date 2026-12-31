@@ -85,6 +85,21 @@ function mirrorWater(mesh, y, line) {
   (world.userData.mirrors ??= []).push({ mesh, u, y, line, box: null });
   return mesh;
 }
+// What the water does not show is not drawn in it either: whatever lies outside the mirrored view (three.js cannot tell,
+// because the slanting near plane spoils its test) or is no more than a few points large in that small picture: animals and
+// garden things far away. They were most of its work. mirrorKeep() gives them back.
+const MIRROR_SMALL = 0.02, mirrorSphere = new THREE.Sphere(), mirrorLeft = [];
+function mirrorCull() {
+  mirrorFrustum.setFromProjectionMatrix(mirrorVP);
+  scene.traverseVisible((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || !o.layers.test(mirrorCam.layers)) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    mirrorSphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+    if (mirrorFrustum.intersectsSphere(mirrorSphere) && mirrorSphere.radius > MIRROR_SMALL * mirrorSphere.center.distanceTo(mirrorCam.position)) return;
+    mirrorLeft.push(o, o.layers.mask); o.layers.mask = 0;
+  });
+}
+function mirrorKeep() { for (let i = 0; i < mirrorLeft.length; i += 2) mirrorLeft[i].layers.mask = mirrorLeft[i + 1]; mirrorLeft.length = 0; }
 function stepMirror() {
   const mirrors = world.userData.mirrors;
   if (!mirrors) return;
@@ -137,8 +152,9 @@ function stepMirror() {
   if (sky) sky.position.copy(mirrorCam.position);
   best.mesh.visible = false;
   renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false;
-  try { renderer.setRenderTarget(mirrorTarget); renderer.render(scene, mirrorCam); }
+  try { mirrorCull(); renderer.setRenderTarget(mirrorTarget); renderer.render(scene, mirrorCam); }
   finally {
+    mirrorKeep();
     renderer.setRenderTarget(target); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = update;
     best.mesh.visible = true; if (sky) sky.position.copy(eye);
   }
@@ -5221,7 +5237,7 @@ function buildBirdsAndClouds(add) {
       flock.y = s.y + (gull ? 9 + Math.random() * 12 : 28 + Math.random() * 25); if (gull) flock.R = 14 + Math.random() * 20;
       for (let i = 0, n = 4 + Math.floor(Math.random() * 4); i < n; i++) {
         const g = new THREE.Group(), l = new THREE.Mesh(gull ? G.l : wl, gull ? gm : bm), r = new THREE.Mesh(gull ? G.r : wr, gull ? gm : bm);
-        g.add(new THREE.Mesh(gull ? G.body : bodyG, gull ? gm : bm), l, r); if (gull) { g.name = "gull"; g.scale.setScalar(1.25); } add(g);
+        g.add(new THREE.Mesh(gull ? G.body : bodyG, gull ? gm : bm), l, r); if (gull) { g.name = "gull"; g.scale.setScalar(1.25); } g.userData.afar = true; add(g);
         flock.birds.push({ g, l, r, off: [(Math.random() - 0.5) * 8, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 8], ph: Math.random() * 6.28 });
       }
       life.birds.push(flock);

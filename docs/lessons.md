@@ -77,12 +77,18 @@ turned out to be flaky. The lessons taken over from Timmy are in `docs/ideas.md`
   on every level from the road and at an angle, and fails if any car touches one (it found 15 of 36 runs reaching
   someone without the straw bales).
 
-- **"Low on a fast laptop" is seldom a game that grew.** Measure first: per picture, version 155 draws 0.7 instead of 0.94
-  million triangles in Småland and 0.56 instead of 1.26 in Torsby compared with version 104, and takes less time per
-  picture at 480 and 1600 pixels wide alike (software drawing, so only to compare). A laptop with two graphics cards
-  gives a browser on Linux the slow one, and a browser without hardware acceleration has none: the settings say which one
-  draws (`gpuLine()`). And look at the way back up: low spent its time to spare on four times the pixels first, so it
-  never got to medium.
+- **Measure speed with a car that drives and every effect on.** With a car standing still the game seemed to have become
+  lighter since version 104. Driving at high quality through Dalsland, versions 129 to 142 cost about the same per picture
+  and 143 far more: the water's reflection is only drawn while you race near water, and it drew the whole world a second
+  time, 750 draw calls, most of them animals and garden things too small to see in it. Leaving those out (`mirrorCull()`)
+  changed no point of the picture. So compare version by version, switch the effects off one by one, and count draw calls
+  as well as triangles. (Software drawing, so only to compare.)
+- **Small things cost as much as large ones.** A bucket 300 m away is a draw call, just like a house. `stepTiny()` leaves
+  out what is only a few points large, `farSets()` does the same for what is on a car far away. Check with two pictures of
+  the same moment, laid over each other: that is how we saw that birds against the sky must stay.
+- **Automatic quality must find its way back up.** Low spent its time to spare on four times the pixels first, so it never
+  got to medium. And a laptop with two graphics cards gives a browser on Linux the slow one, a browser without hardware
+  acceleration none: the settings say which one draws (`gpuLine()`).
 
 ## Levels and landscape
 

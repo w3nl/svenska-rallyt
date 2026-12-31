@@ -93,6 +93,25 @@ function netMesh(geo, m, near, far) {
   const o = new THREE.Mesh(net(near), m); o.userData.nets = [o.geometry, net(far)];
   return o;
 }
+// Far away the little parts with a picture on them (grille, number plates, trim) are some points large. There they go
+// in with the biggest mesh, each in the middle colour of its picture, instead of a draw call each. `whole`: the set they
+// go into; gives the sets that go, and the points' colours for the far net.
+const midColour = (() => { const known = new WeakMap(); return (im) => {
+  if (known.has(im)) return known.get(im);
+  let d = im.data; // (a texture made of numbers has them right there)
+  if (!d) { const c = document.createElement("canvas"); c.width = c.height = 8; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 8, 8); d = x.getImageData(0, 0, 8, 8).data; }
+  const sum = [0, 0, 0]; let all = 0;
+  for (let i = 0; i < d.length; i += 4) { all += d[i + 3]; for (let k = 0; k < 3; k++) sum[k] += d[i + k] * d[i + 3]; }
+  const mid = sum.map((v) => (all ? v / all / 255 : 1)); known.set(im, mid); return mid;
+}; })();
+function farSets(geo, parts, sets) {
+  const plain = (s) => s.m.onBeforeCompile === finShader && !s.m.side && !s.m.isMeshPhysicalMaterial && !s.order && !("LK_DEEP" in s.m.defines) && !s.m.emissive.getHex();
+  const all = [...sets.values()].filter(plain), whole = all.find((s) => !s.m.map), gone = new Set(whole ? all.filter((s) => s.m.map && s.m.map.image && s.m.map.image.width) : []);
+  if (!gone.size) return { whole: null, gone };
+  const c = geo.attributes.color.array.slice();
+  for (const q of parts) if (gone.has(q.set)) { const mid = midColour(q.set.m.map.image); for (let i = q.at * 3; i < (q.at + q.n) * 3; i++) c[i] *= mid[i % 3]; }
+  return { whole, gone, colour: new THREE.BufferAttribute(c, 3) };
+}
 
 // A car for the road: makeCar()'s, drawn as a few meshes (car.whole)
 function raceCar(def, label, extraljus) { return allSteps(raceSteps(def, label, extraljus)); }
@@ -109,7 +128,13 @@ function* raceSteps(def, label, extraljus) {
   const to = coarsePoints(geo, parts);
   yield;
   const put = (m, index, at) => { const o = netMesh(geo, m, index, coarseNet(index, to)); o.name = at; whole.add(o); nets.push(o); return o; };
-  for (const s of sets.values()) { const o = put(s.m, s.index, "carWhole"); o.renderOrder = s.order; if (s.m === car.shell[0].material) o.onBeforeRender = car.shell[0].onBeforeRender; }
+  const away = farSets(geo, parts, sets);
+  for (const s of sets.values()) {
+    const o = put(s.m, s.index, "carWhole"); o.renderOrder = s.order;
+    if (away.gone.has(s)) o.userData.nearOnly = true;
+    if (s === away.whole) { const g = o.userData.nets[1]; g.setAttribute("color", away.colour); g.setIndex(coarseNet([s, ...away.gone].flatMap((q) => q.index), to)); }
+    if (s.m === car.shell[0].material) o.onBeforeRender = car.shell[0].onBeforeRender;
+  }
   // the dirt lies over the body; the big parts' shadow is drawn once for all of them, and is not there in the picture itself
   const some = (f) => { const l = []; for (const q of parts) if (f(q.o)) for (const i of q.index) l.push(i); return l; };
   put(car.grime[0].material, some((o) => car.shell.includes(o)), "carDirt").renderOrder = 1;
@@ -137,7 +162,7 @@ function carNet(car) {
   const w = car.whole, e = car.body.matrixWorld.elements, p = camera.position, d = Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z), at = CAR_NEAR[SETTINGS.quality] || 24;
   const far = (car !== me || mode === "watch") && d > (w.far ? at - 2 : at);
   if (far === w.far) return;
-  w.far = far; for (const o of w.nets) o.geometry = o.userData.nets[far ? 1 : 0];
+  w.far = far; for (const o of w.nets) { o.geometry = o.userData.nets[far ? 1 : 0]; if (o.userData.nearOnly) o.visible = !far; }
 }
 // after dentCar(): what moved, bent, broke or was repaired
 function wholeFresh(car) {
