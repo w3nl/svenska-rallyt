@@ -75,6 +75,7 @@ function garage() {
   let cup = o && o.cup;
   if (cup === undefined) try { cup = JSON.parse(store.get("cup", "null")); } catch (_) { cup = null; }
   g.cup = typeof cupClean === "function" ? cupClean(cup) : cup;
+  g.medals = typeof medalsClean === "function" ? medalsClean(o && o.medals) : (o && o.medals) || {}; // (medals.js)
   for (const f of garageTodo) f(g);
   return g;
 }

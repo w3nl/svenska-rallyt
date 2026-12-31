@@ -326,3 +326,17 @@ test("an animal stands with all its feet on a slope: nose down where it goes dow
   expect(r.length).toBeGreaterThan(5);
   expect(Math.max(...r)).toBeLessThan(0.12);
 });
+
+test("the animal on a crossing's sign stands inside its yellow field, antlers and all", async ({ page }) => {
+  await seed(page);
+  const r = await page.evaluate(() => [false, true].map((deer) => {
+    const c = animalSign(deer).image, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let dark = 0, out = 0;
+    const kind = (x, y) => { const i = (y * c.width + x) * 4; return d[i + 3] < 200 ? "" : d[i] < 90 ? "dark" : d[i] > 230 && d[i + 1] > 180 ? "yellow" : ""; };
+    for (let y = 0; y < c.height; y++) {
+      const row = Array.from({ length: c.width }, (_, x) => kind(x, y)), a = row.indexOf("dark"), b = row.lastIndexOf("dark"); if (a < 0) continue;
+      dark += b - a; if (!(row.indexOf("yellow") < a && row.indexOf("yellow") >= 0 && row.lastIndexOf("yellow") > b)) out++;
+    }
+    return { drawn: dark > 1000, out };
+  }));
+  expect(r).toEqual([{ drawn: true, out: 0 }, { drawn: true, out: 0 }]);
+});

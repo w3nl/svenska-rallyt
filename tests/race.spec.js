@@ -101,6 +101,13 @@ test("while paused the car is drawn standing still, not sliding between two step
   expect(new Set(spots.map(String)).size).toBe(1);
 });
 
+test("the pause card says which track this is and how far you are, on laps and on a stage", async ({ page }) => {
+  await startAndGo(page);
+  expect(await page.evaluate(() => { st.lap = 2; pause(); return $("pauseLevel").textContent; })).toBe("Småland · Lap 2 / 3");
+  expect(await page.evaluate(() => { setLang("nl"); return $("pauseLevel").textContent; })).toBe("Småland · Ronde 2 / 3");
+  expect(await page.evaluate(() => { toMenu(); setLang("en"); setLevel("oland", true); beginRace(level, ["me"], ""); pause(); return $("pauseLevel").textContent; })).toMatch(/^Öland · 0\.\d \/ \d+\.\d km$/);
+});
+
 test("Escape pauses, and the pause card opens the settings and comes back", async ({ page }) => {
   await startAndGo(page);
   await page.keyboard.press("Escape");

@@ -78,7 +78,7 @@ What people who write about free car games stop at: cars they recognise by their
 In the order we would build them:
 
 1. **Text on the number plates** *(built, version 117)*: a word of your own (garage, *Looks*), an opponent's name, else a number each car has from itself.
-2. **Medals per track** (bronze, silver, gold) against the clock, next to the ghost car: a reason to drive a track again on your own.
+2. **Medals per track** *(built, version 160)*: bronze, silver, gold for the car you drive (`js/medals.js`).
 3. **Stripes and ready-made looks** in the garage, some to be earned, beside the plain colours, and your look as a short code to share.
 4. **Looking back at the race**: a replay with the intro's cameras, and a photo mode. The ghost already writes down where you drove, and the free camera flies.
 5. **The driver's seat** as a camera: dashboard, hands on the wheel, mirror, wipers. The biggest one: our cabins are made to be seen from outside.
@@ -189,6 +189,7 @@ Each completed comparison replaces `benchmark-results/races.json` locally. It re
 - **A caravan that goes with the car, and a camper top** for *Varg*, *Hjort* and *Fiskgjuse* that sits on the tail and reaches over the roof (the owner's ideas): `caravanKind()` and `camperTop()` in `js/caravan.js`.
 - **A caravan behind your car**, the dearest upgrade: heavy, slow in bends, and swaying until it turns over when you drive too fast: `js/caravan.js`. What could still follow: extra points for a race finished with it whole, opponents who tow one, and one behind the other players' cars in a room.
 - **More points for a better place and for driving on hard**: `beat` and `extra` in `DIFFICULTY`, `racePoints()` in `js/garage.js`.
+- **Medals per track**: bronze, silver and gold, with times worked out for the car you drive and points the first time: `js/medals.js`.
 - **A championship**: three or four stages against the same opponents, points per place, damage that stays and a service in between: `js/cup.js`.
 - **The neighbours' rally**: the intro's story as a championship right through Sweden, as one neighbour against the other, both in a newer car every time: `DUEL` in `js/cup.js`, with an outro that shows how it ended: `outroShots()` in `js/intro.js`.
 - **Opponents** to race against on your own, with a place, a result list and room to overtake: `js/rivals.js`.

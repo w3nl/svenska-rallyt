@@ -140,7 +140,7 @@ function carInfo() {
   $("cName").textContent = C.name; $("cDesc").textContent = ownMark(C) + tx(C.desc);
   const pct = (v) => Math.round(Math.max(8, Math.min(100, v * 100)));
   $("spec").textContent = (C.year ? C.year + " · " : "") + t("spec", { kmh: Math.round(C.kmh), t: num(C.t100, 1) }) + (C.engine && STR["eng_" + C.engine] ? " · " + t("eng_" + C.engine) + " · " + (C.cvt ? t("cvt") : t("gearsN", { n: C.gears.length })) : "") + (C.awd ? " · " + t("awd") : "") + (townOf(C.name) ? " · " + FEUD_TOWNS[townOf(C.name)] : "");
-  lampsInfo(); walletInfo(); difficultyInfo();
+  lampsInfo(); walletInfo(); difficultyInfo(); if (typeof medalInfo === "function") medalInfo();
   $("stats").innerHTML = [[t("statAcc"), (20 - C.t100) / 12], [t("statTop"), (C.kmh - 100) / 130], [t("statGrip"), C.grip / 1.25], [t("statSteer"), C.steer / 1.25]]
     .map(([l, v]) => `<span>${l}</span><i style="--w:${pct(v)}%"></i>`).join("");
 }
@@ -227,6 +227,7 @@ function levelInfo() {
   $("lNum").textContent = (ks.indexOf(level) + 1) + "/" + ks.length;
   opt("lWind", (el) => (el.textContent = windLine(L))); // opt(): an older cached index.html has no wind line
   opt("lLen", (el) => (el.textContent = lenLine(L)));
+  if (typeof medalInfo === "function") medalInfo();
   if (typeof dareInfo === "function") dareInfo();
 }
 // the tracks to pick from: your own (own.js) only for a race on your own
@@ -722,10 +723,13 @@ function beginRace(lv, order, id, ago = 0, bots = null) {
 function pause() {
   if (mode !== "race") return;
   mode = "pause"; showPanel("pauseCard");
+  pauseInfo();
   $("pauseNote").hidden = !netOn();
   $("quit").textContent = t(netOn() ? "leave" : st.cup ? "cupLeave" : "toMenu");
   $("resume").focus();
 }
+// on the pause card: which track this is, and how far you are
+function pauseInfo() { opt("pauseLevel", (el) => { el.innerHTML = `<b>${esc(LEVELS[level].name)}</b> · ${T.stage ? "" : esc(t("lap")) + " "}${esc(lapText(st.lap, st.idx))}`; }); }
 function resume() { if (mode === "pause") { mode = "race"; showPanel(null); } }
 // a race on your own pauses when the page is hidden (another tab, another app on the phone)
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "race" && !netOn()) pause(); });
@@ -755,6 +759,7 @@ function finish() {
   // before winLamps(), which builds the car again, whole and clean
   const beaten = RIVALS.length && !netOn() ? RIVALS.length - resultRows().findIndex((r) => r.me) : 0;
   st.points = racePoints(T.len * raceLaps() / 1000, total, 1 - (st.hp0 - carHealth()), beaten, netOn() ? "normal" : st.diff || myDifficulty()); earnPoints(st.points);
+  if (typeof medalFinish === "function") medalFinish(best);
   if (typeof ghostFinish === "function") ghostFinish(total);
   if (typeof dareFinish === "function") dareFinish(total);
   st.feud = feudRace();
@@ -803,7 +808,7 @@ function showResult() {
   $("resultTitle").textContent = place ? t("placeOf", { medal: ["🥇", "🥈", "🥉"][place - 1] || "🏁", n: place, of: RIVALS.length + 1 }) : mine ? t("finish") : t("phase3");
   $("resultBody").innerHTML =
     (mine && st.cup ? cupLine() : "") + `<p>${mine ? esc(C.name) + " · " : ""}${esc(LEVELS[level].name)}</p>` + resultList(standings()) +
-    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") + (typeof caravanLine === "function" ? caravanLine() : "") +
+    (mine ? (T.stage ? "" : `<p>${t("yourLaps", { laps: st.laps.map(fmt).join(" · ") })}</p>`) + `<p>${t(T.stage ? "bestStage" : "bestEver")} <b>${fmt(st.best)}</b></p>` + (typeof medalLine === "function" ? medalLine() : "") + (typeof dareResult === "function" ? dareResult() : "") + (typeof ghostLine === "function" ? ghostLine() : "") + (typeof caravanLine === "function" ? caravanLine() : "") +
       (st.points ? pointsLines(st.points) : "") + feudLine(st.feud) + (st.prize ? `<p class="prize">${t("lampsWon")}</p>` : "") : "");
   opt("resultWatch", (b) => (b.hidden = !(netOn() && roomRace()))); // others still drive: watch them, as a spectator does
   if (typeof dareButton === "function") dareButton();
@@ -1812,7 +1817,7 @@ if (STANDALONE) lockLandscape(); // the installed web app: already landscape by 
 // ---------- start ----------
 document.querySelectorAll("#langs button").forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 function onLangChange() {
-  carInfo(); levelInfo(); onNetChange();
+  carInfo(); levelInfo(); onNetChange(); pauseInfo();
   if (typeof buildNetOpts === "function") buildNetOpts();
   if (mismatchV) versionMismatch(mismatchV);
   if (mode === "help") buildHelp();
@@ -1856,9 +1861,12 @@ async function startGame() {
   if (mode !== "intro" && !starting && !covered && !pickT) hideLoading(); // unless a click meanwhile has its own picture up
   if (typeof loadModels === "function") loadModels();
   chore(() => dispatchEvent(new Event("rallytready"))); // the copy for offline play (settings.js)
+  // the other tracks' pictures and the film's, some at a time: asking for one is no work, and a slow device gets round to
+  // about one chore a second, so one by one the last came only after a minute
+  const pics = Object.keys(LEVELS).filter((k) => !LEVELS[k].own).map((k) => scenePic(k));
+  if (typeof shotPic === "function") for (const s of INTRO_SHOTS) if (s.pic) pics.push(shotPic(s));
+  for (let i = 0; i < pics.length; i += 6) chore(() => { for (const p of pics.slice(i, i + 6)) new Image().src = p; });
   for (const k of Object.keys(SURFACES)) chore(() => surface(k));
-  for (const k in LEVELS) if (!LEVELS[k].own) chore(() => { new Image().src = scenePic(k); });
-  if (typeof shotPic === "function") for (const s of INTRO_SHOTS) if (s.pic) chore(() => { new Image().src = shotPic(s); });
   if (updateReady) newVersionReady(); // a new release came in while this one was starting
 }
 function versionMismatch(theirs) {

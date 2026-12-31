@@ -2262,20 +2262,23 @@ function* plantGrass(list, add, free, hilly) {
 
 // the Swedish warning sign for wild animals: a yellow triangle with a red rim and a black moose (or reindeer) walking
 function animalSign(deer) {
-  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
-  const g = cv.getContext("2d");
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+  const g = cv.getContext("2d"); g.scale(2, 2); // (drawn in 128 by 128)
   const tri = (inset) => { g.beginPath(); g.moveTo(64, 8 + inset * 1.6); g.lineTo(122 - inset * 1.4, 112 - inset * 0.8); g.lineTo(6 + inset * 1.4, 112 - inset * 0.8); g.closePath(); };
   g.lineJoin = "round"; g.fillStyle = "#d8322b"; tri(0); g.fill(); g.fillStyle = "#fecc02"; tri(12); g.fill();
   g.fillStyle = g.strokeStyle = "#1d1d22"; g.lineCap = "round";
-  // body, legs, neck and head, walking to the left
-  g.beginPath(); g.ellipse(68, 70, deer ? 16 : 19, deer ? 8 : 10, 0, 0, Math.PI * 2); g.fill();
-  g.lineWidth = deer ? 3.5 : 4.5;
+  // body, legs, neck and head, walking to the left; small enough to stand inside the yellow, antlers and all
+  g.translate((deer ? 64 : 67) - 58 * 0.66, 97 - 97 * 0.66); g.scale(0.66, 0.66);
+  g.beginPath(); g.ellipse(68, 70, 19, deer ? 9.5 : 10, 0, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 4.5;
   for (const [x0, x1] of [[56, 50], [60, 62], [76, 72], [80, 84]]) { g.beginPath(); g.moveTo(x0, 74); g.lineTo(x1, 97); g.stroke(); }
-  g.lineWidth = deer ? 6 : 8; g.beginPath(); g.moveTo(54, 66); g.lineTo(44, 54); g.stroke();
-  g.beginPath(); g.ellipse(40, deer ? 54 : 56, deer ? 7 : 9, 4.5, 0.4, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 2.5; g.beginPath();
-  if (deer) { g.moveTo(44, 49); g.lineTo(48, 36); g.lineTo(56, 32); g.moveTo(47, 41); g.lineTo(40, 34); }
+  g.lineWidth = deer ? 8.5 : 8; g.beginPath(); g.moveTo(54, 66); g.lineTo(44, 54); g.stroke();
+  g.beginPath(); g.ellipse(40, 56, deer ? 8.5 : 9, 4.8, 0.4, 0, Math.PI * 2); g.fill();
+  g.lineWidth = deer ? 3 : 2.5; g.beginPath();
+  // the reindeer's two antlers sweep back and up, with tines, and a short tail
+  if (deer) for (const x of [0, 8]) { g.moveTo(41 + x * 0.6, 52); g.quadraticCurveTo(50 + x, 48, 47 + x, 33); g.moveTo(48 + x * 0.95, 43); g.lineTo(41 + x, 37); g.moveTo(48 + x, 38); g.lineTo(53 + x, 33); }
   else { g.moveTo(42, 50); g.lineTo(36, 43); g.lineTo(32, 46); g.moveTo(37, 44); g.lineTo(40, 38); g.moveTo(44, 50); g.lineTo(52, 44); g.lineTo(56, 47); g.moveTo(51, 45); g.lineTo(50, 39); }
+  if (deer) { g.moveTo(86, 66); g.lineTo(90, 63); }
   g.stroke();
   if (!deer) { g.beginPath(); g.moveTo(42, 60); g.lineTo(44, 68); g.stroke(); } // the moose's bell under its chin
   return new THREE.CanvasTexture(cv);

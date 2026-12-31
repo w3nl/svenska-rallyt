@@ -56,11 +56,11 @@ test("a finished race pays, with the damage read before the car is built again, 
   await open(page);
   await startAndGo(page);
   await page.evaluate(() => { st.dmg.f = 0.5; st.laps = [100, 100, 100]; st.best = 100; finish(); });
-  const r = await page.evaluate(() => ({ p: st.points, stored: JSON.parse(localStorage["rallyt-garage"]).points, prize: st.prize }));
+  const r = await page.evaluate(() => ({ p: st.points, stored: JSON.parse(localStorage["rallyt-garage"]).points, prize: st.prize, medal: st.medal.pts }));
   expect(r.prize).toBe(true);
   expect(r.p.dmg).toBe(30);
   expect(r.p.got).toBeGreaterThan(200);
-  expect(r.stored).toBe(r.p.got);
+  expect(r.stored).toBe(r.p.got + r.medal); // and what the first medal on this track is worth (js/medals.js)
   await expect(page.locator("#result .points")).toBeVisible();
   await page.reload(); await inMenu(page);
   expect(await page.evaluate(() => garage().points)).toBe(r.stored);
@@ -227,7 +227,7 @@ test("in a room the car drives as it comes; the others see only its looks, check
 
 test("broken storage starts empty; full storage still pays and sells; another tab's points count", async ({ page }) => {
   await open(page, { garage: '{"points":"x","cars":["Varg"]}' });
-  expect(await page.evaluate(() => garage())).toEqual({ points: 0, cars: {}, cup: { run: null, best: {} } });
+  expect(await page.evaluate(() => garage())).toEqual({ points: 0, cars: {}, cup: { run: null, best: {} }, medals: {} });
   const r = await page.evaluate(() => {
     localStorage["rallyt-garage"] = JSON.stringify({ points: 1000, cars: {} }); // earned in another tab
     const other = buyPart("tyres"), left = garage().points, set = store.set;
@@ -267,7 +267,7 @@ test("what one tab could not save goes on top of what another tab saved, and is 
 test("odd values in the storage or from another player count as nothing and never throw", async ({ page }) => {
   const odd = '{"toString":null,"valueOf":null}';
   await open(page, { garage: `{"points":${odd},"cars":{"Lodjur":{"engine":${odd},"tyres":2,"paint":${odd},"paints":[${odd}],"off":[${odd}]}}}` });
-  expect(await page.evaluate(() => garage())).toEqual({ points: 0, cars: { Lodjur: { off: [], paints: [], paint: 0, tyres: 2 } }, cup: { run: null, best: {} } });
+  expect(await page.evaluate(() => garage())).toEqual({ points: 0, cars: { Lodjur: { off: [], paints: [], paint: 0, tyres: 2 } }, cup: { run: null, best: {} }, medals: {} });
   expect(await page.evaluate((o) => cleanParts(CARS[0], { spoiler: JSON.parse(o), rims: 1 }), odd)).toEqual({ off: [], paints: [], paint: 0, rims: 1 });
 });
 
