@@ -79,17 +79,18 @@ test("the room says each step: searching with the seconds, a player found and co
   // read at once: the room redraws every second, and on a slow machine a second can pass before a check
   const note = await page.evaluate(() => { NET.relays = () => ({ a: { readyState: 1 } }); NET.joinedAt = performance.now() - 7500; return searchNote(); });
   expect(note).toBe("Connected to 1 of 1 servers · looking for players… (7 s)");
+  // (the notes stay up for two minutes here, so a slow machine still sees them; the test takes them away itself)
   // Trystero has a connection, the hello has not come yet
   await page.evaluate(() => { NET.peers.x = { id: "x", cur: null }; onNetChange(); });
   await expect(st).toHaveText("Player found, connecting…");
-  await page.evaluate(() => { delete NET.peers.x; NET.note = { key: "peerFailed", until: performance.now() + 5000 }; onNetChange(); });
+  await page.evaluate(() => { delete NET.peers.x; NET.note = { key: "peerFailed", until: performance.now() + 120000 }; onNetChange(); });
   await expect(st).toContainText("a direct connection failed");
   await expect(st).toContainText("looking for players");
-  await page.evaluate(() => { NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 5000 }; peer("h", { name: "Anna" }); });
+  await page.evaluate(() => { NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 120000 }; peer("h", { name: "Anna" }); });
   await expect(st).toHaveText("Bo left the room");
   await page.evaluate(() => { NET.note.until = 0; onNetChange(); });
   await expect(st).toHaveText("");
-  await page.evaluate(() => { setLang("sv"); onNetChange(); NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 5000 }; onNetChange(); });
+  await page.evaluate(() => { setLang("sv"); onNetChange(); NET.note = { key: "peerLeft", name: "Bo", until: performance.now() + 120000 }; onNetChange(); });
   await expect(st).toHaveText("Bo lämnade rummet");
   // alone again: the search's seconds start afresh
   const again = await page.evaluate(() => { setLang("en"); NET.note = null; delete NET.peers.h; NET.aloneAt = performance.now() - 2500; return searchNote(); });
