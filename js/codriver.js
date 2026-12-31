@@ -147,7 +147,7 @@ function voiceLines() {
 
   const one = (l) => [...new Set(l.map((s) => s.trim()).filter(Boolean))];
   const trip = typeof tripVoice === "function" ? tripVoice() : []; // the journey of the neighbours' rally (trip.js): a file of its own
-  return { co: one(co), story: one(story), trip: one(trip) };
+  return { co: one(co), story: one(story), trip: one(trip), van: one(typeof vanVoice === "function" ? vanVoice() : []) }; // van: the caravan race
 }
 const narrated = (text) => text.replace(/…/g, "").trim();
 function voiceLoad() {
@@ -165,7 +165,7 @@ function voicePick() {
 function voiceFind(text) {
   const who = voicePick(), book = who && voiceBook[LANG] && voiceBook[LANG][who], id = voiceId(text);
   if (!book) return null;
-  for (const kind of ["co", "story", "trip"]) { const p = book[kind] && book[kind][id]; if (Array.isArray(p) && p[1] > 0) return { kind, at: p[0], len: p[1] }; }
+  for (const kind of ["co", "story", "trip", "van"]) { const p = book[kind] && book[kind][id]; if (Array.isArray(p) && p[1] > 0) return { kind, at: p[0], len: p[1] }; }
   return null;
 }
 // the recording of one kind in this language, decoded once (and fetched early by voiceReady(), so the first words come in time)

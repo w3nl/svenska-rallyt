@@ -34,7 +34,7 @@ VOICES = {
 }
 # names a language's voice reads wrongly, written so that it says them right (the game's text and its hash stay as they are)
 SPOKEN = {"en": {"Ove": "Oover", "Rune": "Roona"}}
-SPEED = {"co": 1.2, "story": 1.0, "trip": 1.0}
+SPEED = {"co": 1.2, "story": 1.0, "trip": 1.0, "van": 1.0}
 GAP = 0.35  # seconds of silence between two lines in a file: room for the MP3 coder's few milliseconds either way
 RATE = 22050
 
@@ -91,8 +91,9 @@ def speak(v, text, speed, speaker):
     return a
 
 
-def main(lines_file, out_dir):
+def main(lines_file, out_dir, only):  # only: just these kinds (none: all of them); the others stay as they are
     lines = json.load(open(lines_file, encoding="utf-8"))
+    old = json.load(open(os.path.join(out_dir, "voice.json"), encoding="utf-8")) if only else {}
     book = {"rate": RATE, "voices": {}}
     made = set()
     for lang, kinds in lines.items():
@@ -102,6 +103,10 @@ def main(lines_file, out_dir):
             v = model(cfg["voice"])
             book[lang][cfg["id"]] = {}
             for kind, texts in kinds.items():
+                if only and kind not in only:
+                    book[lang][cfg["id"]][kind] = old[lang][cfg["id"]][kind]
+                    made.add(f"{kind}-{lang}-{cfg['id']}.mp3")
+                    continue
                 gap = np.zeros(int(GAP * RATE), np.float32)
                 parts, at, where = [gap], GAP, {}
                 for text in texts:
@@ -129,4 +134,4 @@ def main(lines_file, out_dir):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3:])

@@ -1,7 +1,8 @@
 // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0
 // Svenska Rallyt: the journey of the neighbours' rally. Before each stage (cup.js) a card shows where in Sweden the rally
 // goes next: a map with the stages, the way from the last one drawn to the next, the place, how far and which way, and
-// which car each of the two neighbours drives now, with the story of the stage. The narrator says where and which cars
+// which car each of the two neighbours drives now, with the story of the stage. The caravan race has the same card, with
+// its own story (van_<level>), a picture of the caravans on that track and who is ahead of you. The narrator says where and which cars
 // (SETTINGS.narrator), in recordings of their own (vendor/voice/trip-…), only fetched for this.
 // The outline of Sweden is Natural Earth 1:10m (public domain), through world-atlas, the same as on the promo page
 // (w3nl/svenska-rallyt-promo, src/sweden.json): x = (lon − lon0) · squeeze · k, y = (lat0 − lat) · k.
@@ -40,10 +41,11 @@ function tripLeg(from, to) {
 }
 // what the card says and the narrator reads, for stage k (0 …) of these stages, driven for this town
 function tripLines(stages, k, town) {
-  const to = stages[k], from = stages[k - 1], other = duelOther(town), d = cupRoad("duel", town).indexOf(to);
-  const mine = CARS.find((c) => c.name === DUEL[town].cars[d]), his = CARS.find((c) => c.name === DUEL[other].cars[d]);
+  const to = stages[k], from = stages[k - 1];
   const head = t("tripHead", { k: k + 1, n: stages.length, to: LEVELS[to].name }), leg = k && tripLeg(from, to);
   const where = !k ? t("tripFirst") : t("tripOn", { from: LEVELS[from].name, km: leg.km, dir: t("tripDir" + leg.dir) });
+  if (!town) return { head, where, cars: t("van_" + to) }; // the caravan race: the story itself is read
+  const other = duelOther(town), d = cupRoad("duel", town).indexOf(to), mine = CARS.find((c) => c.name === DUEL[town].cars[d]), his = CARS.find((c) => c.name === DUEL[other].cars[d]);
   const cars = t("tripCars", { a: DUEL.goteborg.cars[d], b: DUEL.trollhattan.cars[d] }); // the same for both, so recorded once
   return { head, where, cars, mine, his };
 }
@@ -56,15 +58,17 @@ function tripVoice() {
   }
   return all;
 }
+// and those of the caravan race, in files of their own (vendor/voice/van-…)
+function vanVoice() { const s = CUPS.caravan.stages; return s.flatMap((_, k) => { const l = tripLines(s, k); return [l.head + " " + l.where, l.cars]; }); }
 
 let cupTrip = false; // the card is shown in the championship's panel instead of the overview
-function openTrip() { cupTrip = true; refreshCup("tripGo"); const run = cupRead().run; if (run && run.town) tripSay(run); }
+function openTrip() { cupTrip = true; refreshCup("tripGo"); const run = cupRead().run; if (cupTale(run)) tripSay(run); }
 function closeTrip() { cupTrip = false; if (typeof coHush === "function") coHush(); refreshCup("cupGo"); }
 // (Back, its button or Esc, goes from the card to the overview: closeTrip() from main.js)
 function tripSay(run) {
   if (typeof coSpeak !== "function" || !SETTINGS.narrator) return;
   const k = run.done.length, l = tripLines(run.stages, k, run.town);
-  coHush(); if (typeof voiceReady === "function") voiceReady("trip");
+  coHush(); if (typeof voiceReady === "function") voiceReady(run.town ? "trip" : "van");
   coSpeak([l.head + " " + l.where, l.cars], typeof NARRATE_RATE === "number" ? NARRATE_RATE : 1);
 }
 // the map: Sweden, the stages on their way north, the way done in yellow, the next leg drawn as you look
@@ -89,22 +93,31 @@ function tripCar(who, town, car, me) {
     `<em>${car.kmh} km/h · ${num(car.t100)} ${esc(t("tripTo100"))}</em></div>`;
 }
 // how far this stage is: from start to finish, or its laps (a long lap twice, as raceLaps() in main.js) and all of them
-function tripLen(key) {
+function tripLen(key, tow) {
   const m = typeof roadLen === "function" ? roadLen(key) : 0; if (!m) return "";
-  const laps = LEVELS[key].stage ? 1 : m > CUP_LONG ? 2 : LAPS, km = (x) => num(x / 1000, 1);
+  const laps = LEVELS[key].stage ? 1 : tow || m > CUP_LONG ? 2 : LAPS, km = (x) => num(x / 1000, 1);
   return " · " + (laps > 1 ? t("tripLaps", { n: laps, km: km(m * laps) }) : t("tripKm", { km: km(m) }));
 }
 // the two cars of this stage side by side on its road, Göteborg's on the left (icons/rally/, made by tools/scenes.js)
 const tripPic = (key) => "icons/rally/" + key + ".webp";
+// the caravan race: a moment of it on that track (icons/caravan/, also made by tools/scenes.js)
+const vanPic = (key) => "icons/caravan/" + key + ".webp";
+// your car with how well it pulls, and once there are points whoever leads, or is right behind you
+function vanPair(run) {
+  const def = CARS.find((c) => c.name === cupCar(run)), n = towStars(def), table = cupTable(run), foe = table.find((r) => !r.me);
+  const one = (who, car, small, me) => `<div class="tripCar${me ? " me" : ""}"><span>${esc(who)}</span><b lang="sv">${esc(car)}</b><small>${small}</small></div>`;
+  return one(playerName() + " (" + t("you") + ")", def.name, "★".repeat(n) + "☆".repeat(5 - n), true) +
+    (run.done.length ? one(t(table[0].me ? "vanNext" : "vanFirst") + " · " + foe.name, foe.car, t("cupPts", { n: foe.pts }), false) : "");
+}
 function tripCard(run) {
-  const k = run.done.length, key = run.stages[k], L = LEVELS[key], l = tripLines(run.stages, k, run.town), other = duelOther(run.town);
-  const me = tripCar(playerName() + " (" + t("you") + ")", run.town, l.mine, true), him = tripCar(DUEL[other].name, other, l.his, false);
-  const pair = run.town === "goteborg" ? me + him : him + me;
-  return `<div id="tripCard">${tripMap(run)}<div class="tripText">` +
-    `<small class="tripStage">${esc(t("cupStage", { k: k + 1, n: run.stages.length }))}${tripLen(key)}</small><h2>${esc(L.name)}</h2>` +
+  const k = run.done.length, key = run.stages[k], L = LEVELS[key], l = tripLines(run.stages, k, run.town), other = run.town && duelOther(run.town);
+  const me = run.town && tripCar(playerName() + " (" + t("you") + ")", run.town, l.mine, true), him = run.town && tripCar(DUEL[other].name, other, l.his, false);
+  const pair = !run.town ? vanPair(run) : run.town === "goteborg" ? me + him : him + me;
+  return `<div id="tripCard"${run.town ? "" : ' class="van"'}>${tripMap(run)}<div class="tripText">` +
+    `<small class="tripStage">${esc(t("cupStage", { k: k + 1, n: run.stages.length }))}${tripLen(key, !run.town)}</small><h2>${esc(L.name)}</h2>` +
     `<p class="tripWhere">${esc(l.where)}</p>` +
-    `<figure class="tripCars"><img src="${tripPic(key)}" alt="${esc(l.mine.name + ", " + l.his.name)}" onerror="this.hidden=true"><figcaption>${pair}</figcaption></figure>` +
-    `<p class="tripTale">${esc(duelText(run))}</p></div></div>` +
+    `<figure class="tripCars"><img src="${run.town ? tripPic(key) : vanPic(key)}" alt="${run.town ? esc(l.mine.name + ", " + l.his.name) : ""}" onerror="this.hidden=true"><figcaption>${pair}</figcaption></figure>` +
+    `<p class="tripTale">${esc(run.town ? duelText(run) : vanText(run))}</p></div></div>` +
     `<button class="start" id="tripGo">${t("tripGo")}</button>`;
 }
 // @license-end

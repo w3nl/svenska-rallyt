@@ -431,3 +431,30 @@ test("the journey of the neighbours' rally: before each stage a map of Sweden, w
   await page.waitForFunction(() => mode === "race", null, { timeout: 90000 });
   expect(await page.evaluate(() => [st.cup && st.cup.town, level, C.name])).toEqual(["goteborg", "gotakanal", "Räv"]);
 });
+
+test("the caravan race tells a story too: a card before each stage, and an end that goes by who gets the place", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => { window.said = []; SETTINGS.narrator = true; coSpeak = (text) => { said.push(text); return true; }; });
+  await page.locator("#cupBtn").click(); await page.locator('[data-cup="caravan"]').click();
+  await expect(page.locator("#cupTale p")).toContainText("Agda, a hen from Småland");
+  await page.locator("#cupGo").click();
+  await expect(page.locator("#tripCard h2")).toHaveText("Småland"); await expect(page.locator(".tripStage")).toHaveText(/^stage 1 of 4 · 2 laps · /);
+  await expect(page.locator(".tripTale")).toContainText("there is one place left"); await expect(page.locator(".tripCar")).toHaveCount(1); await expect(page.locator(".tripCar.me small")).toHaveText(/^★+☆*$/);
+  expect(await page.locator(".tripCars img").evaluate((i) => i.decode().then(() => [i.naturalWidth > 0, i.hidden]))).toEqual([true, false]);
+  expect(await page.evaluate(() => [said[0].length, said[0][1] === document.querySelector(".tripTale").textContent])).toEqual([2, true]);
+  await page.keyboard.press("Escape"); await expect(page.locator("#cupGo")).toBeVisible();
+  // later on: from Gränna to Gotland, with whoever leads beside you; in three languages it fits
+  await page.evaluate(() => { cupChange(cupRead().run.id, (r) => { const o = cupIds(); r.done = [0, 1].map(() => [...o.filter((x) => x !== "me"), "me"]); }); refreshCup("cupGo"); });
+  await page.locator("#cupGo").click();
+  await expect(page.locator(".tripWhere")).toHaveText(/^From Gränna we go \d+ kilometres (south-)?east\.$/); await expect(page.locator(".tripCar:not(.me)")).toContainText("In the lead");
+  for (const lang of ["nl", "sv", "en"]) expect(await page.evaluate((l) => { setLang(l); refreshCup("tripGo"); const p = $("cupPanel"); return [p.scrollWidth <= p.clientWidth, document.querySelector(".tripTale").textContent.includes("Agda")]; }, lang)).toEqual([true, true]);
+  await page.locator("#tripGo").click(); await page.waitForFunction(() => mode === "race", null, { timeout: 90000 });
+  expect(await page.evaluate(() => [st.cup && st.cup.key, level, !!rig])).toEqual(["caravan", "gotland", true]);
+  // the end: first gets the place by the lake, anybody else stands somewhere less pretty
+  const ends = await page.evaluate(() => { toMenu(); return [true, false].map((won) => {
+    cupChange(cupRead().run.id, (r) => { const o = cupIds().filter((x) => x !== "me"); r.done = r.stages.map(() => (won ? ["me", ...o] : [...o, "me"])); }); refreshCup("cupNew");
+    const run = cupRead().run, first = run.foes[0].name; return [document.querySelector("#cupTale b").textContent, document.querySelector("#cupTale p").textContent.includes(first), !!document.getElementById("cupFilm")];
+  }); });
+  expect(ends).toEqual([["🥚 The place by the lake is yours!", true, false], ["⛺ The place is taken…", true, false]]);
+  expect(await page.evaluate(() => CUPS.caravan.stages.filter((k) => !STR["van_" + k]))).toEqual([]);
+});
