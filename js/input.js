@@ -104,7 +104,7 @@ function pollInput() {
     if (sy && sy !== padStickPrev.y) uiAction(sy > 0 ? "down" : "up", "stick");
     padStickPrev = { x: sx, y: sy };
   }
-  if (tiltOn()) {
+  if (tiltOn() && mode !== "photo") { // (a photo's camera flies with the buttons)
     if (Math.abs(tilt.steer) > Math.abs(steer)) steer = tilt.steer;
     gas = Math.max(gas, tilt.gas); brake = Math.max(brake, tilt.brake);
   }

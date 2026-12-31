@@ -724,7 +724,7 @@ function pause() {
   if (mode !== "race") return;
   mode = "pause"; showPanel("pauseCard");
   pauseInfo();
-  $("pauseNote").hidden = !netOn();
+  $("pauseNote").hidden = !netOn(); opt("photoBtn", (b) => (b.hidden = !(typeof photoCan === "function" && photoCan())));
   $("quit").textContent = t(netOn() ? "leave" : st.cup ? "cupLeave" : "toMenu");
   $("resume").focus();
 }
@@ -815,6 +815,10 @@ function showResult() {
   opt("replayBtn", (b) => (b.hidden = !(mine && typeof replayCan === "function" && replayCan())));
 }
 $("back").onclick = () => toMenu();
+if (typeof openPhoto === "function") { // photo mode (photo.js): from the pause card and from the replay
+  for (const [id, f] of [["photoBtn", openPhoto], ["replayPhoto", openPhoto], ["photoTake", takePhoto], ["photoClose", closePhoto]]) opt(id, (b) => (b.onclick = () => { b.blur(); f(); }));
+  opt("photoZoom", (el) => { el.oninput = () => { if (photo) photo.fov = PHOTO_FOV[1] - el.value / 100 * (PHOTO_FOV[1] - PHOTO_FOV[0]); }; el.onchange = () => el.blur(); });
+}
 if (typeof openReplay === "function") { // looking back at the race (replay.js)
   opt("replayBtn", (b) => (b.onclick = openReplay)); opt("replayPrev", (b) => (b.onclick = () => replayGo(-1))); opt("replayNext", (b) => (b.onclick = () => replayGo(1)));
 }
@@ -851,6 +855,10 @@ function uiAction(a, from) {
   // while "Turn your screen" covers the game, keys and a controller do nothing behind it (no start, no resume):
   // turn the screen, or tap one of its buttons
   if (rotateShown()) return;
+  if (mode === "photo") { // flying is with the same keys (flyCam())
+    if (a === "back" || a === "pause") closePhoto(); else if ((a === "ok" && from === "keys" && !(document.activeElement && document.activeElement.closest("#photoBar"))) || a === "reset" || a === "camera") takePhoto();
+    return;
+  }
   if (typeof replaying === "function" && replaying() && a !== "back" && a !== "pause" && a !== "ok") { if (a === "left" || a === "right") replayGo(a === "left" ? -1 : 1); return; } // looking back at your race: ← → another shot
   if (mode === "intro" && a === "ok" && from === "keys" && document.activeElement && document.activeElement.closest("#replayBar")) return; // Enter or Space on a button of its bar is that button's
   if (mode === "intro") { if (typeof skipIntro === "function") skipIntro(); return; } // any key or button skips the intro
@@ -914,7 +922,7 @@ scene.add(rallyLight, rallyLight.target);
 const FREE_SPEED = 28, FREE_TURN = 1.5, FREE_RISE = 14, FREE_LOOK = 0.005, FREE_MIN = 1.5, FREE_TOP = 400, FREE_OUT = 600;
 let freeCam = null, freeDrag = null; // freeCam: { x, y, z, yaw, pitch, look, lookP, rise } while flying; null: following a car
 function toggleFreeCam(on = !freeCam) {
-  if (on && mode === "watch") {
+  if (on && (mode === "watch" || mode === "photo")) {
     const d = new V3(); camera.getWorldDirection(d);
     freeCam = { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(Math.max(-1, Math.min(1, d.y))), look: 0, lookP: 0, rise: 0 };
   } else freeCam = null;
@@ -926,18 +934,19 @@ function flyCam(dt) {
   const f = freeCam, pad = typeof getPad === "function" ? getPad() : null, k = typeof keys === "object" ? keys : {};
   let rx = 0, ry = 0; // the right stick: look round
   if (pad && pad.axes) { const a2 = pad.axes[2] || 0, a3 = pad.axes[3] || 0; rx = Math.abs(a2) > 0.15 ? a2 : 0; ry = Math.abs(a3) > 0.15 ? a3 : 0; }
-  f.yaw += (input.steer - rx) * FREE_TURN * dt + f.look;
-  f.pitch = Math.max(-1.35, Math.min(0.6, f.pitch - ry * FREE_TURN * dt + f.lookP));
+  const near = photo ? camera.fov / CAM_FOV : 1, slow = photo ? PHOTO_PACE : 1; // (photo mode: slower, and turning less the nearer it is zoomed in)
+  f.yaw += ((input.steer - rx) * FREE_TURN * dt + f.look) * near;
+  f.pitch = Math.max(-1.35, Math.min(photo ? 1.2 : 0.6, f.pitch + (f.lookP - ry * FREE_TURN * dt) * near));
   f.look = f.lookP = 0;
-  const ground = groundY(f.x, f.z), sp = FREE_SPEED * (1 + Math.max(0, f.y - ground) / 40);
+  const ground = groundY(f.x, f.z), sp = FREE_SPEED * slow * (1 + Math.max(0, f.y - ground) / 40);
   const go = (input.gas - input.brake) * sp * dt, up = (input.hand || k.rise ? 1 : 0) - (k.sink ? 1 : 0);
   f.x += Math.sin(f.yaw) * Math.cos(f.pitch) * go; f.z += Math.cos(f.yaw) * Math.cos(f.pitch) * go;
-  f.y += Math.sin(f.pitch) * go + up * FREE_RISE * dt * (1 + Math.max(0, f.y - ground) / 60) + f.rise; f.rise = 0;
+  f.y += Math.sin(f.pitch) * go + up * FREE_RISE * slow * dt * (1 + Math.max(0, f.y - ground) / 60) + f.rise * slow; f.rise = 0;
   // within reach of the track, over the ground and under the clouds
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const s of S) { if (s.x < x0) x0 = s.x; if (s.x > x1) x1 = s.x; if (s.z < z0) z0 = s.z; if (s.z > z1) z1 = s.z; }
   f.x = Math.max(x0 - FREE_OUT, Math.min(x1 + FREE_OUT, f.x)); f.z = Math.max(z0 - FREE_OUT, Math.min(z1 + FREE_OUT, f.z));
-  const floor = groundY(f.x, f.z) + FREE_MIN;
+  const floor = photo ? heightAt(f.x, f.z, nearest(f.x, f.z, st.idx, Math.ceil(M / 2))) + PHOTO_LOW : groundY(f.x, f.z) + FREE_MIN;
   f.y = Math.max(floor, Math.min(floor + FREE_TOP, f.y));
   camera.position.set(f.x, f.y, f.z);
   camera.lookAt(f.x + Math.sin(f.yaw) * Math.cos(f.pitch), f.y + Math.sin(f.pitch), f.z + Math.cos(f.yaw) * Math.cos(f.pitch));
@@ -1334,7 +1343,7 @@ function tunnelNear(i) {
 // a race on your own stands still while paused, also in the settings or controls opened from the pause card;
 // a shared race keeps going
 function frozen() {
-  const paused = mode === "pause" || (mode === "settings" && settingsFrom === "pauseCard") || (mode === "help" && helpFrom === "pauseCard");
+  const paused = mode === "pause" || mode === "photo" || (mode === "settings" && settingsFrom === "pauseCard") || (mode === "help" && helpFrom === "pauseCard");
   return paused && !netOn();
 }
 
@@ -1359,7 +1368,7 @@ let raceT0 = 0, behind = 0;
 function raceSec() {
   if (typeof replaying === "function" && replaying()) return replaySec(); // looking back: the race's clock runs again
   const from = mode === "settings" ? settingsFrom : mode === "help" ? helpFrom : "";
-  if (mode !== "race" && mode !== "pause" && mode !== "result" && from !== "pauseCard" && !(mode === "watch" && NET.race)) return null; // (watching after your own finish: it runs on)
+  if (mode !== "race" && mode !== "pause" && mode !== "photo" && mode !== "result" && from !== "pauseCard" && !(mode === "watch" && NET.race)) return null; // (watching after your own finish: it runs on)
   if (st.running && !st.laps.length) raceT0 = st.lapStart;
   return st.running || st.laps.length ? now - raceT0 - behind : 0;
 }
@@ -1417,7 +1426,7 @@ function render(alpha, real) {
   const cx = lerp(st.px, st.x), cz = lerp(st.pz, st.z), cy = lerp(st.py, st.y), ch = st.ph + dh * alpha;
   me.group.position.set(cx, cy, cz); me.group.rotation.y = ch; tiltCar(me.group, st.idx, mode === "race" ? Math.min(1, dt * 14) : 1);
   // the intro (intro.js) places its own cars and camera and says where it looks; your car is not in it
-  const film = mode === "intro" && typeof introFrame === "function" ? introFrame(dt, alpha) : null;
+  const snap = mode === "photo", film = (mode === "intro" || (snap && photo.from === "intro")) && typeof introFrame === "function" ? introFrame(snap ? 0 : dt, alpha) : null;
   me.group.visible = film ? !!INTRO.replay : !(mode === "watch" ? !NET.race : mode === "menu" && spectator()); // a spectator has no car on the track; who finished and watches has
   me.wheels[0].rotation.y = me.wheels[1].rotation.y = st.steer * 0.45;
   me.wheels.forEach((w) => { w.children[0].rotation.x += (st.vf || 0) * dt / (C.shape.r || 0.42); });
@@ -1427,10 +1436,11 @@ function render(alpha, real) {
   if (typeof stepLife === "function") stepLife(dt, performance.now() / 1000, film ? film.x : cx, film ? film.z : cz); // flags, spectators, animals, birds, clouds, rain
 
   // camera
-  if (freeCam && mode !== "watch") toggleFreeCam(false); // watching ended (a result, the menu, a race of your own)
+  if (freeCam && mode !== "watch" && !snap) toggleFreeCam(false); // watching ended (a result, the menu, a race of your own)
   const port = innerHeight > innerWidth;
   const w = mode === "watch" ? watchInfo() : null;
-  if (film) {
+  if (snap) flyCam(dt); // photo mode (photo.js)
+  else if (film) {
     // the camera was set by introFrame()
   } else if (mode === "watch") {
     // the world follows the level of the car you watch, also when its first position arrives after Watch was pressed
@@ -1481,9 +1491,9 @@ function render(alpha, real) {
     const v = mode === "race" ? Math.abs(st.vf || 0) : 0, shake = SETTINGS.calm ? 0 : Math.min(1, v / 50) * (st.surf === 1 || st.surf === 2 ? 0.09 : T.gravel || T.winter ? 0.05 : 0.025);
     camera.lookAt(cx + Math.sin(ch) * cv.ahead + (Math.random() - 0.5) * shake, cy + cv.up + (Math.random() - 0.5) * shake, cz + Math.cos(ch) * cv.ahead);
   }
-  clearArch(!film && mode !== "menu" && mode !== "watch", cx, cz);
-  const fov = film ? film.fov : CAM_FOV + (SETTINGS.calm ? 0 : CAM_FOV_FAST) * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
-  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+  clearArch(!film && !snap && mode !== "menu" && mode !== "watch", cx, cz);
+  const fov = snap ? photo.fov : film ? film.fov : CAM_FOV + (SETTINGS.calm ? 0 : CAM_FOV_FAST) * Math.min(1, (mode === "race" || mode === "pause" ? Math.abs(st.vf || 0) : 0) / 55) ** 1.3;
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (snap ? 1 : Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
   const sa = T.sunAt || [-40, 70, -30];
   const fx = film ? film.x : cx, fy = film ? film.y : cy, fz = film ? film.z : cz;
   sun.position.set(fx + sa[0], fy + sa[1], fz + sa[2]); sun.target.position.set(fx, fy, fz);
@@ -1560,7 +1570,7 @@ function render(alpha, real) {
     say("pos", ahead + 1 + " / " + (racers.length + RIVALS.length + 1));
   }
   drawMap(cx, cz, w);
-  if (film && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
+  if (film && !snap && typeof engineVoice === "function") engineVoice(film.eng, film.rpm, film.load, film.level);
   else if (typeof engineVoice === "function") {
     const blip = (mode === "menu" || mode === "garage") && revBlip(eng); // a car just picked revs once
     if (blip) engineVoice(eng, blip.rpm, blip.load, REV_LEVEL, 0);

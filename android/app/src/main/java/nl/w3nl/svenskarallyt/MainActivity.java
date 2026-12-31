@@ -4,6 +4,7 @@ import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
@@ -12,8 +13,11 @@ import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.util.Base64;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyEvent;
@@ -35,6 +39,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -51,7 +56,7 @@ import java.util.Locale;
  * closes. Links to other sites open in the browser.
  *
  * window.RallytApp gives the game what a WebView lacks: a voice for the co-driver (js/codriver.js) and Android's share
- * sheet (js/dare.js, js/own.js). Only the game's own pages run in this WebView, so nothing else can call it.
+ * sheet (js/dare.js, js/own.js), and a place among the device's pictures for a photo (js/photo.js). Only the game's own pages run in this WebView, so nothing else can call it.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -234,6 +239,34 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void hush() { if (speechReady) speech.stop(); }
+
+        /**
+         * Keeps a photo of the race (a JPEG in base64) among the device's own pictures, in an album of the game. Since
+         * Android 10 an app may add pictures without a permission; on an older one it says no (false).
+         */
+        @JavascriptInterface
+        public boolean photo(String name, String data) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || name == null || data == null) return false;
+            if (!name.matches("[a-z0-9-]{1,80}\\.jpg") || data.length() > 40000000) return false;
+            Uri uri = null;
+            try {
+                byte[] jpeg = Base64.decode(data, Base64.DEFAULT);
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Svenska Rallyt");
+                uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) return false;
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) throw new IOException("no stream");
+                    out.write(jpeg);
+                }
+                return true;
+            } catch (IOException | RuntimeException e) {
+                if (uri != null) getContentResolver().delete(uri, null, null); // no empty picture left behind
+                return false;
+            }
+        }
 
         /** Android's share sheet with this text: you pick the app and who gets it. */
         @JavascriptInterface

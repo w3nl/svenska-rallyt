@@ -438,3 +438,15 @@ body.inintro #menu, body.inintro #fps { display: none !important; }
 #map { transition: opacity .25s; }
 body.laying #map { opacity: 0; }
 #storeBtn { display: grid; place-items: center; text-align: center; text-decoration: none; }
+/* photo mode (js/photo.js): only its own bar over the picture */
+#photoBar { position: fixed; z-index: 21; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 94vw; color: #fff; font: 600 14px Rubik, sans-serif; }
+#photoBar > div { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 26px; background: #000a; }
+#photoBar button { border: 0; border-radius: 20px; min-height: 42px; padding: 0 16px; background: #fff2; color: #fff; font: 700 14px Rubik, sans-serif; white-space: nowrap; cursor: pointer; }
+#photoBar #photoTake { background: var(--yellow); color: #111; }
+#photoBar label { display: flex; align-items: center; gap: 8px; }
+#photoBar input { width: clamp(80px, 16vw, 200px); }
+#photoNote { width: max-content; max-width: 94vw; padding: 3px 12px; border-radius: 12px; background: #0008; text-align: center; }
+body.photo :is(#hud, #tools, #map, #intro, #names, #fps) { display: none !important; }
+body.photo .pad { display: none !important; }
+body[data-dev="touch"].photo .pad { display: flex !important; }
+body.photo.tilt #gas { display: block; } /* (tilting does not fly the camera) */
