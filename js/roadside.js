@@ -74,9 +74,10 @@ function* placeRoadside(bare, movable, add) {
   room = roomNow();
   // no shelter in a bend: it would stand in the way of what you look at
   const straight = (i) => { const a = S[Math.max(0, i - Math.round(25 / step))], b = S[Math.min(M - 1, i + Math.round(25 / step))]; return a.tx * b.tx + a.tz * b.tz > 0.97; };
+  // (as every building: more than four metres from the tarmac)
   let geo = null; const paint = mat(0xffffff, { vertexColors: true, roughness: 0.8 });
   for (const u of BUS_AT) {
-    let off = 0; const f = find(u, (i, k) => straight(i) && [3.6, 4.6, 5.8].some((o) => { // level ground, dry and open
+    let off = 0; const f = find(u, (i, k) => straight(i) && [5.9, 6.8].some((o) => { // level ground, dry and open
       const s = S[i], [x, z] = at(s, k, o); if (!room(x, z, 2.2) || !room(x + s.tx * 3.2, z + s.tz * 3.2, 0.5)) return false;
       const y = groundY(x, z); for (const a of [-1.6, 1.6]) for (const b of [-1, 1.2]) { const p = x + s.tx * a + s.nx * k * b, q = z + s.tz * a + s.nz * k * b; if (Math.abs(groundY(p, q) - y) > 0.28 || waterAt(p, q) != null) return false; }
       off = o; return !inPit(x, z);

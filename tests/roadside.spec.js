@@ -15,7 +15,7 @@ for (const part of [0, 1]) test(`every level (${part + 1} of 2): posts at their 
       for (const { i, o, list } of R.ways) if (far(o.x, o.z) < 2.5 || list.length !== 3 || list.some((l, n) => l.key === lv || !LEVELS[l.key] || n && l.km < list[n - 1].km)) bad.push(["way", i]);
       for (const { i, o, p } of R.bus) {
         const c = Math.cos(o.rot), s = Math.sin(o.rot); let near = 1e9; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) near = Math.min(near, far(o.x + a * o.hx * c + b * o.hz * s, o.z - a * o.hx * s + b * o.hz * c));
-        if (near < 2 || far(p.x, p.z) < 1.5 || waterAt(o.x, o.z) != null || cityK[i] || bridgeK[i]) bad.push(["bus", i, near]);
+        if (near < 4 || far(p.x, p.z) < 1.5 || waterAt(o.x, o.z) != null || cityK[i] || bridgeK[i]) bad.push(["bus", i, near]);
       }
       // nothing else stands in them
       const all = [...R.km, ...R.ways, ...R.bus].map((x) => x.o); for (const o of all) for (const q of obstacles) if (q !== o && q.hx === undefined && !q.a && q.kind !== "elk" && Math.hypot(q.x - o.x, q.z - o.z) < (o.hz || o.r) + q.r) bad.push(["in", q.kind]);
